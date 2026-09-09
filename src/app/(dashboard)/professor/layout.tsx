@@ -1,0 +1,40 @@
+'use client';
+
+import React, { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { Navbar } from '@/components/layout/Navbar';
+import { Sidebar } from '@/components/layout/Sidebar';
+import { useProfile } from '@/hooks/useProfile';
+
+export default function ProfessorLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const { profile, loading } = useProfile();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (!loading) {
+      if (!profile) {
+        router.replace('/login');
+      } else if (profile.role !== 'professor') {
+        router.replace(`/${profile.role}`);
+      }
+    }
+  }, [profile, loading, router]);
+
+  const displayName = profile?.display_name ? `Prof. ${profile.display_name}` : 'Faculty Professor';
+
+  return (
+    <div className="min-h-screen flex flex-col bg-[#07130e]">
+      <Navbar role="professor" userName={displayName} />
+      <div className="flex-1 flex max-w-7xl w-full mx-auto">
+        <Sidebar role="professor" />
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto">
+          {children}
+        </main>
+      </div>
+    </div>
+  );
+}
