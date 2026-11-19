@@ -16,6 +16,7 @@ interface PixelHUDProps {
   totalXp: number;
   userName: string;
   characterConfig?: CharacterConfig;
+  characterReady?: boolean;
   onUpdateCharacter?: (newConfig: CharacterConfig) => void;
   profileId?: string;
   equippedRewardType?: string | null;
@@ -26,6 +27,7 @@ export function PixelHUD({
   totalXp,
   userName,
   characterConfig = DEFAULT_CHARACTER,
+  characterReady = true,
   onUpdateCharacter,
   profileId,
   equippedRewardType = null,
@@ -196,7 +198,7 @@ export function PixelHUD({
           <div className="flex items-center gap-3">
             {/* Character Slot Frame */}
             <div
-              className="relative p-1 shrink-0 flex items-center justify-center cursor-pointer group"
+              className="relative p-1 shrink-0 flex items-start justify-center cursor-pointer group overflow-hidden"
               onClick={() => setIsWardrobeOpen(true)}
               title="Click to Customize Character"
               style={{
@@ -204,10 +206,16 @@ export function PixelHUD({
                 boxShadow: 'inset 0 0 0 2px #4b6f8f, inset 0 0 8px rgba(0,0,0,0.8)',
                 border: '2px solid #1a2733',
                 width: 68,
-                height: 76,
+                height: 46,
               }}
             >
-              <PixelCharacter config={characterConfig} size={0.4} animate />
+              {characterReady ? (
+                <div className="absolute top-0 left-1/2 -translate-x-1/2">
+                  <PixelCharacter config={characterConfig} size={0.25} animate />
+                </div>
+              ) : (
+                <div className="h-full w-full animate-pulse bg-sky-900/30" aria-label="Loading avatar" />
+              )}
               <div className="absolute inset-0 bg-amber-400/0 group-hover:bg-amber-400/20 transition-colors flex items-center justify-center">
                 <Shirt className="w-4 h-4 text-amber-300 opacity-0 group-hover:opacity-100 drop-shadow" />
               </div>

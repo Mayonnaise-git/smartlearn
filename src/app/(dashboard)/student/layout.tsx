@@ -24,11 +24,24 @@ export default function StudentLayout({
     }
   }, [profile, loading, router]);
 
-  const displayName = profile?.display_name || 'Adventurer';
+  // Do not mount a destination page until the shared profile has resolved.
+  // This prevents a brief default/Adventure UI from appearing during navigation.
+  if (loading || !profile || profile.role !== 'student') {
+    return (
+      <div className="pixel-portal min-h-screen flex items-center justify-center bg-[#100b08] p-6" aria-busy="true">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <div className="h-8 w-8 border-2 border-amber-500/30 border-t-amber-400 rounded-full animate-spin" />
+          <p className="text-xs tracking-widest text-amber-300" style={{ fontFamily: "'Press Start 2P', monospace" }}>LOADING STUDENT PORTAL...</p>
+        </div>
+      </div>
+    );
+  }
+
+  const displayName = profile.display_name || profile.email?.split('@')[0] || 'Student';
 
   return (
     <div className="pixel-portal min-h-screen flex flex-col">
-      <Navbar role="student" userName={displayName} avatarUrl={profile?.avatar_url || undefined} />
+      <Navbar role="student" userName={displayName} avatarUrl={profile.avatar_url || undefined} />
       <div className="flex-1 flex max-w-[1500px] w-full mx-auto">
         <Sidebar role="student" />
         <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto">

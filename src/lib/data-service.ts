@@ -1421,6 +1421,78 @@ export async function fetchMyPendingGuildInvitations(): Promise<GuildInvitationV
   return (data || []) as GuildInvitationView[];
 }
 
+
+export interface GuildJoinRequestView {
+  request_id: string;
+  guild_id: string;
+  guild_name: string;
+  student_id: string;
+  student_name: string;
+  student_email: string;
+  created_at: string;
+}
+
+export interface MyGuildJoinRequestView {
+  guild_id: string;
+  status: string;
+}
+
+export async function fetchMyGuildJoinRequests(): Promise<GuildJoinRequestView[]> {
+  if (!isSupabaseConfigured()) return [];
+  const supabase = createClient();
+  const { data, error } = await supabase.rpc('get_my_guild_join_requests');
+  if (error) throw new Error(error.message || 'Unable to load guild join requests.');
+  return (data || []) as GuildJoinRequestView[];
+}
+
+export async function fetchMyPendingGuildJoinRequest(): Promise<MyGuildJoinRequestView | null> {
+  if (!isSupabaseConfigured()) return null;
+  const supabase = createClient();
+  const { data, error } = await supabase.rpc('get_my_pending_guild_join_request');
+  if (error) throw new Error(error.message || 'Unable to load your pending guild request.');
+  return ((data || [])[0] || null) as MyGuildJoinRequestView | null;
+}
+
+export async function requestToJoinGuild(guildId: string): Promise<{ success: boolean; message: string }> {
+  if (!guildId) return { success: false, message: 'Select a guild first.' };
+  if (!isSupabaseConfigured()) return { success: false, message: 'Guild join requests require the connected Supabase database.' };
+  try {
+    const supabase = createClient();
+    const { data, error } = await supabase.rpc('request_to_join_guild', { p_guild_id: guildId });
+    if (error) return { success: false, message: error.message || 'Unable to send join request.' };
+    const result = data as any;
+    if (!result?.success) return { success: false, message: result?.message || 'Unable to send join request.' };
+    broadcastRealtimeEvent('GUILDS_UPDATED');
+    broadcastRealtimeEvent('NOTIFICATIONS_UPDATED');
+    return { success: true, message: result.message || 'Join request sent.' };
+  } catch (error: any) {
+    return { success: false, message: error?.message || 'Unable to send join request.' };
+  }
+}
+
+export async function respondToGuildJoinRequest(
+  requestId: string,
+  approve: boolean
+): Promise<{ success: boolean; message: string }> {
+  if (!requestId) return { success: false, message: 'Missing join request.' };
+  if (!isSupabaseConfigured()) return { success: false, message: 'Guild join requests require Supabase.' };
+  try {
+    const supabase = createClient();
+    const { data, error } = await supabase.rpc('respond_to_guild_join_request', {
+      p_request_id: requestId,
+      p_approve: approve,
+    });
+    if (error) return { success: false, message: error.message || 'Unable to respond to join request.' };
+    const result = data as any;
+    if (!result?.success) return { success: false, message: result?.message || 'Unable to respond to join request.' };
+    broadcastRealtimeEvent('GUILDS_UPDATED');
+    broadcastRealtimeEvent('NOTIFICATIONS_UPDATED');
+    return { success: true, message: result.message || (approve ? 'Join request approved.' : 'Join request rejected.') };
+  } catch (error: any) {
+    return { success: false, message: error?.message || 'Unable to respond to join request.' };
+  }
+}
+
 export async function inviteStudentToGuild(
   guildId: string,
   studentEmail: string

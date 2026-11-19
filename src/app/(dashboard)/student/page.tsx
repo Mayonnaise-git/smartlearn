@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { PixelHUD } from '@/components/dashboard/PixelHUD';
-import { useProfile } from '@/hooks/useProfile';
+import { updateCachedProfile, useProfile } from '@/hooks/useProfile';
 import { Subject } from '@/types';
 import { CharacterConfig, DEFAULT_CHARACTER } from '@/components/character/PixelCharacter';
 import {
@@ -22,6 +22,7 @@ export default function StudentDashboardPage() {
   const userName = profile?.display_name || profile?.email?.split('@')[0] || 'Adventurer';
 
   const [characterConfig, setCharacterConfig] = useState<CharacterConfig>(DEFAULT_CHARACTER);
+  const [characterReady, setCharacterReady] = useState(false);
   const [academicSubjects, setAcademicSubjects] = useState<Subject[]>([]);
   const [availableAcademicSubjects, setAvailableAcademicSubjects] = useState<Subject[]>([]);
   const [enrollingId, setEnrollingId] = useState<string | null>(null);
@@ -30,18 +31,34 @@ export default function StudentDashboardPage() {
 
   // Parse character config from profile avatar_url
   useEffect(() => {
-    if (profile?.avatar_url?.startsWith('character:')) {
+    // Do not paint the default adventurer while the profile is still loading.
+    // The placeholder remains visible until the saved avatar (or true default) is known.
+    if (!profile) {
+      setCharacterReady(false);
+      return;
+    }
+    if (profile.avatar_url?.startsWith('character:')) {
       try {
         const parsed = JSON.parse(profile.avatar_url.replace('character:', ''));
         setCharacterConfig({ ...DEFAULT_CHARACTER, ...parsed });
-      } catch {}
+      } catch {
+        setCharacterConfig(DEFAULT_CHARACTER);
+      }
+    } else {
+      setCharacterConfig(DEFAULT_CHARACTER);
     }
-  }, [profile?.avatar_url]);
+    setCharacterReady(true);
+  }, [profile?.id, profile?.avatar_url]);
 
   const handleUpdateCharacter = async (newConfig: CharacterConfig) => {
     setCharacterConfig(newConfig);
     if (profile?.id) {
       await updateStudentCharacterAvatar(profile.id, newConfig);
+      // Keep the shared profile snapshot in sync so Realm and Adventure Mode
+      // immediately receive the newly saved character without a page refresh.
+      updateCachedProfile({
+        avatar_url: `character:${JSON.stringify(newConfig)}`,
+      });
     }
   };
 
@@ -110,6 +127,7 @@ export default function StudentDashboardPage() {
         totalXp={totalXp}
         userName={userName}
         characterConfig={characterConfig}
+        characterReady={characterReady}
         onUpdateCharacter={handleUpdateCharacter}
         profileId={profile?.id}
         equippedRewardType={profile?.equipped_reward_type}

@@ -24,6 +24,12 @@ import {
   GuildInvitationView,
   kickGuildMember,
   leaveStudentGuild,
+  fetchMyGuildJoinRequests,
+  fetchMyPendingGuildJoinRequest,
+  requestToJoinGuild,
+  respondToGuildJoinRequest,
+  GuildJoinRequestView,
+  MyGuildJoinRequestView,
 } from '@/lib/data-service';
 import { useRealtimeSubscription } from '@/lib/realtime';
 
@@ -31,6 +37,8 @@ export default function GuildsPage() {
   const { profile } = useProfile();
   const [guilds, setGuilds] = useState<GuildWithMembers[]>([]);
   const [pendingInvitations, setPendingInvitations] = useState<GuildInvitationView[]>([]);
+  const [ownerJoinRequests, setOwnerJoinRequests] = useState<GuildJoinRequestView[]>([]);
+  const [myJoinRequest, setMyJoinRequest] = useState<MyGuildJoinRequestView | null>(null);
   const [loading, setLoading] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [inviteGuild, setInviteGuild] = useState<GuildWithMembers | null>(null);
@@ -43,12 +51,16 @@ export default function GuildsPage() {
   const loadData = useCallback(async () => {
     if (!profile?.id) return;
     try {
-      const [allGuilds, invitations] = await Promise.all([
+      const [allGuilds, invitations, ownerRequests, myRequest] = await Promise.all([
         fetchGuildsWithMembers(),
         fetchMyPendingGuildInvitations(),
+        fetchMyGuildJoinRequests(),
+        fetchMyPendingGuildJoinRequest(),
       ]);
       setGuilds(allGuilds);
       setPendingInvitations(invitations);
+      setOwnerJoinRequests(ownerRequests);
+      setMyJoinRequest(myRequest);
     } catch (err) {
       console.error('Guild hub load error:', err);
     } finally {
@@ -118,6 +130,26 @@ export default function GuildsPage() {
     setBusy(true);
     setMessage('');
     const result = await respondToGuildInvitation(invitationId, accept);
+    setMessage(result.message);
+    setBusy(false);
+    if (result.success) await loadData();
+  };
+
+  const handleJoinRequest = async (guild: GuildWithMembers) => {
+    if (busy) return;
+    setBusy(true);
+    setMessage('');
+    const result = await requestToJoinGuild(guild.id);
+    setMessage(result.message);
+    setBusy(false);
+    if (result.success) await loadData();
+  };
+
+  const handleOwnerJoinRequest = async (requestId: string, approve: boolean) => {
+    if (busy) return;
+    setBusy(true);
+    setMessage('');
+    const result = await respondToGuildJoinRequest(requestId, approve);
     setMessage(result.message);
     setBusy(false);
     if (result.success) await loadData();
@@ -227,6 +259,32 @@ export default function GuildsPage() {
         </section>
       )}
 
+      {ownerJoinRequests.length > 0 && (
+        <section className="p-5 bg-[#101c24] border-2 border-sky-700/70">
+          <div className="flex items-center justify-between gap-3 mb-3">
+            <h2 className="text-xs text-sky-200 uppercase" style={{ fontFamily: "'Press Start 2P', monospace" }}>
+              Join Requests To Review
+            </h2>
+            <span className="text-[10px] text-sky-200">{ownerJoinRequests.length} pending</span>
+          </div>
+          <div className="flex flex-col gap-3">
+            {ownerJoinRequests.map((request) => (
+              <div key={request.request_id} className="p-3 bg-[#0b141b] border border-[#42647f] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-sky-100">{request.student_name}</p>
+                  <p className="text-[10px] text-sky-300/70 mt-1">{request.student_email} · wants to join {request.guild_name}</p>
+                  <p className="text-[9px] text-sky-300/50 mt-1">Requested {new Date(request.created_at).toLocaleDateString()}</p>
+                </div>
+                <div className="flex gap-2 shrink-0">
+                  <button type="button" disabled={busy} onClick={() => handleOwnerJoinRequest(request.request_id, false)} className="px-3 py-2 text-[9px] text-rose-200 bg-rose-950/50 border border-rose-700/60 disabled:opacity-40">Reject</button>
+                  <button type="button" disabled={busy} onClick={() => handleOwnerJoinRequest(request.request_id, true)} className="px-3 py-2 text-[9px] text-amber-950 bg-gradient-to-b from-yellow-300 to-amber-500 disabled:opacity-40">Approve</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       {loading ? (
         <div className="p-10 text-center text-xs text-amber-300">Loading guild registry...</div>
       ) : guilds.length > 0 ? (
@@ -288,9 +346,24 @@ export default function GuildsPage() {
                       <UserMinus className="w-4 h-4" /> LEAVE GUILD
                     </button>
                   )}
+                  {!isLeader && !isMember && (
+                    <button
+                      type="button"
+                      disabled={busy || Boolean(myJoinRequest) || guild.member_count >= guild.max_members || guilds.some((item) => item.members.some((member) => member.student_id === profile?.id) || item.created_by === profile?.id)}
+                      onClick={() => handleJoinRequest(guild)}
+                      className="px-3 py-2 text-[8px] text-amber-950 bg-gradient-to-b from-yellow-300 to-amber-500 border border-amber-600/60 disabled:opacity-40 flex items-center gap-1.5"
+                      title={myJoinRequest?.guild_id === guild.id ? 'Join request pending owner approval' : 'Request to join this guild'}
+                    >
+                      <UserPlus className="w-4 h-4" />
+                      {myJoinRequest?.guild_id === guild.id ? 'REQUEST PENDING' : 'JOIN GUILD'}
+                    </button>
+                  )}
                 </div>
 
                 <p className="text-xs text-sky-100/65 leading-relaxed">{guild.description || 'Collaborative CITCS study guild.'}</p>
+                {myJoinRequest?.guild_id === guild.id && (
+                  <p className="text-[10px] text-amber-300">Your join request is pending approval from the guild owner.</p>
+                )}
 
                 <div className="flex items-center justify-between border-t border-[#37536b] pt-3">
                   <span className="text-[8px] text-sky-300 uppercase" style={{ fontFamily: "'Press Start 2P', monospace" }}>Party Roster</span>

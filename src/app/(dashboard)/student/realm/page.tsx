@@ -99,6 +99,7 @@ export default function GameRealmPage() {
 
   // Character appearance configuration from student profile
   const [characterConfig, setCharacterConfig] = useState<CharacterConfig>(DEFAULT_CHARACTER);
+  const [characterReady, setCharacterReady] = useState(false);
 
   // Student's saved difficulty preferences (from My Topics self-assessment)
   const [topicPreferences, setTopicPreferences] = useState<Record<string, TopicDifficultyRating>>({});
@@ -155,15 +156,23 @@ export default function GameRealmPage() {
 
   // ── 1. Parse student's custom avatar from profile ─────────────────────────
   useEffect(() => {
-    if (profile?.avatar_url?.startsWith('character:')) {
+    // Avoid briefly showing the default sprite while the profile request is pending.
+    if (!profile) {
+      setCharacterReady(false);
+      return;
+    }
+    if (profile.avatar_url?.startsWith('character:')) {
       try {
         const parsed = JSON.parse(profile.avatar_url.replace('character:', ''));
         setCharacterConfig({ ...DEFAULT_CHARACTER, ...parsed });
       } catch {
-        // Fall back to default character
+        setCharacterConfig(DEFAULT_CHARACTER);
       }
+    } else {
+      setCharacterConfig(DEFAULT_CHARACTER);
     }
-  }, [profile?.avatar_url]);
+    setCharacterReady(true);
+  }, [profile?.id, profile?.avatar_url]);
 
   // ── 2. Load student topic difficulty preferences from Supabase ────────────
   const loadPreferences = useCallback(async () => {
@@ -597,10 +606,14 @@ export default function GameRealmPage() {
 
               {/* Character Card / Practice Trophy Summary */}
               <div className="flex items-center gap-4 border-2 border-amber-700 bg-[#1e1008] p-3 shadow-[0_4px_0_#0d0603]">
-                <div className="h-16 w-14 overflow-hidden border border-amber-500 bg-[#2d180c] relative flex items-center justify-center">
-                  <div className="scale-75 -mt-2">
-                    <PixelCharacter config={characterConfig} size={0.4} animate={true} />
-                  </div>
+                <div className="h-16 w-14 overflow-hidden border border-amber-500 bg-[#2d180c] relative shrink-0">
+                  {characterReady ? (
+                    <div className="absolute top-0 left-1/2 -translate-x-1/2">
+                      <PixelCharacter config={characterConfig} size={0.25} animate={true} />
+                    </div>
+                  ) : (
+                    <div className="h-full w-full animate-pulse bg-amber-900/30" aria-label="Loading avatar" />
+                  )}
                 </div>
                 <div className="text-left font-mono">
                   <span className="text-[9px] font-black uppercase tracking-wider text-amber-400">
