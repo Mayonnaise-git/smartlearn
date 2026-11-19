@@ -3,7 +3,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { PlusCircle, Users, CheckSquare, ArrowLeft, Sparkles, FileCode, Trash2 } from 'lucide-react';
+import { PlusCircle, Users, CheckSquare, ArrowLeft, Sparkles, FileCode, Trash2, Pencil } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -33,7 +33,7 @@ export default function ProfessorSubjectDetailPage() {
         code: subjectCode,
         name: `${subjectCode} Course`,
         description: 'Subject workspace',
-        professor_id: 'prof_1',
+        created_by: null,
         created_at: new Date().toISOString(),
       });
       setQuests(subjectQuests);
@@ -77,7 +77,7 @@ export default function ProfessorSubjectDetailPage() {
       </div>
 
       {/* Subject Header Card */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 p-6 sm:p-8 rounded-2xl bg-gradient-to-r from-[#0d2a1f] to-[#081a13] border border-emerald-500/30">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 p-6 sm:p-8 pixel-page-banner bg-gradient-to-r from-[#0d2a1f] to-[#081a13] border border-emerald-500/30">
         <div className="flex items-center gap-4">
           <div className="w-14 h-14 rounded-2xl bg-emerald-950/90 border border-emerald-400/40 flex items-center justify-center font-mono font-extrabold text-xl text-lime-300 shadow-fairy-glow">
             {subjectCode}
@@ -131,25 +131,34 @@ export default function ProfessorSubjectDetailPage() {
         ) : quests.length > 0 ? (
           <div className="flex flex-col gap-3">
             {quests.map((q, i) => (
-              <Card key={q.id || i} hoverEffect className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
+              <Card key={q.id || i} hoverEffect className="p-4 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_auto] items-center gap-4">
+                <div className="flex min-w-0 items-center gap-3">
                   <div className="w-9 h-9 rounded-xl bg-emerald-950/80 border border-emerald-500/30 flex items-center justify-center font-mono font-bold text-xs text-lime-300">
                     #{i + 1}
                   </div>
-                  <div>
-                    <div className="flex items-center gap-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
                       <h3 className="text-sm font-bold text-white">{q.title}</h3>
-                      <Badge variant="neutral">{q.quest_type}</Badge>
-                      <Badge variant="gold">+{q.xp_reward} XP</Badge>
+                      <Badge variant="neutral">Activity</Badge>
                     </div>
                     <p className="text-xs text-emerald-400/70 mt-0.5 line-clamp-1">{q.description || 'No description'}</p>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <Link href={`/professor/subjects/${subjectCode.toLowerCase()}/grading`}>
+                <div className="flex flex-nowrap items-center justify-start lg:justify-end gap-2 overflow-x-auto">
+                  <Link href={`/professor/subjects/${subjectCode.toLowerCase()}/quests/${encodeURIComponent(q.id)}/edit`}>
+                    <Button size="sm" variant="outline" className="text-xs">
+                      <Pencil className="w-3.5 h-3.5" /> Edit
+                    </Button>
+                  </Link>
+                  <Link href={`/professor/subjects/${subjectCode.toLowerCase()}/grading?questId=${encodeURIComponent(q.id)}`}>
                     <Button size="sm" variant="secondary" className="text-xs">
                       Submissions
+                    </Button>
+                  </Link>
+                  <Link href={`/professor/subjects/${subjectCode.toLowerCase()}/respondents?questId=${encodeURIComponent(q.id)}`}>
+                    <Button size="sm" variant="outline" className="text-xs">
+                      <Users className="w-3.5 h-3.5" /> Respondents
                     </Button>
                   </Link>
                   <button
@@ -169,7 +178,7 @@ export default function ProfessorSubjectDetailPage() {
             <FileCode className="w-12 h-12 text-emerald-500/50" />
             <h3 className="text-base font-bold text-white">No Quests Authored Yet</h3>
             <p className="text-xs text-emerald-400/70 max-w-md">
-              Create your first quest node with rubric points and XP rewards to unlock the Progress Map for students in real-time.
+              Create your first optional academic activity for students. Academic submissions and grades are managed separately from Adventure Mode.
             </p>
             <Link href={`/professor/subjects/${subjectCode.toLowerCase()}/quests/new`}>
               <Button size="md" variant="fairy" className="mt-2">

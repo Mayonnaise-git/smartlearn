@@ -1,9 +1,12 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
-import { ArrowLeft, Upload, CheckCircle, Clock, FileCode, Zap, Sparkles } from 'lucide-react';
+import { useParams } from 'next/navigation';
+import {
+  ArrowLeft, BookOpen, CheckCircle, Clock, Code2, FileCode,
+  Lightbulb, RotateCcw, Send, Sparkles, Trophy, XCircle, Zap
+} from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -14,106 +17,261 @@ import {
   submitStudentQuestSolution,
   ExtendedSubmission,
 } from '@/lib/data-service';
+import { CANONICAL_INTERVENTION_QUESTS } from '@/lib/constants';
+
+type QuizQuestion = {
+  id: string;
+  question: string;
+  options: string[];
+  correct_option_index: number;
+  explanation: string;
+};
+
+type InteractiveData = {
+  exercise_type?: string;
+  concept_summary?: string;
+  key_takeaways?: string[];
+  quiz_questions?: QuizQuestion[];
+  code_verification?: {
+    language?: string;
+    starter_code?: string;
+    required_keywords?: string[];
+    solution_hint?: string;
+    sample_solution?: string;
+    task_context?: string;
+    instructions?: string;
+    requirements?: string[];
+    example_input?: string;
+    example_output?: string;
+  };
+};
+
+function normalize(value: unknown): string {
+  return String(value ?? '').trim().toLowerCase();
+}
 
 export default function QuestDetailPage() {
   const params = useParams();
-  const router = useRouter();
   const subjectId = (params?.id as string)?.toUpperCase() || 'CP1';
   const questId = params?.questId as string;
   const { profile } = useProfile();
 
   const [quest, setQuest] = useState<any | null>(null);
   const [existingSub, setExistingSub] = useState<ExtendedSubmission | null>(null);
-  const [answerText, setAnswerText] = useState(`// Student Solution
-#include <iostream>
-
-int main() {
-    std::cout << "Hello CITCS SmartLearn!" << std::endl;
-    return 0;
-}`);
+  const [answerText, setAnswerText] = useState('');
+  const [selectedAnswers, setSelectedAnswers] = useState<Record<string, number>>({});
+  const [showQuizFeedback, setShowQuizFeedback] = useState(false);
+  const [showHint, setShowHint] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [submitError, setSubmitError] = useState('');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let cancelled = false;
+
     async function loadQuest() {
+      setLoading(true);
+      setExistingSub(null);
+      setSubmitted(false);
+      setSelectedAnswers({});
+      setShowQuizFeedback(false);
+      setShowHint(false);
+      setSubmitError('');
+
       try {
+        const submissionsPromise = profile?.id
+          ? fetchSubmissions(subjectId, profile.id)
+          : Promise.resolve([] as ExtendedSubmission[]);
+
         const [quests, subs] = await Promise.all([
           fetchQuestsForSubject(subjectId),
-          fetchSubmissions(subjectId),
+          submissionsPromise,
         ]);
 
-        const targetQuest = quests.find((q) => q.id === questId);
-        if (targetQuest) {
-          setQuest(targetQuest);
-        } else {
-          // Fallback if accessed directly
-          setQuest({
-            id: questId,
-            title: 'Foundational Quest Assignment',
-            description: 'Implement the algorithm specification according to CITCS course standards.',
-            quest_type: 'assignment',
-            xp_reward: 100,
-            max_score: 100,
-          });
-        }
+        if (cancelled) return;
 
-        const mySub = subs.find((s) => s.quest_id === questId);
+        const targetQuest = quests.find((q: any) => q.id === questId);
+        const fallbackQuest = {
+          id: questId,
+          title: 'Foundational Quest Assignment',
+          description: 'Complete the activity according to the mission instructions.',
+          quest_type: 'assignment',
+          xp_reward: 0,
+          max_score: 100,
+        };
+        const loadedQuest = targetQuest || fallbackQuest;
+
+        // Supabase quest rows are authoritative for IDs and rewards. The
+        // canonical constants provide the interactive lesson content when a
+        // database row does not include interactive_data.
+        const canonical = CANONICAL_INTERVENTION_QUESTS.find((item: any) =>
+          normalize(item.title) === normalize(loadedQuest.title) ||
+          ((loadedQuest as any).topic_id && item.topic_id === (loadedQuest as any).topic_id)
+        ) as any;
+
+        setQuest({
+          ...loadedQuest,
+          interactive_data: (loadedQuest as any).interactive_data || canonical?.interactive_data || null,
+          topic_name: (loadedQuest as any).topic_name || canonical?.topic_name,
+          topic_id: (loadedQuest as any).topic_id || canonical?.topic_id,
+        } as any);
+
+        const mySub = profile?.id
+          ? subs.find((s) => s.quest_id === questId && s.student_id === profile.id)
+          : undefined;
+
         if (mySub) {
           setExistingSub(mySub);
-          setAnswerText(mySub.content);
+          setAnswerText(mySub.content || '');
+        } else {
+          const codeStarter = (loadedQuest as any).interactive_data?.code_verification?.starter_code || canonical?.interactive_data?.code_verification?.starter_code;
+          setAnswerText(codeStarter || '// Write your solution here');
         }
       } catch (err) {
-        console.error('Error loading quest:', err);
+        if (!cancelled) console.error('Error loading quest:', err);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
 
     loadQuest();
-  }, [subjectId, questId]);
+    return () => { cancelled = true; };
+  }, [subjectId, questId, profile?.id]);
+
+  const interactiveData = quest?.interactive_data as InteractiveData | undefined;
+  const questType = normalize(quest?.quest_type);
+  const isQuizQuest = questType === 'quiz';
+  const questions = interactiveData?.quiz_questions || [];
+  // A quiz is a question-only assessment. Ignore any stale/accidentally attached
+  // code_verification payload so it cannot show a coding editor or manual review.
+  const codeChallenge = isQuizQuest ? undefined : interactiveData?.code_verification;
+  const isInteractive = Boolean(interactiveData && (questions.length > 0 || codeChallenge));
+  const isGraded = existingSub && (existingSub.status === 'approved' || existingSub.status === 'graded');
+  const isPending = existingSub?.status === 'pending';
+
+  const quizCorrectCount = useMemo(
+    () => questions.filter((q) => selectedAnswers[q.id] === q.correct_option_index).length,
+    [questions, selectedAnswers]
+  );
+  const allQuestionsAnswered = questions.length > 0 && questions.every((q) => selectedAnswers[q.id] !== undefined);
+  const quizPassed = questions.length === 0 || (allQuestionsAnswered && quizCorrectCount === questions.length);
+  // Quizzes can be submitted after all answers have been checked, even when
+  // some answers are incorrect; the professor evaluates the submitted result.
+  const quizReadyToSubmit = isQuizQuest && questions.length > 0 && allQuestionsAnswered && showQuizFeedback;
+  const requiredKeywords = codeChallenge?.required_keywords || [];
+  // Ignore C/C++ comments so TODO examples do not satisfy the code checks.
+  // This is a lightweight text check, not a compiler or runtime verifier.
+  const codeWithoutComments = answerText
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .replace(/\/\/.*$/gm, ' ');
+  const hasRequiredCodeToken = (keyword: string) => {
+    const normalizedKeyword = keyword.trim().toLowerCase();
+
+    // A primitive type only counts when it declares a variable, not when it
+    // appears in the main() function signature.
+    if (normalizedKeyword === 'int' || normalizedKeyword === 'char' ||
+        normalizedKeyword === 'float' || normalizedKeyword === 'double' ||
+        normalizedKeyword === 'string' || normalizedKeyword === 'bool') {
+      const typePattern = new RegExp(
+        `\\b${normalizedKeyword}\\s+(?!main\\b)[A-Za-z_]\\w*\\s*(?:=|;|,|\\[)`,
+        'i'
+      );
+      return typePattern.test(codeWithoutComments);
+    }
+
+    // Match required expressions without requiring identical formatting.
+    // Whitespace between identifier words remains meaningful, while spacing
+    // around operators and punctuation is optional (e.g. price*quantity and
+    // price * quantity are treated the same).
+    const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    let pattern = '';
+    for (let index = 0; index < keyword.trim().length; index += 1) {
+      const character = keyword.trim()[index];
+      if (/\s/.test(character)) {
+        const previous = keyword.trim()[index - 1] || '';
+        const next = keyword.trim()[index + 1] || '';
+        const betweenIdentifierWords = /[A-Za-z0-9_]/.test(previous) && /[A-Za-z0-9_]/.test(next);
+        pattern += betweenIdentifierWords ? '\\s+' : '\\s*';
+      } else {
+        pattern += escapeRegex(character);
+      }
+    }
+    const startsWithIdentifier = /^[A-Za-z0-9_]/.test(keyword.trim());
+    const endsWithIdentifier = /[A-Za-z0-9_]$/.test(keyword.trim());
+    return new RegExp(
+      `${startsWithIdentifier ? '\\b' : ''}${pattern}${endsWithIdentifier ? '\\b' : ''}`,
+      'i'
+    ).test(codeWithoutComments);
+  };
+
+  const codePassed = !codeChallenge || requiredKeywords.every(hasRequiredCodeToken);
+  const activityPassed = isQuizQuest ? quizReadyToSubmit : true;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!answerText.trim()) return;
-    setSubmitting(true);
+    if (isQuizQuest && !quizReadyToSubmit) {
+      setSubmitError('Answer all quiz questions and select Check Answers before submitting.');
+      return;
+    }
+    if (!isQuizQuest && !answerText.trim()) {
+      setSubmitError('Please complete the coding challenge before submitting.');
+      return;
+    }
+    if (!profile?.id) {
+      setSubmitError('Your student profile is still loading. Please wait a moment and try again.');
+      return;
+    }
+    if (isQuizQuest && !activityPassed) {
+      setSubmitError(isQuizQuest
+        ? 'Answer all quiz questions and select Check Answers before submitting.'
+        : 'Complete every quiz question correctly and pass the code checks before submitting.');
+      return;
+    }
 
+    setSubmitError('');
+    setSubmitting(true);
     try {
-      const studentName = profile?.display_name || profile?.email?.split('@')[0] || 'Student Adventurer';
-      const studentId = profile?.id || 'sim_student_1';
+      const quizRecord = questions.map((q) => {
+        const selected = selectedAnswers[q.id];
+        return `${q.question}\nYour answer: ${q.options[selected] ?? 'Not answered'}\nCorrect answer: ${q.options[q.correct_option_index]}`;
+      }).join('\n\n');
+
+      const content = isQuizQuest
+        ? `SMARTLEARN ACADEMIC QUIZ\n${quest?.title}\n\nQUIZ RESULTS\n${quizRecord}\n\nScore: ${quizCorrectCount}/${questions.length}`
+        : `ACTIVITY SUBMISSION\n${quest?.title}\n\nSTUDENT CODE / ANSWER\n${answerText}`;
 
       await submitStudentQuestSolution({
         quest_id: quest?.id || questId,
         quest_title: quest?.title || 'Quest Submission',
         subject_code: subjectId,
-        student_id: studentId,
-        student_name: studentName,
-        content: answerText,
+        student_id: profile.id,
+        student_name: profile.display_name || profile.email?.split('@')[0] || 'Student Adventurer',
+        content,
         max_score: quest?.max_score || 100,
-        xp_reward: quest?.xp_reward || 100,
+        xp_reward: 0,
       });
-
       setSubmitted(true);
     } catch (err) {
       console.error('Error submitting quest:', err);
+      setSubmitError(err instanceof Error ? err.message : 'Unable to submit your quest right now.');
     } finally {
       setSubmitting(false);
     }
   };
 
-  if (loading) {
-    return (
-      <div className="max-w-4xl mx-auto p-12 text-center text-xs text-emerald-400">
-        Loading quest brief...
-      </div>
-    );
-  }
+  const resetQuiz = () => {
+    setSelectedAnswers({});
+    setShowQuizFeedback(false);
+    setSubmitError('');
+  };
 
-  const isGraded = existingSub && (existingSub.status === 'approved' || existingSub.status === 'graded');
+  if (loading) {
+    return <div className="max-w-4xl mx-auto p-12 text-center text-xs text-emerald-400">Loading quest brief...</div>;
+  }
 
   return (
     <div className="flex flex-col gap-6 max-w-4xl mx-auto">
-      {/* Back Link */}
       <div>
         <Link
           href={`/student/subjects/${subjectId.toLowerCase()}`}
@@ -123,112 +281,248 @@ int main() {
         </Link>
       </div>
 
-      {/* Quest Header Card */}
       <Card glow className="p-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2 mb-1.5">
+            <div className="flex items-center gap-2 mb-1.5 flex-wrap">
               <Badge variant="emerald">{subjectId}</Badge>
-              <Badge variant="neutral">{quest?.quest_type || 'assignment'}</Badge>
-              <Badge variant="gold">+{quest?.xp_reward || 100} XP Potential</Badge>
+              <Badge variant="neutral">Activity</Badge>
+              
             </div>
             <h1 className="text-2xl font-bold text-white">{quest?.title}</h1>
+            {quest?.topic_name && <p className="text-xs text-emerald-300 mt-1">{quest.topic_name}</p>}
             <p className="text-xs text-emerald-400/80 mt-1 flex items-center gap-1">
               <Clock className="w-3.5 h-3.5 text-amber-400" /> Max Score: {quest?.max_score || 100} pts
             </p>
           </div>
-
-          <div className="p-3 rounded-xl bg-emerald-950/80 border border-emerald-500/40 text-center">
-            <span className="text-[10px] uppercase font-bold text-emerald-400">XP Bounty</span>
-            <div className="text-2xl font-black text-lime-300">+{quest?.xp_reward || 100} XP</div>
-          </div>
         </div>
-
         <div className="mt-6 pt-5 border-t border-emerald-900/60">
           <h3 className="text-sm font-bold text-emerald-200 mb-2">Quest Mission Brief</h3>
           <p className="text-xs sm:text-sm text-emerald-300/80 leading-relaxed">
-            {quest?.description || 'Implement the solution code as required by your instructor.'}
+            {quest?.description || 'Complete the activity as required.'}
           </p>
         </div>
       </Card>
 
-      {/* Submission Form / Result */}
-      <Card className="p-6">
-        <CardHeader className="border-b-0 pb-0">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <FileCode className="w-5 h-5 text-emerald-400" />
-            Your Submission
-          </CardTitle>
-          <CardDescription>Enter your code solution or textual response for the professor to evaluate</CardDescription>
-        </CardHeader>
-
-        {isGraded ? (
-          <div className="p-6 rounded-2xl bg-emerald-950/80 border border-emerald-400/50 text-center flex flex-col items-center gap-3 mt-4">
-            <div className="w-12 h-12 rounded-full bg-emerald-600/30 border border-emerald-400 flex items-center justify-center text-emerald-300 shadow-fairy-glow">
-              <CheckCircle className="w-6 h-6 text-lime-300" />
+      {isGraded ? (
+        <Card className="p-6">
+          <div className="flex flex-col gap-4">
+            <div className="p-6 rounded-2xl bg-emerald-950/80 border border-emerald-400/50 text-center flex flex-col items-center gap-3">
+              <CheckCircle className="w-10 h-10 text-lime-300" />
+              <h3 className="text-lg font-bold text-white">Quest Graded & Approved!</h3>
+              <div className="text-xs flex items-center gap-4">
+                <span className="text-emerald-400">Score: <strong className="text-white">{existingSub?.score}%</strong></span>
+              </div>
+              {existingSub?.grade_notes && <p className="text-xs text-emerald-300/80 italic">Professor Feedback: “{existingSub.grade_notes}”</p>}
+              <Link href={`/student/subjects/${subjectId.toLowerCase()}`}>
+                <Button size="sm" variant="primary">Return to Progress Map</Button>
+              </Link>
             </div>
-            <h3 className="text-lg font-bold text-white">Quest Graded & Approved!</h3>
-            <div className="p-3 rounded-xl bg-[#061710] border border-emerald-950 text-xs flex items-center gap-4">
-              <span className="text-emerald-400">Score: <strong className="text-white text-sm">{existingSub.score}%</strong></span>
-              <span className="text-lime-300 font-bold">XP Awarded: +{existingSub.xp_awarded} XP</span>
+            <div className="p-4 rounded-xl bg-[#051811] border border-emerald-900/80">
+              <p className="text-xs text-emerald-400 mb-2">Submitted Solution Review · Read Only</p>
+              <pre className="p-3 bg-[#030e0a] rounded-lg text-xs font-mono text-emerald-200 overflow-x-auto whitespace-pre-wrap max-h-72">{existingSub?.content}</pre>
             </div>
-            {existingSub.grade_notes && (
-              <p className="text-xs text-emerald-300/80 italic">
-                Professor Feedback: &ldquo;{existingSub.grade_notes}&rdquo;
-              </p>
-            )}
+          </div>
+        </Card>
+      ) : isPending || submitted ? (
+        <Card className="p-6">
+          <div className="p-6 rounded-2xl bg-amber-950/40 border border-amber-500/40 text-center flex flex-col items-center gap-3">
+            <CheckCircle className="w-10 h-10 text-amber-300" />
+            <h3 className="text-lg font-bold text-white">Quest Submitted for Review!</h3>
+            <p className="text-xs text-emerald-300/80 max-w-md">
+              Your work has been recorded and will be reviewed by your professor.
+            </p>
             <Link href={`/student/subjects/${subjectId.toLowerCase()}`}>
-              <Button size="sm" variant="primary" className="mt-2">
-                Return to Progress Map
-              </Button>
+              <Button size="sm" variant="secondary">Back to Progress Map</Button>
             </Link>
           </div>
-        ) : submitted || (existingSub && existingSub.status === 'pending') ? (
-          <div className="p-6 rounded-2xl bg-amber-950/40 border border-amber-500/40 text-center flex flex-col items-center gap-3 mt-4">
-            <div className="w-12 h-12 rounded-full bg-amber-600/20 border border-amber-500 flex items-center justify-center text-amber-300">
-              <CheckCircle className="w-6 h-6 text-amber-300" />
-            </div>
-            <h3 className="text-lg font-bold text-white">Solution Submitted in Real-Time!</h3>
-            <p className="text-xs text-emerald-300/80 max-w-md">
-              Your submission has been broadcast live to the <strong>Professor Portal</strong>. Switch to the Professor Portal to grade it and award XP!
-            </p>
-            <div className="flex items-center gap-3 mt-2">
-              <Link href={`/professor/subjects/${subjectId.toLowerCase()}/grading`}>
-                <Button size="sm" variant="fairy">
-                  Open Professor Grading Hub →
-                </Button>
-              </Link>
-              <Link href={`/student/subjects/${subjectId.toLowerCase()}`}>
-                <Button size="sm" variant="secondary">
-                  Back to Progress Map
-                </Button>
-              </Link>
-            </div>
+          <div className="mt-4 p-4 rounded-xl bg-[#051811] border border-amber-900/60">
+            <p className="text-xs text-amber-300 mb-2">Submitted Answer · Read Only</p>
+            <pre className="p-3 bg-[#030e0a] rounded-lg text-xs font-mono text-amber-100 overflow-x-auto whitespace-pre-wrap max-h-72">{existingSub?.content || answerText}</pre>
           </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4 mt-4">
-            <div className="flex flex-col gap-2">
-              <label className="text-xs font-semibold text-emerald-200">Solution Code / Text Response</label>
-              <textarea
-                rows={10}
-                value={answerText}
-                onChange={(e) => setAnswerText(e.target.value)}
-                required
-                className="w-full p-4 bg-[#051811] border border-emerald-900/80 rounded-xl text-xs font-mono text-emerald-100 placeholder:text-emerald-700 focus:outline-none focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400"
-              />
-            </div>
+        </Card>
+      ) : (
+        <>
+          {isInteractive && (
+            <>
+{!!questions.length && (
+                <Card className="p-6">
+                  <CardHeader className="border-b-0 pb-0">
+                    <CardTitle className="flex items-center gap-2 text-base">
+                      <Lightbulb className="w-5 h-5 text-amber-300" /> Knowledge Check
+                    </CardTitle>
+                    <CardDescription>{isQuizQuest ? 'Answer all questions, check your answers, then submit your quiz.' : 'Answer every question correctly to unlock the coding challenge submission.'}</CardDescription>
+                  </CardHeader>
+                  <div className="mt-4 space-y-5">
+                    {questions.map((question, index) => {
+                      const selected = selectedAnswers[question.id];
+                      const answered = selected !== undefined;
+                      const correct = selected === question.correct_option_index;
+                      return (
+                        <div key={question.id} className="rounded-xl border border-emerald-900/70 bg-[#051811] p-4">
+                          <p className="text-sm font-semibold text-white mb-3">{index + 1}. {question.question}</p>
+                          <div className="grid gap-2">
+                            {question.options.map((option, optionIndex) => {
+                              const isSelected = selected === optionIndex;
+                              const isCorrectOption = showQuizFeedback && optionIndex === question.correct_option_index;
+                              const isWrongSelection = showQuizFeedback && isSelected && !correct;
+                              return (
+                                <button
+                                  type="button"
+                                  key={optionIndex}
+                                  onClick={() => {
+                                    setSelectedAnswers((current) => ({ ...current, [question.id]: optionIndex }));
+                                    setShowQuizFeedback(false);
+                                  }}
+                                  className={`text-left rounded-lg border px-3 py-2.5 text-xs transition-colors ${
+                                    isCorrectOption ? 'border-lime-400 bg-lime-950/40 text-lime-200' :
+                                    isWrongSelection ? 'border-rose-500 bg-rose-950/30 text-rose-200' :
+                                    isSelected ? 'border-emerald-400 bg-emerald-900/50 text-white' :
+                                    'border-emerald-900 bg-[#030e0a] text-emerald-200 hover:border-emerald-500'
+                                  }`}
+                                >
+                                  <span className="mr-2 text-emerald-500">{String.fromCharCode(65 + optionIndex)}.</span>{option}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          {showQuizFeedback && answered && (
+                            <div className={`mt-3 flex gap-2 text-xs ${correct ? 'text-lime-300' : 'text-amber-300'}`}>
+                              {correct ? <CheckCircle className="w-4 h-4 shrink-0" /> : <XCircle className="w-4 h-4 shrink-0" />}
+                              <span>{question.explanation}</span>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-emerald-900/60 pt-4">
+                    <p className="text-xs text-emerald-300">{quizCorrectCount}/{questions.length} correct · {allQuestionsAnswered ? 'All questions answered' : 'Questions remaining'}</p>
+                    <div className="flex gap-2">
+                      <Button type="button" size="sm" variant="secondary" onClick={resetQuiz}>
+                        <RotateCcw className="w-3.5 h-3.5" /> Reset
+                      </Button>
+                      <Button type="button" size="sm" variant="primary" onClick={() => setShowQuizFeedback(true)} disabled={!allQuestionsAnswered}>
+                        Check Answers
+                      </Button>
+                    </div>
+                  </div>
+                  {showQuizFeedback && !quizPassed && (
+                    <p className="mt-3 text-xs text-amber-300">Review the explanations, change any incorrect answers, and check again.</p>
+                  )}
+                  {showQuizFeedback && quizPassed && (
+                    <p className="mt-3 text-xs text-lime-300">{isQuizQuest ? 'Quiz answers checked. You can now submit your quiz.' : 'Knowledge check passed! The coding challenge is now available.'}</p>
+                  )}
+                  {showQuizFeedback && isQuizQuest && !quizPassed && (
+                    <p className="mt-3 text-xs text-amber-300">Your answers have been checked. You can submit this quiz for your recorded score.</p>
+                  )}
+                </Card>
+              )}
 
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-3 border-t border-emerald-900/60">
-              <div className="text-xs text-emerald-400/70">
-                ⚡ <em>Changes will appear in the Professor Grading Hub in real-time.</em>
+              {codeChallenge && (
+                <Card className="p-6">
+                  <CardHeader className="border-b-0 pb-0">
+                    <CardTitle className="flex items-center gap-2 text-base">
+                      <Code2 className="w-5 h-5 text-cyan-300" /> Coding Challenge
+                    </CardTitle>
+                    <CardDescription>Complete the code task and submit your work. Your professor will review it and assign your score.</CardDescription>
+                  </CardHeader>
+                  {(codeChallenge.task_context || codeChallenge.instructions || codeChallenge.requirements?.length || codeChallenge.example_input || codeChallenge.example_output) && (
+                    <div className="mt-4 space-y-3">
+                      {codeChallenge.task_context && (
+                        <div className="rounded-xl border border-cyan-900/70 bg-cyan-950/20 p-4">
+                          <h3 className="text-xs font-bold uppercase tracking-wider text-cyan-200 mb-2">Scenario / Context</h3>
+                          <p className="text-sm leading-relaxed text-emerald-100 whitespace-pre-wrap">{codeChallenge.task_context}</p>
+                        </div>
+                      )}
+                      {codeChallenge.instructions && (
+                        <div className="rounded-xl border border-emerald-900/70 bg-[#051811] p-4">
+                          <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-300 mb-2">Your Task</h3>
+                          <p className="text-sm leading-relaxed text-emerald-100 whitespace-pre-wrap">{codeChallenge.instructions}</p>
+                        </div>
+                      )}
+                      {!!codeChallenge.requirements?.length && (
+                        <div className="rounded-xl border border-emerald-900/70 bg-[#051811] p-4">
+                          <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-300 mb-2">Requirements</h3>
+                          <ul className="list-disc pl-5 space-y-1 text-sm text-emerald-100">
+                            {codeChallenge.requirements.map((requirement, index) => <li key={index}>{requirement}</li>)}
+                          </ul>
+                        </div>
+                      )}
+                      {(codeChallenge.example_input || codeChallenge.example_output) && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          {codeChallenge.example_input && <div className="rounded-xl border border-emerald-900/70 bg-[#051811] p-3"><h3 className="text-[11px] font-bold text-emerald-300 mb-2">Example Input</h3><pre className="text-xs font-mono text-emerald-100 whitespace-pre-wrap">{codeChallenge.example_input}</pre></div>}
+                          {codeChallenge.example_output && <div className="rounded-xl border border-emerald-900/70 bg-[#051811] p-3"><h3 className="text-[11px] font-bold text-emerald-300 mb-2">Example Output</h3><pre className="text-xs font-mono text-emerald-100 whitespace-pre-wrap">{codeChallenge.example_output}</pre></div>}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  {codeChallenge.solution_hint && (
+                    <div className="mt-4">
+                      <Button type="button" size="sm" variant="secondary" onClick={() => setShowHint((value) => !value)}>
+                        <Lightbulb className="w-3.5 h-3.5" /> {showHint ? 'Hide Hint' : 'Show Hint'}
+                      </Button>
+                      {showHint && <p className="mt-2 rounded-lg border border-amber-900/70 bg-amber-950/30 p-3 text-xs text-amber-200">{codeChallenge.solution_hint}</p>}
+                    </div>
+                  )}
+                  <textarea
+                    rows={12}
+                    value={answerText}
+                    onChange={(e) => setAnswerText(e.target.value)}
+                    spellCheck={false}
+                    className="mt-4 w-full p-4 bg-[#030e0a] border border-emerald-900/80 rounded-xl text-xs font-mono text-emerald-100 focus:outline-none focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400"
+                    placeholder="Write your solution here..."
+                  />
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs text-emerald-300">
+                      Ready for professor review
+                    </span>
+                    <Badge variant="neutral">Manual professor review</Badge>
+                  </div>
+                </Card>
+              )}
+            </>
+          )}
+
+          <Card className="p-6">
+            <CardHeader className="border-b-0 pb-0">
+              <CardTitle className="flex items-center gap-2 text-base">
+                {isQuizQuest ? <CheckCircle className="w-5 h-5 text-emerald-400" /> : <FileCode className="w-5 h-5 text-emerald-400" />}
+                {isQuizQuest ? 'Submit Quiz' : 'Submit Activity'}
+              </CardTitle>
+              <CardDescription>
+                {isQuizQuest ? 'Your selected answers and quiz score will be sent to your professor.' : 'Your code will be sent to your professor for manual review and scoring.'}
+              </CardDescription>
+            </CardHeader>
+            {submitError && <p role="alert" className="mt-3 text-xs text-amber-300">{submitError}</p>}
+            <form onSubmit={handleSubmit} className="mt-4 flex flex-col gap-4">
+              {isQuizQuest ? (
+                <div className="rounded-xl border border-emerald-900/70 bg-[#051811] p-3 text-xs text-emerald-200">
+                  <div className="flex items-center justify-between gap-2">
+                    <span>Quiz answers</span>
+                    <span className={quizReadyToSubmit ? 'text-lime-300' : 'text-amber-300'}>
+                      {quizReadyToSubmit ? `${quizCorrectCount}/${questions.length} correct · Checked` : 'Not checked'}
+                    </span>
+                  </div>
+                </div>
+              ) : isInteractive ? null : (
+                <textarea
+                  rows={10}
+                  value={answerText}
+                  onChange={(e) => setAnswerText(e.target.value)}
+                  required
+                  className="w-full p-4 bg-[#051811] border border-emerald-900/80 rounded-xl text-xs font-mono text-emerald-100 focus:outline-none focus:border-emerald-400"
+                />
+              )}
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-3 border-t border-emerald-900/60">
+                <Button type="submit" isLoading={submitting} variant="fairy" disabled={isQuizQuest ? !quizReadyToSubmit : false}>
+                  {isQuizQuest ? 'Submit Quiz' : 'Submit Activity'} <Send className="w-4 h-4" />
+                </Button>
               </div>
-              <Button type="submit" isLoading={submitting} variant="fairy">
-                Submit Quest Solution <Upload className="w-4 h-4" />
-              </Button>
-            </div>
-          </form>
-        )}
-      </Card>
+            </form>
+          </Card>
+        </>
+      )}
     </div>
   );
 }

@@ -8,20 +8,54 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 }
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant = 'primary', size = 'md', isLoading, children, disabled, ...props }, ref) => {
+  ({ className, variant = 'primary', size = 'md', isLoading, children, disabled, style, ...props }, ref) => {
     const sizeClasses = {
-      sm: 'px-3.5 py-2 text-xs font-semibold rounded-xl min-h-[36px]',
-      md: 'px-5 py-2.5 text-sm font-semibold rounded-xl min-h-[42px]',
-      lg: 'px-7 py-3.5 text-base font-bold rounded-2xl min-h-[48px]',
+      sm: 'px-4 py-2 min-h-[34px]',
+      md: 'px-5 py-3 min-h-[42px]',
+      lg: 'px-7 py-4 min-h-[50px]',
     };
 
-    const variantClasses = {
-      primary: 'game-button text-white',
-      secondary: 'game-button-secondary text-emerald-200',
-      outline: 'border border-emerald-500/40 text-emerald-300 hover:bg-emerald-950/50 hover:border-emerald-400 hover:text-white',
-      ghost: 'text-emerald-300/80 hover:text-emerald-100 hover:bg-emerald-950/40',
-      danger: 'bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-500 hover:to-rose-600 text-white border-b-2 border-rose-950 shadow-md shadow-rose-950/40',
-      fairy: 'bg-gradient-to-r from-emerald-400 via-lime-400 to-teal-300 text-darkbg-900 font-extrabold hover:opacity-95 shadow-fairy-glow hover:scale-[1.02] active:scale-[0.98]',
+    const pixelFontStyle = {
+      fontFamily: "'Press Start 2P', monospace",
+      fontSize: size === 'lg' ? '9px' : size === 'sm' ? '7px' : '8px',
+      letterSpacing: '0.05em',
+      lineHeight: '1.6',
+      borderRadius: 0,
+      textTransform: 'uppercase' as const,
+      imageRendering: 'pixelated' as const,
+    };
+
+    const variantStyles: Record<string, React.CSSProperties> = {
+      primary: {
+        background: 'linear-gradient(180deg, #fbbf24 0%, #b45309 100%)',
+        color: '#451a03',
+        boxShadow: '0 4px 0 #78350f, 0 6px 0 #451a03, inset 0 1px 0 rgba(255,255,255,0.25)',
+      },
+      secondary: {
+        background: 'linear-gradient(180deg, #3d2415 0%, #2a1a0f 100%)',
+        color: '#fbbf24',
+        boxShadow: '0 3px 0 rgba(0,0,0,0.5), inset 0 0 0 2px rgba(140,91,50,0.35)',
+      },
+      outline: {
+        background: 'transparent',
+        color: '#fbbf24',
+        boxShadow: 'inset 0 0 0 2px rgba(140,91,50,0.4)',
+      },
+      ghost: {
+        background: 'transparent',
+        color: '#fcd34d',
+        boxShadow: 'none',
+      },
+      danger: {
+        background: 'linear-gradient(180deg, #f43f5e 0%, #be123c 100%)',
+        color: '#ffffff',
+        boxShadow: '0 4px 0 #7f1d1d, 0 6px 0 #450a0a',
+      },
+      fairy: {
+        background: 'linear-gradient(180deg, #fde68a 0%, #fbbf24 50%, #b45309 100%)',
+        color: '#451a03',
+        boxShadow: '0 4px 0 #78350f, 0 6px 0 #451a03, 0 0 20px rgba(251,191,36,0.4)',
+      },
     };
 
     return (
@@ -29,16 +63,45 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         ref={ref}
         disabled={disabled || isLoading}
         className={cn(
-          'inline-flex items-center justify-center gap-2.5 font-medium transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed select-none cursor-pointer',
+          'inline-flex items-center justify-center gap-2.5 font-bold select-none cursor-pointer',
+          'transition-all duration-75 disabled:opacity-50 disabled:cursor-not-allowed',
+          'active:[transform:translateY(4px)] active:![box-shadow:none]',
+          'hover:brightness-110',
           sizeClasses[size],
-          variantClasses[variant],
           className
         )}
+        style={{
+          ...pixelFontStyle,
+          ...variantStyles[variant],
+          ...style,
+        }}
+        onMouseDown={(e) => {
+          if (disabled || isLoading) return;
+          const el = e.currentTarget;
+          el.style.transform = 'translateY(4px)';
+          el.style.boxShadow = variantStyles[variant]?.boxShadow
+            ? (variantStyles[variant].boxShadow as string).replace(/0 4px 0[^,]+,?\s*0 6px 0[^,]+,?\s*/, '')
+            : 'none';
+          props.onMouseDown?.(e);
+        }}
+        onMouseUp={(e) => {
+          if (disabled || isLoading) return;
+          const el = e.currentTarget;
+          el.style.transform = '';
+          el.style.boxShadow = variantStyles[variant]?.boxShadow as string || '';
+          props.onMouseUp?.(e);
+        }}
+        onMouseLeave={(e) => {
+          const el = e.currentTarget;
+          el.style.transform = '';
+          el.style.boxShadow = variantStyles[variant]?.boxShadow as string || '';
+          props.onMouseLeave?.(e);
+        }}
         {...props}
       >
         {isLoading && (
           <svg
-            className="animate-spin h-4 w-4 text-current"
+            className="animate-spin h-3.5 w-3.5 text-current"
             xmlns="http://www.w3.org/2000/svg"
             fill="none"
             viewBox="0 0 24 24"

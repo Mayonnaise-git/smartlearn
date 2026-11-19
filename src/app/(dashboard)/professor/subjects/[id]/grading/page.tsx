@@ -2,16 +2,21 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
-import { CheckSquare, ArrowLeft, Zap, CheckCircle2, FileCode, Clock } from 'lucide-react';
+import { useParams, useSearchParams } from 'next/navigation';
+import { CheckSquare, ArrowLeft, CheckCircle2, FileCode, Clock } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { fetchSubmissions, gradeStudentSubmission, ExtendedSubmission } from '@/lib/data-service';
 import { useRealtimeSubscription } from '@/lib/realtime';
 
+const getSafeMaxScore = (value?: number | null): number =>
+  typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 100;
+
 export default function GradingHubPage() {
   const params = useParams();
+  const searchParams = useSearchParams();
+  const requestedQuestId = searchParams.get('questId');
   const subjectId = (params?.id as string)?.toUpperCase() || 'CP1';
 
   const [submissions, setSubmissions] = useState<ExtendedSubmission[]>([]);
@@ -22,16 +27,21 @@ export default function GradingHubPage() {
   const [feedback, setFeedback] = useState('Great work!');
   const [committing, setCommitting] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [awardedXp, setAwardedXp] = useState<number | null>(null);
+  const [gradeError, setGradeError] = useState<string | null>(null);
 
   const loadSubmissions = useCallback(async () => {
     try {
       const all = await fetchSubmissions(subjectId);
-      const pendingOnly = all.filter((s) => s.status === 'pending');
+      // A quest's Submissions button passes its exact quest ID. Never reuse a
+      // different quest's submission when the professor opens that queue.
+      const questScoped = requestedQuestId
+        ? all.filter((s) => s.quest_id === requestedQuestId)
+        : all;
+      const pendingOnly = questScoped.filter((s) => s.status === 'pending');
       setSubmissions(pendingOnly);
       if (pendingOnly.length > 0 && (!selectedSubmission || !pendingOnly.find(s => s.id === selectedSubmission.id))) {
         setSelectedSubmission(pendingOnly[0]);
-        setScore(pendingOnly[0].maxScore || 100);
+        setScore(getSafeMaxScore(pendingOnly[0].maxScore));
       } else if (pendingOnly.length === 0) {
         setSelectedSubmission(null);
       }
@@ -40,7 +50,7 @@ export default function GradingHubPage() {
     } finally {
       setLoading(false);
     }
-  }, [subjectId, selectedSubmission]);
+  }, [subjectId, requestedQuestId, selectedSubmission]);
 
   useEffect(() => {
     loadSubmissions();
@@ -51,32 +61,36 @@ export default function GradingHubPage() {
     loadSubmissions();
   });
 
-  const maxScore = selectedSubmission?.maxScore || 100;
-  const xpReward = selectedSubmission?.xpReward || 100;
-  const previewXp = Math.round(Math.min(1, Math.max(0, score / maxScore)) * xpReward);
+  const maxScore = getSafeMaxScore(selectedSubmission?.maxScore);
 
   const handleGradeSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedSubmission) return;
+
     setCommitting(true);
+    setGradeError(null);
 
     try {
-      const res = await gradeStudentSubmission({
+      await gradeStudentSubmission({
         submission_id: selectedSubmission.id,
         score,
         max_score: maxScore,
-        xp_reward: xpReward,
+        xp_reward: 0,
         feedback,
         student_id: selectedSubmission.student_id,
         student_name: selectedSubmission.studentName,
         quest_title: selectedSubmission.questTitle,
       });
 
-      setAwardedXp(res.xpEarned);
       setSaved(true);
       await loadSubmissions();
     } catch (err) {
       console.error('Error committing grade:', err);
+      setGradeError(
+        err instanceof Error
+          ? err.message
+          : 'An unexpected error occurred while saving the grade.'
+      );
     } finally {
       setCommitting(false);
     }
@@ -93,14 +107,14 @@ export default function GradingHubPage() {
         </Link>
       </div>
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 sm:p-8 rounded-2xl bg-gradient-to-r from-[#0d2a1f] to-[#081a13] border border-emerald-500/30">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 sm:p-8 pixel-page-banner bg-gradient-to-r from-[#0d2a1f] to-[#081a13] border border-emerald-500/30">
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-white flex items-center gap-2">
             <CheckSquare className="w-7 h-7 text-amber-400" />
             {subjectId} Grading Hub
           </h1>
           <p className="text-xs sm:text-sm text-emerald-400/80 mt-1">
-            Review student code submissions in real-time and award XP that updates student progress immediately.
+            Review professor-created academic submissions, assign scores, and provide feedback.
           </p>
         </div>
 
@@ -120,9 +134,10 @@ export default function GradingHubPage() {
                   key={sub.id}
                   onClick={() => {
                     setSelectedSubmission(sub);
-                    setScore(sub.maxScore || 100);
+                    setScore(getSafeMaxScore(sub.maxScore));
                     setSaved(false);
-                  }}
+                    setGradeError(null);
+                                  }}
                   className={`px-3 py-1.5 rounded-xl text-xs font-semibold shrink-0 transition-all ${
                     selectedSubmission.id === sub.id
                       ? 'bg-emerald-600 text-white shadow-sm ring-1 ring-emerald-400'
@@ -168,8 +183,7 @@ export default function GradingHubPage() {
             <div>
               <CardHeader className="border-b-0 pb-0">
                 <CardTitle className="text-base flex items-center gap-2">
-                  <Zap className="w-4 h-4 text-yellow-400" />
-                  Score & Reward
+                  Score & Feedback
                 </CardTitle>
                 <CardDescription>Assign score out of {maxScore}</CardDescription>
               </CardHeader>
@@ -177,17 +191,16 @@ export default function GradingHubPage() {
               {saved ? (
                 <div className="mt-6 p-6 rounded-2xl bg-emerald-950/90 border border-emerald-400/60 text-center flex flex-col items-center gap-3">
                   <CheckCircle2 className="w-10 h-10 text-lime-300 animate-bounce" />
-                  <h4 className="text-base font-bold text-white">Grade Saved & XP Dispatched!</h4>
-                  <div className="p-3 rounded-xl bg-[#061710] border border-emerald-950 w-full text-xs flex flex-col gap-1">
-                    <span className="text-emerald-400">Awarded to Student</span>
-                    <span className="text-lg font-black text-lime-300">+{awardedXp} XP</span>
-                  </div>
+                  <h4 className="text-base font-bold text-white">
+                    Grade Saved Successfully
+                  </h4>
                   <Button
                     size="sm"
                     variant="secondary"
                     onClick={() => {
                       setSaved(false);
-                      loadSubmissions();
+                      setGradeError(null);
+                                        loadSubmissions();
                     }}
                     className="mt-2 w-full"
                   >
@@ -196,6 +209,11 @@ export default function GradingHubPage() {
                 </div>
               ) : (
                 <form onSubmit={handleGradeSubmit} className="mt-4 flex flex-col gap-4">
+                  {gradeError && (
+                    <div role="alert" className="rounded-xl border border-red-500/50 bg-red-950/40 p-3 text-xs text-red-200">
+                      {gradeError}
+                    </div>
+                  )}
                   <div className="flex flex-col gap-1.5">
                     <label className="text-xs font-semibold text-emerald-200">Score (0 - {maxScore})</label>
                     <input
@@ -209,14 +227,6 @@ export default function GradingHubPage() {
                     />
                   </div>
 
-                  <div className="p-3.5 rounded-xl bg-[#061710] border border-emerald-900/60 flex flex-col gap-1.5">
-                    <span className="text-[10px] uppercase font-bold text-emerald-400">Reward Engine Calculation</span>
-                    <div className="flex items-center justify-between text-xs font-mono">
-                      <span className="text-emerald-300">({score} / {maxScore}) × {xpReward} XP</span>
-                      <span className="font-extrabold text-lime-300 text-sm">+{previewXp} XP</span>
-                    </div>
-                  </div>
-
                   <div className="flex flex-col gap-1.5">
                     <label className="text-xs font-semibold text-emerald-200">Feedback</label>
                     <textarea
@@ -228,7 +238,7 @@ export default function GradingHubPage() {
                   </div>
 
                   <Button type="submit" variant="fairy" className="w-full mt-2" isLoading={committing}>
-                    Commit Grade & Award XP
+                    Save Academic Grade
                   </Button>
                 </form>
               )}

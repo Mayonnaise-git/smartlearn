@@ -27,9 +27,9 @@ export default function ProfessorLayout({
   const displayName = profile?.display_name ? `Prof. ${profile.display_name}` : 'Faculty Professor';
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#07130e]">
+    <div className="pixel-portal min-h-screen flex flex-col">
       <Navbar role="professor" userName={displayName} />
-      <div className="flex-1 flex max-w-7xl w-full mx-auto">
+      <div className="flex-1 flex max-w-[1500px] w-full mx-auto">
         <Sidebar role="professor" />
         <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto">
           {children}

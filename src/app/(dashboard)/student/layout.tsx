@@ -27,9 +27,9 @@ export default function StudentLayout({
   const displayName = profile?.display_name || 'Adventurer';
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#07130e]">
-      <Navbar role="student" userName={displayName} />
-      <div className="flex-1 flex max-w-7xl w-full mx-auto">
+    <div className="pixel-portal min-h-screen flex flex-col">
+      <Navbar role="student" userName={displayName} avatarUrl={profile?.avatar_url || undefined} />
+      <div className="flex-1 flex max-w-[1500px] w-full mx-auto">
         <Sidebar role="student" />
         <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto">
           {children}

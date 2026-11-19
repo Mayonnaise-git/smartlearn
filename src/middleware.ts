@@ -45,7 +45,13 @@ export async function middleware(request: NextRequest) {
         .eq('id', user.id)
         .maybeSingle();
 
-      const role = profile?.role || user.user_metadata?.role || 'student';
+      // Authorize strictly via trusted profiles.role. Never fall back to
+      // user_metadata.role, which can be manipulated on public signups.
+      // Missing or unrecognized profiles safely default to Student.
+      const role =
+        profile?.role === 'admin' || profile?.role === 'professor'
+          ? profile.role
+          : 'student';
 
       // Redirect authenticated user away from login/register to their role portal
       if (isAuthRoute) {

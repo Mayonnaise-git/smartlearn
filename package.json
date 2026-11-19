@@ -6,7 +6,11 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "typecheck": "tsc --noEmit",
+    "validate:game-content": "node scripts/validate-game-content.cjs",
+    "validate:gameplay-rules": "node scripts/validate-gameplay-rules.cjs",
+    "validate:question-variety": "node scripts/validate-question-variety.cjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.5.2",
@@ -22,8 +26,8 @@
   },
   "devDependencies": {
     "@types/node": "^20",
-    "@types/react": "^18",
-    "@types/react-dom": "^18",
+    "@types/react": "18.3.31",
+    "@types/react-dom": "18.3.7",
     "autoprefixer": "^10.4.20",
     "eslint": "^8",
     "eslint-config-next": "14.2.24",

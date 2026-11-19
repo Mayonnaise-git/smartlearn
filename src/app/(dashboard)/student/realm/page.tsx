@@ -1,0 +1,875 @@
+'use client';
+
+import React, { useEffect, useMemo, useState, useCallback, useRef } from 'react';
+import Link from 'next/link';
+import {
+  ArrowLeft,
+  Gamepad2,
+  Sparkles,
+  ShieldAlert,
+  Trophy,
+  RotateCcw,
+  BookOpen,
+  Filter,
+  CheckCircle2,
+  Lock,
+} from 'lucide-react';
+import { useProfile } from '@/hooks/useProfile';
+import { createClient } from '@/lib/supabase/client';
+import { broadcastRealtimeEvent } from '@/lib/realtime';
+import { GAME_SCENARIOS } from '@/lib/game-engine/scenarios';
+import { CANONICAL_TOPICS, PILOT_SUBJECTS } from '@/lib/constants';
+import { getExplorationMap } from '@/lib/game-engine/exploration-maps';
+import {
+  GameScenario,
+  SavedRealmProgress,
+  PlayerRunState,
+} from '@/lib/game-engine/types';
+import { recordRealmCompletion, recordFailedRealmAttempt, starsForScore, xpForScore } from '@/lib/game-engine/progress';
+import { evaluateStageDecision } from '@/lib/game-engine/evaluate-stage';
+import { applyAnswerOutcome } from '@/lib/game-engine/run-rules';
+import {
+  loadRealmProgressFromSupabase,
+  calculateCanonicalAdventureXp,
+  calculateCanonicalAdventureRelicCount,
+  saveRealmProgressToSupabase,
+} from '@/lib/game-engine/supabase-progress';
+import { AdventureHUD } from '@/components/game/AdventureHUD';
+import { GameWorldCanvas } from '@/components/game/GameWorldCanvas';
+import { PlayableRPGRoom } from '@/components/game/PlayableRPGRoom';
+import { CodeTerminal } from '@/components/game/CodeTerminal';
+import { FeedbackDialog } from '@/components/game/FeedbackDialog';
+import { RealmCompletionScreen } from '@/components/game/RealmCompletionScreen';
+import { RealmCard } from '@/components/game/RealmCard';
+import {
+  PixelCharacter,
+  CharacterConfig,
+  DEFAULT_CHARACTER,
+} from '@/components/character/PixelCharacter';
+import { TopicDifficultyRating } from '@/types';
+
+/**
+ * The table's RLS policies require student_id = auth.uid().
+ * Verify that the profile ID and the active Supabase session match before
+ * loading or writing progress, so a profile/session mismatch is visible.
+ */
+async function assertAuthenticatedStudent(profileId: string): Promise<void> {
+  const supabase = createClient();
+  const { data: { user }, error } = await supabase.auth.getUser();
+
+  if (error) {
+    throw new Error(`Could not verify your Supabase session: ${error.message}`);
+  }
+  if (!user) {
+    throw new Error('Your Supabase session has expired. Please sign in again.');
+  }
+  if (user.id !== profileId) {
+    throw new Error(
+      'Your SmartLearn profile does not match the signed-in Supabase account. Please sign out and sign in again.'
+    );
+  }
+}
+
+type DifficultyPreference = {
+  topic_id: string;
+  difficulty: TopicDifficultyRating;
+};
+
+function scenarioTierForRating(rating?: TopicDifficultyRating) {
+  return rating === 'struggling'
+    ? 'easy'
+    : rating === 'moderate'
+      ? 'intermediate'
+      : rating === 'confident'
+        ? 'advanced'
+        : null;
+}
+
+/**
+ * Keep mastery records independent for each self-selected difficulty.
+ * Older records keyed only by scenario ID remain in Supabase as history,
+ * but are not reused as proof that another difficulty has been completed.
+ */
+function getDifficultyProgressKey(scenarioId: string, difficulty?: TopicDifficultyRating): string {
+  return `${scenarioId}::${difficulty || 'unrated'}`;
+}
+
+export default function GameRealmPage() {
+  const { profile } = useProfile();
+
+  // Character appearance configuration from student profile
+  const [characterConfig, setCharacterConfig] = useState<CharacterConfig>(DEFAULT_CHARACTER);
+
+  // Student's saved difficulty preferences (from My Topics self-assessment)
+  const [topicPreferences, setTopicPreferences] = useState<Record<string, TopicDifficultyRating>>({});
+  const [preferencesLoaded, setPreferencesLoaded] = useState(false);
+
+  // Realm progress is loaded from and saved directly to Supabase.
+  const [realmProgress, setRealmProgress] = useState<Record<string, SavedRealmProgress>>({});
+  const [loaded, setLoaded] = useState(false);
+  const [progressError, setProgressError] = useState<string | null>(null);
+
+  // Adventure Mode is organized by the three predefined learning subjects.
+  const [selectedSubjectCode, setSelectedSubjectCode] = useState<string>('CP1');
+  useEffect(() => {
+    const requestedSubject = new URLSearchParams(window.location.search).get('subject');
+    if (requestedSubject && PILOT_SUBJECTS.some((subject) => subject.code === requestedSubject)) {
+      setSelectedSubjectCode(requestedSubject);
+    }
+  }, []);
+
+  // Active game session state (null = viewing realm selection)
+  const [activeScenarioId, setActiveScenarioId] = useState<string | null>(null);
+
+  // The player must physically reach and interact with the scene gate before the learning encounter appears.
+  const [hasReachedGate, setHasReachedGate] = useState(false);
+
+  // Synchronous guard prevents rapid repeated clicks from resolving one encounter more than once.
+  const resolvingEncounterRef = useRef(false);
+
+  // Current run state inside a chosen realm
+  const [runState, setRunState] = useState<PlayerRunState>({
+    scenarioId: '',
+    currentStageIndex: 0,
+    hearts: 3,
+    score: 0,
+    selectedOptionId: null,
+    isChecked: false,
+    isSimulating: false,
+    simulationStep: 0,
+    activeFeedback: null,
+    stageCompleted: false,
+    isGameOver: false,
+    isFinished: false,
+  });
+
+  // Completion metrics for current run
+  const [completionResult, setCompletionResult] = useState<{
+    scorePercentage: number;
+    xpEarned: number;
+    stars: number;
+    isFlawless: boolean;
+    relicUnlocked: boolean;
+    isSaved: boolean;
+  } | null>(null);
+
+  // ── 1. Parse student's custom avatar from profile ─────────────────────────
+  useEffect(() => {
+    if (profile?.avatar_url?.startsWith('character:')) {
+      try {
+        const parsed = JSON.parse(profile.avatar_url.replace('character:', ''));
+        setCharacterConfig({ ...DEFAULT_CHARACTER, ...parsed });
+      } catch {
+        // Fall back to default character
+      }
+    }
+  }, [profile?.avatar_url]);
+
+  // ── 2. Load student topic difficulty preferences from Supabase ────────────
+  const loadPreferences = useCallback(async () => {
+    if (!profile?.id) {
+      setPreferencesLoaded(false);
+      return;
+    }
+    setPreferencesLoaded(false);
+    try {
+      const supabase = createClient();
+      const { data, error } = await supabase
+        .from('student_topic_difficulties')
+        .select('topic_id, difficulty')
+        .eq('student_id', profile.id);
+
+      if (!error && data) {
+        const prefMap: Record<string, TopicDifficultyRating> = {};
+        data.forEach((row: { topic_id: string; difficulty: TopicDifficultyRating }) => {
+          prefMap[row.topic_id] = row.difficulty;
+        });
+        setTopicPreferences(prefMap);
+      }
+    } catch (err) {
+      console.warn('Could not load student topic difficulties:', err);
+    } finally {
+      setPreferencesLoaded(true);
+    }
+  }, [profile?.id]);
+
+  useEffect(() => {
+    loadPreferences();
+  }, [loadPreferences]);
+
+  // ── 3. Load saved realm progress directly from Supabase ───────────────────
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadProgress = async () => {
+      if (!profile?.id) {
+        setRealmProgress({});
+        setLoaded(false);
+        return;
+      }
+
+      setLoaded(false);
+      setProgressError(null);
+
+      try {
+        await assertAuthenticatedStudent(profile.id);
+        const progress = await loadRealmProgressFromSupabase(profile.id);
+        if (!cancelled) setRealmProgress(progress);
+      } catch (error) {
+        console.error('Could not load Adventure Mode progress:', error);
+        if (!cancelled) {
+          setRealmProgress({});
+          setProgressError(
+            error instanceof Error
+              ? error.message
+              : 'Could not load Adventure Mode progress from Supabase.'
+          );
+        }
+      } finally {
+        if (!cancelled) setLoaded(true);
+      }
+    };
+
+    void loadProgress();
+    return () => {
+      cancelled = true;
+    };
+  }, [profile?.id]);
+
+  // Active scenario reference
+  const activeScenario = useMemo(
+    () => GAME_SCENARIOS.find((s) => s.id === activeScenarioId) || null,
+    [activeScenarioId]
+  );
+
+  const currentStage = useMemo(() => {
+    if (!activeScenario) return null;
+    return activeScenario.stages[runState.currentStageIndex] || null;
+  }, [activeScenario, runState.currentStageIndex]);
+
+  // ── Total Aggregate Practice XP & Relics ──────────────────────────────────
+  const totalPracticeXp = useMemo(() => {
+    return calculateCanonicalAdventureXp(realmProgress);
+  }, [realmProgress]);
+
+  const unlockedRelicsCount = useMemo(
+    () => calculateCanonicalAdventureRelicCount(realmProgress, GAME_SCENARIOS),
+    [realmProgress]
+  );
+
+  // ── Subject-specific adventure catalogue ──────────────────────────────────
+  const subjectHasSavedPath = useMemo(
+    () => CANONICAL_TOPICS.some(
+      (topic) => topic.subject_code === selectedSubjectCode && Boolean(topicPreferences[topic.id])
+    ),
+    [selectedSubjectCode, topicPreferences]
+  );
+
+  // A realm is visible only when its exact topic has a saved self-assessment.
+  // This prevents preconfigured content from appearing before the student builds a learning path.
+  const displayedScenarios = useMemo(
+    () => GAME_SCENARIOS.filter((scenario) => {
+      const selectedTier = scenarioTierForRating(topicPreferences[scenario.topicId]);
+      return scenario.subjectCode === selectedSubjectCode && Boolean(selectedTier) && scenario.difficultyTier === selectedTier;
+    }),
+    [selectedSubjectCode, topicPreferences]
+  );
+
+  const selectedSubject = PILOT_SUBJECTS.find((subject) => subject.code === selectedSubjectCode);
+
+  // ── Launch a Realm ────────────────────────────────────────────────────────
+  const startRealm = (scenarioId: string) => {
+    if (!loaded) return;
+    resolvingEncounterRef.current = false;
+    setActiveScenarioId(scenarioId);
+    setHasReachedGate(false);
+    setCompletionResult(null);
+    setRunState({
+      scenarioId,
+      currentStageIndex: 0,
+      hearts: 3,
+      score: 0,
+      selectedOptionId: null,
+      isChecked: false,
+      isSimulating: false,
+      simulationStep: 0,
+      activeFeedback: null,
+      stageCompleted: false,
+      isGameOver: false,
+      isFinished: false,
+    });
+  };
+
+  // Allow the separate Adventure Progress Map to deep-link to an available realm.
+  // This only selects an existing scenario; it does not change gameplay or progress rules.
+  const requestedScenarioHandled = useRef(false);
+  useEffect(() => {
+    if (requestedScenarioHandled.current || !loaded || !preferencesLoaded) return;
+    const requestedScenarioId = new URLSearchParams(window.location.search).get('scenario');
+    if (!requestedScenarioId) return;
+    const requestedScenario = displayedScenarios.find((scenario) => scenario.id === requestedScenarioId);
+    if (requestedScenario) {
+      requestedScenarioHandled.current = true;
+      startRealm(requestedScenario.id);
+    }
+  }, [loaded, preferencesLoaded, displayedScenarios]);
+
+
+  // ── Select an Option in Current Stage ─────────────────────────────────────
+  const handleSelectOption = (optionId: string) => {
+    if (runState.isChecked || runState.isSimulating) return;
+    setRunState((prev) => ({
+      ...prev,
+      selectedOptionId: optionId,
+    }));
+  };
+
+  // ── Execute Decision (run a visible, step-by-step simulation) ─────────────
+  const handleExecuteDecision = async () => {
+    if (
+      !currentStage ||
+      !runState.selectedOptionId ||
+      runState.isChecked ||
+      runState.isSimulating ||
+      runState.isGameOver ||
+      resolvingEncounterRef.current
+    ) return;
+
+    resolvingEncounterRef.current = true;
+    const selectedOptionId = runState.selectedOptionId;
+    const decision = evaluateStageDecision(currentStage, selectedOptionId);
+    if (!decision) return;
+
+    const { isCorrect, title: outcomeTitle, feedback: feedbackText, explanation: explanationText, trace: stepTrace } = decision;
+    const env = currentStage.environment;
+
+    // Loop challenges use their authored iteration trace. Other mechanics use
+    // three consistent simulation phases: evaluate, resolve, and apply outcome.
+    const simulationLength =
+      stepTrace?.length
+        ? stepTrace.length
+        : 3;
+
+    setRunState((prev) => ({
+      ...prev,
+      isSimulating: true,
+      simulationStep: 0,
+    }));
+
+    for (let step = 1; step <= simulationLength; step += 1) {
+      await new Promise<void>((resolve) => window.setTimeout(resolve, 520));
+      setRunState((prev) => ({
+        ...prev,
+        isSimulating: true,
+        simulationStep: step,
+      }));
+    }
+
+    // Reveal the outcome only after the simulation sequence has finished.
+    const outcome = applyAnswerOutcome(runState, isCorrect);
+    const heartsAfterDecision = outcome.hearts;
+    const scoreAfterDecision = outcome.score;
+    const isOutOfHearts = outcome.isGameOver;
+
+    setRunState((prev) => ({
+      ...prev,
+      isSimulating: false,
+      isChecked: true,
+      stageCompleted: true,
+      score: scoreAfterDecision,
+      hearts: heartsAfterDecision,
+      isGameOver: isOutOfHearts,
+      activeFeedback: {
+        isCorrect,
+        title: outcomeTitle,
+        feedback: feedbackText,
+        explanation: explanationText,
+        trace: stepTrace,
+      },
+    }));
+
+    // Keep the synchronous lock until the student advances, restarts, or exits.
+
+    // A failed attempt is retained as attempt history, but earns no XP/stars/relic.
+    if (isOutOfHearts && profile?.id && activeScenario) {
+      const progressKey = getDifficultyProgressKey(
+        activeScenario.id,
+        topicPreferences[activeScenario.topicId]
+      );
+      const nextProgress = recordFailedRealmAttempt({
+        scenarioId: progressKey,
+        correctCount: scoreAfterDecision,
+        totalStages: activeScenario.stages.length,
+        existingProgress: realmProgress,
+      });
+      try {
+        await assertAuthenticatedStudent(profile.id);
+        await saveRealmProgressToSupabase(
+          profile.id,
+          progressKey,
+          nextProgress[progressKey]
+        );
+        setRealmProgress(nextProgress);
+      } catch (error) {
+        console.error('Could not save failed Adventure Mode attempt:', error);
+        setProgressError(error instanceof Error ? error.message : 'Failed attempt history could not be saved.');
+      }
+    }
+  };
+
+  // ── Advance to Next Stage or Finish Realm ─────────────────────────────────
+  const handleNextStage = async () => {
+    if (!activeScenario || runState.isGameOver) return;
+
+    const nextIndex = runState.currentStageIndex + 1;
+    const isLastStage = nextIndex >= activeScenario.stages.length;
+
+    if (!isLastStage) {
+      setHasReachedGate(false);
+      setRunState((prev) => ({
+        ...prev,
+        currentStageIndex: nextIndex,
+        selectedOptionId: null,
+        isChecked: false,
+        isSimulating: false,
+        simulationStep: 0,
+        activeFeedback: null,
+        stageCompleted: false,
+      }));
+      resolvingEncounterRef.current = false;
+    } else {
+      // Realm is completed!
+      // Final score is runState.score
+      const finalScore = runState.score;
+      const totalStages = activeScenario.stages.length;
+
+      if (profile?.id) {
+        const { updatedRecord, currentResult } = recordRealmCompletion({
+          profileId: profile.id,
+          scenarioId: getDifficultyProgressKey(
+            activeScenario.id,
+            topicPreferences[activeScenario.topicId]
+          ),
+          correctCount: finalScore,
+          totalStages,
+          relicName: activeScenario.relicReward?.name,
+          existingProgress: realmProgress,
+        });
+
+        // Persist to Supabase before showing the updated realm as saved.
+        try {
+          setProgressError(null);
+          await assertAuthenticatedStudent(profile.id);
+          await saveRealmProgressToSupabase(
+            profile.id,
+            getDifficultyProgressKey(activeScenario.id, topicPreferences[activeScenario.topicId]),
+            updatedRecord
+          );
+          broadcastRealtimeEvent('ADVENTURE_PROGRESS_UPDATED', { student_id: profile.id, xpEarned: updatedRecord.xp });
+
+          // Confirm the write by reading the row back from Supabase.
+          const confirmedProgress = await loadRealmProgressFromSupabase(profile.id);
+          if (!confirmedProgress[getDifficultyProgressKey(activeScenario.id, topicPreferences[activeScenario.topicId])]) {
+            throw new Error(
+              'Supabase accepted the save request, but the completed realm could not be read back. Check the student_realm_progress RLS policies.'
+            );
+          }
+
+          setRealmProgress(confirmedProgress);
+          setCompletionResult({ ...currentResult, isSaved: true });
+        } catch (error) {
+          console.error('Could not save Adventure Mode progress:', error);
+          setProgressError(
+            error instanceof Error
+              ? error.message
+              : 'Your result could not be saved to Supabase. Please try again.'
+          );
+          // Keep the result visible, but do not claim it was saved.
+          setCompletionResult({ ...currentResult, isSaved: false });
+        }
+      } else {
+        // No authenticated profile means this result cannot be persisted.
+        // The UI may show the run result, but it must not be counted as saved progress.
+        const scorePercentage = totalStages > 0 ? Math.round((finalScore / totalStages) * 100) : 0;
+        const xpEarned = xpForScore(finalScore, totalStages);
+        const stars = starsForScore(scorePercentage);
+        setCompletionResult({
+          scorePercentage,
+          xpEarned,
+          stars,
+          isFlawless: finalScore === totalStages,
+          relicUnlocked: finalScore === totalStages,
+          isSaved: false,
+        });
+      }
+
+      setRunState((prev) => ({
+        ...prev,
+        isFinished: true,
+      }));
+    }
+  };
+
+  // ── Restart Current Realm ─────────────────────────────────────────────────
+  const handleRestart = () => {
+    resolvingEncounterRef.current = false;
+    if (activeScenarioId) {
+      startRealm(activeScenarioId);
+    }
+  };
+
+  // ── Exit to Realm Selection Screen ────────────────────────────────────────
+  const handleExitToHub = async () => {
+    setActiveScenarioId(null);
+    setCompletionResult(null);
+    if (profile?.id) {
+      try {
+        await assertAuthenticatedStudent(profile.id);
+        const progress = await loadRealmProgressFromSupabase(profile.id);
+        setRealmProgress(progress);
+        setProgressError(null);
+      } catch (error) {
+        console.error('Could not refresh Adventure Mode progress:', error);
+        setProgressError(
+          error instanceof Error
+            ? error.message
+            : 'Could not refresh Adventure Mode progress from Supabase.'
+        );
+      }
+    }
+  };
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-6 text-emerald-50">
+      {/* ── TOP NAVIGATION LINK ── */}
+      <div className="flex items-center justify-between">
+        <Link
+          href="/student"
+          className="inline-flex items-center gap-2 text-xs font-bold text-emerald-300 hover:text-amber-300 transition"
+        >
+          <ArrowLeft size={15} />
+          <span>Back to Student Hub</span>
+        </Link>
+
+        <div className="flex items-center gap-2 text-[10px] text-emerald-200/60 font-mono">
+          <span>Optional Practice Mode</span>
+          <span>&middot;</span>
+          <span>Independent of Course Grades</span>
+        </div>
+      </div>
+
+      {progressError && (
+        <div role="alert" className="border border-red-700 bg-red-950/70 px-4 py-3 text-xs text-red-200">
+          <strong>Adventure progress sync issue:</strong> {progressError}
+        </div>
+      )}
+
+      {!loaded && profile?.id && (
+        <div className="border border-emerald-800 bg-[#0d2218] px-4 py-3 text-xs text-emerald-200">
+          Loading your saved Adventure Mode progress from Supabase...
+        </div>
+      )}
+
+      {/* ─────────────────────────────────────────────────────────────────── */}
+      {/* VIEW A: REALM SELECTION HUB                                         */}
+      {/* ─────────────────────────────────────────────────────────────────── */}
+      {!activeScenario ? (
+        <>
+          {/* Main Hero Header */}
+          <header className="relative overflow-hidden border-2 border-amber-600 bg-gradient-to-br from-[#2a170b] via-[#14261d] to-[#081710] p-6 sm:p-8 shadow-[0_8px_0_#050b07]">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-2 text-amber-300">
+                  <Gamepad2 size={20} />
+                  <span className="text-[10px] font-black uppercase tracking-[.25em]">
+                    SmartLearn Hybrid RPG &middot; Adventure Mode
+                  </span>
+                </div>
+                <h1 className="mt-2 text-2xl font-black text-amber-100 sm:text-3xl">
+                  Choose Your Adventure Realm
+                </h1>
+                <p className="mt-2 max-w-2xl text-xs sm:text-sm leading-6 text-emerald-100/80">
+                  Select a programming topic to explore through interactive RPG mini-games.
+                  Encounter castle drawbridges, modulo portcullises, and clockwork labyrinths.
+                  Completely optional and self-paced—no professor grading or approval required.
+                </p>
+              </div>
+
+              {/* Character Card / Practice Trophy Summary */}
+              <div className="flex items-center gap-4 border-2 border-amber-700 bg-[#1e1008] p-3 shadow-[0_4px_0_#0d0603]">
+                <div className="h-16 w-14 overflow-hidden border border-amber-500 bg-[#2d180c] relative flex items-center justify-center">
+                  <div className="scale-75 -mt-2">
+                    <PixelCharacter config={characterConfig} size={0.4} animate={true} />
+                  </div>
+                </div>
+                <div className="text-left font-mono">
+                  <span className="text-[9px] font-black uppercase tracking-wider text-amber-400">
+                    ADVENTURER STATS
+                  </span>
+                  <p className="text-sm font-black text-lime-300">
+                    {totalPracticeXp} PRACTICE XP
+                  </p>
+                  <p className="text-[9px] text-stone-300">
+                    {unlockedRelicsCount} of {GAME_SCENARIOS.length} Relics Found
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Feature Pills */}
+            <div className="mt-6 flex flex-wrap items-center gap-2 text-[10px] font-bold">
+              <span className="border border-emerald-600 bg-emerald-950/80 px-3 py-1 text-emerald-300">
+                REUSABLE RPG ENGINE
+              </span>
+              <span className="border border-amber-600 bg-amber-950/80 px-3 py-1 text-amber-300">
+                INTERACTIVE PATHS &amp; MAZES
+              </span>
+              <span className="border border-cyan-600 bg-cyan-950/80 px-3 py-1 text-cyan-300">
+                ZERO PROFESSOR DEPENDENCY
+              </span>
+            </div>
+          </header>
+
+          {/* Subject selector: each tab shows only its own configured RPG realms. */}
+          <section className="space-y-4">
+            <div>
+              <div className="flex items-center gap-2 text-emerald-300">
+                <BookOpen size={16} />
+                <h2 className="text-xs font-black uppercase tracking-[.2em]">Choose a Learning Subject</h2>
+              </div>
+              <p className="mt-1 text-[11px] text-emerald-100/65">
+                Select a subject to view its available topic-based adventures. Only playable realms are listed.
+              </p>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-3">
+              {PILOT_SUBJECTS.map((subject) => {
+                const count = GAME_SCENARIOS.filter(
+                  (scenario) =>
+                    scenario.subjectCode === subject.code &&
+                    scenario.difficultyTier === scenarioTierForRating(topicPreferences[scenario.topicId])
+                ).length;
+                const active = selectedSubjectCode === subject.code;
+                return (
+                  <button
+                    key={subject.code}
+                    type="button"
+                    onClick={() => setSelectedSubjectCode(subject.code)}
+                    aria-pressed={active}
+                    className={`border-2 p-4 text-left transition ${
+                      active
+                        ? 'border-amber-400 bg-[#2b1b0b] shadow-[0_4px_0_#100a04]'
+                        : 'border-emerald-800 bg-[#0d2018] hover:border-emerald-500'
+                    }`}
+                  >
+                    <span className="block text-[10px] font-black uppercase tracking-widest text-amber-300">{subject.code}</span>
+                    <span className="mt-1 block text-sm font-black text-emerald-50">{subject.name}</span>
+                    <span className="mt-2 block text-[10px] text-emerald-100/65">{count} matching {count === 1 ? 'realm' : 'realms'} for saved topics</span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          <section className="space-y-4">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-widest text-amber-300">{selectedSubject?.code || selectedSubjectCode} Adventure Collection</p>
+                <h2 className="mt-1 text-xl font-black text-emerald-50">{selectedSubject?.name || 'Selected Subject'}</h2>
+                <p className="mt-1 text-xs text-emerald-100/65">{selectedSubject?.description}</p>
+              </div>
+              <span className="border border-emerald-800 bg-[#0d2018] px-3 py-2 text-[10px] font-mono text-emerald-200/75">
+                {displayedScenarios.length} PLAYABLE REALM{displayedScenarios.length === 1 ? '' : 'S'}
+              </span>
+            </div>
+
+            {!preferencesLoaded ? (
+              <div className="border border-emerald-800 bg-[#0d2018] p-6 text-center text-xs text-emerald-100/70">
+                Loading your saved learning path...
+              </div>
+            ) : !subjectHasSavedPath ? (
+              <div className="border-2 border-dashed border-amber-700 bg-[#0d2018] p-8 text-center">
+                <BookOpen className="mx-auto text-amber-300" size={28} />
+                <h3 className="mt-3 text-sm font-black uppercase text-amber-200">Build your learning path first</h3>
+                <p className="mx-auto mt-2 max-w-xl text-xs leading-5 text-emerald-100/70">
+                  Choose at least one topic and its difficulty for {selectedSubject?.name || selectedSubjectCode}. Matching realms will appear here only after your choices are saved.
+                </p>
+                <Link
+                  href={`/student/topics?subject=${selectedSubjectCode}`}
+                  className="mt-4 inline-flex items-center gap-2 border-2 border-amber-400 bg-amber-500 px-4 py-3 text-xs font-black uppercase text-amber-950 hover:bg-amber-400"
+                >
+                  Choose topics &amp; difficulty
+                </Link>
+              </div>
+            ) : displayedScenarios.length > 0 ? (
+              <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+                {displayedScenarios.map((scenario, index) => {
+                  const saved = realmProgress[getDifficultyProgressKey(scenario.id, topicPreferences[scenario.topicId])];
+                  const difficultyRating = topicPreferences[scenario.topicId];
+                  const difficultyLabel = difficultyRating === 'struggling'
+                    ? 'Difficult'
+                    : difficultyRating === 'moderate'
+                      ? 'Need Practice'
+                      : difficultyRating === 'confident'
+                        ? 'Confident'
+                        : 'Not rated yet';
+
+                  return (
+                    <div id={`realm-${scenario.id}`} key={scenario.id} className="scroll-mt-24">
+                      <div className="mb-2 flex items-center justify-between gap-2 text-[10px]">
+                        <span className="font-bold uppercase tracking-wider text-amber-300">{scenario.topicId.replace(/_/g, ' ')}</span>
+                        <span className="border border-emerald-800 bg-[#0d2018] px-2 py-1 text-emerald-100/70">{difficultyLabel}</span>
+                      </div>
+                      <RealmCard
+                        scenario={scenario}
+                        index={index}
+                        savedProgress={saved}
+                        studentDifficulty={difficultyRating}
+                        onSelect={startRealm}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="border-2 border-dashed border-emerald-800 bg-[#0d2018] p-8 text-center">
+                <Lock className="mx-auto text-amber-300" size={28} />
+                <h3 className="mt-3 text-sm font-black uppercase text-amber-200">No playable realms yet</h3>
+                <p className="mx-auto mt-2 max-w-xl text-xs leading-5 text-emerald-100/70">
+                  No playable realm currently matches the saved topic and difficulty combination for {selectedSubject?.name || selectedSubjectCode}.
+                  SmartLearn only shows an exact topic-and-difficulty match; it will never substitute an unrelated realm.
+                </p>
+                <Link href={`/student/topics?subject=${selectedSubjectCode}`} className="mt-4 inline-flex border border-amber-500 bg-amber-500 px-4 py-2 text-[10px] font-black uppercase text-amber-950">
+                  Choose topics for this subject
+                </Link>
+              </div>
+            )}
+          </section>
+
+          {/* Engine Scalability Explainer Note for Panelists */}
+          <section className="border border-stone-800 bg-[#08100c] p-4 text-[11px] leading-5 text-stone-400">
+            <p className="font-bold text-amber-300/90 uppercase tracking-wider text-[10px] mb-1">
+              Architecture Note &middot; Scalable Game Engine Pattern:
+            </p>
+            <p>
+              SmartLearn V6 decouples reusable game mechanics (path selection, loop mazes, state registers)
+              from educational scenarios. New programming topics (such as Function Forge, Array Catacombs,
+              or Pointer Peak) are added via modular scenario configurations without duplicating game engine code.
+            </p>
+          </section>
+        </>
+      ) : (
+        /* ─────────────────────────────────────────────────────────────────── */
+        /* VIEW B: ACTIVE INTERACTIVE RPG REALM SESSION                        */
+        /* ─────────────────────────────────────────────────────────────────── */
+        <div className="space-y-5">
+          {/* Top In-Game Adventure HUD */}
+          <AdventureHUD
+            scenarioTitle={activeScenario.title}
+            realmName={activeScenario.realmName}
+            conceptBadge={activeScenario.conceptBadge}
+            currentStageIndex={runState.currentStageIndex}
+            totalStages={activeScenario.stages.length}
+            hearts={runState.hearts}
+            score={runState.score}
+            characterConfig={characterConfig}
+            onExit={handleExitToHub}
+            relicName={activeScenario.relicReward?.name}
+            relicIcon={activeScenario.relicReward?.icon}
+          />
+
+          {!runState.isFinished && !runState.isGameOver && currentStage ? (
+            <>
+              {/* Reusable top-down exploration: reach the gate before the learning encounter */}
+              {!hasReachedGate && (
+                <PlayableRPGRoom
+                  key={`${activeScenario.id}-${runState.currentStageIndex}`}
+                  stageTitle={currentStage.title}
+                  characterConfig={characterConfig}
+                  mapConfig={getExplorationMap(activeScenario.id, currentStage.id)}
+                  onReachGate={() => setHasReachedGate(true)}
+                />
+              )}
+
+              {/* Main Interactive Stage: Canvas & Environment Viewport */}
+              {hasReachedGate && <GameWorldCanvas
+                stage={currentStage}
+                characterConfig={characterConfig}
+                activeOptionId={runState.selectedOptionId}
+                isChecked={runState.isChecked}
+                isSimulating={runState.isSimulating}
+                simulationStep={runState.simulationStep}
+                stageCompleted={runState.stageCompleted}
+              />}
+
+              {/* Code Terminal & Decision Controls are unlocked by in-world interaction */}
+              {hasReachedGate && <CodeTerminal
+                stage={currentStage}
+                selectedOptionId={runState.selectedOptionId}
+                onSelectOption={handleSelectOption}
+                onExecute={handleExecuteDecision}
+                isChecked={runState.isChecked}
+                isSimulating={runState.isSimulating}
+              />}
+
+              {/* Immediate Feedback Dialogue when decision has been made */}
+              {runState.isChecked && runState.activeFeedback && (
+                <FeedbackDialog
+                  isCorrect={runState.activeFeedback.isCorrect}
+                  outcomeTitle={runState.activeFeedback.title}
+                  feedbackText={runState.activeFeedback.feedback}
+                  explanation={runState.activeFeedback.explanation}
+                  stepTrace={runState.activeFeedback.trace}
+                  onNext={handleNextStage}
+                  isLastStage={
+                    runState.currentStageIndex + 1 === activeScenario.stages.length
+                  }
+                />
+              )}
+            </>
+          ) : runState.isGameOver ? (
+            <section role="alert" className="border-2 border-red-700 bg-[#180b0b] p-7 text-center text-red-50 shadow-[0_8px_0_#070303]">
+              <div className="mx-auto flex h-16 w-16 items-center justify-center border-2 border-red-500 bg-red-950 text-3xl">♥</div>
+              <h2 className="mt-4 text-2xl font-black uppercase text-red-200">Adventure Failed</h2>
+              <p className="mt-2 text-xs leading-6 text-red-100/80">
+                You used all 3 shields. This run has ended, so no XP, stars, or relic reward was granted.
+                Your previous best score and earned rewards are preserved. You can retry without losing previous progress.
+              </p>
+              <div className="mx-auto mt-5 grid max-w-sm grid-cols-2 gap-3">
+                <div className="border border-red-800 bg-red-950/50 p-3">
+                  <p className="text-2xl font-black">{runState.score}/{activeScenario.stages.length}</p>
+                  <p className="text-[10px] uppercase text-red-200/70">Correct encounters</p>
+                </div>
+                <div className="border border-red-800 bg-red-950/50 p-3">
+                  <p className="text-2xl font-black">0</p>
+                  <p className="text-[10px] uppercase text-red-200/70">XP earned this run</p>
+                </div>
+              </div>
+              <div className="mt-6 flex flex-wrap justify-center gap-3">
+                <button onClick={handleRestart} className="border-2 border-amber-400 bg-amber-500 px-5 py-3 text-xs font-black uppercase text-amber-950 hover:bg-amber-400">Retry Realm</button>
+                <button onClick={handleExitToHub} className="border border-emerald-600 bg-emerald-950 px-5 py-3 text-xs font-black uppercase text-emerald-100 hover:bg-emerald-900">Back to Realm Selection</button>
+              </div>
+            </section>
+          ) : (
+            /* Victory / Completion Screen */
+            completionResult && (
+              <RealmCompletionScreen
+                scenario={activeScenario}
+                score={runState.score}
+                totalStages={activeScenario.stages.length}
+                scorePercentage={completionResult.scorePercentage}
+                xpEarned={completionResult.xpEarned}
+                stars={completionResult.stars}
+                isFlawless={completionResult.isFlawless}
+                relicUnlocked={completionResult.relicUnlocked}
+                isSaved={completionResult.isSaved}
+                onRestart={handleRestart}
+                onExit={handleExitToHub}
+              />
+            )
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

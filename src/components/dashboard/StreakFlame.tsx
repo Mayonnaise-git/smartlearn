@@ -13,10 +13,10 @@ export function StreakFlame({ currentStreak, longestStreak, className }: StreakF
   return (
     <div
       className={cn(
-        'inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border transition-all',
+        'inline-flex items-center gap-2 px-3 py-2 border-2 transition-all',
         isHot
-          ? 'bg-amber-950/60 border-amber-500/50 shadow-gold-glow text-amber-200'
-          : 'bg-emerald-950/40 border-emerald-800/40 text-emerald-300/80',
+          ? 'bg-[#2a1a0f] border-amber-600/70 shadow-gold-glow text-amber-200'
+          : 'bg-[#1a0f08] border-amber-900/70 text-amber-300/80',
         className
       )}
     >
@@ -30,8 +30,8 @@ export function StreakFlame({ currentStreak, longestStreak, className }: StreakF
       </div>
       <div className="flex flex-col">
         <div className="flex items-center gap-1">
-          <span className="text-sm font-bold tracking-tight text-white">{currentStreak}</span>
-          <span className="text-[10px] uppercase tracking-wider font-semibold text-amber-400/80">Day Streak</span>
+          <span className="font-pixel text-[9px] font-bold tracking-tight text-white">{currentStreak}</span>
+          <span className="font-pixel text-[7px] uppercase tracking-wider font-semibold text-amber-400/80">Day Streak</span>
         </div>
         {longestStreak !== undefined && (
           <span className="text-[9px] text-emerald-400/60">Best: {longestStreak}d</span>

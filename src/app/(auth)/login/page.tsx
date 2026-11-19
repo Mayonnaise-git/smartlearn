@@ -40,14 +40,15 @@ export default function LoginPage() {
       }
 
       if (data?.user) {
-        // Fetch role from profiles table or fallback to metadata
+        // Fetch role strictly from the trusted profiles table
         const { data: profile } = await supabase
           .from('profiles')
           .select('role')
           .eq('id', data.user.id)
           .maybeSingle();
 
-        const role = profile?.role || data.user.user_metadata?.role || 'student';
+        // SECURE: Authorize strictly via trusted profiles.role. Never fall back to user_metadata.role.
+        const role = (profile?.role === 'admin' || profile?.role === 'professor') ? profile.role : 'student';
         
         // Use hard redirect to ensure cookies and server sessions are freshly synchronized
         window.location.href = `/${role}`;
@@ -59,19 +60,19 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 sm:p-6">
+    <div className="pixel-portal pixel-auth-screen min-h-screen flex items-center justify-center p-4 sm:p-6">
       <div className="w-full max-w-md flex flex-col gap-6">
         {/* Brand Header */}
         <div className="flex flex-col items-center text-center gap-2">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-emerald-600 via-emerald-400 to-lime-300 p-[2px] shadow-fairy-glow">
-            <div className="w-full h-full bg-[#081a13] rounded-[14px] flex items-center justify-center">
+          <div className="w-12 h-12 bg-gradient-to-tr from-amber-700 via-amber-400 to-yellow-300 p-[2px] shadow-gold-glow pixel-auth-emblem">
+            <div className="w-full h-full bg-[#1a0f08] flex items-center justify-center">
               <Sparkles className="w-6 h-6 text-emerald-400 animate-pulse" />
             </div>
           </div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-white">
-            Sign In to <span className="text-emerald-400">SmartLearn</span>
+          <h1 className="pixel-heading text-base sm:text-lg font-extrabold tracking-tight text-amber-50 leading-loose">
+            Sign In to <span className="text-yellow-300">SmartLearn</span>
           </h1>
-          <p className="text-xs text-emerald-400/70">
+          <p className="text-xs text-amber-300/70">
             CITCS Gamified Learning Management System · PLMun
           </p>
         </div>

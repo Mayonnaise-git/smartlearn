@@ -18,6 +18,8 @@ export interface Profile {
   display_name: string | null;
   avatar_url: string | null;
   created_at: string;
+  equipped_reward_type?: string | null;
+  equipped_reward_id?: string | null;
 }
 
 // Phase 2: Subjects & Quests
@@ -25,10 +27,10 @@ export interface Subject {
   id: string;
   name: string;
   code: string; // e.g. "CP1", "DS", "DBM"
-  professor_id: string;
+  created_by: string | null;
   description: string | null;
+  is_active?: boolean;
   created_at: string;
-  professor?: Profile;
 }
 
 export interface Enrollment {
@@ -54,6 +56,11 @@ export interface Quest {
   created_at: string;
   prerequisites?: string[]; // array of prerequisite quest IDs
   subject?: Subject;
+  canonical_key?: string | null;
+  topic_id?: string | null;
+  topic_name?: string | null;
+  difficulty_tier?: 'foundational' | 'intermediate' | 'advanced' | null;
+  interactive_data?: InteractiveQuestData | null;
 }
 
 export interface QuestPrerequisite {
@@ -136,7 +143,7 @@ export interface Guild {
   id: string;
   name: string;
   description: string | null;
-  subject_id: string;
+  subject_id: string | null;
   created_by: string;
   max_members: number;
   created_at: string;
@@ -198,4 +205,69 @@ export interface QuestNode {
   status: QuestProgressStatus;
   submission?: Submission;
   prerequisites: Quest[];
+}
+
+// ==============================================================================
+// Phase 2: Topics, Difficulty Assessments & Self-Evaluating Quests
+// Unified Gamified Learning Intervention for CP1, DS, DBM
+// ==============================================================================
+
+export type TopicDifficultyRating = 'confident' | 'moderate' | 'struggling';
+
+export interface Topic {
+  id: string;
+  subject_code: 'CP1' | 'DS' | 'DBM' | string;
+  name: string;
+  description: string;
+  order_index: number;
+  realm_title: string;
+  icon_name?: string;
+}
+
+export interface StudentTopicDifficulty {
+  student_id: string;
+  topic_id: string;
+  subject_code: string;
+  difficulty: TopicDifficultyRating;
+  updated_at: string;
+}
+
+export type InteractiveExerciseType = 'quiz' | 'code_analysis' | 'syntax_puzzle';
+
+export interface QuizQuestion {
+  id: string;
+  question: string;
+  options: string[];
+  correct_option_index: number;
+  explanation: string;
+}
+
+export interface CodeVerificationRule {
+  language: 'cpp' | 'java' | 'c' | 'sql' | 'pseudocode' | 'text';
+  starter_code: string;
+  required_keywords: string[];
+  forbidden_keywords?: string[];
+  solution_hint?: string;
+  sample_solution?: string;
+  task_context?: string;
+  instructions?: string;
+  requirements?: string[];
+  expected_output?: string;
+  example_input?: string;
+  example_output?: string;
+}
+
+export interface InteractiveQuestData {
+  exercise_type: InteractiveExerciseType;
+  concept_summary: string;
+  key_takeaways: string[];
+  quiz_questions?: QuizQuestion[];
+  code_verification?: CodeVerificationRule;
+}
+
+export interface UnifiedQuest extends Quest {
+  topic_id?: string;
+  topic_name?: string;
+  difficulty_tier?: 'foundational' | 'intermediate' | 'advanced';
+  interactive_data?: InteractiveQuestData;
 }

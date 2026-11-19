@@ -1,279 +1,272 @@
 'use client';
 
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { Compass, Lock, CheckCircle2, ArrowRight, Sparkles, Clock, FileCode, ArrowLeft } from 'lucide-react';
-import { Card } from '@/components/ui/Card';
-import { Badge } from '@/components/ui/Badge';
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Clock,
+  FileText,
+  RefreshCw,
+} from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Subject, Quest } from '@/types';
-import { fetchAllSubjects, fetchQuestsForSubject, fetchSubmissions, ExtendedSubmission } from '@/lib/data-service';
+import {
+  fetchAllSubjects,
+  fetchQuestsForSubject,
+  fetchSubmissions,
+  ExtendedSubmission,
+} from '@/lib/data-service';
 import { useRealtimeSubscription } from '@/lib/realtime';
 import { useProfile } from '@/hooks/useProfile';
 
-export default function ProgressMapPage() {
+export default function StudentAcademicSubjectPage() {
   const params = useParams();
-  const subjectId = (params?.id as string)?.toUpperCase() || 'CP1';
+  const routeId = String(params?.id || '');
   const { profile } = useProfile();
 
   const [subject, setSubject] = useState<Subject | null>(null);
   const [quests, setQuests] = useState<Quest[]>([]);
   const [submissions, setSubmissions] = useState<ExtendedSubmission[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   const loadData = useCallback(async () => {
+    if (!routeId) return;
+
+    setLoading(true);
+    setError('');
+
     try {
-      const [allSubs, subjectQuests, subsData] = await Promise.all([
-        fetchAllSubjects(),
-        fetchQuestsForSubject(subjectId),
-        fetchSubmissions(subjectId, profile?.id),
+      const allSubjects = await fetchAllSubjects();
+      const matchedSubject = allSubjects.find(
+        (item) =>
+          item.id.toLowerCase() === routeId.toLowerCase() ||
+          item.code.toLowerCase() === routeId.toLowerCase()
+      );
+
+      if (!matchedSubject || matchedSubject.is_active === false) {
+        setSubject(null);
+        setQuests([]);
+        setSubmissions([]);
+        setError('This subject is unavailable or has been archived.');
+        return;
+      }
+
+      setSubject(matchedSubject);
+
+      const [subjectQuests, studentSubmissions] = await Promise.all([
+        fetchQuestsForSubject(matchedSubject.id),
+        profile?.id
+          ? fetchSubmissions(matchedSubject.id, profile.id)
+          : Promise.resolve([] as ExtendedSubmission[]),
       ]);
 
-      const mySubs = profile?.id
-        ? subsData.filter((s) => s.student_id === profile.id)
-        : subsData;
+      // Academic subject pages show professor-authored, published LMS quests only.
+      // Adventure Mode content and its progress systems are intentionally separate.
+      const publishedAcademicQuests = subjectQuests.filter(
+        (quest) => quest.is_published === true
+      );
 
-      const matched = allSubs.find((s) => s.code.toUpperCase() === subjectId.toUpperCase());
-      setSubject(matched || {
-        id: subjectId.toLowerCase(),
-        code: subjectId,
-        name: `${subjectId} Course`,
-        description: 'Subject learning progression path',
-        professor_id: 'prof_1',
-        created_at: new Date().toISOString(),
-      });
-      setQuests(subjectQuests);
-      setSubmissions(mySubs);
-    } catch (err) {
-      console.error('Error loading progress map:', err);
+      setQuests(publishedAcademicQuests);
+      setSubmissions(
+        studentSubmissions.filter((submission) => submission.student_id === profile?.id)
+      );
+    } catch (loadError) {
+      console.error('Error loading academic subject:', loadError);
+      setError('Unable to load this subject right now. Please refresh the page.');
     } finally {
       setLoading(false);
     }
-  }, [subjectId, profile?.id]);
+  }, [routeId, profile?.id]);
 
   useEffect(() => {
-    loadData();
+    void loadData();
   }, [loadData]);
 
-  // Real-time listener: reload when quests or submissions change
-  useRealtimeSubscription(['QUESTS_UPDATED', 'SUBMISSIONS_UPDATED', 'ALL_DATA_CLEARED'], () => {
-    loadData();
+  useRealtimeSubscription(
+    ['SUBJECTS_UPDATED', 'ENROLLMENTS_UPDATED', 'QUESTS_UPDATED', 'SUBMISSIONS_UPDATED'],
+    () => void loadData()
+  );
+
+  const submissionByQuest = useMemo(() => {
+    const map = new Map<string, ExtendedSubmission>();
+    submissions.forEach((submission) => map.set(submission.quest_id, submission));
+    return map;
+  }, [submissions]);
+
+  // The academic student portal is activity-only. Legacy quiz/assignment rows are not displayed.
+  const isActivity = (quest: Quest) => String(quest.quest_type || 'activity').toLowerCase() === 'activity';
+
+  const activityQuests = quests.filter(isActivity);
+
+  const completedQuests = activityQuests.filter((quest) => {
+    const status = submissionByQuest.get(quest.id)?.status;
+    return status === 'approved' || status === 'graded';
   });
 
-  const submissionMap = new Map<string, ExtendedSubmission>();
-  submissions.forEach((s) => submissionMap.set(s.quest_id, s));
-
-  // Determine quest progression node status
-  const questNodes = quests.map((q, idx) => {
-    const sub = submissionMap.get(q.id);
-    let status: 'completed' | 'submitted' | 'unlocked' | 'locked' = 'unlocked';
-    let score = sub?.score;
-
-    if (sub && (sub.status === 'approved' || sub.status === 'graded')) {
-      status = 'completed';
-    } else if (sub && sub.status === 'pending') {
-      status = 'submitted';
-    } else if (idx > 0) {
-      // Check if previous quest was completed
-      const prevQuest = quests[idx - 1];
-      const prevSub = submissionMap.get(prevQuest.id);
-      if (!prevSub || prevSub.status !== 'approved') {
-        status = 'locked';
-      }
-    }
-
-    return {
-      quest: q,
-      order: idx + 1,
-      status,
-      score,
-      sub,
-    };
+  const activeQuests = activityQuests.filter((quest) => {
+    const status = submissionByQuest.get(quest.id)?.status;
+    return status !== 'approved' && status !== 'graded';
   });
+
+  const renderQuestCard = (quest: Quest, completed: boolean) => {
+    const submission = submissionByQuest.get(quest.id);
+    const pending = submission?.status === 'pending';
+
+    return (
+      <article
+        key={quest.id}
+        className={`flex flex-col justify-between gap-4 p-4 ${
+          completed
+            ? 'border-2 border-emerald-700 bg-gradient-to-b from-[#10291d] to-[#091a12]'
+            : 'border-2 border-[#52341d] bg-gradient-to-b from-[#211309] to-[#150a04]'
+        }`}
+        style={{ boxShadow: completed ? 'inset 0 0 0 2px #163c29' : 'inset 0 0 0 2px #362010' }}
+      >
+        <div>
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <span className="border border-sky-600 bg-sky-950 px-2 py-1 text-[8px] font-bold text-sky-300">
+              {subject?.code || 'SUBJECT'}
+            </span>
+            {completed ? (
+              <span className="border border-emerald-700 bg-emerald-950 px-2 py-1 text-[8px] font-bold text-emerald-300">
+                COMPLETED
+              </span>
+            ) : pending ? (
+              <span className="border border-amber-600 bg-amber-950 px-2 py-1 text-[8px] font-bold text-amber-300">
+                PENDING REVIEW
+              </span>
+            ) : (
+              <span className="border border-sky-700 bg-sky-950 px-2 py-1 text-[8px] font-bold text-sky-300">
+                ACTIVITY
+              </span>
+            )}
+          </div>
+
+          <h3 className={`text-sm font-bold ${completed ? 'text-emerald-100' : 'text-yellow-200'}`}>
+            {quest.title}
+          </h3>
+          <p className={`mt-1 text-[11px] ${completed ? 'text-emerald-300/60' : 'text-sky-200/60'}`}>
+            ACTIVITY
+          </p>
+          <p className={`mt-2 line-clamp-3 text-xs ${completed ? 'text-emerald-200/70' : 'text-amber-200/70'}`}>
+            {quest.description || 'Complete the professor-provided instructions for this activity.'}
+          </p>
+        </div>
+
+        {completed ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-300">
+            <span>
+              Score: {submission?.score != null ? `${submission.score}%` : 'Graded'}
+            </span>
+            <Link
+              href={`/student/subjects/${String(subject?.code || '').toLowerCase()}/quests/${quest.id}`}
+              className="inline-flex items-center gap-1 font-semibold text-emerald-200 hover:text-white"
+            >
+              Review <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        ) : pending ? (
+          <div className="flex items-center justify-center gap-2 border border-amber-600/60 bg-amber-950/50 p-2 text-xs font-semibold text-amber-300">
+            <Clock className="h-3.5 w-3.5" /> Submitted — waiting for professor review
+          </div>
+        ) : (
+          <Link
+            href={`/student/subjects/${String(subject?.code || '').toLowerCase()}/quests/${quest.id}`}
+            className="flex w-full items-center justify-center gap-1 bg-gradient-to-b from-yellow-400 to-amber-500 py-2 text-[9px] font-bold uppercase tracking-wider text-amber-950 hover:brightness-110"
+            style={{ boxShadow: '0 3px 0 #78350f, inset 0 1px 0 #fef08a' }}
+          >
+            Open Activity <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        )}
+      </article>
+    );
+  };
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <Link
-          href="/student"
-          className="inline-flex items-center gap-1.5 text-xs text-emerald-400 hover:text-lime-300 transition-colors"
-        >
-          <ArrowLeft className="w-4 h-4" /> Back to Student Dashboard
-        </Link>
-      </div>
+      <Link
+        href="/student"
+        className="inline-flex items-center gap-1.5 text-xs text-emerald-400 transition-colors hover:text-lime-300"
+      >
+        <ArrowLeft className="h-4 w-4" /> Back to Student Dashboard
+      </Link>
 
-      {/* Subject Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 rounded-2xl bg-gradient-to-r from-[#0d2a1f] to-[#081a13] border border-emerald-500/30">
-        <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-emerald-950/90 border border-emerald-400/40 flex items-center justify-center font-mono font-extrabold text-lg text-lime-300 shadow-fairy-glow">
-            {subject?.code || subjectId}
+      <header
+        className="flex flex-col gap-3 border-2 border-[#5a381f] p-5 sm:flex-row sm:items-center sm:justify-between"
+        style={{
+          background: 'linear-gradient(180deg, #2b1c11 0%, #170d07 100%)',
+          boxShadow: 'inset 0 0 0 2px #382314, 0 4px 12px rgba(0,0,0,0.5)',
+        }}
+      >
+        <div className="flex items-center gap-3">
+          <div className="flex h-11 w-11 items-center justify-center border border-sky-600 bg-sky-950 font-mono text-sm font-extrabold text-sky-300">
+            {subject?.code || '...'}
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl sm:text-2xl font-bold text-white">{subject?.name || `${subjectId} Progress Map`}</h1>
-              <Badge variant="emerald">Live Tree</Badge>
-            </div>
-            <p className="text-xs text-emerald-300/80 mt-1 max-w-xl">
-              {subject?.description || 'Follow the interactive quest node tree to master course competencies and earn XP.'}
+            <h1 className="text-base font-bold text-yellow-300">
+              {subject?.name || 'Academic Subject'}
+            </h1>
+            <p className="mt-1 text-xs text-amber-200/70">
+              Professor-created coding activities with manual professor grading
             </p>
           </div>
         </div>
-
-        <div className="flex items-center gap-3">
-          <Link href="/student/leaderboard">
-            <Button size="sm" variant="secondary">
-              Subject Rankings
-            </Button>
-          </Link>
-        </div>
-      </div>
-
-      {/* Progress Map Interactive Tree */}
-      <div className="flex flex-col gap-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-emerald-100 flex items-center gap-2">
-            <Compass className="w-5 h-5 text-emerald-400" />
-            Interactive Progress Map & Skill Tree ({questNodes.length})
-          </h2>
-          <div className="flex items-center gap-4 text-xs">
-            <span className="flex items-center gap-1.5 text-emerald-400">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Completed
-            </span>
-            <span className="flex items-center gap-1.5 text-amber-300">
-              <span className="w-2.5 h-2.5 rounded-full bg-amber-400" /> Pending Review
-            </span>
-            <span className="flex items-center gap-1.5 text-lime-300">
-              <span className="w-2.5 h-2.5 rounded-full bg-lime-400 animate-pulse" /> Ready
-            </span>
-            <span className="flex items-center gap-1.5 text-emerald-600/70">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-950 border border-emerald-800" /> Locked
-            </span>
-          </div>
-        </div>
-
-        {/* Node Tree Container */}
-        {loading ? (
-          <div className="p-12 text-center text-xs text-emerald-400">Loading progress map nodes...</div>
-        ) : questNodes.length > 0 ? (
-          <div className="relative flex flex-col gap-6 py-4">
-            {questNodes.map((node, index) => {
-              const isCompleted = node.status === 'completed';
-              const isSubmitted = node.status === 'submitted';
-              const isUnlocked = node.status === 'unlocked';
-              const isLocked = node.status === 'locked';
-
-              return (
-                <div key={node.quest.id} className="relative flex items-center gap-4 group">
-                  {/* Visual Connector Line */}
-                  {index < questNodes.length - 1 && (
-                    <div
-                      className={`absolute left-6 top-12 bottom-[-24px] w-0.5 z-0 ${
-                        isCompleted ? 'bg-emerald-500' : 'bg-emerald-950'
-                      }`}
-                    />
-                  )}
-
-                  {/* Node Icon */}
-                  <div
-                    className={`relative z-10 w-12 h-12 rounded-2xl flex items-center justify-center font-bold text-sm transition-all duration-300 ${
-                      isCompleted
-                        ? 'bg-emerald-600 text-white shadow-fairy-glow border border-emerald-400'
-                        : isSubmitted
-                        ? 'bg-amber-900/80 text-amber-300 border border-amber-500/50'
-                        : isUnlocked
-                        ? 'bg-gradient-to-tr from-lime-400 to-emerald-400 text-darkbg-900 shadow-fairy-glow animate-float border border-lime-200'
-                        : 'bg-[#0a1f17] text-emerald-600/60 border border-emerald-900/60'
-                    }`}
-                  >
-                    {isCompleted ? (
-                      <CheckCircle2 className="w-6 h-6" />
-                    ) : isSubmitted ? (
-                      <Clock className="w-6 h-6 animate-spin-slow" />
-                    ) : isUnlocked ? (
-                      <Sparkles className="w-6 h-6" />
-                    ) : (
-                      <Lock className="w-5 h-5" />
-                    )}
-                  </div>
-
-                  {/* Quest Card */}
-                  <Card
-                    glow={isUnlocked}
-                    className={`flex-1 p-4 transition-all ${
-                      isLocked ? 'opacity-60 bg-[#081a13]/60' : 'hover:border-emerald-400/50'
-                    }`}
-                  >
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div>
-                        <div className="flex items-center gap-2 mb-1">
-                          <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-400 font-bold">
-                            Quest #{node.order}
-                          </span>
-                          <Badge
-                            variant={
-                              isCompleted ? 'emerald' : isSubmitted ? 'gold' : isUnlocked ? 'gold' : 'neutral'
-                            }
-                          >
-                            +{node.quest.xp_reward} XP
-                          </Badge>
-                          <Badge variant="neutral">{node.quest.quest_type}</Badge>
-                        </div>
-                        <h3 className="text-base font-bold text-emerald-100">{node.quest.title}</h3>
-                        <p className="text-xs text-emerald-400/70 mt-0.5 line-clamp-1">
-                          {node.quest.description || 'No description provided.'}
-                        </p>
-                      </div>
-
-                      <div className="flex items-center gap-3">
-                        {isCompleted && (
-                          <div className="text-right">
-                            <span className="text-xs font-bold text-emerald-400">Score: {node.score}%</span>
-                            <p className="text-[10px] text-emerald-500/60">XP Claimed</p>
-                          </div>
-                        )}
-
-                        {isSubmitted && (
-                          <div className="inline-flex items-center gap-1.5 text-xs text-amber-300 font-semibold px-3 py-1.5 rounded-xl bg-amber-950/40 border border-amber-500/30">
-                            <Clock className="w-3.5 h-3.5" /> Pending Grading
-                          </div>
-                        )}
-
-                        {isUnlocked && (
-                          <Link href={`/student/subjects/${subjectId.toLowerCase()}/quests/${node.quest.id}`}>
-                            <Button size="sm" variant="fairy">
-                              Enter Quest <ArrowRight className="w-3.5 h-3.5" />
-                            </Button>
-                          </Link>
-                        )}
-
-                        {isLocked && (
-                          <div className="inline-flex items-center gap-1.5 text-xs text-emerald-600/70 font-semibold px-3 py-1.5 rounded-xl bg-emerald-950/30 border border-emerald-950">
-                            <Lock className="w-3.5 h-3.5" /> Complete prior quest first
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </Card>
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="p-12 rounded-2xl bg-[#091f16] border border-dashed border-emerald-800/60 text-center flex flex-col items-center gap-3">
-            <FileCode className="w-12 h-12 text-emerald-500/50" />
-            <h3 className="text-base font-bold text-white">No Quests Published Yet</h3>
-            <p className="text-xs text-emerald-400/70 max-w-md">
-              The professor has not yet published quests for {subjectId}. Switch to the <strong>Professor Portal</strong> to author quests and see them appear here in real time!
-            </p>
-            <Link href={`/professor/subjects/${subjectId.toLowerCase()}/quests/new`}>
-              <Button size="sm" variant="fairy" className="mt-2">
-                Author Quest as Professor →
-              </Button>
-            </Link>
-          </div>
+        {subject && (
+          <span className="w-fit border border-sky-700 bg-sky-950 px-3 py-2 text-[9px] font-bold text-sky-300">
+            {subject.code}
+          </span>
         )}
-      </div>
+      </header>
+
+      {loading ? (
+        <div className="p-10 text-center text-xs font-mono font-bold text-amber-300">
+          Loading academic activities...
+        </div>
+      ) : error ? (
+        <div className="flex flex-col items-center gap-3 border border-red-800 bg-red-950/30 p-7 text-center">
+          <p className="text-sm text-red-300">{error}</p>
+          <Button size="sm" variant="secondary" onClick={() => void loadData()}>
+            <RefreshCw className="mr-2 h-3.5 w-3.5" /> Try Again
+          </Button>
+        </div>
+      ) : (
+        <>
+          <section className="flex flex-col gap-3">
+            <div className="flex items-center justify-between border-2 border-[#5a381f] bg-gradient-to-b from-[#2b1c11] to-[#170d07] p-3">
+              <h2 className="flex items-center gap-2 text-xs font-bold uppercase text-yellow-300">
+                <FileText className="h-4 w-4 text-amber-400" />
+                Available Activities ({activeQuests.length})
+              </h2>
+            </div>
+            {activeQuests.length ? (
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                {activeQuests.map((quest) => renderQuestCard(quest, false))}
+              </div>
+            ) : (
+              <p className="border border-[#52341d] bg-[#150c06] p-4 text-xs text-amber-200/60">
+                No published activities.
+              </p>
+            )}
+            {completedQuests.length > 0 && (
+              <>
+                <div className="flex items-center justify-between border-2 border-emerald-800 bg-gradient-to-b from-[#10291d] to-[#091a12] p-3">
+                  <h3 className="flex items-center gap-2 text-xs font-bold uppercase text-emerald-300">
+                    <CheckCircle2 className="h-4 w-4" />
+                    Completed Activities ({completedQuests.length})
+                  </h3>
+                </div>
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                  {completedQuests.map((quest) => renderQuestCard(quest, true))}
+                </div>
+              </>
+            )}
+          </section>
+        </>
+      )}
     </div>
   );
 }

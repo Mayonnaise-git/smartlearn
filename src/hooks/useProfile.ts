@@ -26,13 +26,13 @@ export function useProfile() {
           if (data && !error) {
             setProfile(data as Profile);
           } else {
-            // Fallback from auth user metadata if profile table is still syncing
+            // Safe restricted profile if profiles table is still syncing or missing.
+            // SECURE: Never trust user_metadata to grant elevated admin or professor roles.
             const metaName = user.user_metadata?.display_name || user.email?.split('@')[0] || 'Adventurer';
-            const metaRole = (user.user_metadata?.role as UserRole) || 'student';
             setProfile({
               id: user.id,
               email: user.email || '',
-              role: metaRole,
+              role: 'student',
               display_name: metaName,
               avatar_url: null,
               created_at: user.created_at,

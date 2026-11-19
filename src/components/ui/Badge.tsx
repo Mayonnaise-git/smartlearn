@@ -13,18 +13,18 @@ export function Badge({ className, variant = 'emerald', size = 'sm', children, .
   };
 
   const variantClasses = {
-    emerald: 'bg-emerald-950/80 text-emerald-300 border border-emerald-500/30',
-    gold: 'bg-amber-950/80 text-amber-300 border border-amber-500/40 shadow-sm shadow-amber-500/20',
-    mana: 'bg-sky-950/80 text-sky-300 border border-sky-500/30 shadow-sm shadow-sky-500/20',
-    violet: 'bg-purple-950/80 text-purple-300 border border-purple-500/30',
-    danger: 'bg-rose-950/80 text-rose-300 border border-rose-500/40',
-    neutral: 'bg-emerald-950/40 text-emerald-400/80 border border-emerald-900/50',
+    emerald: 'bg-gradient-to-r from-emerald-900 to-emerald-700 text-emerald-200 border border-emerald-500/30',
+    gold: 'bg-gradient-to-r from-amber-900 to-amber-600 text-amber-200 border border-amber-500/40',
+    mana: 'bg-gradient-to-r from-sky-900 to-sky-600 text-sky-200 border border-sky-500/30',
+    violet: 'bg-gradient-to-r from-purple-900 to-purple-600 text-purple-200 border border-purple-500/30',
+    danger: 'bg-gradient-to-r from-rose-900 to-rose-600 text-rose-200 border border-rose-500/40',
+    neutral: 'bg-gradient-to-r from-emerald-800 to-emerald-600 text-emerald-300 border border-emerald-900/50',
   };
 
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full uppercase tracking-wider',
+        'pixel-tag inline-flex items-center gap-1.5 rounded-none uppercase tracking-wider',
         sizeClasses[size],
         variantClasses[variant],
         className

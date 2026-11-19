@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { Sparkles, Shield, Compass, Zap, Trophy, Users, BarChart3, ArrowRight, BookOpen, LogOut, UserCheck } from 'lucide-react';
+import { Sparkles, ArrowRight, LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
@@ -86,7 +86,7 @@ export default function LandingPage() {
         <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight text-white max-w-4xl leading-tight">
           Transform CITCS Education with{' '}
           <span className="bg-gradient-to-r from-emerald-400 via-lime-300 to-teal-300 bg-clip-text text-transparent">
-            Quests, Guilds & Realtime Rewards
+            Adventure, Quests, Guilds & Realtime Rewards
           </span>
         </h1>
 
@@ -119,16 +119,8 @@ export default function LandingPage() {
           )}
         </div>
 
-        {/* 3 Pilot Subjects Section */}
+        {/* Featured CITCS Subjects */}
         <div className="w-full mt-20 text-left">
-          <div className="flex items-center justify-between mb-6">
-            <div>
-              <h2 className="text-2xl font-bold text-emerald-100">Pilot CITCS Subjects</h2>
-              <p className="text-xs text-emerald-400/70">Initial scope for ~50 students and ~5 faculty</p>
-            </div>
-            <Badge variant="emerald">ISO/IEC 25010 Evaluated</Badge>
-          </div>
-
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             {PILOT_SUBJECTS.map((sub) => (
               <Card key={sub.code} hoverEffect className="group">
@@ -161,48 +153,6 @@ export default function LandingPage() {
           </div>
         </div>
 
-        {/* Capstone Feature Pillars */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 w-full mt-12 text-left">
-          <Card className="flex flex-col gap-2">
-            <div className="w-10 h-10 rounded-xl bg-emerald-950/90 border border-emerald-500/40 flex items-center justify-center text-emerald-400 mb-1">
-              <Zap className="w-5 h-5 text-yellow-400" />
-            </div>
-            <h3 className="text-sm font-bold text-emerald-100">Reward Engine</h3>
-            <p className="text-xs text-emerald-400/70">
-              Rule-based XP awards, leveling from Freshman Coder to CITCS Legend, and continuous daily streaks.
-            </p>
-          </Card>
-
-          <Card className="flex flex-col gap-2">
-            <div className="w-10 h-10 rounded-xl bg-emerald-950/90 border border-emerald-500/40 flex items-center justify-center text-emerald-400 mb-1">
-              <Compass className="w-5 h-5 text-emerald-400" />
-            </div>
-            <h3 className="text-sm font-bold text-emerald-100">Quest Progress Map</h3>
-            <p className="text-xs text-emerald-400/70">
-              Visual node-based progression honoring prerequisite trees for non-linear, autonomous learning.
-            </p>
-          </Card>
-
-          <Card className="flex flex-col gap-2">
-            <div className="w-10 h-10 rounded-xl bg-emerald-950/90 border border-emerald-500/40 flex items-center justify-center text-emerald-400 mb-1">
-              <Trophy className="w-5 h-5 text-amber-400" />
-            </div>
-            <h3 className="text-sm font-bold text-emerald-100">Realtime Leaderboards</h3>
-            <p className="text-xs text-emerald-400/70">
-              Supabase Realtime powered live rankings with subject-scoped channels respecting the 50-connection budget.
-            </p>
-          </Card>
-
-          <Card className="flex flex-col gap-2">
-            <div className="w-10 h-10 rounded-xl bg-emerald-950/90 border border-emerald-500/40 flex items-center justify-center text-emerald-400 mb-1">
-              <BarChart3 className="w-5 h-5 text-sky-400" />
-            </div>
-            <h3 className="text-sm font-bold text-emerald-100">At-Risk Interventions</h3>
-            <p className="text-xs text-emerald-400/70">
-              Behavioral analytics and engagement heatmaps with early intervention alerts before students fail.
-            </p>
-          </Card>
-        </div>
       </main>
 
       {/* Footer */}

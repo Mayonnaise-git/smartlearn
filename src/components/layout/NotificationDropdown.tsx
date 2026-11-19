@@ -29,7 +29,7 @@ export interface NotificationDropdownProps {
 export function NotificationDropdown({ userId }: NotificationDropdownProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [selectedNotification, setSelectedNotification] = useState<Notification | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   const loadNotifications = useCallback(async () => {
@@ -67,21 +67,45 @@ export function NotificationDropdown({ userId }: NotificationDropdownProps) {
   const unreadCount = notifications.filter((n) => !n.is_read).length;
 
   const handleMarkAllRead = async () => {
-    await markAllNotificationsAsRead(userId);
-    setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+    try {
+      await markAllNotificationsAsRead(userId);
+      // Update the visible list immediately after the database update succeeds.
+      setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+    } catch (err) {
+      console.error('Unable to mark notifications as read:', err);
+      // Re-fetch so the UI reflects the actual database state if the update failed.
+      await loadNotifications();
+    }
   };
 
   const handleClearAll = async () => {
-    await clearAllNotifications(userId);
-    setNotifications([]);
+    try {
+      await clearAllNotifications(userId);
+      await loadNotifications();
+    } catch (err) {
+      console.error('Unable to clear notifications:', err);
+    }
   };
 
   const handleItemClick = async (notif: Notification) => {
+    // Open the full message for every notification. Mark it read without
+    // preventing the detail view if the read-status update temporarily fails.
+    setSelectedNotification(notif);
+    setIsOpen(false);
+
     if (!notif.is_read) {
-      await markNotificationAsRead(notif.id);
-      setNotifications((prev) =>
-        prev.map((n) => (n.id === notif.id ? { ...n, is_read: true } : n))
-      );
+      try {
+        await markNotificationAsRead(notif.id);
+        setNotifications((prev) =>
+          prev.map((n) => (n.id === notif.id ? { ...n, is_read: true } : n))
+        );
+        setSelectedNotification((current) =>
+          current?.id === notif.id ? { ...current, is_read: true } : current
+        );
+      } catch (err) {
+        console.error('Unable to mark notification as read:', err);
+        await loadNotifications();
+      }
     }
   };
 
@@ -189,6 +213,14 @@ export function NotificationDropdown({ userId }: NotificationDropdownProps) {
                 <div
                   key={n.id}
                   onClick={() => handleItemClick(n)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault();
+                      handleItemClick(n);
+                    }
+                  }}
                   className={`p-3.5 transition-colors cursor-pointer flex items-start gap-3 text-left ${
                     n.is_read
                       ? 'bg-[#081b14]/50 hover:bg-emerald-950/40 opacity-80'
@@ -198,8 +230,12 @@ export function NotificationDropdown({ userId }: NotificationDropdownProps) {
                   <button
                     onClick={async (e) => {
                       e.stopPropagation();
-                      await deleteNotification(n.id);
-                      setNotifications((prev) => prev.filter((item) => item.id !== n.id));
+                      try {
+                        await deleteNotification(n.id);
+                        await loadNotifications();
+                      } catch (err) {
+                        console.error('Unable to delete notification:', err);
+                      }
                     }}
                     className="ml-auto text-rose-400 hover:text-red-300"
                     title="Delete notification"
@@ -235,7 +271,7 @@ export function NotificationDropdown({ userId }: NotificationDropdownProps) {
                 <Bell className="w-8 h-8 text-emerald-700/50" />
                 <span className="text-xs">No notifications yet</span>
                 <span className="text-[10px] text-emerald-600">
-                  You are all caught up on all quest updates!
+                  You are all caught up on your SmartLearn updates!
                 </span>
               </div>
             )}
@@ -245,6 +281,74 @@ export function NotificationDropdown({ userId }: NotificationDropdownProps) {
           <div className="p-2 border-t border-emerald-900/70 bg-[#061610] text-center text-[10px] text-emerald-500/70">
             ⚡ Live game updates synchronized in real-time
           </div>
+        </div>
+      )}
+
+      {/* Full notification detail modal */}
+      {selectedNotification && (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setSelectedNotification(null);
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="notification-detail-title"
+            className="w-full max-w-xl overflow-hidden rounded-2xl border border-emerald-500/50 bg-[#081b14] shadow-2xl"
+          >
+            <div className="flex items-start justify-between gap-4 border-b border-emerald-900/70 bg-[#061610] p-4 sm:p-5">
+              <div className="flex min-w-0 items-start gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-950/80">
+                  {getIcon(selectedNotification.notification_type)}
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-400">
+                    Notification Details
+                  </p>
+                  <h2 id="notification-detail-title" className="mt-1 break-words text-base font-bold text-white">
+                    {selectedNotification.title}
+                  </h2>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedNotification(null)}
+                className="shrink-0 rounded-lg p-2 text-emerald-400 transition-colors hover:bg-emerald-900/50 hover:text-white"
+                aria-label="Close notification details"
+                title="Close"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="max-h-[65vh] overflow-y-auto p-5 sm:p-6">
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-400/80">
+                <span>From: SmartLearn</span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Clock className="h-3.5 w-3.5" />
+                  {new Date(selectedNotification.created_at).toLocaleString()}
+                </span>
+              </div>
+              <div className="whitespace-pre-wrap break-words text-sm leading-7 text-emerald-50">
+                {selectedNotification.message}
+              </div>
+              <div className="mt-6 flex items-center justify-between border-t border-emerald-900/70 pt-4">
+                <span className={`text-[11px] font-semibold ${selectedNotification.is_read ? 'text-emerald-500' : 'text-lime-300'}`}>
+                  {selectedNotification.is_read ? 'Read' : 'Unread'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedNotification(null)}
+                  className="rounded-lg border border-emerald-500/40 bg-emerald-900/40 px-4 py-2 text-xs font-bold text-emerald-100 transition-colors hover:bg-emerald-800/60"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </section>
         </div>
       )}
     </div>

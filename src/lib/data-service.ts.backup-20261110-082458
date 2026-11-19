@@ -1,0 +1,1527 @@
+import { createClient } from '@/lib/supabase/client';
+import { broadcastRealtimeEvent } from './realtime';
+import { Subject, Quest, Submission, Profile, UserRole, AtRiskFlag, Notification, Enrollment, Guild } from '@/types';
+
+const STORAGE_KEYS = {
+  SUBJECTS: 'smartlearn_sim_subjects',
+  QUESTS: 'smartlearn_sim_quests',
+  SUBMISSIONS: 'smartlearn_sim_submissions',
+  AT_RISK: 'smartlearn_sim_at_risk',
+  XP_LOGS: 'smartlearn_sim_xp_logs',
+  ENROLLMENTS: 'smartlearn_sim_enrollments',
+  NOTIFICATIONS: 'smartlearn_sim_notifications',
+  CHARACTER: 'smartlearn_student_character',
+  GUILDS: 'smartlearn_sim_guilds_v4',
+};
+
+export async function updateStudentCharacterAvatar(userId: string, charConfig: any): Promise<void> {
+  const avatarStr = `character:${JSON.stringify(charConfig)}`;
+  setLocalItem(STORAGE_KEYS.CHARACTER, avatarStr);
+
+  try {
+    const supabase = createClient();
+    if (userId) {
+      await supabase
+        .from('profiles')
+        .update({ avatar_url: avatarStr })
+        .eq('id', userId);
+    }
+  } catch (err) {
+    console.warn('Supabase character avatar update note:', err);
+  }
+
+  broadcastRealtimeEvent('XP_UPDATED');
+}
+
+// Safe local storage helpers
+export function isSupabaseConfigured(): boolean {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  return Boolean(url && !url.includes('placeholder-project') && !url.includes('your-supabase-url'));
+}
+
+export function clearLocalSimulationCache(): void {
+  if (typeof window === 'undefined') return;
+  Object.values(STORAGE_KEYS).forEach((key) => {
+    try {
+      localStorage.removeItem(key);
+    } catch { }
+  });
+}
+
+function getLocalItem<T>(key: string, defaultVal: T): T {
+  if (typeof window === 'undefined') return defaultVal;
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : defaultVal;
+  } catch {
+    return defaultVal;
+  }
+}
+
+function setLocalItem<T>(key: string, val: T): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(key, JSON.stringify(val));
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * Completely wipe ALL existing data from Supabase & local storage
+ * so the user can start from a 100% clean slate!
+ */
+export async function clearAllDatabaseData(): Promise<{ success: boolean; message: string }> {
+  try {
+    const supabase = createClient();
+
+    // 1. Delete all submissions
+    try {
+      await supabase.from('submissions').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+    } catch (e) {
+      console.warn('Clear submissions error:', e);
+    }
+
+    // 2. Delete all quests
+    try {
+      await supabase.from('quests').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+    } catch (e) {
+      console.warn('Clear quests error:', e);
+    }
+
+    // 3. Delete all enrollments
+    try {
+      await supabase.from('enrollments').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+    } catch (e) {
+      console.warn('Clear enrollments error:', e);
+    }
+
+    // 4. Delete all subjects
+    try {
+      await supabase.from('subjects').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+    } catch (e) {
+      console.warn('Clear subjects error:', e);
+    }
+
+    // 5. Delete all xp_transactions
+    try {
+      await supabase.from('xp_transactions').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+    } catch (e) {
+      console.warn('Clear xp_transactions error:', e);
+    }
+
+    // 6. Delete all notifications
+    try {
+      await supabase.from('notifications').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+    } catch (e) {
+      console.warn('Clear notifications error:', e);
+    }
+
+    // 7. Reset users xp & streak to 0
+    try {
+      await supabase.from('users').update({ xp: 0, level: 1, streak: 0 }).neq('id', '00000000-0000-0000-0000-000000000000');
+    } catch (e) {
+      console.warn('Reset users error:', e);
+    }
+
+    // 8. Clear local storage records
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem(STORAGE_KEYS.SUBJECTS);
+      localStorage.removeItem(STORAGE_KEYS.QUESTS);
+      localStorage.removeItem(STORAGE_KEYS.SUBMISSIONS);
+      localStorage.removeItem(STORAGE_KEYS.AT_RISK);
+      localStorage.removeItem(STORAGE_KEYS.XP_LOGS);
+      localStorage.removeItem(STORAGE_KEYS.ENROLLMENTS);
+      localStorage.removeItem(STORAGE_KEYS.GUILDS);
+    }
+
+    // 9. Broadcast wipe event to all open portals!
+    broadcastRealtimeEvent('ALL_DATA_CLEARED');
+
+    return { success: true, message: 'All data has been completely erased. Ready for simulation!' };
+  } catch (err: any) {
+    console.error('Error clearing data:', err);
+    // Even if Supabase network fails, clear local state & broadcast
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem(STORAGE_KEYS.SUBJECTS);
+      localStorage.removeItem(STORAGE_KEYS.QUESTS);
+      localStorage.removeItem(STORAGE_KEYS.SUBMISSIONS);
+      localStorage.removeItem(STORAGE_KEYS.AT_RISK);
+      localStorage.removeItem(STORAGE_KEYS.XP_LOGS);
+      localStorage.removeItem(STORAGE_KEYS.ENROLLMENTS);
+      localStorage.removeItem(STORAGE_KEYS.GUILDS);
+    }
+    broadcastRealtimeEvent('ALL_DATA_CLEARED');
+    return { success: true, message: 'Cleared local simulation data.' };
+  }
+}
+
+// ----------------------------------------------------
+// SUBJECTS
+// ----------------------------------------------------
+
+export async function fetchAllSubjects(): Promise<Subject[]> {
+  if (isSupabaseConfigured()) {
+    try {
+      const supabase = createClient();
+      const { data, error } = await supabase
+        .from('subjects')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (!error && data !== null) {
+        return data as Subject[];
+      }
+    } catch (e) {
+      console.warn('Supabase fetchAllSubjects error:', e);
+    }
+  }
+
+  // Fallback to local synced storage
+  return getLocalItem<Subject[]>(STORAGE_KEYS.SUBJECTS, []);
+}
+
+export async function createNewSubject(subject: {
+  code: string;
+  name: string;
+  description: string;
+  created_by?: string | null;
+}): Promise<Subject> {
+  const cleanCode = subject.code.trim().toUpperCase();
+  const cleanName = subject.name.trim();
+  const cleanDesc = subject.description.trim();
+
+  let created: Subject | null = null;
+
+  try {
+    const supabase = createClient();
+    // Try inserting into Supabase
+    const { data, error } = await supabase
+      .from('subjects')
+      .insert({
+        code: cleanCode,
+        name: cleanName,
+        description: cleanDesc,
+        created_by: subject.created_by ?? null,
+      })
+      .select()
+      .single();
+
+    if (data && !error) {
+      created = data as Subject;
+    }
+  } catch (err) {
+    console.warn('Supabase insert subject error:', err);
+  }
+
+  if (!created) {
+    created = {
+      id: `sub_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
+      code: cleanCode,
+      name: cleanName,
+      description: cleanDesc,
+      created_by: subject.created_by ?? null,
+      created_at: new Date().toISOString(),
+    };
+  }
+
+  // Save to local cache
+  const existing = getLocalItem<Subject[]>(STORAGE_KEYS.SUBJECTS, []);
+  const updated = [created, ...existing.filter((s) => s.code !== cleanCode)];
+  setLocalItem(STORAGE_KEYS.SUBJECTS, updated);
+
+  // Broadcast real-time change to all portals!
+  broadcastRealtimeEvent('SUBJECTS_UPDATED', created);
+
+  return created;
+}
+
+export async function deleteSubjectById(subjectId: string, subjectCode?: string): Promise<boolean> {
+  try {
+    const supabase = createClient();
+    await supabase.from('subjects').delete().eq('id', subjectId);
+  } catch (e) {
+    console.warn('Supabase delete subject error:', e);
+  }
+
+  // Update local
+  const existing = getLocalItem<Subject[]>(STORAGE_KEYS.SUBJECTS, []);
+  const updated = existing.filter((s) => s.id !== subjectId && (!subjectCode || s.code !== subjectCode));
+  setLocalItem(STORAGE_KEYS.SUBJECTS, updated);
+
+  // Broadcast
+  broadcastRealtimeEvent('SUBJECTS_UPDATED');
+  return true;
+}
+
+// ----------------------------------------------------
+// QUESTS
+// ----------------------------------------------------
+
+export async function fetchQuestsForSubject(subjectCodeOrId?: string): Promise<Quest[]> {
+  if (isSupabaseConfigured()) {
+    try {
+      const supabase = createClient();
+      let query = supabase.from('quests').select('*').order('created_at', { ascending: true });
+
+      const { data, error } = await query;
+      if (!error && data !== null) {
+        if (subjectCodeOrId) {
+          // Find subject id for this code if needed
+          const allSubs = await fetchAllSubjects();
+          const matched = allSubs.find(
+            (s) => s.id === subjectCodeOrId || s.code.toLowerCase() === subjectCodeOrId.toLowerCase()
+          );
+          if (matched) {
+            return (data as any[]).filter(
+              (q) => q.subject_id === matched.id || q.subject_id === matched.code
+            ) as Quest[];
+          }
+          return (data as any[]).filter(
+            (q) => q.subject_id === subjectCodeOrId
+          ) as Quest[];
+        }
+        return data as Quest[];
+      }
+    } catch (e) {
+      console.warn('Supabase fetchQuests error:', e);
+    }
+  }
+
+  // Local fallback
+  const localQuests = getLocalItem<Quest[]>(STORAGE_KEYS.QUESTS, []);
+  if (!subjectCodeOrId) return localQuests;
+
+  return localQuests.filter(
+    (q) =>
+      q.subject_id?.toLowerCase() === subjectCodeOrId.toLowerCase() ||
+      (q as any).subject_code?.toLowerCase() === subjectCodeOrId.toLowerCase()
+  );
+}
+
+export async function createNewQuest(quest: {
+  subject_id: string;
+  subject_code?: string;
+  title: string;
+  description: string;
+  quest_type: string;
+  xp_reward: number;
+  max_score: number;
+  due_date?: string | null;
+  prerequisite_id?: string | null;
+}): Promise<Quest> {
+  const maxScore = Number.isFinite(quest.max_score) && quest.max_score > 0
+    ? Math.round(quest.max_score)
+    : 100;
+  const xpReward = Number.isFinite(quest.xp_reward) && quest.xp_reward >= 0
+    ? Math.round(quest.xp_reward)
+    : 100;
+  let created: Quest | null = null;
+
+  try {
+    const supabase = createClient();
+    const { data, error } = await supabase
+      .from('quests')
+      .insert({
+        subject_id: quest.subject_id,
+        title: quest.title.trim(),
+        description: quest.description.trim(),
+        xp_reward: xpReward,
+        max_score: maxScore,
+        locked_until_quest_id: quest.prerequisite_id || null,
+        due_date: quest.due_date || null,
+      })
+      .select()
+      .single();
+
+    if (data && !error) {
+      created = {
+        ...data,
+        quest_type: (quest.quest_type as any) || 'assignment',
+        max_score: maxScore,
+        order_index: 1,
+        is_published: true,
+      };
+    }
+  } catch (e) {
+    console.warn('Supabase createQuest error:', e);
+  }
+
+  if (!created) {
+    created = {
+      id: `quest_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
+      subject_id: quest.subject_id,
+      title: quest.title.trim(),
+      description: quest.description.trim(),
+      quest_type: (quest.quest_type as any) || 'assignment',
+      xp_reward: xpReward,
+      max_score: maxScore,
+      due_date: quest.due_date || null,
+      order_index: 1,
+      is_published: true,
+      created_at: new Date().toISOString(),
+      prerequisites: quest.prerequisite_id ? [quest.prerequisite_id] : [],
+    };
+  }
+
+  // Store local
+  const existing = getLocalItem<any[]>(STORAGE_KEYS.QUESTS, []);
+  setLocalItem(STORAGE_KEYS.QUESTS, [...existing, { ...created, subject_code: quest.subject_code }]);
+
+  // Broadcast real-time
+  broadcastRealtimeEvent('QUESTS_UPDATED', created);
+
+  return created;
+}
+
+export async function deleteQuestById(questId: string): Promise<boolean> {
+  try {
+    const supabase = createClient();
+    await supabase.from('quests').delete().eq('id', questId);
+  } catch (e) {
+    console.warn('Supabase deleteQuest error:', e);
+  }
+
+  const existing = getLocalItem<Quest[]>(STORAGE_KEYS.QUESTS, []);
+  setLocalItem(
+    STORAGE_KEYS.QUESTS,
+    existing.filter((q) => q.id !== questId)
+  );
+
+  broadcastRealtimeEvent('QUESTS_UPDATED');
+  return true;
+}
+
+// ----------------------------------------------------
+// SUBMISSIONS
+// ----------------------------------------------------
+
+export interface ExtendedSubmission {
+  id: string;
+  quest_id: string;
+  questTitle?: string;
+  subject_code?: string;
+  student_id: string;
+  studentName?: string;
+  content: string;
+  status: 'pending' | 'graded' | 'approved' | 'rejected';
+  score?: number | null;
+  maxScore?: number;
+  xpReward?: number;
+  xp_awarded?: number | null;
+  grade_notes?: string | null;
+  submitted_at: string;
+  graded_at?: string | null;
+}
+
+export async function fetchSubmissions(subjectCodeOrId?: string, studentId?: string): Promise<ExtendedSubmission[]> {
+  if (isSupabaseConfigured()) {
+    try {
+      const supabase = createClient();
+      let query = supabase
+        .from('submissions')
+        .select('*')
+        .order('submitted_at', { ascending: false });
+
+      if (studentId) {
+        query = query.eq('student_id', studentId);
+      }
+
+      const { data, error } = await query;
+
+      if (!error && data !== null) {
+        // Keep the student-side query restricted to the signed-in student's ID.
+        const visibleSubmissions = studentId
+          ? data.filter((s: any) => s.student_id === studentId)
+          : data;
+
+        // The submissions table stores student_id and quest_id, but the
+        // grading screen also needs the related student and quest details.
+        const studentIds = Array.from(
+          new Set(visibleSubmissions.map((s: any) => s.student_id).filter(Boolean))
+        );
+
+        let profileRows: any[] = [];
+        let userRows: any[] = [];
+
+        if (studentIds.length > 0) {
+          const [profilesResult, usersResult] = await Promise.all([
+            supabase.from('profiles').select('*').in('id', studentIds),
+            supabase.from('users').select('*').in('id', studentIds),
+          ]);
+
+          profileRows = profilesResult.data || [];
+          userRows = usersResult.data || [];
+        }
+
+        const quests = await fetchQuestsForSubject(subjectCodeOrId);
+        const profilesById = new Map(profileRows.map((profile: any) => [profile.id, profile]));
+        const usersById = new Map(userRows.map((user: any) => [user.id, user]));
+        const questsById = new Map((quests as any[]).map((quest: any) => [quest.id, quest]));
+
+        // If quest records are available, use them to keep the professor's
+        // grading queue limited to the selected subject.
+        const subjectSubmissions = subjectCodeOrId && questsById.size > 0
+          ? visibleSubmissions.filter((s: any) => questsById.has(s.quest_id))
+          : visibleSubmissions;
+
+        return subjectSubmissions.map((s: any) => {
+          const profile: any = profilesById.get(s.student_id) || {};
+          const user: any = usersById.get(s.student_id) || {};
+          const quest: any = questsById.get(s.quest_id) || {};
+
+          const profileFirstLastName = [profile.first_name, profile.last_name]
+            .filter(Boolean)
+            .join(' ');
+          const userFirstLastName = [user.first_name, user.last_name]
+            .filter(Boolean)
+            .join(' ');
+
+          const studentName =
+            s.student_name ||
+            s.studentName ||
+            profile.display_name ||
+            profile.full_name ||
+            profile.name ||
+            profileFirstLastName ||
+            user.display_name ||
+            user.full_name ||
+            user.name ||
+            userFirstLastName ||
+            profile.email?.split('@')[0] ||
+            user.email?.split('@')[0] ||
+            'Student';
+
+          return {
+            id: s.id,
+            quest_id: s.quest_id,
+            questTitle: s.quest_title || s.questTitle || quest.title || 'Quest Submission',
+            subject_code: s.subject_code || s.subjectCode || subjectCodeOrId?.toUpperCase(),
+            student_id: s.student_id,
+            studentName,
+            content: s.content || s.answer_text || '',
+            status: s.status || 'pending',
+            score: s.score,
+            maxScore: s.max_score ?? s.maxScore ?? quest.max_score ?? 100,
+            xpReward: s.xp_reward ?? s.xpReward ?? quest.xp_reward ?? 100,
+            xp_awarded: s.xp_awarded,
+            grade_notes: s.grade_notes,
+            submitted_at: s.submitted_at || new Date().toISOString(),
+            graded_at: s.graded_at,
+          };
+        });
+      }
+
+      if (error) {
+        console.warn('Supabase fetchSubmissions error:', error);
+      }
+    } catch (e) {
+      console.warn('Supabase fetchSubmissions error:', e);
+    }
+  }
+
+  // Local fallback
+  let localSubs = getLocalItem<ExtendedSubmission[]>(STORAGE_KEYS.SUBMISSIONS, []);
+  if (studentId) {
+    localSubs = localSubs.filter((s) => s.student_id === studentId);
+  }
+  if (!subjectCodeOrId) return localSubs;
+
+  return localSubs.filter(
+    (s) => !s.subject_code || s.subject_code.toLowerCase() === subjectCodeOrId.toLowerCase()
+  );
+}
+
+export async function submitStudentQuestSolution(sub: {
+  quest_id: string;
+  quest_title: string;
+  subject_code: string;
+  student_id: string;
+  student_name: string;
+  content: string;
+  max_score: number;
+  xp_reward: number;
+}): Promise<ExtendedSubmission> {
+  const maxScore = Number.isFinite(sub.max_score) && sub.max_score > 0
+    ? Math.round(sub.max_score)
+    : 100;
+  const xpReward = Number.isFinite(sub.xp_reward) && sub.xp_reward >= 0
+    ? Math.round(sub.xp_reward)
+    : 100;
+  let created: ExtendedSubmission | null = null;
+
+  try {
+    const supabase = createClient();
+    const { data, error } = await supabase
+      .from('submissions')
+      .insert({
+        quest_id: sub.quest_id,
+        student_id: sub.student_id,
+        content: sub.content,
+        max_score: maxScore,
+        xp_reward: xpReward,
+        status: 'pending',
+      })
+      .select()
+      .single();
+
+    if (data && !error) {
+      created = {
+        ...data,
+        questTitle: sub.quest_title,
+        subject_code: sub.subject_code,
+        studentName: sub.student_name,
+        maxScore,
+        xpReward,
+      };
+    } else if (error) {
+      console.warn('Supabase submitSolution error:', error);
+    }
+  } catch (e) {
+    console.warn('Supabase submitSolution error:', e);
+  }
+
+  if (!created) {
+    created = {
+      id: `sub_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
+      quest_id: sub.quest_id,
+      questTitle: sub.quest_title,
+      subject_code: sub.subject_code,
+      student_id: sub.student_id,
+      studentName: sub.student_name,
+      content: sub.content,
+      status: 'pending',
+      maxScore,
+      xpReward,
+      submitted_at: new Date().toISOString(),
+    };
+  }
+
+  // Update local storage
+  const existing = getLocalItem<ExtendedSubmission[]>(STORAGE_KEYS.SUBMISSIONS, []);
+  setLocalItem(STORAGE_KEYS.SUBMISSIONS, [created, ...existing.filter((s) => s.id !== created!.id)]);
+
+  // Broadcast real-time submission to Professor portal!
+  broadcastRealtimeEvent('SUBMISSIONS_UPDATED', created);
+
+  return created;
+}
+
+export async function gradeStudentSubmission(payload: {
+  submission_id: string;
+  score: number;
+  max_score: number;
+  xp_reward: number;
+  feedback: string;
+  student_id: string;
+  student_name?: string;
+  quest_title?: string;
+}): Promise<{ xpEarned: number; warning?: string }> {
+  const safeMaxScore = Number.isFinite(payload.max_score) && payload.max_score > 0
+    ? Math.round(payload.max_score)
+    : 100;
+  const safeScore = Number.isFinite(payload.score)
+    ? Math.max(0, Math.min(safeMaxScore, payload.score))
+    : 0;
+  const safeXpReward = Number.isFinite(payload.xp_reward) && payload.xp_reward >= 0
+    ? Math.round(payload.xp_reward)
+    : 100;
+  const ratio = Math.min(1, Math.max(0, safeScore / safeMaxScore));
+  const calculatedXp = Math.round(ratio * safeXpReward);
+  const gradedAt = new Date().toISOString();
+  let warning: string | undefined;
+  let xpActuallyAwarded = calculatedXp;
+  let xpToRecord = calculatedXp;
+  let shouldWriteLocalXpLog = true;
+  let gradeWasSaved = true;
+
+  // In Supabase mode, one database function updates the grade and awards XP
+  // inside a single transaction. A per-submission lock prevents two approvals
+  // from creating duplicate XP transactions.
+  if (isSupabaseConfigured()) {
+    const supabase = createClient();
+    const { data, error } = await supabase.rpc('grade_submission_and_award_xp_once', {
+      p_submission_id: payload.submission_id,
+      p_user_id: payload.student_id,
+      p_score: safeScore,
+      p_max_score: safeMaxScore,
+      p_xp_reward: safeXpReward,
+      p_feedback: payload.feedback || '',
+      p_graded_at: gradedAt,
+    });
+
+    if (error) {
+      console.error('Supabase grade and XP transaction failed:', error);
+      throw new Error(
+        `The grade could not be saved. Please check that the SmartLearn XP SQL fix has been run: ${error.message}`
+      );
+    }
+
+    const result = data as {
+      awarded?: boolean;
+      amount?: number;
+      alreadyProcessed?: boolean;
+      warning?: string;
+    } | null;
+
+    xpToRecord = Number.isFinite(result?.amount) ? Number(result?.amount) : calculatedXp;
+    xpActuallyAwarded = result?.awarded === true ? xpToRecord : 0;
+    shouldWriteLocalXpLog = xpActuallyAwarded > 0;
+    if (result?.alreadyProcessed) {
+      gradeWasSaved = false;
+      warning = result.warning || 'This submission already has an XP transaction. No changes were made and no duplicate XP was added.';
+    }
+  }
+
+  // Update local cache only after a successful new grade, or in local simulation mode.
+  if (gradeWasSaved) {
+    const existing = getLocalItem<ExtendedSubmission[]>(STORAGE_KEYS.SUBMISSIONS, []);
+    const updated = existing.map((s) =>
+      s.id === payload.submission_id
+        ? {
+          ...s,
+          status: 'approved' as const,
+          score: safeScore,
+          maxScore: safeMaxScore,
+          xpReward: safeXpReward,
+          grade_notes: payload.feedback,
+          xp_awarded: xpToRecord,
+          graded_at: gradedAt,
+        }
+        : s
+    );
+    setLocalItem(STORAGE_KEYS.SUBMISSIONS, updated);
+  }
+
+  if (shouldWriteLocalXpLog && gradeWasSaved) {
+    const xpLogs = getLocalItem<any[]>(STORAGE_KEYS.XP_LOGS, []);
+    const alreadyLogged = xpLogs.some((log) => log.source_id === payload.submission_id);
+    if (!alreadyLogged) {
+      xpLogs.push({
+        source_id: payload.submission_id,
+        student_id: payload.student_id,
+        amount: xpActuallyAwarded,
+        reason: `Graded: ${payload.quest_title || 'Quest'} (${safeScore} pts)`,
+        timestamp: Date.now(),
+      });
+      setLocalItem(STORAGE_KEYS.XP_LOGS, xpLogs);
+    } else {
+      xpActuallyAwarded = 0;
+      warning = warning || 'XP was already recorded for this submission. No duplicate XP was added.';
+    }
+  }
+
+  // Broadcast only after the grade has been saved.
+  if (gradeWasSaved) {
+    broadcastRealtimeEvent('SUBMISSIONS_UPDATED');
+    broadcastRealtimeEvent('XP_UPDATED', {
+      student_id: payload.student_id,
+      xpEarned: xpActuallyAwarded,
+    });
+  }
+
+  return { xpEarned: xpActuallyAwarded, warning };
+}
+
+/**
+ * Fetch leaderboard rows through a database function. The function returns
+ * only students sharing an enrolled subject with the signed-in student, so
+ * the app does not need broad SELECT access to the profiles table.
+ */
+export type StudentLeaderboardEntry = {
+  student_id: string;
+  display_name: string;
+  total_xp: number;
+};
+
+export async function fetchStudentLeaderboard(
+  subjectCode: string | null = null
+): Promise<StudentLeaderboardEntry[]> {
+  if (isSupabaseConfigured()) {
+    const supabase = createClient();
+    const { data, error } = await supabase.rpc('get_student_leaderboard', {
+      p_subject_code: subjectCode,
+    });
+
+    if (error) {
+      console.error('Supabase fetchStudentLeaderboard error:', error);
+      throw new Error(`Could not load the student leaderboard: ${error.message}`);
+    }
+
+    return (data || []) as StudentLeaderboardEntry[];
+  }
+
+  // Local/demo fallback only. Real accounts use the secure Supabase RPC.
+  const [users, submissions] = await Promise.all([fetchAllUsers(), fetchSubmissions()]);
+  const xpByStudent = new Map<string, number>();
+  submissions.forEach((submission: any) => {
+    if (submission.status === 'approved' || submission.status === 'graded') {
+      xpByStudent.set(
+        submission.student_id,
+        (xpByStudent.get(submission.student_id) || 0) + Number(submission.xp_awarded || 0)
+      );
+    }
+  });
+
+  return users
+    .filter((user) => user.role === 'student')
+    .map((user) => ({
+      student_id: user.id,
+      display_name: user.display_name || user.email?.split('@')[0] || 'Student',
+      total_xp: xpByStudent.get(user.id) || 0,
+    }));
+}
+
+// ----------------------------------------------------
+// USERS & RBAC
+// ----------------------------------------------------
+
+export async function fetchAllUsers(): Promise<Profile[]> {
+  try {
+    const supabase = createClient();
+    // Try 'profiles' or 'users'
+    const { data: profiles, error: pErr } = await supabase.from('profiles').select('*');
+    if (profiles && !pErr && profiles.length > 0) {
+      return profiles as Profile[];
+    }
+
+    const { data: users, error: uErr } = await supabase.from('users').select('*');
+    if (users && !uErr && users.length > 0) {
+      return users.map((u: any) => ({
+        id: u.id,
+        email: u.email,
+        role: u.role || 'student',
+        display_name: u.name || u.email?.split('@')[0],
+        avatar_url: null,
+        created_at: u.created_at || new Date().toISOString(),
+      })) as Profile[];
+    }
+  } catch (e) {
+    console.warn('Supabase fetchAllUsers error:', e);
+  }
+
+  // Fallback default users if empty
+  return [];
+}
+
+export async function updateUserRole(userId: string, newRole: UserRole): Promise<boolean> {
+  try {
+    const supabase = createClient();
+    await supabase.from('profiles').update({ role: newRole }).eq('id', userId);
+    await supabase.from('users').update({ role: newRole }).eq('id', userId);
+  } catch (e) {
+    console.warn('Supabase updateUserRole error:', e);
+  }
+
+  broadcastRealtimeEvent('USERS_UPDATED', { userId, newRole });
+  return true;
+}
+
+// ----------------------------------------------------
+// AT-RISK SYSTEM
+// ----------------------------------------------------
+
+export interface ComputedAtRiskStudent {
+  id: string;
+  studentName: string;
+  studentEmail: string;
+  subjectCode: string;
+  riskLevel: 'high' | 'medium';
+  riskScore: number;
+  reason: string;
+  isResolved: boolean;
+  notified: boolean;
+}
+
+export async function fetchAtRiskQueue(): Promise<ComputedAtRiskStudent[]> {
+  const localFlags = getLocalItem<ComputedAtRiskStudent[]>(STORAGE_KEYS.AT_RISK, []);
+  if (localFlags.length > 0) return localFlags;
+
+  // Derive dynamic at-risk flags from real submissions (e.g. scores < 60% or low completion)
+  const submissions = await fetchSubmissions();
+  const failingSubs = submissions.filter(
+    (s) => (s.status === 'approved' || s.status === 'graded') && (s.score || 0) < 60
+  );
+
+  const derived: ComputedAtRiskStudent[] = failingSubs.map((s, idx) => ({
+    id: `risk_${s.id}`,
+    studentName: s.studentName || 'Student',
+    studentEmail: 'student@plmun.edu.ph',
+    subjectCode: s.subject_code || 'CP1',
+    riskLevel: (s.score || 0) < 40 ? 'high' : 'medium',
+    riskScore: Math.round(100 - (s.score || 0)),
+    reason: `Scored ${s.score}% on quest "${s.questTitle || 'Assignment'}" (Threshold is < 60%)`,
+    isResolved: false,
+    notified: false,
+  }));
+
+  return derived;
+}
+
+export function saveAtRiskQueue(queue: ComputedAtRiskStudent[]): void {
+  setLocalItem(STORAGE_KEYS.AT_RISK, queue);
+  broadcastRealtimeEvent('AT_RISK_UPDATED');
+}
+
+// ----------------------------------------------------
+// SYSTEM METRICS & STATS
+// ----------------------------------------------------
+
+export async function fetchSystemMetrics() {
+  const subjects = await fetchAllSubjects();
+  const quests = await fetchQuestsForSubject();
+  const submissions = await fetchSubmissions();
+  const users = await fetchAllUsers();
+
+  const totalXpAwarded = submissions.reduce((sum, s) => sum + (s.xp_awarded || 0), 0);
+  const atRiskList = await fetchAtRiskQueue();
+  const pendingGradingCount = submissions.filter((s) => s.status === 'pending').length;
+
+  return {
+    totalStudents: users.filter((u) => u.role === 'student').length,
+    activeSubjects: subjects.length,
+    activeQuests: quests.length,
+    pendingGrading: pendingGradingCount,
+    atRiskStudents: atRiskList.filter((f) => !f.isResolved).length,
+    totalXpAwarded,
+  };
+}
+
+// ----------------------------------------------------
+// NOTIFICATIONS
+// ----------------------------------------------------
+
+// The Supabase notifications table uses: id, user_id, message, read, created_at.
+// Convert that database shape into the app's existing Notification interface.
+function mapDatabaseNotification(row: any): Notification {
+  const message = String(row.message || '');
+  const lowerMessage = message.toLowerCase();
+
+  let title = 'SmartLearn Update';
+  let notificationType: Notification['notification_type'] = 'system';
+
+  if (
+    lowerMessage.includes('guild') ||
+    lowerMessage.includes('invitation') ||
+    lowerMessage.includes('invited') ||
+    lowerMessage.includes('accepted') ||
+    lowerMessage.includes('declined')
+  ) {
+    title = 'Guild Update';
+    notificationType = 'guild';
+  } else if (lowerMessage.includes('xp') || lowerMessage.includes('experience')) {
+    title = 'XP Update';
+    notificationType = 'xp';
+  } else if (lowerMessage.includes('badge')) {
+    title = 'Badge Earned';
+    notificationType = 'badge';
+  } else if (lowerMessage.includes('risk')) {
+    title = 'Student Alert';
+    notificationType = 'at_risk';
+  }
+
+  if (lowerMessage.includes('invited you') || lowerMessage.includes('you have been invited')) {
+    title = 'Guild Invitation';
+  } else if (lowerMessage.includes('accepted your invitation')) {
+    title = 'Invitation Accepted';
+  } else if (lowerMessage.includes('declined your invitation')) {
+    title = 'Invitation Declined';
+  }
+
+  return {
+    id: String(row.id),
+    recipient_id: String(row.user_id || ''),
+    title,
+    message,
+    notification_type: notificationType,
+    is_read: Boolean(row.read),
+    created_at: row.created_at || new Date().toISOString(),
+  };
+}
+
+export async function fetchNotifications(userId?: string): Promise<Notification[]> {
+  if (isSupabaseConfigured() && userId && !userId.startsWith('sim_')) {
+    const supabase = createClient();
+    try {
+      const { data, error } = await supabase
+        .from('notifications')
+        .select('id, user_id, message, read, created_at')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        console.error('Supabase fetchNotifications error:', error);
+        // Do not fall back to shared local data for a real account. That can
+        // display another account's notifications.
+        return [];
+      }
+
+      return (data || []).map(mapDatabaseNotification);
+    } catch (e) {
+      console.error('Supabase fetchNotifications error:', e);
+      return [];
+    }
+  }
+
+  // Local storage is reserved for offline/simulation accounts.
+  const stored = getLocalItem<Notification[]>(STORAGE_KEYS.NOTIFICATIONS, []);
+  if (userId) {
+    return stored.filter((n) =>
+      !n.recipient_id || n.recipient_id === userId || n.recipient_id === 'user'
+    );
+  }
+  return stored;
+}
+
+export async function markNotificationAsRead(id: string): Promise<void> {
+  if (!id) return;
+
+  if (isSupabaseConfigured() && !id.startsWith('notif_') && !id.startsWith('welcome_notif_')) {
+    const supabase = createClient();
+    const { error } = await supabase
+      .from('notifications')
+      .update({ read: true })
+      .eq('id', id);
+
+    if (error) {
+      console.error('markNotificationAsRead Supabase error:', error);
+      throw new Error(error.message || 'Unable to mark notification as read.');
+    }
+  }
+
+  const stored = getLocalItem<Notification[]>(STORAGE_KEYS.NOTIFICATIONS, []);
+  setLocalItem(
+    STORAGE_KEYS.NOTIFICATIONS,
+    stored.map((n) => (n.id === id ? { ...n, is_read: true } : n))
+  );
+  broadcastRealtimeEvent('NOTIFICATIONS_UPDATED');
+}
+
+export async function markAllNotificationsAsRead(userId?: string): Promise<void> {
+  if (isSupabaseConfigured() && userId && !userId.startsWith('sim_')) {
+    const supabase = createClient();
+    const { error } = await supabase
+      .from('notifications')
+      .update({ read: true })
+      .eq('user_id', userId);
+
+    if (error) {
+      console.error('markAllNotificationsAsRead Supabase error:', error);
+      throw new Error(error.message || 'Unable to mark notifications as read.');
+    }
+  }
+
+  // Only update local simulation notifications belonging to this user.
+  const stored = getLocalItem<Notification[]>(STORAGE_KEYS.NOTIFICATIONS, []);
+  const updated = userId
+    ? stored.map((n) =>
+      !n.recipient_id || n.recipient_id === userId || n.recipient_id === 'user'
+        ? { ...n, is_read: true }
+        : n
+    )
+    : stored.map((n) => ({ ...n, is_read: true }));
+
+  setLocalItem(STORAGE_KEYS.NOTIFICATIONS, updated);
+  broadcastRealtimeEvent('NOTIFICATIONS_UPDATED');
+}
+
+export async function deleteNotification(id: string): Promise<void> {
+  if (!id) return;
+
+  if (isSupabaseConfigured() && !id.startsWith('notif_') && !id.startsWith('welcome_notif_')) {
+    const supabase = createClient();
+    const { error } = await supabase.from('notifications').delete().eq('id', id);
+    if (error) {
+      console.error('deleteNotification Supabase error:', error);
+      throw new Error(error.message || 'Unable to delete notification.');
+    }
+  }
+
+  const stored = getLocalItem<Notification[]>(STORAGE_KEYS.NOTIFICATIONS, []);
+  setLocalItem(STORAGE_KEYS.NOTIFICATIONS, stored.filter((n) => n.id !== id));
+  broadcastRealtimeEvent('NOTIFICATIONS_UPDATED');
+}
+
+export async function clearAllNotifications(userId?: string): Promise<void> {
+  if (isSupabaseConfigured() && userId && !userId.startsWith('sim_')) {
+    const supabase = createClient();
+    const { error } = await supabase
+      .from('notifications')
+      .delete()
+      .eq('user_id', userId);
+
+    if (error) {
+      console.error('clearAllNotifications Supabase error:', error);
+      throw new Error(error.message || 'Unable to clear notifications.');
+    }
+  }
+
+  // Do not clear another simulation user's notifications.
+  const stored = getLocalItem<Notification[]>(STORAGE_KEYS.NOTIFICATIONS, []);
+  const remaining = userId
+    ? stored.filter((n) =>
+      n.recipient_id && n.recipient_id !== userId && n.recipient_id !== 'user'
+    )
+    : [];
+  setLocalItem(STORAGE_KEYS.NOTIFICATIONS, remaining);
+  broadcastRealtimeEvent('NOTIFICATIONS_UPDATED');
+}
+
+export async function createNotification(notif: {
+  recipient_id: string;
+  title: string;
+  message: string;
+  notification_type?: Notification['notification_type'];
+}): Promise<Notification> {
+  const newNotif: Notification = {
+    id: `notif_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+    recipient_id: notif.recipient_id,
+    title: notif.title,
+    message: notif.message,
+    notification_type: notif.notification_type || 'system',
+    is_read: false,
+    created_at: new Date().toISOString(),
+  };
+
+  if (isSupabaseConfigured() && !notif.recipient_id.startsWith('sim_')) {
+    const supabase = createClient();
+    const { data, error } = await supabase
+      .from('notifications')
+      .insert({
+        user_id: notif.recipient_id,
+        message: notif.message,
+        read: false,
+      })
+      .select('id, user_id, message, read, created_at')
+      .single();
+
+    if (error) {
+      console.error('createNotification Supabase error:', error);
+      throw new Error(error.message || 'Unable to create notification.');
+    }
+
+    broadcastRealtimeEvent('NOTIFICATIONS_UPDATED');
+    return mapDatabaseNotification(data);
+  }
+
+  const stored = getLocalItem<Notification[]>(STORAGE_KEYS.NOTIFICATIONS, []);
+  setLocalItem(STORAGE_KEYS.NOTIFICATIONS, [newNotif, ...stored]);
+  broadcastRealtimeEvent('NOTIFICATIONS_UPDATED');
+  return newNotif;
+}
+
+
+// ----------------------------------------------------
+
+// V4: STUDENT SELF-ENROLLMENT
+// ----------------------------------------------------
+
+/**
+ * Returns the student IDs enrolled in one subject.
+ * The database stores the student reference in enrollments.user_id.
+ */
+export async function fetchEnrolledStudentIdsForSubject(subjectId: string): Promise<string[]> {
+  if (!subjectId) return [];
+
+  if (isSupabaseConfigured()) {
+    const supabase = createClient();
+    const { data, error } = await supabase
+      .from('enrollments')
+      .select('user_id')
+      .eq('subject_id', subjectId);
+
+    if (error) {
+      console.error('Supabase fetchEnrolledStudentIdsForSubject error:', error);
+      throw new Error(`Unable to load subject enrollments: ${error.message}`);
+    }
+
+    return (data || [])
+      .map((row: any) => row.user_id)
+      .filter((userId: unknown): userId is string =>
+        typeof userId === 'string' && userId.length > 0
+      );
+  }
+
+  return getLocalItem<Enrollment[]>(STORAGE_KEYS.ENROLLMENTS, [])
+    .filter((enrollment) => enrollment.subject_id === subjectId)
+    .map((enrollment) => enrollment.student_id);
+}
+
+export async function fetchStudentEnrollments(studentId: string): Promise<Enrollment[]> {
+  if (!studentId) return [];
+
+  if (isSupabaseConfigured()) {
+    try {
+      const supabase = createClient();
+      const { data, error } = await supabase
+        .from('enrollments')
+        .select('*, subject:subjects(*)')
+        .eq('user_id', studentId)
+        .order('enrolled_at', { ascending: false });
+
+      if (!error && data) {
+        // Database uses user_id; the app's Enrollment type uses student_id.
+        return data.map((row: any) => ({
+          ...row,
+          student_id: row.user_id ?? row.student_id,
+        })) as Enrollment[];
+      }
+      if (error) console.warn('fetchStudentEnrollments:', error.message);
+    } catch (e) {
+      console.warn('fetchStudentEnrollments error:', e);
+    }
+  }
+
+  return getLocalItem<Enrollment[]>(STORAGE_KEYS.ENROLLMENTS, []).filter(
+    (e) => e.student_id === studentId
+  );
+}
+
+export async function enrollStudentInSubject(
+  studentId: string,
+  subject: Subject
+): Promise<{ success: boolean; message: string; enrollment?: Enrollment }> {
+  if (!studentId || !subject?.id) {
+    return { success: false, message: 'Missing student or subject information.' };
+  }
+
+  if (isSupabaseConfigured()) {
+    try {
+      const supabase = createClient();
+      const { data, error } = await supabase
+        .from('enrollments')
+        .insert({ user_id: studentId, subject_id: subject.id })
+        .select('*, subject:subjects(*)')
+        .single();
+
+      if (error) {
+        if (error.code === '23505') {
+          return { success: false, message: 'You are already enrolled in this subject.' };
+        }
+        return { success: false, message: error.message || 'Unable to enroll in this subject.' };
+      }
+
+      // Normalize the database's user_id to the app's student_id field.
+      const enrollment = {
+        ...data,
+        student_id: (data as any).user_id ?? (data as any).student_id,
+      } as Enrollment;
+
+      broadcastRealtimeEvent('ENROLLMENTS_UPDATED', enrollment);
+      return { success: true, message: `Enrolled in ${subject.code} successfully!`, enrollment };
+    } catch (e: any) {
+      return { success: false, message: e?.message || 'Unable to enroll in this subject.' };
+    }
+  }
+
+  const existing = getLocalItem<Enrollment[]>(STORAGE_KEYS.ENROLLMENTS, []);
+  if (existing.some((e) => e.student_id === studentId && e.subject_id === subject.id)) {
+    return { success: false, message: 'You are already enrolled in this subject.' };
+  }
+
+  const enrollment: Enrollment = {
+    id: `enroll_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    student_id: studentId,
+    subject_id: subject.id,
+    enrolled_at: new Date().toISOString(),
+    subject,
+  };
+  setLocalItem(STORAGE_KEYS.ENROLLMENTS, [enrollment, ...existing]);
+  broadcastRealtimeEvent('ENROLLMENTS_UPDATED', enrollment);
+  return { success: true, message: `Enrolled in ${subject.code} successfully!`, enrollment };
+}
+
+export async function dropStudentSubject(studentId: string, subjectId: string): Promise<{ success: boolean; message: string }> {
+  if (isSupabaseConfigured()) {
+    try {
+      const supabase = createClient();
+      const { error } = await supabase
+        .from('enrollments')
+        .delete()
+        .eq('user_id', studentId)
+        .eq('subject_id', subjectId);
+      if (error) return { success: false, message: error.message };
+      broadcastRealtimeEvent('ENROLLMENTS_UPDATED');
+      return { success: true, message: 'Subject dropped.' };
+    } catch (e: any) {
+      return { success: false, message: e?.message || 'Unable to drop subject.' };
+    }
+  }
+
+  const existing = getLocalItem<Enrollment[]>(STORAGE_KEYS.ENROLLMENTS, []);
+  setLocalItem(STORAGE_KEYS.ENROLLMENTS, existing.filter(
+    (e) => !(e.student_id === studentId && e.subject_id === subjectId)
+  ));
+  broadcastRealtimeEvent('ENROLLMENTS_UPDATED');
+  return { success: true, message: 'Subject dropped.' };
+}
+
+// ----------------------------------------------------
+// V4: GUILD MANAGEMENT
+// ----------------------------------------------------
+
+export interface GuildMemberView {
+  student_id: string;
+  display_name: string;
+  email: string;
+  joined_at: string;
+  is_leader: boolean;
+}
+
+export interface GuildWithMembers extends Guild {
+  members: GuildMemberView[];
+  member_count: number;
+  subject?: Subject;
+}
+
+export async function fetchGuildsWithMembers(): Promise<GuildWithMembers[]> {
+  if (isSupabaseConfigured()) {
+    try {
+      const supabase = createClient();
+      const { data: guildRows, error } = await supabase
+        .from('guilds')
+        .select('*, subject:subjects(*)')
+        .order('created_at', { ascending: false });
+
+      if (!error && guildRows) {
+        const guilds = await Promise.all(
+          guildRows.map(async (g: any) => {
+            let members: GuildMemberView[] = [];
+            try {
+              const { data: rpcMembers, error: rpcError } = await supabase.rpc('get_guild_members', {
+                p_guild_id: g.id,
+              });
+              if (!rpcError && rpcMembers) members = rpcMembers as GuildMemberView[];
+            } catch { }
+
+            return {
+              ...g,
+              members,
+              member_count: members.length,
+            } as GuildWithMembers;
+          })
+        );
+        return guilds;
+      }
+    } catch (e) {
+      console.warn('fetchGuildsWithMembers error:', e);
+    }
+  }
+
+  return getLocalItem<GuildWithMembers[]>(STORAGE_KEYS.GUILDS, []);
+}
+
+export async function createStudentGuild(payload: {
+  name: string;
+  description: string;
+  subject: Subject;
+  created_by: string;
+  creator_name: string;
+  creator_email: string;
+}): Promise<{ success: boolean; message: string; guild?: GuildWithMembers }> {
+  const cleanName = payload.name.trim();
+  if (!cleanName) return { success: false, message: 'Guild name is required.' };
+
+  const currentGuilds = await fetchGuildsWithMembers();
+  if (currentGuilds.some((g) => g.name.trim().toLowerCase() === cleanName.toLowerCase())) {
+    return { success: false, message: 'That guild name is already taken. Choose another name.' };
+  }
+
+  if (isSupabaseConfigured()) {
+    try {
+      const supabase = createClient();
+      const { data, error } = await supabase
+        .from('guilds')
+        .insert({
+          name: cleanName,
+          description: payload.description.trim() || 'PLMun study guild for collaborative missions.',
+          subject_id: payload.subject.id,
+          created_by: payload.created_by,
+          max_members: 5,
+        })
+        .select('*, subject:subjects(*)')
+        .single();
+
+      if (error) {
+        if (error.code === '23505') {
+          return { success: false, message: 'That guild name is already taken. Choose another name.' };
+        }
+        return { success: false, message: error.message || 'Unable to create guild.' };
+      }
+
+      // The database trigger adds the creator to guild_members immediately
+      // after the guild is inserted. Reflect that member in the returned UI
+      // object so the count and member list stay consistent without a refetch.
+      const creatorMember: GuildMemberView = {
+        student_id: payload.created_by,
+        display_name: payload.creator_name || payload.creator_email.split('@')[0],
+        email: payload.creator_email,
+        joined_at: data.created_at || new Date().toISOString(),
+        is_leader: true,
+      };
+
+      broadcastRealtimeEvent('GUILDS_UPDATED', data);
+      return {
+        success: true,
+        message: 'Guild created successfully!',
+        guild: {
+          ...data,
+          members: [creatorMember],
+          member_count: 1,
+        } as GuildWithMembers,
+      };
+    } catch (e: any) {
+      return { success: false, message: e?.message || 'Unable to create guild.' };
+    }
+  }
+
+  const guild: GuildWithMembers = {
+    id: `guild_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    name: cleanName,
+    description: payload.description.trim() || 'PLMun study guild for collaborative missions.',
+    subject_id: payload.subject.id,
+    created_by: payload.created_by,
+    max_members: 5,
+    created_at: new Date().toISOString(),
+    subject: payload.subject,
+    member_count: 1,
+    members: [{
+      student_id: payload.created_by,
+      display_name: payload.creator_name,
+      email: payload.creator_email,
+      joined_at: new Date().toISOString(),
+      is_leader: true,
+    }],
+  };
+  setLocalItem(STORAGE_KEYS.GUILDS, [guild, ...currentGuilds]);
+  broadcastRealtimeEvent('GUILDS_UPDATED', guild);
+  return { success: true, message: 'Guild created successfully!', guild };
+}
+
+export interface GuildInvitationView {
+  id: string;
+  guild_id: string;
+  guild_name: string;
+  subject_code: string;
+  inviter_name: string;
+  created_at: string;
+}
+
+export async function fetchMyPendingGuildInvitations(): Promise<GuildInvitationView[]> {
+  if (!isSupabaseConfigured()) return [];
+
+  const supabase = createClient();
+  const { data, error } = await supabase.rpc('get_my_guild_invitations');
+
+  if (error) {
+    console.error('fetchMyPendingGuildInvitations error:', error);
+    throw new Error(error.message || 'Unable to load guild invitations.');
+  }
+
+  return (data || []) as GuildInvitationView[];
+}
+
+export async function inviteStudentToGuild(
+  guildId: string,
+  studentEmail: string
+): Promise<{ success: boolean; message: string }> {
+  const email = studentEmail.trim().toLowerCase();
+  if (!email) return { success: false, message: 'Enter the student email first.' };
+
+  if (!isSupabaseConfigured()) {
+    return { success: false, message: 'Guild invitations require Supabase so student accounts can be verified.' };
+  }
+
+  try {
+    const supabase = createClient();
+    const { data, error } = await supabase.rpc('invite_guild_member', {
+      p_guild_id: guildId,
+      p_student_email: email,
+    });
+
+    if (error) return { success: false, message: error.message || 'Unable to send invitation.' };
+    const result = data as any;
+    if (!result?.success) return { success: false, message: result?.message || 'Unable to send invitation.' };
+
+    broadcastRealtimeEvent('GUILDS_UPDATED');
+    broadcastRealtimeEvent('NOTIFICATIONS_UPDATED');
+    return { success: true, message: result.message || 'Invitation sent. The student must accept before joining.' };
+  } catch (e: any) {
+    return { success: false, message: e?.message || 'Unable to send invitation.' };
+  }
+}
+
+export async function respondToGuildInvitation(
+  invitationId: string,
+  accept: boolean
+): Promise<{ success: boolean; message: string }> {
+  if (!invitationId) return { success: false, message: 'Missing invitation.' };
+  if (!isSupabaseConfigured()) return { success: false, message: 'Guild invitations require Supabase.' };
+
+  try {
+    const supabase = createClient();
+    const { data, error } = await supabase.rpc(
+      accept ? 'accept_guild_invitation' : 'decline_guild_invitation',
+      { p_invitation_id: invitationId }
+    );
+
+    if (error) return { success: false, message: error.message || 'Unable to respond to invitation.' };
+    const result = data as any;
+    if (!result?.success) return { success: false, message: result?.message || 'Unable to respond to invitation.' };
+
+    broadcastRealtimeEvent('GUILDS_UPDATED');
+    broadcastRealtimeEvent('NOTIFICATIONS_UPDATED');
+    return { success: true, message: result.message || (accept ? 'Invitation accepted.' : 'Invitation declined.') };
+  } catch (e: any) {
+    return { success: false, message: e?.message || 'Unable to respond to invitation.' };
+  }
+}
+
+export async function kickGuildMember(
+  guildId: string,
+  studentId: string
+): Promise<{ success: boolean; message: string }> {
+  if (isSupabaseConfigured()) {
+    try {
+      const supabase = createClient();
+      const { error } = await supabase
+        .from('guild_members')
+        .delete()
+        .eq('guild_id', guildId)
+        .eq('student_id', studentId);
+      if (error) return { success: false, message: error.message || 'Unable to remove member.' };
+      broadcastRealtimeEvent('GUILDS_UPDATED');
+      return { success: true, message: 'Member removed from guild.' };
+    } catch (e: any) {
+      return { success: false, message: e?.message || 'Unable to remove member.' };
+    }
+  }
+
+  const guilds = getLocalItem<GuildWithMembers[]>(STORAGE_KEYS.GUILDS, []);
+  const updated = guilds.map((g) => g.id === guildId
+    ? { ...g, members: g.members.filter((m) => m.student_id !== studentId), member_count: Math.max(0, g.member_count - 1) }
+    : g
+  );
+  setLocalItem(STORAGE_KEYS.GUILDS, updated);
+  broadcastRealtimeEvent('GUILDS_UPDATED');
+  return { success: true, message: 'Member removed from guild.' };
+}
+
+export async function deleteStudentGuild(guildId: string): Promise<{ success: boolean; message: string }> {
+  if (isSupabaseConfigured()) {
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.from('guilds').delete().eq('id', guildId);
+      if (error) return { success: false, message: error.message || 'Unable to delete guild.' };
+      broadcastRealtimeEvent('GUILDS_UPDATED');
+      return { success: true, message: 'Guild deleted.' };
+    } catch (e: any) {
+      return { success: false, message: e?.message || 'Unable to delete guild.' };
+    }
+  }
+
+  const guilds = getLocalItem<GuildWithMembers[]>(STORAGE_KEYS.GUILDS, []);
+  setLocalItem(STORAGE_KEYS.GUILDS, guilds.filter((g) => g.id !== guildId));
+  broadcastRealtimeEvent('GUILDS_UPDATED');
+  return { success: true, message: 'Guild deleted.' };
+}

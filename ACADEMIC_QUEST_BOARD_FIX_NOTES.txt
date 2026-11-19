@@ -1,0 +1,22 @@
+SMARTLEARN ACADEMIC ENROLLMENT FILTER FIX
+
+Changed file:
+- src/app/(dashboard)/student/quests/page.tsx
+
+Fix:
+- Removed subject-code exclusion for CP1, DS, and DBM from the academic Quest Board.
+- The Quest Board now identifies professor-managed subjects through the student's actual enrollment subject IDs.
+- Only published quests are shown (is_published must not be false).
+
+Preserved:
+- Adventure Mode content and mechanics.
+- Professor-created subjects, quests, submissions, and enrollment records.
+- Existing database data; this patch contains no SQL migration and performs no database deletion.
+
+Validation run:
+- validate:game-content — PASS
+- validate:gameplay-rules — PASS
+- validate:question-variety — PASS
+
+Note:
+- TypeScript check and production build have not yet been run on this patched archive.
