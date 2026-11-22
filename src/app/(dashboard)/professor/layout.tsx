@@ -31,7 +31,7 @@ export default function ProfessorLayout({
       <Navbar role="professor" userName={displayName} />
       <div className="flex-1 flex max-w-[1500px] w-full mx-auto">
         <Sidebar role="professor" />
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto">
+        <main className="flex-1 p-4 pt-16 sm:p-6 sm:pt-6 lg:p-8 overflow-y-auto">
           {children}
         </main>
       </div>

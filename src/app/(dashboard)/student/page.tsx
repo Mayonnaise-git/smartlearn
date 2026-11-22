@@ -134,11 +134,29 @@ export default function StudentDashboardPage() {
         equippedRewardId={profile?.equipped_reward_id}
       />
 
-      {/* Academic subjects are professor-managed and separate from Adventure Learning. */}
+      {/* Adventure Mode learning is available without professor-managed subject enrollment. */}
+      <section className="flex flex-col gap-3">
+        <div className="flex flex-col gap-1">
+          <h2 className="text-sm font-bold uppercase tracking-wide text-emerald-200" style={{ fontFamily: "'Press Start 2P', monospace" }}>Adventure Mode Learning Subjects</h2>
+          <p className="text-xs text-emerald-100/65">Explore core CITCS topics and practice at your own pace through Adventure Mode. No professor enrollment is required.</p>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {PILOT_SUBJECTS.map((subject) => (
+            <Link key={subject.code} href={`/student/topics?subject=${subject.code}`} className="group border-2 border-emerald-800 bg-[#0c2118] p-4 transition hover:border-amber-400 hover:bg-[#102b20]">
+              <div className="text-[10px] font-black tracking-widest text-amber-300">{subject.code}</div>
+              <h3 className="mt-2 text-sm font-bold text-emerald-50">{subject.name}</h3>
+              <p className="mt-2 text-xs leading-5 text-emerald-100/65">{subject.description}</p>
+              <span className="mt-4 inline-flex items-center gap-1 text-[10px] font-bold uppercase text-amber-300">Explore topics <ArrowRight size={13}/></span>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* Additional academic subjects are managed by professors and separate from Adventure Mode. */}
       <section className="flex flex-col gap-3 border-2 border-sky-900 bg-[#071724] p-4">
         <div className="flex flex-col gap-1">
-          <h2 className="text-sm font-bold uppercase tracking-wide text-sky-200" style={{ fontFamily: "'Press Start 2P', monospace" }}>Academic Subjects</h2>
-          <p className="text-xs text-sky-100/65">Enroll in subjects created by your professors. Their optional quizzes and activities are separate from Adventure Mode.</p>
+          <h2 className="text-sm font-bold uppercase tracking-wide text-sky-200" style={{ fontFamily: "'Press Start 2P', monospace" }}>Additional Academic Learning Subjects</h2>
+          <p className="text-xs text-sky-100/65">Join subjects managed by your professors and access their additional learning activities.</p>
         </div>
         {enrollMessage && <p role="status" className="text-xs text-sky-200">{enrollMessage}</p>}
         {academicSubjects.length > 0 ? (
@@ -165,24 +183,6 @@ export default function StudentDashboardPage() {
             </div>
           </div>
         )}
-      </section>
-
-      {/* Independent learning is available without academic enrollment. */}
-      <section className="flex flex-col gap-3">
-        <div className="flex flex-col gap-1">
-          <h2 className="text-sm font-bold uppercase tracking-wide text-emerald-200" style={{ fontFamily: "'Press Start 2P', monospace" }}>Independent Learning Subjects</h2>
-          <p className="text-xs text-emerald-100/65">Choose a core subject, explore its topics, and practice at your own pace. No professor-created enrollment is required.</p>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {PILOT_SUBJECTS.map((subject) => (
-            <Link key={subject.code} href={`/student/topics?subject=${subject.code}`} className="group border-2 border-emerald-800 bg-[#0c2118] p-4 transition hover:border-amber-400 hover:bg-[#102b20]">
-              <div className="text-[10px] font-black tracking-widest text-amber-300">{subject.code}</div>
-              <h3 className="mt-2 text-sm font-bold text-emerald-50">{subject.name}</h3>
-              <p className="mt-2 text-xs leading-5 text-emerald-100/65">{subject.description}</p>
-              <span className="mt-4 inline-flex items-center gap-1 text-[10px] font-bold uppercase text-amber-300">Explore topics <ArrowRight size={13}/></span>
-            </Link>
-          ))}
-        </div>
       </section>
 
 

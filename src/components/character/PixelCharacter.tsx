@@ -132,7 +132,7 @@ function drawMale(
     F(ctx, 10, 3,  9,  3, hr.shadow);
     F(ctx, 20, 1,  5,  5, hr.shadow);
     F(ctx,  9, 1,  3,  2, hr.highlight);
-  } else { // spiky
+  } else if (style === 'spiky') {
     P(ctx, 13, 0, hr.base); P(ctx, 14, 0, hr.base);
     P(ctx, 16, 0, hr.base); P(ctx, 17, 0, hr.base);
     P(ctx, 12, 1, hr.base); P(ctx, 19, 1, hr.base);
@@ -141,6 +141,26 @@ function drawMale(
     F(ctx, 22, 5,  3,  7, hr.base);
     F(ctx, 19, 2,  5,  5, hr.shadow);
     F(ctx, 14, 0,  3,  2, hr.shadow);
+  } else if (style === 'curly') {
+    // Rounded curl clusters across the crown, with fuller textured sides.
+    F(ctx, 10, 1, 12, 5, hr.base);
+    F(ctx, 8, 3, 16, 4, hr.base);
+    F(ctx, 7, 6, 3, 6, hr.base); F(ctx, 22, 6, 3, 6, hr.base);
+    F(ctx, 9, 1, 4, 3, hr.highlight);
+    F(ctx, 14, 0, 4, 3, hr.shadow);
+    F(ctx, 19, 2, 4, 3, hr.highlight);
+    P(ctx, 8, 2, hr.base); P(ctx, 11, 0, hr.base);
+    P(ctx, 15, 0, hr.base); P(ctx, 20, 0, hr.base);
+    P(ctx, 23, 3, hr.base);
+  } else { // wavy
+    F(ctx, 9, 1, 14, 5, hr.base);
+    F(ctx, 7, 3, 18, 4, hr.base);
+    F(ctx, 7, 6, 3, 7, hr.base); F(ctx, 22, 5, 3, 8, hr.base);
+    F(ctx, 10, 2, 5, 2, hr.highlight);
+    F(ctx, 15, 4, 5, 2, hr.shadow);
+    F(ctx, 20, 2, 4, 2, hr.highlight);
+    F(ctx, 8, 9, 2, 3, hr.shadow);
+    F(ctx, 23, 9, 2, 3, hr.shadow);
   }
 
   // ── FACE (background) ───────────────────────────────────────────────────────
@@ -179,7 +199,8 @@ function drawMale(
     F(ctx, 11, 12,  2,  1, U.cheek_blush); F(ctx, 19, 12, 2, 1, U.cheek_blush);
   } else if (expr === 'focused') {
     F(ctx, 13, 16,  6,  1, U.outline);
-    F(ctx, 10,  8,  5,  1, U.outline); F(ctx, 17, 8, 5, 1, U.outline); // low intense eyebrows
+    F(ctx, 10,  8,  4,  1, U.outline); P(ctx, 14, 9, U.outline);
+    P(ctx, 17, 9, U.outline); F(ctx, 18, 8, 4, 1, U.outline); // angled focused brows
   } else if (expr === 'cool') {
     F(ctx, 13, 16,  5,  1, U.outline);
     P(ctx, 17, 15, U.outline);
@@ -302,14 +323,14 @@ function drawHairOutlineMale(ctx: Ctx, style: MaleHairStyle) {
     F(ctx, 23,  1,  2,  1, U.outline);
     F(ctx,  7,  5,  1,  7, U.outline);
     F(ctx, 24,  5,  1,  7, U.outline);
-  } else { // spiky
-    F(ctx,  8,  2,  1,  1, U.outline);
-    F(ctx, 23,  2,  1,  1, U.outline);
-    F(ctx,  7,  5,  1,  7, U.outline);
-    F(ctx, 24,  5,  1,  7, U.outline);
-    F(ctx, 12,  0,  2,  1, U.outline);
-    F(ctx, 15,  0,  2,  1, U.outline);
-    F(ctx, 18,  0,  2,  1, U.outline);
+  } else if (style === 'spiky') {
+    F(ctx, 8, 2, 1, 1, U.outline); F(ctx, 23, 2, 1, 1, U.outline);
+    F(ctx, 7, 5, 1, 7, U.outline); F(ctx, 24, 5, 1, 7, U.outline);
+    F(ctx, 12, 0, 2, 1, U.outline); F(ctx, 15, 0, 2, 1, U.outline); F(ctx, 18, 0, 2, 1, U.outline);
+  } else {
+    F(ctx, 7, 5, 1, 7, U.outline); F(ctx, 24, 5, 1, 7, U.outline);
+    F(ctx, 9, 1, 1, 2, U.outline); F(ctx, 22, 1, 1, 2, U.outline);
+    F(ctx, 11, 0, 2, 1, U.outline); F(ctx, 19, 0, 2, 1, U.outline);
   }
 }
 
@@ -348,19 +369,33 @@ function drawFemale(
     F(ctx, 19,  1,  5,  6, hr.shadow);
     F(ctx,  6,  5,  2, 18, hr.shadow);
     F(ctx, 24,  5,  2, 18, hr.shadow);
-  } else { // ponytail
-    // Ponytail bun/tie at back
-    F(ctx,  9,  0, 14,  2, hr.base);
-    F(ctx,  7,  1, 18,  5, hr.base);
-    F(ctx,  7,  4,  3,  8, hr.base);   // left side
-    F(ctx, 22,  4,  3,  8, hr.base);   // right side
-    // Tail hanging down the back (right side)
-    F(ctx, 24,  6,  4, 18, hr.base);
-    F(ctx, 24,  6,  1, 18, hr.shadow);
-    F(ctx, 26,  6,  2, 16, hr.shadow);
-    // Hair tie
-    F(ctx, 23,  8,  3,  3, U.ribbon);
-    F(ctx, 19,  1,  5,  6, hr.shadow);
+  } else if (style === 'ponytail') {
+    F(ctx, 9, 0, 14, 2, hr.base);
+    F(ctx, 7, 1, 18, 5, hr.base);
+    F(ctx, 7, 4, 3, 8, hr.base); F(ctx, 22, 4, 3, 8, hr.base);
+    F(ctx, 24, 6, 4, 18, hr.base);
+    F(ctx, 24, 6, 1, 18, hr.shadow); F(ctx, 26, 6, 2, 16, hr.shadow);
+    F(ctx, 23, 8, 3, 3, U.ribbon);
+    F(ctx, 19, 1, 5, 6, hr.shadow);
+  } else if (style === 'braids') {
+    // Two distinct hanging braids with alternating woven highlights.
+    F(ctx, 9, 0, 14, 2, hr.base);
+    F(ctx, 7, 1, 18, 5, hr.base);
+    F(ctx, 7, 4, 3, 8, hr.base); F(ctx, 22, 4, 3, 8, hr.base);
+    F(ctx, 6, 11, 3, 15, hr.base); F(ctx, 23, 11, 3, 15, hr.base);
+    for (let y = 12; y < 26; y += 4) {
+      F(ctx, 6, y, 2, 2, hr.highlight); F(ctx, 23, y + 2, 2, 2, hr.highlight);
+      F(ctx, 7, y + 2, 1, 2, hr.shadow); F(ctx, 24, y, 1, 2, hr.shadow);
+    }
+    F(ctx, 19, 1, 5, 6, hr.shadow);
+  } else { // pixie
+    // Short tapered pixie cut, clearly shorter than bob.
+    F(ctx, 10, 0, 12, 2, hr.base);
+    F(ctx, 8, 1, 16, 5, hr.base);
+    F(ctx, 7, 4, 3, 5, hr.base); F(ctx, 22, 4, 3, 5, hr.base);
+    F(ctx, 10, 1, 5, 2, hr.highlight);
+    F(ctx, 17, 1, 5, 3, hr.shadow);
+    F(ctx, 8, 6, 2, 2, hr.shadow); F(ctx, 22, 6, 2, 2, hr.shadow);
   }
 
   // ── FACE ─────────────────────────────────────────────────────────────────────
@@ -407,7 +442,8 @@ function drawFemale(
     P(ctx, 15, 17, U.mouth_dark); P(ctx, 16, 17, U.mouth_dark);
   } else if (expr === 'focused') {
     F(ctx, 14, 16, 4, 1, U.outline);
-    F(ctx, 10, 8, 5, 1, U.outline); F(ctx, 17, 8, 5, 1, U.outline);
+    F(ctx, 10, 8, 4, 1, U.outline); P(ctx, 14, 9, U.outline);
+    P(ctx, 17, 9, U.outline); F(ctx, 18, 8, 4, 1, U.outline);
   } else if (expr === 'cool') {
     F(ctx, 14, 16, 4, 1, U.outline);
     P(ctx, 17, 15, U.outline);
@@ -540,15 +576,19 @@ function drawHairOutlineFemale(ctx: Ctx, style: FemaleHairStyle) {
     F(ctx, 25,  4,  1, 26, U.outline);
     F(ctx,  6, 30,  4,  1, U.outline);
     F(ctx, 22, 30,  4,  1, U.outline);
-  } else {
-    F(ctx,  7,  1,  2,  1, U.outline);
-    F(ctx, 23,  1,  2,  1, U.outline);
-    F(ctx,  7,  4,  1, 10, U.outline);
-    F(ctx, 24,  4,  1, 10, U.outline);
-    // Ponytail outline
-    F(ctx, 24,  5,  1, 20, U.outline);
-    F(ctx, 28,  5,  1, 20, U.outline);
-    F(ctx, 25, 25,  3,  1, U.outline);
+  } else if (style === 'ponytail') {
+    F(ctx, 7, 1, 2, 1, U.outline); F(ctx, 23, 1, 2, 1, U.outline);
+    F(ctx, 7, 4, 1, 10, U.outline); F(ctx, 24, 4, 1, 10, U.outline);
+    F(ctx, 24, 5, 1, 20, U.outline); F(ctx, 28, 5, 1, 20, U.outline);
+    F(ctx, 25, 25, 3, 1, U.outline);
+  } else if (style === 'braids') {
+    F(ctx, 7, 1, 2, 1, U.outline); F(ctx, 23, 1, 2, 1, U.outline);
+    F(ctx, 6, 10, 1, 17, U.outline); F(ctx, 8, 11, 1, 15, U.outline);
+    F(ctx, 23, 11, 1, 15, U.outline); F(ctx, 25, 10, 1, 17, U.outline);
+    F(ctx, 6, 26, 3, 1, U.outline); F(ctx, 23, 26, 3, 1, U.outline);
+  } else { // pixie
+    F(ctx, 8, 1, 2, 1, U.outline); F(ctx, 22, 1, 2, 1, U.outline);
+    F(ctx, 7, 4, 1, 6, U.outline); F(ctx, 24, 4, 1, 6, U.outline);
   }
 }
 

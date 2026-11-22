@@ -14,6 +14,7 @@ import {
   AlertTriangle,
   Gamepad2,
   Map,
+  Menu,
 } from 'lucide-react';
 import { UserRole, Subject } from '@/types';
 import { cn } from '@/lib/utils';
@@ -29,6 +30,7 @@ export interface SidebarProps {
 export function Sidebar({ role }: SidebarProps) {
   const pathname = usePathname();
   const [subjects, setSubjects] = useState<Subject[]>([]);
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   const loadSubjects = useCallback(async () => {
     try {
@@ -47,6 +49,20 @@ export function Sidebar({ role }: SidebarProps) {
   useEffect(() => {
     loadSubjects();
   }, [loadSubjects]);
+
+  // Close the mobile drawer after navigation or when Escape is pressed.
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMobileOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [mobileOpen]);
 
   useRealtimeSubscription(['SUBJECTS_UPDATED', 'ENROLLMENTS_UPDATED', 'ALL_DATA_CLEARED'], () => {
     loadSubjects();
@@ -77,8 +93,37 @@ export function Sidebar({ role }: SidebarProps) {
   const currentNav = role === 'admin' ? adminNav : role === 'professor' ? professorNav : studentNav;
 
   return (
-    <aside
-      className="w-64 shrink-0 hidden lg:flex flex-col gap-6 p-4 min-h-[calc(100vh-4rem)]"
+    <>
+      {/* Mobile/tablet navigation trigger. Desktop sidebar remains unchanged. */}
+      <button
+        type="button"
+        onClick={() => setMobileOpen(true)}
+        aria-label="Open navigation menu"
+        aria-expanded={mobileOpen}
+        aria-controls="smartlearn-sidebar"
+        className="fixed left-3 top-[4.5rem] z-40 flex h-10 w-10 items-center justify-center border border-amber-500/60 bg-[#2a1a0f] text-amber-300 shadow-lg lg:hidden"
+        style={{ boxShadow: 'inset 0 0 0 1px rgba(251,191,36,0.18), 0 4px 12px rgba(0,0,0,0.45)' }}
+      >
+        <Menu className="h-5 w-5" />
+      </button>
+
+      {mobileOpen && (
+        <button
+          type="button"
+          aria-label="Close navigation menu"
+          onClick={() => setMobileOpen(false)}
+          className="fixed inset-0 z-40 bg-black/65 lg:hidden"
+        />
+      )}
+
+      <aside
+      id="smartlearn-sidebar"
+      className={cn(
+        'w-64 shrink-0 flex flex-col gap-6 p-4 min-h-[calc(100vh-4rem)]',
+        'fixed left-0 top-16 bottom-0 z-50 h-[calc(100dvh-4rem)] overflow-y-auto transition-transform duration-200 lg:sticky lg:top-16 lg:z-auto lg:h-auto lg:translate-x-0 lg:overflow-visible',
+        mobileOpen ? 'translate-x-0' : '-translate-x-full',
+        'lg:translate-x-0'
+      )}
       style={{
         background: 'linear-gradient(180deg, #2a1a0f 0%, #170d07 100%)',
         borderRight: '2px solid #8c5b32',
@@ -107,6 +152,7 @@ export function Sidebar({ role }: SidebarProps) {
               <Link
                 key={item.name}
                 href={item.href}
+                onClick={() => setMobileOpen(false)}
                 className={cn(
                   'pixel-nav-item flex items-center gap-3 px-4 py-3 text-sm font-medium transition-all duration-100 group relative',
                   isActive ? 'active' : 'text-amber-400/60 hover:text-amber-100 hover:bg-[#382010]',
@@ -200,6 +246,7 @@ export function Sidebar({ role }: SidebarProps) {
                     ? `/student/subjects/${s.code.toLowerCase()}`
                     : `/professor/subjects/${s.code.toLowerCase()}`
                 }
+                onClick={() => setMobileOpen(false)}
                 className="flex items-center justify-between px-3 py-2 text-xs text-amber-300/70 hover:text-amber-100 hover:bg-[#382010] transition-colors group"
                 style={{
                   borderLeft: '2px solid transparent',
@@ -256,6 +303,7 @@ export function Sidebar({ role }: SidebarProps) {
           <div className="flex-1 h-px bg-amber-900/60" />
         </div>
       </div>
-    </aside>
+      </aside>
+    </>
   );
 }

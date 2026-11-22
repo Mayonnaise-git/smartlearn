@@ -25,7 +25,10 @@ export async function middleware(request: NextRequest) {
   try {
     const { response, user, supabase } = await updateSession(request);
 
-    const isAuthRoute = pathname === '/login' || pathname === '/register';
+    const isAuthRoute =
+    pathname === '/login' ||
+    pathname === '/register' ||
+    pathname === '/forgot-password';
     const isStudentRoute = pathname.startsWith('/student');
     const isProfessorRoute = pathname.startsWith('/professor');
     const isAdminRoute = pathname.startsWith('/admin');

@@ -110,17 +110,19 @@ export function CharacterCustomizer({ onConfirm, initial = DEFAULT_CHARACTER }: 
                   key={g}
                   type="button"
                   onClick={() => update({ gender: g })}
-                  className={`px-2 py-1 text-[8px] font-bold uppercase transition-all ${
+                  aria-pressed={config.gender === g}
+                  className={`min-h-[42px] min-w-[88px] px-3 py-2 text-[10px] sm:text-[11px] font-bold uppercase transition-all flex items-center justify-center gap-1.5 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0d1620] ${
                     config.gender === g
                       ? 'bg-amber-500 text-amber-950 font-extrabold'
                       : 'bg-[#152330] text-sky-300 hover:text-white'
-                  }`}
+                  }`} 
                   style={{
                     fontFamily: "'Press Start 2P', monospace",
                     boxShadow: config.gender === g ? 'inset 0 0 0 1px #fef08a' : 'inset 0 0 0 1px #2a3d50',
                   }}
                 >
-                  {g === 'male' ? '♂ Boy' : '♀ Girl'}
+                  <span aria-hidden="true">{g === 'male' ? '♂' : '♀'}</span>
+                  <span>{g === 'male' ? 'Boy' : 'Girl'}</span>
                 </button>
               ))}
             </div>
