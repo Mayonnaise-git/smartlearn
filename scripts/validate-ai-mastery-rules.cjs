@@ -176,13 +176,15 @@ assert.equal(week1Eval.isRealmOpen, true, 'Week 1-3 realm must be open in Week 1
 assert.equal(week4Eval.isRealmOpen, false, 'Week 4-6 realm must be auto-locked in Week 1');
 assert.equal(week13Eval.isRealmOpen, false, 'Week 13-18 realm must be auto-locked in Week 1');
 
-// 7. Professor manual Open/Lock override
+// 7. Professor manual Open / Lock (not opened) / Close (ended) overrides
 const manualOpenAlignments = CANONICAL_SYLLABUS_ALIGNMENTS.map((a) =>
   a.topicId === 'cp1_conditionals'
     ? { ...a, accessMode: 'open' }
     : a.topicId === 'cp1_variables'
       ? { ...a, accessMode: 'locked' }
-      : a
+      : a.topicId === 'cp1_loops'
+        ? { ...a, accessMode: 'closed' }
+        : a
 );
 const overrideReport = buildStudentLearningNeedsReport({
   realmProgress: {},
@@ -190,7 +192,10 @@ const overrideReport = buildStudentLearningNeedsReport({
   alignments: manualOpenAlignments,
 });
 assert.equal(overrideReport.topicEvaluations.find((t) => t.topicId === 'cp1_conditionals').isRealmOpen, true, 'Manual open override must open future realm');
-assert.equal(overrideReport.topicEvaluations.find((t) => t.topicId === 'cp1_variables').isRealmOpen, false, 'Manual lock override must close current realm');
+assert.equal(overrideReport.topicEvaluations.find((t) => t.topicId === 'cp1_variables').isRealmOpen, false, 'Manual lock override must hold back current realm');
+assert.equal(overrideReport.topicEvaluations.find((t) => t.topicId === 'cp1_variables').accessMode, 'locked');
+assert.equal(overrideReport.topicEvaluations.find((t) => t.topicId === 'cp1_loops').isRealmOpen, false, 'Manual close override must close realm');
+assert.equal(overrideReport.topicEvaluations.find((t) => t.topicId === 'cp1_loops').accessMode, 'closed');
 
 console.log(
   `PASS: AI Competency & Mastery Rules validated (${CANONICAL_SYLLABUS_ALIGNMENTS.length} syllabus topics, ${PROGRAM_COMPETENCIES.length} program competencies, tier gating, and time-aligned prioritization).`

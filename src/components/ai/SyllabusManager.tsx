@@ -13,6 +13,7 @@ import {
   Lock,
   Unlock,
   Clock,
+  XCircle,
 } from 'lucide-react';
 import { CANONICAL_TOPICS, PILOT_SUBJECTS } from '@/lib/constants';
 import {
@@ -319,9 +320,13 @@ export function SyllabusManager() {
                           <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase px-2 py-0.5 border border-emerald-500/70 bg-emerald-950/80 text-emerald-300">
                             <Unlock className="w-3 h-3" /> Open to Students
                           </span>
+                        ) : currentMode === 'closed' ? (
+                          <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase px-2 py-0.5 border border-stone-500/70 bg-stone-900 text-stone-200">
+                            <XCircle className="w-3 h-3 text-emerald-400" /> Closed (Ruined)
+                          </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase px-2 py-0.5 border border-rose-500/70 bg-rose-950/80 text-rose-200">
-                            <Lock className="w-3 h-3" /> Locked for Students
+                          <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase px-2 py-0.5 border border-amber-500/70 bg-amber-950/80 text-amber-200">
+                            <Lock className="w-3 h-3" /> Locked (Not Opened)
                           </span>
                         )}
                       </div>
@@ -335,7 +340,7 @@ export function SyllabusManager() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                      {/* Quick Professor Open / Close / Auto Realm Toggle */}
+                      {/* Quick Professor Auto / Open / Lock (Not Yet Opened) / Close (Ended) Toggle */}
                       <div className="inline-flex border border-emerald-800 bg-[#05100b]">
                         <button
                           type="button"
@@ -367,14 +372,27 @@ export function SyllabusManager() {
                           type="button"
                           disabled={savingTopicId === alignment.topicId}
                           onClick={() => void handleQuickAccessChange(alignment, 'locked')}
-                          title="Manually close/lock this realm for students"
+                          title="Lock / hold back this realm (not yet opened — chained gate)"
                           className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-[10px] font-bold uppercase border-l border-emerald-800 transition ${
                             currentMode === 'locked'
+                              ? 'bg-amber-400 text-amber-950'
+                              : 'text-amber-200/70 hover:text-white'
+                          }`}
+                        >
+                          <Lock className="w-3 h-3" /> Lock
+                        </button>
+                        <button
+                          type="button"
+                          disabled={savingTopicId === alignment.topicId}
+                          onClick={() => void handleQuickAccessChange(alignment, 'closed')}
+                          title="Close/end this realm after class coverage (ruined overgrown realm)"
+                          className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-[10px] font-bold uppercase border-l border-emerald-800 transition ${
+                            currentMode === 'closed'
                               ? 'bg-rose-500 text-white'
                               : 'text-rose-200/70 hover:text-white'
                           }`}
                         >
-                          <Lock className="w-3 h-3" /> Lock
+                          <XCircle className="w-3 h-3" /> Close
                         </button>
                       </div>
 

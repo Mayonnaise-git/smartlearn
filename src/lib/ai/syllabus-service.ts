@@ -134,7 +134,10 @@ export async function loadSyllabusConfig(): Promise<LoadedSyllabusConfig> {
     if (topicRes.data && topicRes.data.length > 0) {
       for (const row of topicRes.data as any[]) {
         const dbMode =
-          row.access_mode === 'open' || row.access_mode === 'locked' || row.access_mode === 'auto'
+          row.access_mode === 'open' ||
+          row.access_mode === 'locked' ||
+          row.access_mode === 'closed' ||
+          row.access_mode === 'auto'
             ? (row.access_mode as RealmAccessMode)
             : localModes[row.topic_id] || 'auto';
         dbTopicMap.set(row.topic_id, {
@@ -273,7 +276,15 @@ export async function updateSyllabusTopicAlignment(
 
     return {
       success: true,
-      message: `Updated ${alignment.cloCode} (${mode === 'open' ? 'Manually Open' : mode === 'locked' ? 'Manually Locked' : 'Auto by Week'}).`,
+      message: `Updated ${alignment.cloCode} (${
+        mode === 'open'
+          ? 'Manually Open'
+          : mode === 'locked'
+            ? 'Locked (Not Yet Opened)'
+            : mode === 'closed'
+              ? 'Closed (Ended / Ruined)'
+              : 'Auto by Week'
+      }).`,
     };
   } catch (err) {
     return {

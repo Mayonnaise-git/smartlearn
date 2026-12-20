@@ -354,7 +354,7 @@ export function RealmCard({
   opensWeek,
 }: RealmCardProps) {
   const isCompleted = !isLocked && Boolean(savedProgress?.completed);
-  const isDestroyed = isLocked && accessMode === 'locked';
+  const isDestroyed = isLocked && accessMode === 'closed';
   const visualState: VisualRealmState = isDestroyed
     ? 'destroyed'
     : isLocked
@@ -423,7 +423,7 @@ export function RealmCard({
           )}
         </div>
 
-        {/* Overlay Banner ONLY when Locked (Future Week) or Destroyed (Professor Closed) */}
+        {/* Overlay Banner ONLY when Locked (Not Yet Opened) or Destroyed (Professor Closed/Ended) */}
         {visualState === 'locked' && (
           <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-black/35">
             <div className="-rotate-3 border-y-2 border-amber-400/85 bg-[#12141c]/95 px-5 py-1.5 text-center shadow-xl">
@@ -433,11 +433,15 @@ export function RealmCard({
                   className="text-[10px] font-black uppercase tracking-[0.2em]"
                   style={{ fontFamily: "'Press Start 2P', monospace" }}
                 >
-                  {opensWeek ? `OPENS WEEK ${opensWeek}` : 'LOCKED'}
+                  {accessMode === 'locked'
+                    ? 'LOCKED'
+                    : opensWeek
+                      ? `OPENS WEEK ${opensWeek}`
+                      : 'LOCKED'}
                 </span>
               </div>
               <p className="mt-0.5 text-[8px] font-bold uppercase tracking-widest text-slate-300">
-                Upcoming Syllabus Realm
+                {accessMode === 'locked' ? 'Not Yet Opened by Professor' : 'Upcoming Syllabus Realm'}
               </p>
             </div>
           </div>

@@ -831,7 +831,12 @@ export default function GameRealmPage() {
                             ))}
                           </div>
                           <span className="inline-flex items-center gap-1 font-black uppercase text-rose-200 border border-rose-700/80 bg-rose-950/70 px-1.5 py-0.5">
-                            <Lock size={10} /> {evaluation.accessMode === 'locked' ? 'Closed' : `Opens W${evaluation.alignment.weekStart}`}
+                            <Lock size={10} />{' '}
+                            {evaluation.accessMode === 'closed'
+                              ? 'Closed'
+                              : evaluation.accessMode === 'locked'
+                                ? 'Locked'
+                                : `Opens W${evaluation.alignment.weekStart}`}
                           </span>
                         </div>
 

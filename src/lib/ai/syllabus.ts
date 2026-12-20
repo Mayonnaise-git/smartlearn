@@ -10,9 +10,10 @@ export type SyllabusTermPeriod = 'prelim' | 'midterm' | 'finals';
  * Controls whether a syllabus topic's Adventure Realm and aligned assessments are open to students:
  * - 'auto': Follows the active syllabus week (Open once activeWeek >= weekStart; Locked for future weeks)
  * - 'open': Manually opened by professor/admin regardless of active week
- * - 'locked': Manually closed/locked by professor/admin regardless of active week
+ * - 'locked': Manually locked/held back (not yet opened — chained intact gate; safe to revert an accidental open)
+ * - 'closed': Manually closed/ended after coverage (destroyed ruins reclaimed by nature)
  */
-export type RealmAccessMode = 'auto' | 'open' | 'locked';
+export type RealmAccessMode = 'auto' | 'open' | 'locked' | 'closed';
 
 export interface ProgramCompetency {
   id: string;
@@ -182,7 +183,14 @@ export function evaluateRealmAccess(
     return {
       isOpen: false,
       accessMode: 'locked',
-      lockReason: 'Closed by your professor. Check back when your professor opens this realm.',
+      lockReason: 'Locked by your professor — this realm has not been opened yet.',
+    };
+  }
+  if (mode === 'closed') {
+    return {
+      isOpen: false,
+      accessMode: 'closed',
+      lockReason: 'Closed by your professor — this realm period has ended.',
     };
   }
   const activeWeek = Math.max(1, Math.min(18, Math.round(window.activeWeek || 1)));
