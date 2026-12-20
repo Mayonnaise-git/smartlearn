@@ -9,6 +9,8 @@ import {
   CheckCircle2,
   BookOpen,
   Sparkles,
+  Brain,
+  Calendar,
 } from 'lucide-react';
 import { useProfile } from '@/hooks/useProfile';
 import { Subject, Quest } from '@/types';
@@ -20,6 +22,18 @@ import {
   ExtendedSubmission,
 } from '@/lib/data-service';
 import { useRealtimeSubscription } from '@/lib/realtime';
+import { loadRealmProgressFromSupabase } from '@/lib/game-engine/supabase-progress';
+import {
+  buildStudentLearningNeedsReport,
+  getTierLabel,
+  StudentLearningNeedsReport,
+} from '@/lib/ai/mastery-engine';
+import {
+  extractAcademicTopicScores,
+  loadSyllabusConfig,
+  resolveQuestTopicId,
+} from '@/lib/ai/syllabus-service';
+import { TERM_PERIOD_LABELS } from '@/lib/ai/syllabus';
 
 export default function StudentQuestsPage() {
   const { profile } = useProfile();
@@ -27,6 +41,7 @@ export default function StudentQuestsPage() {
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [quests, setQuests] = useState<Quest[]>([]);
   const [submissions, setSubmissions] = useState<ExtendedSubmission[]>([]);
+  const [needsReport, setNeedsReport] = useState<StudentLearningNeedsReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -40,11 +55,13 @@ export default function StudentQuestsPage() {
     setError('');
 
     try {
-      const [allSubjects, allQuests, submissionData, enrollments] = await Promise.all([
+      const [allSubjects, allQuests, submissionData, enrollments, syllabusConfig, realmProgress] = await Promise.all([
         fetchAllSubjects(),
         fetchQuestsForSubject(),
         fetchSubmissions(undefined, profile.id),
         fetchStudentEnrollments(profile.id),
+        loadSyllabusConfig(),
+        loadRealmProgressFromSupabase(profile.id).catch(() => ({})),
       ]);
 
       // Adventure Mode uses the same core subject codes (CP1, DS, DBM),
@@ -62,9 +79,19 @@ export default function StudentQuestsPage() {
         (submission) => submission.student_id === profile.id
       );
 
+      const academicScores = extractAcademicTopicScores(mySubmissions, allQuests);
+      const report = buildStudentLearningNeedsReport({
+        realmProgress,
+        academicScores,
+        syllabusWindow: syllabusConfig.window,
+        alignments: syllabusConfig.alignments,
+        competencies: syllabusConfig.competencies,
+      });
+
       setSubjects(academicSubjects);
       setQuests(availableAcademicQuests);
       setSubmissions(mySubmissions);
+      setNeedsReport(report);
     } catch (err) {
       console.error('Error loading student quests:', err);
       setError('Unable to load your quests right now. Please refresh the page.');
@@ -105,9 +132,21 @@ export default function StudentQuestsPage() {
       .map((submission) => submission.quest_id)
   );
 
-  const activeQuests = quests.filter(
-    (quest) => !completedQuestIds.has(quest.id)
-  );
+  const getTopicEvaluationForQuest = (quest: Quest) => {
+    if (!needsReport) return null;
+    const topicId = resolveQuestTopicId(quest, getSubjectCode(quest));
+    if (!topicId) return null;
+    return needsReport.topicEvaluations.find((item) => item.topicId === topicId) || null;
+  };
+
+  // Prioritize assessments aligned to current-period learning needs first
+  const activeQuests = quests
+    .filter((quest) => !completedQuestIds.has(quest.id))
+    .sort((a, b) => {
+      const evalA = getTopicEvaluationForQuest(a);
+      const evalB = getTopicEvaluationForQuest(b);
+      return (evalB?.priorityScore ?? 0) - (evalA?.priorityScore ?? 0);
+    });
   const completedQuests = quests.filter((quest) =>
     completedQuestIds.has(quest.id)
   );
@@ -153,6 +192,12 @@ export default function StudentQuestsPage() {
         </div>
 
         <div className="flex flex-wrap gap-2 text-[9px] font-bold">
+          {needsReport && (
+            <span className="inline-flex items-center gap-1 px-3 py-2 bg-sky-950 text-sky-200 border border-sky-600">
+              <Calendar className="w-3 h-3" />
+              {TERM_PERIOD_LABELS[needsReport.syllabusWindow.activeTerm].label} · W{needsReport.syllabusWindow.activeWeek}
+            </span>
+          )}
           <span className="px-3 py-2 bg-amber-950 text-amber-300 border border-amber-600">
             {activeQuests.length} ACTIVE
           </span>
@@ -229,6 +274,7 @@ export default function StudentQuestsPage() {
                   const isPending = pendingQuestIds.has(quest.id);
                   const subject = getSubject(quest);
                   const subjectCode = getSubjectCode(quest);
+                  const evalItem = getTopicEvaluationForQuest(quest);
 
                   return (
                     <article
@@ -237,18 +283,30 @@ export default function StudentQuestsPage() {
                       style={{
                         background:
                           'linear-gradient(180deg, #211309 0%, #150a04 100%)',
-                        border: '2px solid #52341d',
+                        border: evalItem?.isCurrentLearningNeed ? '2px solid #f59e0b' : '2px solid #52341d',
                         boxShadow: 'inset 0 0 0 2px #362010',
                       }}
                     >
                       <div>
-                        <div className="flex items-center justify-between gap-2 mb-3">
-                          <span
-                            className="text-[8px] px-2 py-1 bg-sky-950 text-sky-300 border border-sky-600 font-bold"
-                            style={{ fontFamily: "'Press Start 2P', monospace" }}
-                          >
-                            {subjectCode.toUpperCase()}
-                          </span>
+                        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span
+                              className="text-[8px] px-2 py-1 bg-sky-950 text-sky-300 border border-sky-600 font-bold"
+                              style={{ fontFamily: "'Press Start 2P', monospace" }}
+                            >
+                              {subjectCode.toUpperCase()}
+                            </span>
+                            {evalItem && (
+                              <span className="text-[9px] font-bold px-2 py-0.5 bg-emerald-950 text-emerald-200 border border-emerald-700">
+                                {evalItem.alignment.cloCode} · {evalItem.competencies.map((c) => c.code).join(', ')}
+                              </span>
+                            )}
+                          </div>
+                          {evalItem?.isCurrentLearningNeed && (
+                            <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase px-2 py-0.5 bg-amber-950 text-amber-300 border border-amber-400">
+                              <Brain className="w-3 h-3" /> Aligned to Current Need
+                            </span>
+                          )}
                         </div>
 
                         <h3 className="text-sm font-bold text-yellow-200">
@@ -256,7 +314,17 @@ export default function StudentQuestsPage() {
                         </h3>
                         <p className="text-[11px] text-sky-200/60 mt-1">
                           {subject?.name || 'Enrolled subject'}
+                          {evalItem && (
+                            <span className="text-amber-300/80">
+                              {' '}· {evalItem.topicName} ({evalItem.alignment.termPeriod.toUpperCase()} W{evalItem.alignment.weekStart}–W{evalItem.alignment.weekEnd})
+                            </span>
+                          )}
                         </p>
+                        {evalItem && (
+                          <p className="text-[10px] text-emerald-200/75 mt-1">
+                            Your Mastery: <strong>{evalItem.masteryScore}%</strong> · Recommended Level: <strong>{getTierLabel(evalItem.recommendedTier)}</strong>
+                          </p>
+                        )}
                         <p className="text-xs text-amber-200/70 line-clamp-3 mt-2">
                           {quest.description ||
                             'Complete the instructions inside this quest.'}

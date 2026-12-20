@@ -13,6 +13,8 @@ import {
   Filter,
   CheckCircle2,
   Lock,
+  Calendar,
+  Brain,
 } from 'lucide-react';
 import { useProfile } from '@/hooks/useProfile';
 import { createClient } from '@/lib/supabase/client';
@@ -21,6 +23,7 @@ import { GAME_SCENARIOS } from '@/lib/game-engine/scenarios';
 import { CANONICAL_TOPICS, PILOT_SUBJECTS } from '@/lib/constants';
 import { getExplorationMap } from '@/lib/game-engine/exploration-maps';
 import {
+  GameDifficultyTier,
   GameScenario,
   SavedRealmProgress,
   PlayerRunState,
@@ -34,6 +37,19 @@ import {
   calculateCanonicalAdventureRelicCount,
   saveRealmProgressToSupabase,
 } from '@/lib/game-engine/supabase-progress';
+import {
+  buildStudentLearningNeedsReport,
+  getTierLabel,
+  ratingForDifficultyTier,
+  TopicAcademicScore,
+} from '@/lib/ai/mastery-engine';
+import {
+  extractAcademicTopicScores,
+  loadSyllabusConfig,
+  LoadedSyllabusConfig,
+} from '@/lib/ai/syllabus-service';
+import { TERM_PERIOD_LABELS } from '@/lib/ai/syllabus';
+import { fetchQuestsForSubject, fetchSubmissions } from '@/lib/data-service';
 import { AdventureHUD } from '@/components/game/AdventureHUD';
 import { GameWorldCanvas } from '@/components/game/GameWorldCanvas';
 import { PlayableRPGRoom } from '@/components/game/PlayableRPGRoom';
@@ -109,6 +125,12 @@ export default function GameRealmPage() {
   const [realmProgress, setRealmProgress] = useState<Record<string, SavedRealmProgress>>({});
   const [loaded, setLoaded] = useState(false);
   const [progressError, setProgressError] = useState<string | null>(null);
+
+  // Syllabus & AI Mastery Engine state
+  const [syllabusConfig, setSyllabusConfig] = useState<LoadedSyllabusConfig | null>(null);
+  const [academicScores, setAcademicScores] = useState<TopicAcademicScore[]>([]);
+  const [selectedTierByTopic, setSelectedTierByTopic] = useState<Record<string, GameDifficultyTier>>({});
+  const [onlyCurrentNeeds, setOnlyCurrentNeeds] = useState(false);
 
   // Adventure Mode is organized by the three predefined learning subjects.
   const [selectedSubjectCode, setSelectedSubjectCode] = useState<string>('CP1');
@@ -222,8 +244,17 @@ export default function GameRealmPage() {
 
       try {
         await assertAuthenticatedStudent(profile.id);
-        const progress = await loadRealmProgressFromSupabase(profile.id);
-        if (!cancelled) setRealmProgress(progress);
+        const [progress, loadedSyllabus, quests, subs] = await Promise.all([
+          loadRealmProgressFromSupabase(profile.id),
+          loadSyllabusConfig(),
+          fetchQuestsForSubject().catch(() => []),
+          fetchSubmissions(undefined, profile.id).catch(() => []),
+        ]);
+        if (!cancelled) {
+          setRealmProgress(progress);
+          setSyllabusConfig(loadedSyllabus);
+          setAcademicScores(extractAcademicTopicScores(subs, quests));
+        }
       } catch (error) {
         console.error('Could not load Adventure Mode progress:', error);
         if (!cancelled) {
@@ -266,29 +297,70 @@ export default function GameRealmPage() {
     [realmProgress]
   );
 
-  // ── Subject-specific adventure catalogue ──────────────────────────────────
-  const subjectHasSavedPath = useMemo(
-    () => CANONICAL_TOPICS.some(
-      (topic) => topic.subject_code === selectedSubjectCode && Boolean(topicPreferences[topic.id])
-    ),
-    [selectedSubjectCode, topicPreferences]
-  );
+  // ── AI Mastery & Syllabus-Aligned Learning Needs Report ───────────────────
+  const learningNeedsReport = useMemo(() => {
+    return buildStudentLearningNeedsReport({
+      realmProgress,
+      selfRatings: topicPreferences,
+      academicScores,
+      syllabusWindow: syllabusConfig?.window,
+      alignments: syllabusConfig?.alignments,
+      competencies: syllabusConfig?.competencies,
+    });
+  }, [realmProgress, topicPreferences, academicScores, syllabusConfig]);
 
-  // A realm is visible only when its exact topic has a saved self-assessment.
-  // This prevents preconfigured content from appearing before the student builds a learning path.
+  const topicEvaluationMap = useMemo(() => {
+    const map = new Map<string, (typeof learningNeedsReport.topicEvaluations)[number]>();
+    learningNeedsReport.topicEvaluations.forEach((item) => map.set(item.topicId, item));
+    return map;
+  }, [learningNeedsReport]);
+
+  // Order subject topics by current syllabus learning need priority first, then syllabus week.
+  const subjectTopicCards = useMemo(() => {
+    const evaluations = learningNeedsReport.topicEvaluations
+      .filter((item) => item.subjectCode === selectedSubjectCode)
+      .filter((item) => !onlyCurrentNeeds || item.isCurrentLearningNeed)
+      .sort((a, b) => {
+        if (b.priorityScore !== a.priorityScore) return b.priorityScore - a.priorityScore;
+        return a.alignment.weekStart - b.alignment.weekStart;
+      });
+
+    return evaluations
+      .map((evaluation) => {
+        const chosenTier = selectedTierByTopic[evaluation.topicId];
+        const activeTier: GameDifficultyTier =
+          chosenTier && evaluation.unlockedTiers.includes(chosenTier)
+            ? chosenTier
+            : evaluation.recommendedTier;
+        const scenario = GAME_SCENARIOS.find(
+          (item) => item.topicId === evaluation.topicId && item.difficultyTier === activeTier
+        );
+        return scenario ? { evaluation, activeTier, scenario } : null;
+      })
+      .filter((item): item is NonNullable<typeof item> => Boolean(item));
+  }, [learningNeedsReport, selectedSubjectCode, onlyCurrentNeeds, selectedTierByTopic]);
+
   const displayedScenarios = useMemo(
-    () => GAME_SCENARIOS.filter((scenario) => {
-      const selectedTier = scenarioTierForRating(topicPreferences[scenario.topicId]);
-      return scenario.subjectCode === selectedSubjectCode && Boolean(selectedTier) && scenario.difficultyTier === selectedTier;
-    }),
-    [selectedSubjectCode, topicPreferences]
+    () => subjectTopicCards.map((card) => card.scenario),
+    [subjectTopicCards]
   );
 
   const selectedSubject = PILOT_SUBJECTS.find((subject) => subject.code === selectedSubjectCode);
 
-  // ── Launch a Realm ────────────────────────────────────────────────────────
+  // ── Launch a Realm (enforcing mastery-gated tier rules) ───────────────────
   const startRealm = (scenarioId: string) => {
     if (!loaded) return;
+    const scenario = GAME_SCENARIOS.find((s) => s.id === scenarioId);
+    if (scenario) {
+      const evalItem = topicEvaluationMap.get(scenario.topicId);
+      if (evalItem && !evalItem.unlockedTiers.includes(scenario.difficultyTier)) {
+        setProgressError(
+          `Mastery Rule: ${getTierLabel(scenario.difficultyTier)} is locked for ${evalItem.topicName}. ${evalItem.nextUnlockRule || 'Complete the preceding difficulty tier first.'}`
+        );
+        return;
+      }
+    }
+    setProgressError(null);
     resolvingEncounterRef.current = false;
     setActiveScenarioId(scenarioId);
     setHasReachedGate(false);
@@ -309,19 +381,21 @@ export default function GameRealmPage() {
     });
   };
 
-  // Allow the separate Adventure Progress Map to deep-link to an available realm.
-  // This only selects an existing scenario; it does not change gameplay or progress rules.
+  // Allow the Student Dashboard AI Panel and Progress Map to deep-link to an unlocked realm.
   const requestedScenarioHandled = useRef(false);
   useEffect(() => {
     if (requestedScenarioHandled.current || !loaded || !preferencesLoaded) return;
     const requestedScenarioId = new URLSearchParams(window.location.search).get('scenario');
     if (!requestedScenarioId) return;
-    const requestedScenario = displayedScenarios.find((scenario) => scenario.id === requestedScenarioId);
+    const requestedScenario = GAME_SCENARIOS.find((scenario) => scenario.id === requestedScenarioId);
     if (requestedScenario) {
-      requestedScenarioHandled.current = true;
-      startRealm(requestedScenario.id);
+      const evalItem = topicEvaluationMap.get(requestedScenario.topicId);
+      if (!evalItem || evalItem.unlockedTiers.includes(requestedScenario.difficultyTier)) {
+        requestedScenarioHandled.current = true;
+        startRealm(requestedScenario.id);
+      }
     }
-  }, [loaded, preferencesLoaded, displayedScenarios]);
+  }, [loaded, preferencesLoaded, topicEvaluationMap]);
 
 
   // ── Select an Option in Current Stage ─────────────────────────────────────
@@ -403,7 +477,7 @@ export default function GameRealmPage() {
     if (isOutOfHearts && profile?.id && activeScenario) {
       const progressKey = getDifficultyProgressKey(
         activeScenario.id,
-        topicPreferences[activeScenario.topicId]
+        ratingForDifficultyTier(activeScenario.difficultyTier)
       );
       const nextProgress = recordFailedRealmAttempt({
         scenarioId: progressKey,
@@ -453,12 +527,13 @@ export default function GameRealmPage() {
       const totalStages = activeScenario.stages.length;
 
       if (profile?.id) {
+        const scenarioProgressKey = getDifficultyProgressKey(
+          activeScenario.id,
+          ratingForDifficultyTier(activeScenario.difficultyTier)
+        );
         const { updatedRecord, currentResult } = recordRealmCompletion({
           profileId: profile.id,
-          scenarioId: getDifficultyProgressKey(
-            activeScenario.id,
-            topicPreferences[activeScenario.topicId]
-          ),
+          scenarioId: scenarioProgressKey,
           correctCount: finalScore,
           totalStages,
           relicName: activeScenario.relicReward?.name,
@@ -471,14 +546,14 @@ export default function GameRealmPage() {
           await assertAuthenticatedStudent(profile.id);
           await saveRealmProgressToSupabase(
             profile.id,
-            getDifficultyProgressKey(activeScenario.id, topicPreferences[activeScenario.topicId]),
+            scenarioProgressKey,
             updatedRecord
           );
           broadcastRealtimeEvent('ADVENTURE_PROGRESS_UPDATED', { student_id: profile.id, xpEarned: updatedRecord.xp });
 
           // Confirm the write by reading the row back from Supabase.
           const confirmedProgress = await loadRealmProgressFromSupabase(profile.id);
-          if (!confirmedProgress[getDifficultyProgressKey(activeScenario.id, topicPreferences[activeScenario.topicId])]) {
+          if (!confirmedProgress[scenarioProgressKey]) {
             throw new Error(
               'Supabase accepted the save request, but the completed realm could not be read back. Check the student_realm_progress RLS policies.'
             );
@@ -657,11 +732,10 @@ export default function GameRealmPage() {
 
             <div className="grid gap-3 sm:grid-cols-3">
               {PILOT_SUBJECTS.map((subject) => {
-                const count = GAME_SCENARIOS.filter(
-                  (scenario) =>
-                    scenario.subjectCode === subject.code &&
-                    scenario.difficultyTier === scenarioTierForRating(topicPreferences[scenario.topicId])
-                ).length;
+                const subjectEvals = learningNeedsReport.topicEvaluations.filter(
+                  (e) => e.subjectCode === subject.code
+                );
+                const urgentCount = subjectEvals.filter((e) => e.isCurrentLearningNeed).length;
                 const active = selectedSubjectCode === subject.code;
                 return (
                   <button
@@ -677,7 +751,9 @@ export default function GameRealmPage() {
                   >
                     <span className="block text-[10px] font-black uppercase tracking-widest text-amber-300">{subject.code}</span>
                     <span className="mt-1 block text-sm font-black text-emerald-50">{subject.name}</span>
-                    <span className="mt-2 block text-[10px] text-emerald-100/65">{count} matching {count === 1 ? 'realm' : 'realms'} for saved topics</span>
+                    <span className="mt-2 block text-[10px] text-emerald-100/65">
+                      {subjectEvals.length} syllabus realms · {urgentCount} current learning {urgentCount === 1 ? 'need' : 'needs'}
+                    </span>
                   </button>
                 );
               })}
@@ -687,74 +763,145 @@ export default function GameRealmPage() {
           <section className="space-y-4">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
-                <p className="text-[10px] font-black uppercase tracking-widest text-amber-300">{selectedSubject?.code || selectedSubjectCode} Adventure Collection</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-[10px] font-black uppercase tracking-widest text-amber-300">
+                    {selectedSubject?.code || selectedSubjectCode} Syllabus-Aligned Realms
+                  </p>
+                  <span className="inline-flex items-center gap-1 border border-sky-500/50 bg-sky-950/60 px-2 py-0.5 text-[9px] font-bold uppercase text-sky-200">
+                    <Calendar size={11} /> {TERM_PERIOD_LABELS[learningNeedsReport.syllabusWindow.activeTerm].label} · Week {learningNeedsReport.syllabusWindow.activeWeek}
+                  </span>
+                </div>
                 <h2 className="mt-1 text-xl font-black text-emerald-50">{selectedSubject?.name || 'Selected Subject'}</h2>
-                <p className="mt-1 text-xs text-emerald-100/65">{selectedSubject?.description}</p>
+                <p className="mt-1 text-xs text-emerald-100/65">
+                  Ordered by AI-determined learning needs for the current syllabus period. Difficulty levels unlock strictly by mastery rules (Easy ≥60% → Intermediate ≥75% → Advanced).
+                </p>
               </div>
-              <span className="border border-emerald-800 bg-[#0d2018] px-3 py-2 text-[10px] font-mono text-emerald-200/75">
-                {displayedScenarios.length} PLAYABLE REALM{displayedScenarios.length === 1 ? '' : 'S'}
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setOnlyCurrentNeeds((prev) => !prev)}
+                  className={`inline-flex items-center gap-1.5 border px-3 py-2 text-[10px] font-bold uppercase tracking-wider transition ${
+                    onlyCurrentNeeds
+                      ? 'border-amber-400 bg-amber-400 text-amber-950'
+                      : 'border-emerald-700 bg-[#0d2018] text-emerald-200 hover:border-amber-400'
+                  }`}
+                >
+                  <Filter size={12} /> {onlyCurrentNeeds ? 'Showing Current Period Needs' : 'Filter: Current Needs Only'}
+                </button>
+                <span className="border border-emerald-800 bg-[#0d2018] px-3 py-2 text-[10px] font-mono text-emerald-200/75">
+                  {subjectTopicCards.length} REALM{subjectTopicCards.length === 1 ? '' : 'S'}
+                </span>
+              </div>
             </div>
 
-            {!preferencesLoaded ? (
+            {!loaded ? (
               <div className="border border-emerald-800 bg-[#0d2018] p-6 text-center text-xs text-emerald-100/70">
-                Loading your saved learning path...
+                Evaluating your mastery rules and syllabus alignment...
               </div>
-            ) : !subjectHasSavedPath ? (
-              <div className="border-2 border-dashed border-amber-700 bg-[#0d2018] p-8 text-center">
-                <BookOpen className="mx-auto text-amber-300" size={28} />
-                <h3 className="mt-3 text-sm font-black uppercase text-amber-200">Build your learning path first</h3>
-                <p className="mx-auto mt-2 max-w-xl text-xs leading-5 text-emerald-100/70">
-                  Choose at least one topic and its difficulty for {selectedSubject?.name || selectedSubjectCode}. Matching realms will appear here only after your choices are saved.
-                </p>
-                <Link
-                  href={`/student/topics?subject=${selectedSubjectCode}`}
-                  className="mt-4 inline-flex items-center gap-2 border-2 border-amber-400 bg-amber-500 px-4 py-3 text-xs font-black uppercase text-amber-950 hover:bg-amber-400"
-                >
-                  Choose topics &amp; difficulty
-                </Link>
-              </div>
-            ) : displayedScenarios.length > 0 ? (
+            ) : subjectTopicCards.length > 0 ? (
               <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-                {displayedScenarios.map((scenario, index) => {
-                  const saved = realmProgress[getDifficultyProgressKey(scenario.id, topicPreferences[scenario.topicId])];
-                  const difficultyRating = topicPreferences[scenario.topicId];
-                  const difficultyLabel = difficultyRating === 'struggling'
-                    ? 'Difficult'
-                    : difficultyRating === 'moderate'
-                      ? 'Need Practice'
-                      : difficultyRating === 'confident'
-                        ? 'Confident'
-                        : 'Not rated yet';
+                {subjectTopicCards.map(({ evaluation, activeTier, scenario }, index) => {
+                  const tierRating = ratingForDifficultyTier(activeTier);
+                  const saved =
+                    realmProgress[getDifficultyProgressKey(scenario.id, tierRating)] ||
+                    realmProgress[scenario.id];
 
                   return (
-                    <div id={`realm-${scenario.id}`} key={scenario.id} className="scroll-mt-24">
-                      <div className="mb-2 flex items-center justify-between gap-2 text-[10px]">
-                        <span className="font-bold uppercase tracking-wider text-amber-300">{scenario.topicId.replace(/_/g, ' ')}</span>
-                        <span className="border border-emerald-800 bg-[#0d2018] px-2 py-1 text-emerald-100/70">{difficultyLabel}</span>
+                    <div id={`realm-${scenario.id}`} key={evaluation.topicId} className="scroll-mt-24 flex flex-col gap-2">
+                      {/* Syllabus, Competency & Time Alignment Strip */}
+                      <div className="flex flex-wrap items-center justify-between gap-1.5 text-[9px]">
+                        <div className="flex flex-wrap items-center gap-1">
+                          <span className="font-black uppercase tracking-wider text-sky-200 border border-sky-700/70 bg-sky-950/70 px-1.5 py-0.5">
+                            {evaluation.alignment.cloCode} · W{evaluation.alignment.weekStart}–W{evaluation.alignment.weekEnd}
+                          </span>
+                          {evaluation.competencies.map((comp) => (
+                            <span
+                              key={comp.id}
+                              className="font-bold text-emerald-200 border border-emerald-700/70 bg-emerald-950/70 px-1.5 py-0.5"
+                            >
+                              {comp.code}
+                            </span>
+                          ))}
+                        </div>
+                        {evaluation.isCurrentLearningNeed ? (
+                          <span className="inline-flex items-center gap-1 font-black uppercase text-amber-300 border border-amber-400/70 bg-amber-950/80 px-1.5 py-0.5">
+                            <Brain size={10} /> Current Need · {evaluation.masteryScore}%
+                          </span>
+                        ) : (
+                          <span className="font-bold text-emerald-300/80 border border-emerald-800 bg-[#0d2018] px-1.5 py-0.5">
+                            Mastery: {evaluation.masteryScore}%
+                          </span>
+                        )}
                       </div>
+
+                      {/* Mastery-Gated Difficulty Tier Switcher */}
+                      <div className="grid grid-cols-3 gap-1">
+                        {(['easy', 'intermediate', 'advanced'] as GameDifficultyTier[]).map((tier) => {
+                          const unlocked = evaluation.unlockedTiers.includes(tier);
+                          const isSelected = activeTier === tier;
+                          const label = tier === 'easy' ? 'Easy' : tier === 'intermediate' ? 'Interm.' : 'Advanced';
+                          return (
+                            <button
+                              key={tier}
+                              type="button"
+                              disabled={!unlocked}
+                              onClick={() =>
+                                setSelectedTierByTopic((prev) => ({ ...prev, [evaluation.topicId]: tier }))
+                              }
+                              title={
+                                unlocked
+                                  ? `Select ${getTierLabel(tier)}`
+                                  : evaluation.nextUnlockRule || 'Locked by mastery rules'
+                              }
+                              className={`flex items-center justify-center gap-1 border px-2 py-1 text-[9px] font-black uppercase tracking-wider transition ${
+                                isSelected
+                                  ? 'border-amber-400 bg-amber-400 text-amber-950'
+                                  : unlocked
+                                    ? 'border-emerald-700 bg-[#0e241b] text-emerald-200 hover:border-amber-400/70'
+                                    : 'border-stone-800 bg-[#121212] text-stone-500 cursor-not-allowed'
+                              }`}
+                            >
+                              {!unlocked && <Lock size={9} />}
+                              <span>{label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
                       <RealmCard
                         scenario={scenario}
                         index={index}
                         savedProgress={saved}
-                        studentDifficulty={difficultyRating}
+                        studentDifficulty={tierRating}
                         onSelect={startRealm}
                       />
+
+                      {evaluation.nextUnlockRule && (
+                        <p className="text-[10px] leading-4 text-amber-200/75 px-1">
+                          Rule: {evaluation.nextUnlockRule}
+                        </p>
+                      )}
                     </div>
                   );
                 })}
               </div>
             ) : (
               <div className="border-2 border-dashed border-emerald-800 bg-[#0d2018] p-8 text-center">
-                <Lock className="mx-auto text-amber-300" size={28} />
-                <h3 className="mt-3 text-sm font-black uppercase text-amber-200">No playable realms yet</h3>
+                <CheckCircle2 className="mx-auto text-emerald-300" size={28} />
+                <h3 className="mt-3 text-sm font-black uppercase text-emerald-200">
+                  All current-period learning needs mastered!
+                </h3>
                 <p className="mx-auto mt-2 max-w-xl text-xs leading-5 text-emerald-100/70">
-                  No playable realm currently matches the saved topic and difficulty combination for {selectedSubject?.name || selectedSubjectCode}.
-                  SmartLearn only shows an exact topic-and-difficulty match; it will never substitute an unrelated realm.
+                  You have met the target mastery for all active-period syllabus topics in {selectedSubject?.name || selectedSubjectCode}.
+                  Turn off the filter to practice upcoming topics or replay realms.
                 </p>
-                <Link href={`/student/topics?subject=${selectedSubjectCode}`} className="mt-4 inline-flex border border-amber-500 bg-amber-500 px-4 py-2 text-[10px] font-black uppercase text-amber-950">
-                  Choose topics for this subject
-                </Link>
+                <button
+                  type="button"
+                  onClick={() => setOnlyCurrentNeeds(false)}
+                  className="mt-4 inline-flex border border-amber-500 bg-amber-500 px-4 py-2 text-[10px] font-black uppercase text-amber-950"
+                >
+                  Show All Syllabus Realms
+                </button>
               </div>
             )}
           </section>

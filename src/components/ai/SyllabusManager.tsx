@@ -1,0 +1,387 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import {
+  Brain,
+  Calendar,
+  CheckCircle2,
+  Save,
+  ShieldCheck,
+  Target,
+  BookOpen,
+  Loader2,
+} from 'lucide-react';
+import { CANONICAL_TOPICS, PILOT_SUBJECTS } from '@/lib/constants';
+import {
+  ActiveSyllabusWindow,
+  ProgramCompetency,
+  SyllabusTermPeriod,
+  SyllabusTopicAlignment,
+  TERM_PERIOD_LABELS,
+  inferTermFromWeek,
+} from '@/lib/ai/syllabus';
+import { MASTERY_RULES } from '@/lib/ai/mastery-engine';
+import {
+  loadSyllabusConfig,
+  saveActiveSyllabusWindow,
+  updateSyllabusTopicAlignment,
+} from '@/lib/ai/syllabus-service';
+
+export function SyllabusManager() {
+  const [windowConfig, setWindowConfig] = useState<ActiveSyllabusWindow>({
+    activeTerm: 'prelim',
+    activeWeek: 4,
+    academicYear: '2026-2027',
+  });
+  const [competencies, setCompetencies] = useState<ProgramCompetency[]>([]);
+  const [alignments, setAlignments] = useState<SyllabusTopicAlignment[]>([]);
+  const [selectedSubject, setSelectedSubject] = useState<'CP1' | 'DS' | 'DBM'>('CP1');
+  const [dataSource, setDataSource] = useState<'supabase' | 'canonical-default'>('canonical-default');
+  const [loading, setLoading] = useState(true);
+  const [savingWindow, setSavingWindow] = useState(false);
+  const [savingTopicId, setSavingTopicId] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      setLoading(true);
+      const loaded = await loadSyllabusConfig();
+      if (!active) return;
+      setWindowConfig(loaded.window);
+      setCompetencies(loaded.competencies);
+      setAlignments(loaded.alignments);
+      setDataSource(loaded.source);
+      setLoading(false);
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleSaveWindow = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingWindow(true);
+    setStatusMessage('');
+    const result = await saveActiveSyllabusWindow(windowConfig);
+    setStatusMessage(result.message);
+    if (result.persistedTo === 'supabase') setDataSource('supabase');
+    setSavingWindow(false);
+  };
+
+  const handleTopicChange = (
+    topicId: string,
+    patch: Partial<SyllabusTopicAlignment>
+  ) => {
+    setAlignments((prev) =>
+      prev.map((item) => (item.topicId === topicId ? { ...item, ...patch } : item))
+    );
+  };
+
+  const handleSaveTopic = async (alignment: SyllabusTopicAlignment) => {
+    setSavingTopicId(alignment.topicId);
+    setStatusMessage('');
+    const res = await updateSyllabusTopicAlignment(alignment);
+    setStatusMessage(res.message);
+    setSavingTopicId(null);
+  };
+
+  const subjectAlignments = alignments.filter((a) => a.subjectCode === selectedSubject);
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-6 text-emerald-50">
+      {/* Header */}
+      <section className="border-2 border-amber-500/70 bg-gradient-to-br from-[#12261d] via-[#0b1a13] to-[#131a26] p-6 shadow-xl">
+        <div className="flex flex-wrap items-center gap-2 mb-2">
+          <span className="inline-flex items-center gap-1.5 border border-amber-400/60 bg-amber-950/70 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-amber-300">
+            <Brain className="w-3.5 h-3.5" /> AI Competency &amp; Syllabus Alignment
+          </span>
+          <span className="border border-emerald-700 bg-emerald-950/70 px-2.5 py-1 text-[10px] font-bold uppercase text-emerald-200">
+            Source: {dataSource === 'supabase' ? 'Supabase Live' : 'Canonical PLMun CITCS Seed'}
+          </span>
+        </div>
+        <h1 className="text-xl sm:text-2xl font-black text-amber-100">
+          Program Competencies, Syllabus Schedule &amp; Mastery Rules
+        </h1>
+        <p className="mt-2 text-xs leading-6 text-emerald-100/75 max-w-3xl">
+          Configure the active academic term and week so SmartLearn&apos;s AI automatically aligns student learning needs, Adventure Mode games, and academic assessments to the current syllabus period.
+        </p>
+      </section>
+
+      {statusMessage && (
+        <div
+          role="status"
+          className="flex items-center gap-2 border border-emerald-500/70 bg-emerald-950/60 px-4 py-3 text-xs text-emerald-200"
+        >
+          <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
+          <span>{statusMessage}</span>
+        </div>
+      )}
+
+      {/* Active Syllabus Time Window Control */}
+      <form
+        onSubmit={handleSaveWindow}
+        className="border-2 border-sky-700/70 bg-[#081924] p-5 space-y-4"
+      >
+        <div className="flex items-center gap-2 text-sky-300">
+          <Calendar className="w-4 h-4" />
+          <h2 className="text-xs font-black uppercase tracking-widest">
+            Active Syllabus Time Window (Controls Time-Aligned Learning Needs)
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 items-end">
+          <div className="flex flex-col gap-1.5">
+            <label className="text-[11px] font-bold text-sky-200">Academic Term Period</label>
+            <select
+              value={windowConfig.activeTerm}
+              onChange={(e) => {
+                const term = e.target.value as SyllabusTermPeriod;
+                const defaultWeek = term === 'prelim' ? 4 : term === 'midterm' ? 9 : 15;
+                setWindowConfig((prev) => ({ ...prev, activeTerm: term, activeWeek: defaultWeek }));
+              }}
+              className="px-3 py-2.5 bg-[#05111a] border border-sky-800 text-xs text-sky-100"
+            >
+              <option value="prelim">Prelim Period (Weeks 1–6)</option>
+              <option value="midterm">Midterm Period (Weeks 7–12)</option>
+              <option value="finals">Finals Period (Weeks 13–18)</option>
+            </select>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label className="text-[11px] font-bold text-sky-200">Current Syllabus Week (1–18)</label>
+            <input
+              type="number"
+              min={1}
+              max={18}
+              value={windowConfig.activeWeek}
+              onChange={(e) => {
+                const week = Math.max(1, Math.min(18, Number(e.target.value) || 1));
+                setWindowConfig((prev) => ({
+                  ...prev,
+                  activeWeek: week,
+                  activeTerm: inferTermFromWeek(week),
+                }));
+              }}
+              className="px-3 py-2.5 bg-[#05111a] border border-sky-800 text-xs text-sky-100"
+            />
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label className="text-[11px] font-bold text-sky-200">Academic Year</label>
+            <input
+              type="text"
+              value={windowConfig.academicYear || '2026-2027'}
+              onChange={(e) =>
+                setWindowConfig((prev) => ({ ...prev, academicYear: e.target.value }))
+              }
+              className="px-3 py-2.5 bg-[#05111a] border border-sky-800 text-xs text-sky-100"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={savingWindow}
+            className="inline-flex items-center justify-center gap-2 border-2 border-amber-400 bg-amber-400 px-4 py-2.5 text-xs font-black uppercase tracking-wider text-amber-950 hover:bg-amber-300 disabled:opacity-60"
+          >
+            {savingWindow ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+            {savingWindow ? 'Saving...' : 'Apply Schedule'}
+          </button>
+        </div>
+
+        <p className="text-[11px] text-sky-200/70">
+          Currently active: <strong>{TERM_PERIOD_LABELS[windowConfig.activeTerm].label} · Week {windowConfig.activeWeek}</strong>.
+          Students will immediately see topics scheduled in this window prioritized across their Dashboard, Adventure Mode, Progress Map, and Quest Board.
+        </p>
+      </form>
+
+      {/* Mastery Rules Reference Card */}
+      <section className="border border-emerald-800 bg-[#0b1d15] p-5 space-y-3">
+        <div className="flex items-center gap-2 text-emerald-300">
+          <ShieldCheck className="w-4 h-4" />
+          <h2 className="text-xs font-black uppercase tracking-widest">
+            Deterministic Mastery Progression Rules (Level of Learning)
+          </h2>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
+          <div className="border border-emerald-900 bg-[#07150f] p-3">
+            <span className="text-[10px] font-black uppercase text-amber-300">Level 1 · Foundational</span>
+            <p className="mt-1 text-emerald-100/80">Always unlocked (Easy · 5 encounters). Starting level for unassessed or &lt;{MASTERY_RULES.UNLOCK_INTERMEDIATE_SCORE}% topics.</p>
+          </div>
+          <div className="border border-emerald-900 bg-[#07150f] p-3">
+            <span className="text-[10px] font-black uppercase text-sky-300">Level 2 · Intermediate</span>
+            <p className="mt-1 text-emerald-100/80">Unlocks when Foundational reaches <strong>≥{MASTERY_RULES.UNLOCK_INTERMEDIATE_SCORE}% (1★)</strong> or aligned assessment ≥{MASTERY_RULES.UNLOCK_INTERMEDIATE_SCORE}% (8 encounters).</p>
+          </div>
+          <div className="border border-emerald-900 bg-[#07150f] p-3">
+            <span className="text-[10px] font-black uppercase text-violet-300">Level 3 · Advanced</span>
+            <p className="mt-1 text-emerald-100/80">Unlocks when Intermediate reaches <strong>≥{MASTERY_RULES.UNLOCK_ADVANCED_SCORE}% (2★)</strong> (10 encounters).</p>
+          </div>
+          <div className="border border-emerald-900 bg-[#07150f] p-3">
+            <span className="text-[10px] font-black uppercase text-emerald-300">Competency Mastered</span>
+            <p className="mt-1 text-emerald-100/80">Achieved at <strong>≥{MASTERY_RULES.ADVANCED_FLAWLESS_THRESHOLD}% (3★)</strong> on Advanced or ≥{MASTERY_RULES.MASTERY_SCORE_THRESHOLD}% composite mastery.</p>
+          </div>
+        </div>
+      </section>
+
+      {/* Program Competencies Table */}
+      <section className="border border-emerald-800 bg-[#0b1d15] p-5 space-y-3">
+        <div className="flex items-center gap-2 text-amber-300">
+          <Target className="w-4 h-4" />
+          <h2 className="text-xs font-black uppercase tracking-widest">
+            PLMun CITCS Program Competencies (BSCS / BSIT)
+          </h2>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+          {competencies.map((comp) => (
+            <div key={comp.id} className="border border-emerald-900 bg-[#07150f] p-3.5 space-y-1">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-black text-amber-300">{comp.code}</span>
+                <span className="text-[10px] text-emerald-300/70">{comp.program}</span>
+              </div>
+              <p className="text-xs font-bold text-emerald-50">{comp.title}</p>
+              <p className="text-[11px] leading-5 text-emerald-100/70">{comp.description}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Syllabus Topic Mapping Editor */}
+      <section className="border border-emerald-800 bg-[#0b1d15] p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-emerald-300">
+            <BookOpen className="w-4 h-4" />
+            <h2 className="text-xs font-black uppercase tracking-widest">
+              Subject Syllabus &amp; CLO Mapping
+            </h2>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {PILOT_SUBJECTS.map((subj) => (
+              <button
+                key={subj.code}
+                type="button"
+                onClick={() => setSelectedSubject(subj.code as 'CP1' | 'DS' | 'DBM')}
+                className={`border px-3 py-1.5 text-xs font-bold ${
+                  selectedSubject === subj.code
+                    ? 'border-amber-400 bg-amber-400 text-amber-950'
+                    : 'border-emerald-800 bg-[#07150f] text-emerald-200 hover:border-emerald-500'
+                }`}
+              >
+                {subj.code} · {subj.name}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="py-8 text-center text-xs text-emerald-200/70">Loading syllabus mappings...</div>
+        ) : (
+          <div className="space-y-3">
+            {subjectAlignments.map((alignment) => {
+              const topic = CANONICAL_TOPICS.find((t) => t.id === alignment.topicId);
+              return (
+                <div
+                  key={alignment.topicId}
+                  className="border border-emerald-900 bg-[#07150f] p-4 flex flex-col gap-3"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[10px] font-black text-sky-300">{alignment.cloCode}</span>
+                        {alignment.competencyIds.map((cid) => (
+                          <span
+                            key={cid}
+                            className="text-[9px] font-bold px-1.5 py-0.5 border border-emerald-700 bg-emerald-950 text-emerald-200"
+                          >
+                            {cid}
+                          </span>
+                        ))}
+                      </div>
+                      <h3 className="text-sm font-bold text-emerald-50 mt-1">
+                        {topic?.name || alignment.topicId} ({topic?.realm_title})
+                      </h3>
+                      <p className="text-xs text-emerald-100/70 mt-0.5">{alignment.cloStatement}</p>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={savingTopicId === alignment.topicId}
+                      onClick={() => void handleSaveTopic(alignment)}
+                      className="inline-flex items-center gap-1.5 border border-amber-400/80 bg-amber-950/60 px-3 py-1.5 text-[10px] font-black uppercase text-amber-200 hover:bg-amber-400 hover:text-amber-950 disabled:opacity-50"
+                    >
+                      <Save className="w-3.5 h-3.5" />
+                      {savingTopicId === alignment.topicId ? 'Saving...' : 'Save Row'}
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                    <label className="flex flex-col gap-1">
+                      <span className="text-[10px] text-emerald-300/70">Term Period</span>
+                      <select
+                        value={alignment.termPeriod}
+                        onChange={(e) =>
+                          handleTopicChange(alignment.topicId, {
+                            termPeriod: e.target.value as SyllabusTermPeriod,
+                          })
+                        }
+                        className="px-2.5 py-1.5 bg-[#05110c] border border-emerald-800 text-xs text-emerald-100"
+                      >
+                        <option value="prelim">Prelim</option>
+                        <option value="midterm">Midterm</option>
+                        <option value="finals">Finals</option>
+                      </select>
+                    </label>
+                    <label className="flex flex-col gap-1">
+                      <span className="text-[10px] text-emerald-300/70">Week Start</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={18}
+                        value={alignment.weekStart}
+                        onChange={(e) =>
+                          handleTopicChange(alignment.topicId, {
+                            weekStart: Math.max(1, Math.min(18, Number(e.target.value) || 1)),
+                          })
+                        }
+                        className="px-2.5 py-1.5 bg-[#05110c] border border-emerald-800 text-xs text-emerald-100"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-1">
+                      <span className="text-[10px] text-emerald-300/70">Week End</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={18}
+                        value={alignment.weekEnd}
+                        onChange={(e) =>
+                          handleTopicChange(alignment.topicId, {
+                            weekEnd: Math.max(alignment.weekStart, Math.min(18, Number(e.target.value) || 1)),
+                          })
+                        }
+                        className="px-2.5 py-1.5 bg-[#05110c] border border-emerald-800 text-xs text-emerald-100"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-1">
+                      <span className="text-[10px] text-emerald-300/70">Target Mastery %</span>
+                      <input
+                        type="number"
+                        min={50}
+                        max={100}
+                        value={alignment.targetMasteryScore}
+                        onChange={(e) =>
+                          handleTopicChange(alignment.topicId, {
+                            targetMasteryScore: Math.max(50, Math.min(100, Number(e.target.value) || 75)),
+                          })
+                        }
+                        className="px-2.5 py-1.5 bg-[#05110c] border border-emerald-800 text-xs text-emerald-100"
+                      />
+                    </label>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

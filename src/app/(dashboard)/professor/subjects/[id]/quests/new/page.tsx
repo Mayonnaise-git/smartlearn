@@ -8,12 +8,17 @@ import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/Ca
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { createNewQuest, fetchAllSubjects } from '@/lib/data-service';
+import { CANONICAL_TOPICS } from '@/lib/constants';
+import { CANONICAL_SYLLABUS_ALIGNMENTS } from '@/lib/ai/syllabus';
 
 export default function QuestBuilderPage() {
   const params = useParams();
   const router = useRouter();
   const subjectId = (params?.id as string)?.toUpperCase() || 'CP1';
 
+  const subjectTopics = CANONICAL_TOPICS.filter((t) => t.subject_code === subjectId);
+  const [selectedTopicId, setSelectedTopicId] = useState(subjectTopics[0]?.id || '');
+  const [difficultyLevel, setDifficultyLevel] = useState<'foundational' | 'intermediate' | 'advanced'>('foundational');
   const [title, setTitle] = useState('');
   const [instructions, setInstructions] = useState('');
   const [maxScore, setMaxScore] = useState(100);
@@ -41,6 +46,8 @@ export default function QuestBuilderPage() {
       const subject = allSubjects.find((item) => item.code.toUpperCase() === subjectId);
       if (!subject) throw new Error(`Subject ${subjectId} could not be found.`);
 
+      const selectedAlignment = CANONICAL_SYLLABUS_ALIGNMENTS.find((a) => a.topicId === selectedTopicId);
+
       await createNewQuest({
         subject_id: subject.id,
         subject_code: subjectId,
@@ -50,14 +57,25 @@ export default function QuestBuilderPage() {
         interactive_data: {
           exercise_type: 'code_analysis',
           concept_summary: instructions.trim(),
-          key_takeaways: [],
+          key_takeaways: selectedAlignment
+            ? [
+                `${selectedAlignment.cloCode}: ${selectedAlignment.cloStatement}`,
+                `Program Competencies: ${selectedAlignment.competencyIds.join(', ')}`,
+                `Syllabus Period: ${selectedAlignment.termPeriod.toUpperCase()} (Weeks ${selectedAlignment.weekStart}-${selectedAlignment.weekEnd})`,
+              ]
+            : [],
+          syllabus_topic_id: selectedTopicId || undefined,
+          clo_code: selectedAlignment?.cloCode,
+          competency_ids: selectedAlignment?.competencyIds,
+          term_period: selectedAlignment?.termPeriod,
+          difficulty_tier: difficultyLevel,
           code_verification: {
             language: subjectId === 'DBM' ? 'sql' : 'cpp',
             starter_code: starterCode,
             required_keywords: [],
             instructions: instructions.trim(),
           },
-        },
+        } as any,
         xp_reward: 0,
         max_score: maxScore,
         prerequisite_id: null,
@@ -108,6 +126,41 @@ export default function QuestBuilderPage() {
               <label className="text-xs font-semibold text-emerald-200">Activity Title</label>
               <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. C++: Creating a Simple Calculator" required className={fieldClass} />
             </div>
+
+            {subjectTopics.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-semibold text-emerald-200">Syllabus Topic &amp; Competency Alignment</label>
+                  <select
+                    value={selectedTopicId}
+                    onChange={(e) => setSelectedTopicId(e.target.value)}
+                    className={fieldClass}
+                  >
+                    {subjectTopics.map((topic) => {
+                      const align = CANONICAL_SYLLABUS_ALIGNMENTS.find((a) => a.topicId === topic.id);
+                      return (
+                        <option key={topic.id} value={topic.id}>
+                          {align ? `${align.cloCode} (${align.termPeriod.toUpperCase()} W${align.weekStart}-W${align.weekEnd}) · ` : ''}
+                          {topic.name}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-semibold text-emerald-200">Target Mastery Level</label>
+                  <select
+                    value={difficultyLevel}
+                    onChange={(e) => setDifficultyLevel(e.target.value as 'foundational' | 'intermediate' | 'advanced')}
+                    className={fieldClass}
+                  >
+                    <option value="foundational">Foundational (Easy · Novice)</option>
+                    <option value="intermediate">Intermediate (Need Practice · Developing)</option>
+                    <option value="advanced">Advanced (Confident · Proficient)</option>
+                  </select>
+                </div>
+              </div>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-[1fr_180px] gap-4">
               <div className="flex flex-col gap-1.5">

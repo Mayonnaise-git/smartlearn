@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "validate:game-content": "node scripts/validate-game-content.cjs",
     "validate:gameplay-rules": "node scripts/validate-gameplay-rules.cjs",
-    "validate:question-variety": "node scripts/validate-question-variety.cjs"
+    "validate:question-variety": "node scripts/validate-question-variety.cjs",
+    "validate:ai-mastery": "node scripts/validate-ai-mastery-rules.cjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.5.2",

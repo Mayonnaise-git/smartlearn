@@ -12,10 +12,17 @@ import {
   updateStudentCharacterAvatar,
   fetchStudentEnrollments,
   enrollStudentInSubject,
+  fetchQuestsForSubject,
+  fetchSubmissions,
 } from '@/lib/data-service';
 import { useRealtimeSubscription } from '@/lib/realtime';
 import { PILOT_SUBJECTS } from '@/lib/constants';
 import { loadRealmProgressFromSupabase, calculateCanonicalAdventureXp } from '@/lib/game-engine/supabase-progress';
+import { createClient } from '@/lib/supabase/client';
+import { TopicDifficultyRating } from '@/types';
+import { buildStudentLearningNeedsReport, StudentLearningNeedsReport } from '@/lib/ai/mastery-engine';
+import { extractAcademicTopicScores, loadSyllabusConfig } from '@/lib/ai/syllabus-service';
+import { AILearningNeedsPanel } from '@/components/ai/AILearningNeedsPanel';
 
 export default function StudentDashboardPage() {
   const { profile } = useProfile();
@@ -28,6 +35,8 @@ export default function StudentDashboardPage() {
   const [enrollingId, setEnrollingId] = useState<string | null>(null);
   const [enrollMessage, setEnrollMessage] = useState('');
   const [totalXp, setTotalXp] = useState(0);
+  const [learningNeedsReport, setLearningNeedsReport] = useState<StudentLearningNeedsReport | null>(null);
+  const [aiLoading, setAiLoading] = useState(true);
 
   // Parse character config from profile avatar_url
   useEffect(() => {
@@ -64,10 +73,18 @@ export default function StudentDashboardPage() {
 
   const loadData = useCallback(async () => {
     try {
-      const [subs, enrollments, adventureProgress] = await Promise.all([
+      setAiLoading(true);
+      const supabase = createClient();
+      const [subs, enrollments, adventureProgress, syllabusConfig, allQuests, studentSubmissions, diffRes] = await Promise.all([
         fetchAllSubjects(),
         profile?.id ? fetchStudentEnrollments(profile.id) : Promise.resolve([]),
         profile?.id ? loadRealmProgressFromSupabase(profile.id) : Promise.resolve({}),
+        loadSyllabusConfig(),
+        fetchQuestsForSubject().catch(() => []),
+        profile?.id ? fetchSubmissions(undefined, profile.id).catch(() => []) : Promise.resolve([]),
+        profile?.id
+          ? supabase.from('student_topic_difficulties').select('topic_id, difficulty').eq('student_id', profile.id)
+          : Promise.resolve({ data: [] as Array<{ topic_id: string; difficulty: TopicDifficultyRating }> }),
       ]);
 
       const adventureCodes = new Set(PILOT_SUBJECTS.map((subject) => subject.code.toUpperCase()));
@@ -87,8 +104,25 @@ export default function StudentDashboardPage() {
       // Profile level and XP are Adventure-only. Academic grading never awards
       // Adventure XP and must not affect the student's level.
       setTotalXp(calculateCanonicalAdventureXp(adventureProgress));
+
+      const selfRatings: Record<string, TopicDifficultyRating> = {};
+      ((diffRes as any)?.data || []).forEach((row: { topic_id: string; difficulty: TopicDifficultyRating }) => {
+        selfRatings[row.topic_id] = row.difficulty;
+      });
+      const academicScores = extractAcademicTopicScores(studentSubmissions, allQuests);
+      const report = buildStudentLearningNeedsReport({
+        realmProgress: adventureProgress,
+        selfRatings,
+        academicScores,
+        syllabusWindow: syllabusConfig.window,
+        alignments: syllabusConfig.alignments,
+        competencies: syllabusConfig.competencies,
+      });
+      setLearningNeedsReport(report);
     } catch (err) {
       console.error('Error loading student dashboard:', err);
+    } finally {
+      setAiLoading(false);
     }
   }, [profile?.id]);
 
@@ -133,6 +167,9 @@ export default function StudentDashboardPage() {
         equippedRewardType={profile?.equipped_reward_type}
         equippedRewardId={profile?.equipped_reward_id}
       />
+
+      {/* AI Program Competency & Syllabus-Aligned Learning Needs Engine */}
+      <AILearningNeedsPanel report={learningNeedsReport} loading={aiLoading} />
 
       {/* Adventure Mode learning is available without professor-managed subject enrollment. */}
       <section className="flex flex-col gap-3">
