@@ -169,6 +169,59 @@ Top needs: ${report.priorityLearningNeeds
   }
 }
 
+async function tryOpenRouterEnhancement(
+  report: StudentLearningNeedsReport,
+  fallback: LearningNeedsAdvisorResponse
+): Promise<LearningNeedsAdvisorResponse | null> {
+  const apiKey = process.env.OPENROUTER_API_KEY;
+  if (!apiKey) return null;
+
+  const model = process.env.OPENROUTER_MODEL || 'openrouter/free';
+  const prompt = `Summarize this PLMun CITCS student's top syllabus-aligned learning needs for ${report.syllabusWindow.activeTerm.toUpperCase()} Week ${report.syllabusWindow.activeWeek} in 2-3 encouraging sentences (<80 words). Cite exact PO codes, CLOs, and recommended mastery level.
+Overall mastery: ${report.overallMasteryScore}%.
+Top needs: ${report.priorityLearningNeeds
+    .slice(0, 3)
+    .map((n) => `${n.subjectCode} ${n.topicName} (${n.alignment.cloCode}, ${n.masteryScore}%, ${n.recommendedTier})`)
+    .join('; ')}.`;
+
+  try {
+    const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+        'HTTP-Referer': process.env.NEXT_PUBLIC_APP_URL || 'https://smartlearn-opal.vercel.app',
+        'X-Title': 'SmartLearn LMS',
+      },
+      body: JSON.stringify({
+        model,
+        temperature: 0.3,
+        max_tokens: 180,
+        messages: [
+          {
+            role: 'system',
+            content: 'You are the SmartLearn Academic AI Advisor. Never contradict deterministic mastery gating rules.',
+          },
+          { role: 'user', content: prompt },
+        ],
+      }),
+    });
+    if (!res.ok) return null;
+    const json = await res.json();
+    const text = json?.choices?.[0]?.message?.content?.trim();
+    if (!text) return null;
+
+    return {
+      ...fallback,
+      mode: 'hybrid-llm',
+      provider: 'SmartLearn Mastery Engine + OpenRouter AI',
+      diagnosis: text,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function POST(request: Request) {
   try {
     const supabase = createClient();
@@ -189,6 +242,7 @@ export async function POST(request: Request) {
 
     const deterministic = buildDeterministicResponse(report);
     const enhanced =
+      (await tryOpenRouterEnhancement(report, deterministic)) ||
       (await tryGeminiEnhancement(report, deterministic)) ||
       (await tryOpenAIEnhancement(report, deterministic)) ||
       deterministic;
