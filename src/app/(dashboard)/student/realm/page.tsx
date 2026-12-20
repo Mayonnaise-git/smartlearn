@@ -808,6 +808,10 @@ export default function GameRealmPage() {
                   const saved =
                     realmProgress[getDifficultyProgressKey(scenario.id, tierRating)] ||
                     realmProgress[scenario.id];
+                  const completedTiersCount = (
+                    ['easy', 'intermediate', 'advanced'] as GameDifficultyTier[]
+                  ).filter((t) => evaluation.tierCompleted[t]).length;
+                  const allTiersCompleted = completedTiersCount === 3;
 
                   if (!evaluation.isRealmOpen) {
                     return (
@@ -938,6 +942,8 @@ export default function GameRealmPage() {
                         onSelect={startRealm}
                         accessMode={evaluation.accessMode}
                         opensWeek={evaluation.alignment.weekStart}
+                        completedTiersCount={completedTiersCount}
+                        allTiersCompleted={allTiersCompleted}
                         scheduleTag={`${evaluation.alignment.termPeriod.toUpperCase()} W${evaluation.alignment.weekStart}–W${evaluation.alignment.weekEnd}`}
                       />
 
