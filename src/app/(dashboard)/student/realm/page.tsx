@@ -315,15 +315,12 @@ export default function GameRealmPage() {
     return map;
   }, [learningNeedsReport]);
 
-  // Order subject topics by current syllabus learning need priority first, then syllabus week.
+  // Keep subject realms in their designated chronological syllabus slots (Week 1 -> Week 18).
   const subjectTopicCards = useMemo(() => {
     const evaluations = learningNeedsReport.topicEvaluations
       .filter((item) => item.subjectCode === selectedSubjectCode)
       .filter((item) => !onlyCurrentNeeds || item.isCurrentLearningNeed)
-      .sort((a, b) => {
-        if (b.priorityScore !== a.priorityScore) return b.priorityScore - a.priorityScore;
-        return a.alignment.weekStart - b.alignment.weekStart;
-      });
+      .sort((a, b) => a.alignment.weekStart - b.alignment.weekStart);
 
     return evaluations
       .map((evaluation) => {
@@ -779,7 +776,7 @@ export default function GameRealmPage() {
                 </div>
                 <h2 className="mt-1 text-xl font-black text-emerald-50">{selectedSubject?.name || 'Selected Subject'}</h2>
                 <p className="mt-1 text-xs text-emerald-100/65">
-                  Ordered by AI-determined learning needs for the current syllabus period. Difficulty levels unlock strictly by mastery rules (Easy ≥60% → Intermediate ≥75% → Advanced).
+                  Organized in chronological syllabus order (Weeks 1–18) with AI-highlighted current learning needs. Difficulty levels unlock strictly by mastery rules (Easy ≥60% → Intermediate ≥75% → Advanced).
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
