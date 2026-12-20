@@ -3,7 +3,6 @@
 import React from 'react';
 import { GameScenario, SavedRealmProgress } from '@/lib/game-engine/types';
 import {
-  Sparkles,
   CheckCircle2,
   Trophy,
   Star,
@@ -11,8 +10,12 @@ import {
   Gamepad2,
   ArrowRight,
   Lock,
+  Flame,
+  Sprout,
+  Skull,
 } from 'lucide-react';
 import { TopicDifficultyRating } from '@/types';
+import type { RealmAccessMode } from '@/lib/ai/syllabus';
 
 interface RealmCardProps {
   scenario: GameScenario;
@@ -21,127 +24,319 @@ interface RealmCardProps {
   studentDifficulty?: TopicDifficultyRating;
   onSelect: (scenarioId: string) => void;
   isLocked?: boolean;
+  accessMode?: RealmAccessMode;
   lockReason?: string | null;
   scheduleTag?: string;
+  opensWeek?: number;
 }
 
-interface PortalPalette {
-  ringOuter: string;
-  ringInner: string;
-  coreGlow: string;
-  borderGlow: string;
-  moteColor: string;
-  badgeText: string;
-  emblem: string;
-}
+type VisualRealmState = 'cursed' | 'purified' | 'destroyed' | 'locked';
 
-const PORTAL_THEMES: Record<string, PortalPalette> = {
-  cp1_variables: {
-    ringOuter: 'conic-gradient(from 0deg, #10b981, #34d399, transparent 45%, #84cc16, #10b981)',
-    ringInner: 'conic-gradient(from 180deg, #a3e635, transparent 50%, #34d399, #059669)',
-    coreGlow: 'radial-gradient(circle, rgba(163,230,53,0.65) 0%, rgba(16,185,129,0.35) 45%, rgba(6,24,18,0.95) 78%)',
-    borderGlow: 'rgba(52, 211, 153, 0.45)',
-    moteColor: '#bef264',
-    badgeText: 'text-emerald-300',
-    emblem: '⚡',
-  },
-  cp1_conditionals: {
-    ringOuter: 'conic-gradient(from 0deg, #0ea5e9, #38bdf8, transparent 45%, #22d3ee, #0284c7)',
-    ringInner: 'conic-gradient(from 180deg, #67e8f9, transparent 50%, #38bdf8, #0369a1)',
-    coreGlow: 'radial-gradient(circle, rgba(103,232,249,0.65) 0%, rgba(14,165,233,0.35) 45%, rgba(7,20,34,0.95) 78%)',
-    borderGlow: 'rgba(56, 189, 248, 0.45)',
-    moteColor: '#67e8f9',
-    badgeText: 'text-sky-300',
-    emblem: '🗝️',
-  },
-  cp1_loops: {
-    ringOuter: 'conic-gradient(from 0deg, #f59e0b, #fbbf24, transparent 45%, #fde047, #d97706)',
-    ringInner: 'conic-gradient(from 180deg, #fef08a, transparent 50%, #fbbf24, #b45309)',
-    coreGlow: 'radial-gradient(circle, rgba(253,224,71,0.65) 0%, rgba(245,158,11,0.35) 45%, rgba(28,16,6,0.95) 78%)',
-    borderGlow: 'rgba(251, 191, 36, 0.45)',
-    moteColor: '#fde047',
-    badgeText: 'text-amber-300',
-    emblem: '🌀',
-  },
-  cp1_functions: {
-    ringOuter: 'conic-gradient(from 0deg, #f97316, #fb923c, transparent 45%, #facc15, #c2410c)',
-    ringInner: 'conic-gradient(from 180deg, #fed7aa, transparent 50%, #fb923c, #9a3412)',
-    coreGlow: 'radial-gradient(circle, rgba(251,146,60,0.68) 0%, rgba(234,88,12,0.35) 45%, rgba(30,13,6,0.95) 78%)',
-    borderGlow: 'rgba(251, 146, 60, 0.45)',
-    moteColor: '#fdba74',
-    badgeText: 'text-orange-300',
-    emblem: '🔥',
-  },
-  cp1_arrays: {
-    ringOuter: 'conic-gradient(from 0deg, #a855f7, #c084fc, transparent 45%, #e879f9, #7e22ce)',
-    ringInner: 'conic-gradient(from 180deg, #f0abfc, transparent 50%, #c084fc, #6b21a8)',
-    coreGlow: 'radial-gradient(circle, rgba(232,121,249,0.65) 0%, rgba(168,85,247,0.35) 45%, rgba(20,10,32,0.95) 78%)',
-    borderGlow: 'rgba(192, 132, 252, 0.45)',
-    moteColor: '#e879f9',
-    badgeText: 'text-fuchsia-300',
-    emblem: '💎',
-  },
-};
+function RealmLandmarkSvg({
+  topicId,
+  visualState,
+}: {
+  topicId: string;
+  visualState: VisualRealmState;
+}) {
+  const isPurified = visualState === 'purified';
+  const isDestroyed = visualState === 'destroyed';
+  const isCursed = visualState === 'cursed';
+  const isLocked = visualState === 'locked';
 
-function ChainOverlaySvg() {
-  // Renders two heavy diagonal iron chains crossing across the sealed portal
-  const links = Array.from({ length: 13 }, (_, i) => i);
+  // Atmospheric palette driven by realm state
+  const skyTop = isPurified
+    ? '#0c3b2e'
+    : isDestroyed
+      ? '#161b17'
+      : isLocked
+        ? '#121318'
+        : '#1a0c24'; // Cursed twilight
+  const skyBottom = isPurified
+    ? '#194d33'
+    : isDestroyed
+      ? '#101411'
+      : isLocked
+        ? '#0b0c0f'
+        : '#090b12';
+  const accentGlow = isPurified
+    ? '#4ade80'
+    : isDestroyed
+      ? '#4d7c58'
+      : isLocked
+        ? '#64748b'
+        : '#c084fc'; // Eerie cursed violet
+  const stoneMain = isPurified
+    ? '#2b473a'
+    : isDestroyed
+      ? '#262926'
+      : isLocked
+        ? '#23262e'
+        : '#271e33';
+  const stoneDark = isPurified
+    ? '#182b22'
+    : isDestroyed
+      ? '#161816'
+      : isLocked
+        ? '#15171d'
+        : '#16101f';
+
   return (
     <svg
-      viewBox="0 0 320 200"
-      preserveAspectRatio="none"
+      viewBox="0 0 320 176"
+      preserveAspectRatio="xMidYMid slice"
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 h-full w-full realm-chain-overlay z-20"
+      className="h-full w-full"
     >
       <defs>
-        <linearGradient id="ironChainGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#94a3b8" />
-          <stop offset="45%" stopColor="#475569" />
-          <stop offset="100%" stopColor="#1e293b" />
+        <linearGradient id={`sky-${topicId}-${visualState}`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={skyTop} />
+          <stop offset="100%" stopColor={skyBottom} />
         </linearGradient>
+        <radialGradient id={`glow-${topicId}-${visualState}`} cx="50%" cy="56%" r="48%">
+          <stop offset="0%" stopColor={accentGlow} stopOpacity={isLocked ? 0.14 : isDestroyed ? 0.18 : 0.36} />
+          <stop offset="100%" stopColor={accentGlow} stopOpacity="0" />
+        </radialGradient>
       </defs>
-      {/* Diagonal Chain 1: Top-Left to Bottom-Right */}
-      <g>
-        {links.map((i) => {
-          const x = -10 + i * 28;
-          const y = -8 + i * 17.5;
-          return (
-            <rect
-              key={`c1-${i}`}
-              x={x}
-              y={y}
-              width={26}
-              height={11}
-              rx={5.5}
-              fill="none"
-              stroke="url(#ironChainGrad)"
-              strokeWidth={4.2}
-              transform={`rotate(32 ${x + 13} ${y + 5.5})`}
-            />
-          );
-        })}
-      </g>
-      {/* Diagonal Chain 2: Bottom-Left to Top-Right */}
-      <g>
-        {links.map((i) => {
-          const x = -10 + i * 28;
-          const y = 196 - i * 17.5;
-          return (
-            <rect
-              key={`c2-${i}`}
-              x={x}
-              y={y}
-              width={26}
-              height={11}
-              rx={5.5}
-              fill="none"
-              stroke="url(#ironChainGrad)"
-              strokeWidth={4.2}
-              transform={`rotate(-32 ${x + 13} ${y + 5.5})`}
-            />
-          );
-        })}
-      </g>
+
+      {/* Sky Backdrop */}
+      <rect width="320" height="176" fill={`url(#sky-${topicId}-${visualState})`} />
+
+      {/* Subtle Ambient Aura behind landmark */}
+      <ellipse
+        cx="160"
+        cy="98"
+        rx="125"
+        ry="72"
+        fill={`url(#glow-${topicId}-${visualState})`}
+        className={isCursed ? 'realm-curse-glow' : undefined}
+      />
+
+      {/* Horizon silhouette */}
+      <path
+        d="M0 144 Q65 124 125 138 T245 132 T320 140 L320 176 L0 176 Z"
+        fill={stoneDark}
+        opacity="0.9"
+      />
+
+      {/* ── UNIQUE ARCHITECTURE PER REALM ── */}
+      {topicId === 'cp1_variables' && (
+        /* 1. SYNTAX VALLEY: Twin Rune Obelisks & Floating Crystal */
+        <g>
+          {/* Left & Right Obelisks */}
+          <polygon points="74,154 84,54 102,44 110,154" fill={stoneMain} stroke={stoneDark} strokeWidth="2" />
+          <polygon points="210,154 218,44 236,54 246,154" fill={stoneMain} stroke={stoneDark} strokeWidth="2" />
+          {/* Glowing Rune Slits on Obelisks */}
+          <rect x="91" y="72" width="4" height="36" rx="2" fill={accentGlow} opacity={isLocked ? 0.25 : 0.85} className={isCursed ? 'realm-curse-glow' : undefined} />
+          <rect x="225" y="72" width="4" height="36" rx="2" fill={accentGlow} opacity={isLocked ? 0.25 : 0.85} className={isCursed ? 'realm-curse-glow' : undefined} />
+          {/* Stone Bridge */}
+          <path d="M52 152 Q160 128 268 152 L268 164 Q160 142 52 164 Z" fill={stoneMain} />
+          {/* Center Floating Crystal */}
+          <polygon
+            points="160,54 176,84 160,114 144,84"
+            fill={accentGlow}
+            opacity={isLocked ? 0.25 : isDestroyed ? 0.35 : 0.85}
+            className={isCursed ? 'realm-curse-glow' : undefined}
+          />
+          <polygon points="160,64 169,84 160,104 151,84" fill="#ffffff" opacity={isLocked || isDestroyed ? 0.1 : 0.35} />
+        </g>
+      )}
+
+      {topicId === 'cp1_conditionals' && (
+        /* 2. LOGIC GATE KEEP: Twin Battlement Watchtowers & Portcullis Arch */
+        <g>
+          {/* Left Tower */}
+          <rect x="64" y="48" width="44" height="108" fill={stoneMain} stroke={stoneDark} strokeWidth="2" />
+          <rect x="58" y="40" width="12" height="12" fill={stoneMain} />
+          <rect x="78" y="40" width="14" height="12" fill={stoneMain} />
+          <rect x="100" y="40" width="12" height="12" fill={stoneMain} />
+          {/* Right Tower */}
+          <rect x="212" y="48" width="44" height="108" fill={stoneMain} stroke={stoneDark} strokeWidth="2" />
+          <rect x="208" y="40" width="12" height="12" fill={stoneMain} />
+          <rect x="228" y="40" width="14" height="12" fill={stoneMain} />
+          <rect x="250" y="40" width="12" height="12" fill={stoneMain} />
+          {/* Central Gate Wall & Archway */}
+          <rect x="108" y="72" width="104" height="84" fill={stoneMain} />
+          <path d="M132 156 L132 104 A28 28 0 0 1 188 104 L188 156 Z" fill={stoneDark} />
+          {/* Portcullis Bars */}
+          <line x1="146" y1="82" x2="146" y2="156" stroke={accentGlow} strokeWidth="2" opacity={isLocked ? 0.2 : 0.65} />
+          <line x1="160" y1="78" x2="160" y2="156" stroke={accentGlow} strokeWidth="2" opacity={isLocked ? 0.2 : 0.65} />
+          <line x1="174" y1="82" x2="174" y2="156" stroke={accentGlow} strokeWidth="2" opacity={isLocked ? 0.2 : 0.65} />
+          <line x1="132" y1="112" x2="188" y2="112" stroke={accentGlow} strokeWidth="2" opacity={isLocked ? 0.2 : 0.55} />
+          {/* Tower Lantern Slits */}
+          <rect x="83" y="76" width="6" height="16" rx="3" fill={accentGlow} opacity={isLocked ? 0.2 : 0.9} className={isCursed ? 'realm-curse-glow' : undefined} />
+          <rect x="231" y="76" width="6" height="16" rx="3" fill={accentGlow} opacity={isLocked ? 0.2 : 0.9} className={isCursed ? 'realm-curse-glow' : undefined} />
+        </g>
+      )}
+
+      {topicId === 'cp1_loops' && (
+        /* 3. LOOPING LABYRINTH: Concentric Ancient Stone Arches & Hanging Pendulum */
+        <g>
+          <path d="M56 158 L56 96 A104 72 0 0 1 264 96 L264 158 Z" fill="none" stroke={stoneMain} strokeWidth="14" />
+          <path d="M88 158 L88 104 A72 52 0 0 1 232 104 L232 158 Z" fill="none" stroke={stoneMain} strokeWidth="10" opacity="0.85" />
+          <path d="M118 158 L118 112 A42 34 0 0 1 202 112 L202 158 Z" fill={stoneDark} stroke={accentGlow} strokeWidth="2" opacity={isLocked ? 0.35 : 0.85} />
+          {/* Labyrinth Rune Ring */}
+          <circle cx="160" cy="108" r="18" fill="none" stroke={accentGlow} strokeWidth="2.5" strokeDasharray="6 4" opacity={isLocked ? 0.25 : 0.9} className={isCursed ? 'realm-curse-glow' : undefined} />
+          <circle cx="160" cy="108" r="6" fill={accentGlow} opacity={isLocked ? 0.2 : 0.85} />
+        </g>
+      )}
+
+      {topicId === 'cp1_functions' && (
+        /* 4. FUNCTION FORGE: Stone Furnace Arch, Chimney Pillars & Anvil */
+        <g>
+          {/* Forge Hall Frame */}
+          <polygon points="78,158 92,46 228,46 242,158" fill={stoneMain} stroke={stoneDark} strokeWidth="2" />
+          {/* Furnace Mouth */}
+          <path d="M122 158 L122 102 A38 36 0 0 1 198 102 L198 158 Z" fill={stoneDark} />
+          {/* Glowing Forge Hearth */}
+          <ellipse cx="160" cy="134" rx="28" ry="14" fill={accentGlow} opacity={isLocked ? 0.15 : isDestroyed ? 0.25 : 0.75} className={isCursed ? 'realm-curse-glow' : undefined} />
+          {/* Anvil Silhouette in front */}
+          <path d="M138 144 L182 144 L176 152 L170 152 L174 162 L146 162 L150 152 L144 152 Z" fill="#1f2428" stroke={accentGlow} strokeWidth="1.2" opacity="0.9" />
+          {/* Side Rune Vents */}
+          <rect x="98" y="86" width="12" height="28" fill={stoneDark} stroke={accentGlow} strokeWidth="1" opacity="0.6" />
+          <rect x="210" y="86" width="12" height="28" fill={stoneDark} stroke={accentGlow} strokeWidth="1" opacity="0.6" />
+        </g>
+      )}
+
+      {topicId === 'cp1_arrays' && (
+        /* 5. ARRAY CATACOMBS: Indexed Vault Chambers [0] [1] [2] */
+        <g>
+          {/* Catacomb Roof */}
+          <rect x="44" y="46" width="232" height="18" fill={stoneMain} stroke={stoneDark} strokeWidth="2" />
+          {/* 4 Vault Pillars creating 3 Indexed Cells */}
+          {[56, 122, 188, 254].map((x) => (
+            <rect key={x} x={x} y="64" width="14" height="94" fill={stoneMain} stroke={stoneDark} strokeWidth="1.5" />
+          ))}
+          {/* 3 Recessed Crystal Alcoves */}
+          {[78, 144, 210].map((x, idx) => (
+            <g key={x}>
+              <path d={`M${x} 154 L${x} 94 A18 16 0 0 1 ${x + 36} 94 L${x + 36} 154 Z`} fill={stoneDark} />
+              <polygon
+                points={`${x + 18},88 ${x + 26},108 ${x + 18},128 ${x + 10},108`}
+                fill={accentGlow}
+                opacity={isLocked ? 0.2 : isDestroyed ? 0.3 : 0.78}
+                className={isCursed ? 'realm-curse-glow' : undefined}
+              />
+              <text
+                x={x + 18}
+                y="146"
+                textAnchor="middle"
+                fill={accentGlow}
+                fontSize="10"
+                fontFamily="monospace"
+                fontWeight="bold"
+                opacity={isLocked ? 0.35 : 0.85}
+              >
+                [{idx}]
+              </text>
+            </g>
+          ))}
+        </g>
+      )}
+
+      {/* ── STATE LAYER A: CURSED MIST (Open & Unconquered) ── */}
+      {isCursed && (
+        <g className="realm-mist" opacity="0.7">
+          <ellipse cx="90" cy="148" rx="75" ry="18" fill="#581c87" opacity="0.45" />
+          <ellipse cx="220" cy="152" rx="85" ry="16" fill="#7e22ce" opacity="0.38" />
+          <circle cx="110" cy="70" r="2" fill="#e9d5ff" className="realm-firefly" />
+          <circle cx="215" cy="82" r="1.8" fill="#d8b4fe" className="realm-firefly" style={{ animationDelay: '1.6s' }} />
+        </g>
+      )}
+
+      {/* ── STATE LAYER B: DESTROYED RUINS + OVERGROWN NATURE (Professor Closed) ── */}
+      {isDestroyed && (
+        <g>
+          {/* Shattered Crack Fractures across structure */}
+          <path d="M126 42 L142 74 L132 102 L152 136" fill="none" stroke="#090a09" strokeWidth="3.5" />
+          <path d="M196 52 L182 88 L194 114 L178 148" fill="none" stroke="#090a09" strokeWidth="3" />
+          <path d="M84 96 L112 112 L100 132" fill="none" stroke="#090a09" strokeWidth="2.5" />
+          {/* Fallen Rubble Stones */}
+          <polygon points="96,158 112,146 124,158" fill="#2c312c" />
+          <polygon points="188,160 204,148 218,160" fill="#252925" />
+          {/* Overgrown Wild Vines & Moss Reclaiming the Ruins */}
+          <g className="realm-vine">
+            <path d="M62 28 Q78 68 68 112 Q84 134 74 162" fill="none" stroke="#22c55e" strokeWidth="3" opacity="0.85" />
+            <ellipse cx="74" cy="64" rx="7" ry="3.5" fill="#4ade80" transform="rotate(-25 74 64)" />
+            <ellipse cx="64" cy="96" rx="7" ry="3.5" fill="#16a34a" transform="rotate(20 64 96)" />
+            <ellipse cx="78" cy="128" rx="6.5" ry="3.2" fill="#4ade80" transform="rotate(-18 78 128)" />
+          </g>
+          <g className="realm-vine" style={{ animationDelay: '1.5s' }}>
+            <path d="M258 24 Q240 66 250 108 Q236 134 244 160" fill="none" stroke="#16a34a" strokeWidth="3" opacity="0.85" />
+            <ellipse cx="244" cy="58" rx="7" ry="3.5" fill="#4ade80" transform="rotate(22 244 58)" />
+            <ellipse cx="254" cy="94" rx="7" ry="3.5" fill="#22c55e" transform="rotate(-24 254 94)" />
+            <ellipse cx="239" cy="126" rx="6.5" ry="3.2" fill="#86efac" transform="rotate(18 239 126)" />
+          </g>
+          {/* Moss patches at base */}
+          <ellipse cx="132" cy="156" rx="28" ry="8" fill="#15803d" opacity="0.7" />
+          <ellipse cx="204" cy="158" rx="34" ry="8" fill="#166534" opacity="0.75" />
+        </g>
+      )}
+
+      {/* ── STATE LAYER C: PURIFIED + BLOOMING NATURE (Conquered / Finished) ── */}
+      {isPurified && (
+        <g>
+          {/* Warm Dawn Sunlight Rays */}
+          <polygon points="118,0 202,0 250,176 70,176" fill="#fef08a" opacity="0.08" />
+          {/* Lush Blooming Vines & Flowers */}
+          <g className="realm-vine">
+            <path d="M54 20 Q72 62 60 110 Q78 136 66 164" fill="none" stroke="#4ade80" strokeWidth="3" />
+            <ellipse cx="66" cy="56" rx="7.5" ry="3.8" fill="#86efac" transform="rotate(-20 66 56)" />
+            <ellipse cx="58" cy="92" rx="7" ry="3.5" fill="#22c55e" transform="rotate(24 58 92)" />
+            <circle cx="72" cy="78" r="3" fill="#fde047" />
+            <circle cx="64" cy="126" r="2.8" fill="#f472b6" />
+          </g>
+          <g className="realm-vine" style={{ animationDelay: '1.2s' }}>
+            <path d="M266 20 Q248 64 258 112 Q242 138 252 164" fill="none" stroke="#4ade80" strokeWidth="3" />
+            <ellipse cx="252" cy="60" rx="7.5" ry="3.8" fill="#86efac" transform="rotate(22 252 60)" />
+            <ellipse cx="262" cy="98" rx="7" ry="3.5" fill="#22c55e" transform="rotate(-22 262 98)" />
+            <circle cx="248" cy="82" r="3" fill="#fde047" />
+            <circle cx="255" cy="130" r="2.8" fill="#f472b6" />
+          </g>
+          {/* Lush Grass Mound & Golden Fireflies */}
+          <path d="M0 164 Q80 148 160 162 T320 158 L320 176 L0 176 Z" fill="#15803d" opacity="0.75" />
+          <circle cx="116" cy="112" r="2.2" fill="#fef08a" className="realm-firefly" />
+          <circle cx="176" cy="90" r="2" fill="#bbf7d0" className="realm-firefly" style={{ animationDelay: '1.3s' }} />
+          <circle cx="212" cy="118" r="2.2" fill="#fde047" className="realm-firefly" style={{ animationDelay: '2.5s' }} />
+        </g>
+      )}
+
+      {/* ── STATE LAYER D: IRON CHAINS (Future Syllabus Week Locked) ── */}
+      {isLocked && (
+        <g opacity="0.9">
+          {Array.from({ length: 12 }, (_, i) => {
+            const x1 = -6 + i * 30;
+            const y1 = -6 + i * 16.5;
+            const y2 = 178 - i * 16.5;
+            return (
+              <g key={i}>
+                <rect
+                  x={x1}
+                  y={y1}
+                  width="24"
+                  height="10"
+                  rx="5"
+                  fill="none"
+                  stroke="#94a3b8"
+                  strokeWidth="3.5"
+                  transform={`rotate(29 ${x1 + 12} ${y1 + 5})`}
+                />
+                <rect
+                  x={x1}
+                  y={y2}
+                  width="24"
+                  height="10"
+                  rx="5"
+                  fill="none"
+                  stroke="#64748b"
+                  strokeWidth="3.5"
+                  transform={`rotate(-29 ${x1 + 12} ${y2 + 5})`}
+                />
+              </g>
+            );
+          })}
+        </g>
+      )}
     </svg>
   );
 }
@@ -153,183 +348,118 @@ export function RealmCard({
   studentDifficulty,
   onSelect,
   isLocked = false,
+  accessMode = 'auto',
   lockReason = null,
   scheduleTag,
+  opensWeek,
 }: RealmCardProps) {
-  const isCompleted = !isLocked && savedProgress?.completed;
+  const isCompleted = !isLocked && Boolean(savedProgress?.completed);
+  const isDestroyed = isLocked && accessMode === 'locked';
+  const visualState: VisualRealmState = isDestroyed
+    ? 'destroyed'
+    : isLocked
+      ? 'locked'
+      : isCompleted
+        ? 'purified'
+        : 'cursed';
+
   const bestScore = savedProgress?.bestScore;
   const xp = savedProgress?.xp;
   const stars = savedProgress?.stars || 0;
   const relicUnlocked = !isLocked && savedProgress?.relicUnlocked;
-  const theme = PORTAL_THEMES[scenario.topicId] || PORTAL_THEMES.cp1_variables;
+
+  const cardBorder =
+    visualState === 'purified'
+      ? 'border-emerald-500/80 bg-gradient-to-b from-[#0d2419] to-[#07130d] hover:border-emerald-300'
+      : visualState === 'destroyed'
+        ? 'border-stone-700 bg-gradient-to-b from-[#171b17] to-[#0d100d]'
+        : visualState === 'locked'
+          ? 'border-slate-700/80 bg-gradient-to-b from-[#14161c] to-[#0a0b0f]'
+          : 'border-purple-500/60 bg-gradient-to-b from-[#181024] to-[#0b0a12] hover:border-purple-300';
 
   return (
     <div
-      className={`group relative flex flex-col justify-between overflow-hidden border-2 text-left transition-all duration-300 ${
-        isLocked
-          ? 'border-stone-700/90 bg-gradient-to-b from-[#171618] via-[#101112] to-[#0a0b0c] shadow-[0_6px_0_#050506]'
-          : isCompleted
-            ? 'border-emerald-500/80 bg-gradient-to-b from-[#0e261c] via-[#0a1b14] to-[#07130e] hover:-translate-y-1 hover:border-emerald-300 shadow-[0_6px_0_#04100a]'
-            : 'border-amber-700/70 bg-gradient-to-b from-[#131f1a] via-[#0c1612] to-[#07100c] hover:-translate-y-1 hover:border-amber-400 shadow-[0_6px_0_#050a07]'
-      }`}
-      style={
-        !isLocked
-          ? {
-              boxShadow: `0 6px 0 #050a07, 0 0 22px -6px ${theme.borderGlow}`,
-            }
-          : undefined
-      }
+      className={`group relative flex flex-col justify-between overflow-hidden border-2 text-left transition-all duration-200 ${cardBorder} ${
+        !isLocked ? 'hover:-translate-y-0.5' : ''
+      } shadow-[0_6px_0_#050806]`}
     >
-      {/* ── TOP PORTAL ARCHWAY GATEWAY ── */}
-      <div
-        className={`relative h-44 w-full overflow-hidden border-b-2 flex items-center justify-center ${
-          isLocked
-            ? 'border-stone-800 bg-[#0d0d0f]'
-            : 'border-amber-900/60 bg-[#060f0b]'
-        }`}
-      >
-        {/* Subtle carved stone pillar framing */}
-        <div className="pointer-events-none absolute inset-y-0 left-0 w-4 border-r border-white/5 bg-gradient-to-r from-black/70 to-transparent" />
-        <div className="pointer-events-none absolute inset-y-0 right-0 w-4 border-l border-white/5 bg-gradient-to-l from-black/70 to-transparent" />
+      {/* ── REALM ILLUSTRATION STAGE ── */}
+      <div className="relative h-44 w-full overflow-hidden border-b-2 border-black/60">
+        <RealmLandmarkSvg topicId={scenario.topicId} visualState={visualState} />
 
-        {/* Top-left Realm index badge */}
+        {/* Top-left Realm Slot Tag */}
         <div className="absolute left-3 top-2.5 z-10 flex items-center gap-1.5">
-          <span
-            className={`px-2 py-0.5 text-[9px] font-black uppercase tracking-widest border ${
-              isLocked
-                ? 'border-stone-700 bg-stone-900/90 text-stone-400'
-                : 'border-amber-500/60 bg-black/75 text-amber-300'
-            }`}
-          >
-            PORTAL 0{index + 1}
+          <span className="border border-white/15 bg-black/75 px-2 py-0.5 text-[9px] font-black uppercase tracking-widest text-amber-300">
+            REALM 0{index + 1}
           </span>
           {scheduleTag && (
-            <span className="px-1.5 py-0.5 text-[8px] font-bold uppercase border border-white/10 bg-black/70 text-stone-300">
+            <span className="border border-white/10 bg-black/70 px-1.5 py-0.5 text-[8px] font-bold uppercase text-stone-200">
               {scheduleTag}
             </span>
           )}
         </div>
 
-        {/* Top-right status icon */}
+        {/* Top-right Atmospheric State Pill */}
         <div className="absolute right-3 top-2.5 z-10">
-          {isLocked ? (
-            <span className="inline-flex items-center gap-1 border border-rose-700/80 bg-rose-950/90 px-2 py-0.5 text-[8px] font-black uppercase tracking-wider text-rose-200">
-              <Lock size={10} /> SEALED
+          {visualState === 'purified' && (
+            <span className="inline-flex items-center gap-1 border border-emerald-400/70 bg-emerald-950/90 px-2 py-0.5 text-[8px] font-black uppercase tracking-wider text-emerald-200">
+              <Sprout size={11} /> PURIFIED
             </span>
-          ) : isCompleted ? (
-            <span className="inline-flex items-center gap-1 border border-lime-500/60 bg-emerald-950/90 px-2 py-0.5 text-[8px] font-black uppercase tracking-wider text-lime-300">
-              <CheckCircle2 size={11} /> CONQUERED
+          )}
+          {visualState === 'cursed' && (
+            <span className="inline-flex items-center gap-1 border border-purple-400/70 bg-purple-950/90 px-2 py-0.5 text-[8px] font-black uppercase tracking-wider text-purple-200">
+              <Flame size={11} /> CURSED · OPEN
             </span>
-          ) : (
-            <span className="inline-flex items-center gap-1 border border-amber-500/40 bg-black/70 px-2 py-0.5 text-[8px] font-black uppercase tracking-wider text-amber-300">
-              <Sparkles size={10} /> OPEN
+          )}
+          {visualState === 'destroyed' && (
+            <span className="inline-flex items-center gap-1 border border-emerald-700/80 bg-stone-950/90 px-2 py-0.5 text-[8px] font-black uppercase tracking-wider text-emerald-300/90">
+              <Skull size={10} /> RUINED · CLOSED
+            </span>
+          )}
+          {visualState === 'locked' && (
+            <span className="inline-flex items-center gap-1 border border-slate-500/70 bg-slate-950/90 px-2 py-0.5 text-[8px] font-black uppercase tracking-wider text-slate-200">
+              <Lock size={10} /> LOCKED
             </span>
           )}
         </div>
 
-        {/* Archway Portal Gate */}
-        <div
-          className={`relative mt-5 flex h-32 w-32 items-center justify-center rounded-t-full rounded-b-xl border-2 p-2 ${
-            isLocked
-              ? 'border-stone-700 bg-[#131316] grayscale opacity-55'
-              : 'border-amber-500/50 bg-black/60'
-          }`}
-          style={
-            !isLocked
-              ? {
-                  boxShadow: `inset 0 0 18px ${theme.borderGlow}, 0 0 24px -4px ${theme.borderGlow}`,
-                }
-              : undefined
-          }
-        >
-          {/* Outer swirling energy ring */}
-          <div
-            className={`absolute inset-1 rounded-full ${isLocked ? 'opacity-25' : 'realm-vortex-outer opacity-90 group-hover:opacity-100'}`}
-            style={{
-              background: isLocked
-                ? 'conic-gradient(from 0deg, #52525b, transparent 55%, #3f3f46)'
-                : theme.ringOuter,
-              WebkitMaskImage: 'radial-gradient(circle, transparent 55%, black 58%)',
-              maskImage: 'radial-gradient(circle, transparent 55%, black 58%)',
-            }}
-          />
-
-          {/* Inner counter-rotating arcane ring */}
-          <div
-            className={`absolute inset-3.5 rounded-full ${isLocked ? 'opacity-20' : 'realm-vortex-inner opacity-85'}`}
-            style={{
-              background: isLocked
-                ? 'conic-gradient(from 90deg, #71717a, transparent 60%, #27272a)'
-                : theme.ringInner,
-              WebkitMaskImage: 'radial-gradient(circle, transparent 58%, black 62%)',
-              maskImage: 'radial-gradient(circle, transparent 58%, black 62%)',
-            }}
-          />
-
-          {/* Pulsing Portal Core */}
-          <div
-            className={`absolute inset-5 rounded-full ${isLocked ? 'opacity-40' : 'realm-portal-core'}`}
-            style={{
-              background: isLocked
-                ? 'radial-gradient(circle, rgba(82,82,91,0.45) 0%, rgba(15,15,18,0.95) 75%)'
-                : theme.coreGlow,
-            }}
-          />
-
-          {/* Floating Arcane Motes (Open Portals Only) */}
-          {!isLocked && (
-            <>
-              <span
-                className="realm-mote pointer-events-none absolute left-6 bottom-6 h-1.5 w-1.5 rounded-full"
-                style={{ backgroundColor: theme.moteColor, animationDelay: '0s' }}
-              />
-              <span
-                className="realm-mote pointer-events-none absolute right-7 bottom-5 h-1 w-1 rounded-full"
-                style={{ backgroundColor: theme.moteColor, animationDelay: '1.1s' }}
-              />
-              <span
-                className="realm-mote pointer-events-none absolute left-1/2 bottom-4 h-1.5 w-1.5 rounded-full"
-                style={{ backgroundColor: theme.moteColor, animationDelay: '2.1s' }}
-              />
-            </>
-          )}
-
-          {/* Center Floating Realm Emblem */}
-          <div
-            className={`relative z-10 flex h-12 w-12 items-center justify-center rounded-full border text-xl ${
-              isLocked
-                ? 'border-stone-600 bg-stone-900/90 text-stone-500'
-                : 'realm-portal-emblem border-white/25 bg-black/50 backdrop-blur-sm shadow-lg'
-            }`}
-          >
-            {isLocked ? <Lock size={20} className="text-stone-400" /> : scenario.relicReward?.icon || theme.emblem}
-          </div>
-        </div>
-
-        {/* ── LOCKED CHAINS + COMING SOON OVERLAY ── */}
-        {isLocked && (
-          <>
-            <ChainOverlaySvg />
-            <div className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center bg-black/35">
-              {/* Diagonal Coming Soon Banner */}
-              <div
-                className="-rotate-6 border-y-2 border-amber-400/90 bg-gradient-to-r from-[#1f1209]/95 via-[#3b1c0b]/95 to-[#1f1209]/95 px-7 py-1.5 text-center shadow-[0_6px_18px_rgba(0,0,0,0.85)]"
-              >
-                <div className="flex items-center justify-center gap-1.5 text-amber-300">
-                  <Lock size={12} className="shrink-0" />
-                  <span
-                    className="text-[11px] font-black uppercase tracking-[0.22em]"
-                    style={{ fontFamily: "'Press Start 2P', monospace" }}
-                  >
-                    COMING SOON
-                  </span>
-                </div>
-                <p className="mt-0.5 text-[9px] font-bold uppercase tracking-widest text-amber-100/80">
-                  Realm Sealed
-                </p>
+        {/* Overlay Banner ONLY when Locked (Future Week) or Destroyed (Professor Closed) */}
+        {visualState === 'locked' && (
+          <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-black/35">
+            <div className="-rotate-3 border-y-2 border-amber-400/85 bg-[#12141c]/95 px-5 py-1.5 text-center shadow-xl">
+              <div className="flex items-center justify-center gap-1.5 text-amber-300">
+                <Lock size={12} />
+                <span
+                  className="text-[10px] font-black uppercase tracking-[0.2em]"
+                  style={{ fontFamily: "'Press Start 2P', monospace" }}
+                >
+                  {opensWeek ? `OPENS WEEK ${opensWeek}` : 'LOCKED'}
+                </span>
               </div>
+              <p className="mt-0.5 text-[8px] font-bold uppercase tracking-widest text-slate-300">
+                Upcoming Syllabus Realm
+              </p>
             </div>
-          </>
+          </div>
+        )}
+
+        {visualState === 'destroyed' && (
+          <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-black/30">
+            <div className="border-y-2 border-emerald-500/70 bg-[#101511]/95 px-5 py-1.5 text-center shadow-xl">
+              <div className="flex items-center justify-center gap-1.5 text-emerald-300">
+                <Sprout size={12} />
+                <span
+                  className="text-[10px] font-black uppercase tracking-[0.18em]"
+                  style={{ fontFamily: "'Press Start 2P', monospace" }}
+                >
+                  REALM CLOSED
+                </span>
+              </div>
+              <p className="mt-0.5 text-[8px] font-bold uppercase tracking-widest text-stone-300">
+                Overgrown Ruins · Closed by Professor
+              </p>
+            </div>
+          </div>
         )}
       </div>
 
@@ -339,9 +469,11 @@ export function RealmCard({
           <div className="flex flex-wrap items-center gap-2">
             <span
               className={`border px-2 py-0.5 text-[8px] font-bold uppercase ${
-                isLocked
-                  ? 'border-stone-700 bg-stone-900 text-stone-400'
-                  : 'border-emerald-700/60 bg-emerald-950/70 text-emerald-300'
+                visualState === 'purified'
+                  ? 'border-emerald-600/70 bg-emerald-950/70 text-emerald-300'
+                  : visualState === 'cursed'
+                    ? 'border-purple-600/70 bg-purple-950/70 text-purple-200'
+                    : 'border-stone-700 bg-stone-900 text-stone-400'
               }`}
             >
               {scenario.conceptBadge}
@@ -355,42 +487,62 @@ export function RealmCard({
             className={`mt-2.5 text-lg font-black transition ${
               isLocked
                 ? 'text-stone-300'
-                : 'text-amber-100 group-hover:text-amber-300'
+                : visualState === 'purified'
+                  ? 'text-emerald-200 group-hover:text-emerald-100'
+                  : 'text-purple-100 group-hover:text-amber-200'
             }`}
           >
             {scenario.realmName}
           </h3>
-          <p className={`mt-0.5 text-xs font-semibold ${isLocked ? 'text-stone-500' : theme.badgeText}`}>
+          <p className="mt-0.5 text-xs font-semibold text-amber-300/85">
             {scenario.title}
           </p>
 
-          <p className={`mt-2.5 text-xs leading-5 ${isLocked ? 'text-stone-500' : 'text-stone-300/90'}`}>
+          <p className={`mt-2.5 text-xs leading-5 ${isLocked ? 'text-stone-400' : 'text-stone-300/90'}`}>
             {scenario.introStory}
           </p>
 
           {isLocked ? (
-            <div className="mt-3 flex items-start gap-2 border border-rose-900/70 bg-rose-950/35 px-3 py-2 text-[10px] leading-4 text-rose-200/90">
-              <Lock size={13} className="mt-0.5 shrink-0 text-rose-400" />
-              <span>{lockReason || 'This realm is sealed until its scheduled syllabus week.'}</span>
+            <div
+              className={`mt-3 flex items-start gap-2 border px-3 py-2 text-[10px] leading-4 ${
+                visualState === 'destroyed'
+                  ? 'border-emerald-900/70 bg-emerald-950/25 text-emerald-200/80'
+                  : 'border-slate-700/80 bg-slate-900/50 text-slate-300'
+              }`}
+            >
+              {visualState === 'destroyed' ? (
+                <Sprout size={13} className="mt-0.5 shrink-0 text-emerald-400" />
+              ) : (
+                <Lock size={13} className="mt-0.5 shrink-0 text-amber-400" />
+              )}
+              <span>{lockReason || 'This realm is currently closed.'}</span>
             </div>
           ) : (
             studentDifficulty && (
               <div
                 className={`mt-3 flex items-center gap-2 border px-2.5 py-1.5 text-[9px] font-bold ${
-                  studentDifficulty === 'struggling'
-                    ? 'border-amber-500/80 bg-amber-950/60 text-amber-200'
-                    : studentDifficulty === 'moderate'
-                      ? 'border-cyan-600/80 bg-cyan-950/60 text-cyan-200'
-                      : 'border-emerald-600/60 bg-emerald-950/60 text-emerald-300'
+                  visualState === 'purified'
+                    ? 'border-emerald-600/70 bg-emerald-950/60 text-emerald-200'
+                    : studentDifficulty === 'struggling'
+                      ? 'border-amber-500/80 bg-amber-950/60 text-amber-200'
+                      : studentDifficulty === 'moderate'
+                        ? 'border-cyan-600/80 bg-cyan-950/60 text-cyan-200'
+                        : 'border-purple-500/70 bg-purple-950/60 text-purple-200'
                 }`}
               >
-                {studentDifficulty === 'struggling' && <ShieldAlert size={13} className="text-amber-400 shrink-0" />}
+                {visualState === 'purified' ? (
+                  <CheckCircle2 size={13} className="text-emerald-400 shrink-0" />
+                ) : (
+                  <ShieldAlert size={13} className="text-amber-400 shrink-0" />
+                )}
                 <span>
-                  {studentDifficulty === 'struggling'
-                    ? 'FOUNDATIONAL REALM · 5 Encounters'
-                    : studentDifficulty === 'moderate'
-                      ? 'INTERMEDIATE REALM · 8 Encounters'
-                      : 'ADVANCED REALM · 10 Encounters'}
+                  {visualState === 'purified'
+                    ? 'REALM RESTORED · Nature flourishes here'
+                    : studentDifficulty === 'struggling'
+                      ? 'CURSED · Foundational Trial (5 Encounters)'
+                      : studentDifficulty === 'moderate'
+                        ? 'CURSED · Intermediate Trial (8 Encounters)'
+                        : 'CURSED · Advanced Trial (10 Encounters)'}
                 </span>
               </div>
             )
@@ -419,7 +571,11 @@ export function RealmCard({
             </div>
           ) : (
             <div className="mb-3 text-[10px] font-mono text-stone-500">
-              {isLocked ? 'AWAITING PROFESSOR / SYLLABUS UNLOCK' : 'NOT YET ATTEMPTED · 0% RECORD'}
+              {visualState === 'destroyed'
+                ? 'CLOSED BY PROFESSOR · NATURE RECLAIMED'
+                : visualState === 'locked'
+                  ? `LOCKED UNTIL SYLLABUS WEEK ${opensWeek ?? '—'}`
+                  : 'UNCONQUERED REALM · BREAK THE CURSE'}
             </div>
           )}
 
@@ -437,16 +593,20 @@ export function RealmCard({
               className="flex w-full cursor-not-allowed items-center justify-center gap-2 border-2 border-stone-700 bg-stone-900 py-2.5 text-xs font-black uppercase text-stone-500"
             >
               <Lock size={14} />
-              <span>PORTAL SEALED</span>
+              <span>{visualState === 'destroyed' ? 'REALM CLOSED' : 'REALM LOCKED'}</span>
             </button>
           ) : (
             <button
               type="button"
               onClick={() => onSelect(scenario.id)}
-              className="flex w-full items-center justify-center gap-2 border-2 border-amber-400 bg-amber-500 py-2.5 text-xs font-black uppercase text-amber-950 transition hover:bg-amber-400 shadow-[0_3px_0_#92400e]"
+              className={`flex w-full items-center justify-center gap-2 border-2 py-2.5 text-xs font-black uppercase transition ${
+                visualState === 'purified'
+                  ? 'border-emerald-400 bg-emerald-500 text-emerald-950 hover:bg-emerald-400 shadow-[0_3px_0_#065f46]'
+                  : 'border-amber-400 bg-amber-500 text-amber-950 hover:bg-amber-400 shadow-[0_3px_0_#92400e]'
+              }`}
             >
               <Gamepad2 size={15} />
-              <span>ENTER PORTAL</span>
+              <span>{visualState === 'purified' ? 'REVISIT REALM' : 'ENTER & PURIFY'}</span>
               <ArrowRight size={14} />
             </button>
           )}

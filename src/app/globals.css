@@ -1321,72 +1321,66 @@ svg.w-5, svg.h-5 { width: 1.375rem; height: 1.375rem; }
 }
 
 
-/* ── Adventure Mode Realm Portal Idle Animations & Locked Chain Effects ──── */
-@keyframes realm-vortex-spin {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
-}
-
-@keyframes realm-vortex-reverse {
-  0% { transform: rotate(360deg); }
-  100% { transform: rotate(0deg); }
-}
-
-@keyframes realm-portal-breathe {
+/* ── Adventure Mode Realm Portal Atmospheric Animations (Refined & Smooth) ── */
+@keyframes realm-mist-drift {
   0%, 100% {
-    opacity: 0.78;
-    transform: scale(0.96);
+    transform: translateX(-6px);
+    opacity: 0.45;
   }
   50% {
-    opacity: 1;
-    transform: scale(1.06);
+    transform: translateX(6px);
+    opacity: 0.72;
   }
 }
 
-@keyframes realm-mote-float {
+@keyframes realm-curse-pulse {
+  0%, 100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 0.95;
+  }
+}
+
+@keyframes realm-firefly-float {
   0% {
-    transform: translateY(14px) scale(0.6);
+    transform: translate(0px, 8px) scale(0.75);
     opacity: 0;
   }
   30% {
-    opacity: 0.95;
+    opacity: 0.9;
+  }
+  70% {
+    opacity: 0.85;
   }
   100% {
-    transform: translateY(-28px) scale(1.1);
+    transform: translate(6px, -18px) scale(1);
     opacity: 0;
   }
 }
 
-@keyframes realm-icon-hover {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-4px); }
+@keyframes realm-vine-sway {
+  0%, 100% {
+    transform: rotate(-1.2deg);
+  }
+  50% {
+    transform: rotate(1.2deg);
+  }
 }
 
-@keyframes realm-chain-shimmer {
-  0%, 100% { opacity: 0.88; }
-  50% { opacity: 1; }
+.realm-mist {
+  animation: realm-mist-drift 7s ease-in-out infinite;
 }
 
-.realm-vortex-outer {
-  animation: realm-vortex-spin 14s linear infinite;
+.realm-curse-glow {
+  animation: realm-curse-pulse 4.2s ease-in-out infinite;
 }
 
-.realm-vortex-inner {
-  animation: realm-vortex-reverse 9s linear infinite;
+.realm-firefly {
+  animation: realm-firefly-float 4.5s ease-in-out infinite;
 }
 
-.realm-portal-core {
-  animation: realm-portal-breathe 3.6s ease-in-out infinite;
-}
-
-.realm-portal-emblem {
-  animation: realm-icon-hover 3.2s ease-in-out infinite;
-}
-
-.realm-mote {
-  animation: realm-mote-float 3.4s ease-in-out infinite;
-}
-
-.realm-chain-overlay {
-  animation: realm-chain-shimmer 4s ease-in-out infinite;
+.realm-vine {
+  transform-origin: top center;
+  animation: realm-vine-sway 5.5s ease-in-out infinite;
 }
