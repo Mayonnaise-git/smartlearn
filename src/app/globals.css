@@ -1384,3 +1384,53 @@ svg.w-5, svg.h-5 { width: 1.375rem; height: 1.375rem; }
   transform-origin: top center;
   animation: realm-vine-sway 5.5s ease-in-out infinite;
 }
+
+
+/* ── 8-Bit Pixel RPG Smooth Idle & Cutscene Animations ────────────────────── */
+@keyframes pixel-breathe {
+  0%, 100% { transform: translateY(0px) scaleY(1); }
+  50% { transform: translateY(1px) scaleY(0.96); }
+}
+
+@keyframes pixel-hover-smooth {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes pixel-run-bob {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-3px); }
+}
+
+@keyframes pixel-sword-slash {
+  0% { transform: translateX(0px) rotate(12deg); }
+  40% { transform: translateX(22px) rotate(58deg) scale(1.15); }
+  100% { transform: translateX(0px) rotate(12deg); }
+}
+
+@keyframes pixel-hit-recoil {
+  0%, 100% { transform: translateX(0px); opacity: 1; }
+  30% { transform: translateX(8px); opacity: 0.45; }
+  65% { transform: translateX(-4px); opacity: 0.85; }
+}
+
+.pixel-idle-breathe {
+  transform-origin: bottom center;
+  animation: pixel-breathe 2.2s steps(2, end) infinite;
+}
+
+.pixel-idle-float {
+  animation: pixel-hover-smooth 2.8s ease-in-out infinite;
+}
+
+.pixel-run-bob {
+  animation: pixel-run-bob 0.42s steps(2, end) infinite;
+}
+
+.pixel-slash-anim {
+  animation: pixel-sword-slash 0.38s ease-out;
+}
+
+.pixel-hit-anim {
+  animation: pixel-hit-recoil 0.38s ease-out;
+}
