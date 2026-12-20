@@ -18,10 +18,30 @@ const hasMatchingRealm = (topicId: string, rating?: TopicDifficultyRating) => {
 };
 
 type Ratings = Record<string, TopicDifficultyRating>;
-const choices: { value: TopicDifficultyRating; label: string; detail: string }[] = [
-  { value: 'confident', label: 'Confident', detail: 'I understand this topic' },
-  { value: 'moderate', label: 'Need practice', detail: 'I understand some parts' },
-  { value: 'struggling', label: 'Difficult', detail: 'I need more help here' },
+const choices: {
+  value: TopicDifficultyRating;
+  label: string;
+  detail: string;
+  tierSummary: string;
+}[] = [
+  {
+    value: 'confident',
+    label: 'Confident',
+    detail: 'Advanced level (10 encounters) — I am confident in this topic and ready for harder mastery challenges.',
+    tierSummary: 'Correlates to Advanced tier (10 encounters · unlocked once Intermediate reaches ≥75% mastery)',
+  },
+  {
+    value: 'moderate',
+    label: 'Need practice',
+    detail: 'Intermediate level (8 encounters) — I know the basics, so I need structured practice to build proficiency.',
+    tierSummary: 'Correlates to Intermediate tier (8 encounters · unlocked once Foundational reaches ≥60% mastery)',
+  },
+  {
+    value: 'struggling',
+    label: 'Difficult',
+    detail: 'Foundational / Easy level (5 encounters) — This topic feels difficult, so I need step-by-step foundational help.',
+    tierSummary: 'Correlates to Foundational (Easy) tier (5 encounters · available immediately to build core mastery)',
+  },
 ];
 
 export default function TopicSelectionPage() {
@@ -112,7 +132,13 @@ export default function TopicSelectionPage() {
                 {choices.map((choice) => <button key={choice.value} onClick={() => { setRatings((prev) => ({ ...prev, [topic.id]: choice.value })); setSaved(false); }} className={`border px-3 py-2 text-left ${ratings[topic.id] === choice.value ? 'border-amber-400 bg-amber-950/70' : 'border-emerald-900 bg-[#10251b] hover:border-emerald-600'}`}><span className="block text-xs font-bold">{choice.label} {ratings[topic.id] === choice.value && <CheckCircle2 className="inline" size={13}/>}</span><span className="mt-1 block text-[10px] text-emerald-100/60">{choice.detail}</span></button>)}
               </div>
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[10px] text-emerald-100/55">{hasMatchingRealm(topic.id, ratings[topic.id]) ? 'Playable Adventure Realm available for this difficulty' : ratings[topic.id] ? 'No matching realm is configured for this difficulty' : 'Choose a difficulty to check realm availability'}</span>
+                <span className="text-[10px] text-emerald-100/65">
+                  {ratings[topic.id] && hasMatchingRealm(topic.id, ratings[topic.id])
+                    ? choices.find((c) => c.value === ratings[topic.id])?.tierSummary
+                    : ratings[topic.id]
+                      ? 'No matching realm is configured for this difficulty'
+                      : 'Choose a difficulty to see how it connects to your Adventure Mode level'}
+                </span>
 
               </div>
             </section>
