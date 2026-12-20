@@ -1386,7 +1386,7 @@ svg.w-5, svg.h-5 { width: 1.375rem; height: 1.375rem; }
 }
 
 
-/* ── 8-Bit Pixel RPG Smooth Idle & Cutscene Animations ────────────────────── */
+/* ── 8-Bit Pixel RPG Smooth Idle, Acting & Cutscene Animations ────────────── */
 @keyframes pixel-breathe {
   0%, 100% { transform: translateY(0px) scaleY(1); }
   50% { transform: translateY(1px) scaleY(0.96); }
@@ -1394,24 +1394,73 @@ svg.w-5, svg.h-5 { width: 1.375rem; height: 1.375rem; }
 
 @keyframes pixel-hover-smooth {
   0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-4px); }
+  50% { transform: translateY(-5px); }
 }
 
-@keyframes pixel-run-bob {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-3px); }
+@keyframes pixel-run-stride {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  25% { transform: translateY(-4px) rotate(4deg); }
+  50% { transform: translateY(0px) rotate(0deg); }
+  75% { transform: translateY(-3px) rotate(-3deg); }
+}
+
+@keyframes pixel-dash-attack {
+  0% { transform: translateX(0px); }
+  35% { transform: translateX(52px) scale(1.04); }
+  65% { transform: translateX(46px); }
+  100% { transform: translateX(0px); }
+}
+
+@keyframes pixel-hurt-shake {
+  0%, 100% { transform: translateX(0px); filter: none; }
+  25% { transform: translateX(-10px); filter: brightness(1.6) saturate(2); }
+  55% { transform: translateX(6px); }
+  80% { transform: translateX(-4px); }
 }
 
 @keyframes pixel-sword-slash {
-  0% { transform: translateX(0px) rotate(12deg); }
-  40% { transform: translateX(22px) rotate(58deg) scale(1.15); }
-  100% { transform: translateX(0px) rotate(12deg); }
+  0% { transform: translateX(0px) rotate(8deg); }
+  35% { transform: translateX(18px) rotate(72deg) scale(1.2); }
+  100% { transform: translateX(0px) rotate(8deg); }
+}
+
+@keyframes pixel-slash-arc-pop {
+  0% { transform: scale(0.4) rotate(-25deg); opacity: 0; }
+  30% { transform: scale(1.15) rotate(0deg); opacity: 1; }
+  100% { transform: scale(1.35) rotate(18deg); opacity: 0; }
 }
 
 @keyframes pixel-hit-recoil {
   0%, 100% { transform: translateX(0px); opacity: 1; }
-  30% { transform: translateX(8px); opacity: 0.45; }
-  65% { transform: translateX(-4px); opacity: 0.85; }
+  25% { transform: translateX(12px); opacity: 0.35; filter: brightness(2); }
+  60% { transform: translateX(-4px); opacity: 0.85; }
+}
+
+@keyframes pixel-float-pop {
+  0% { transform: translateY(4px) scale(0.8); opacity: 0; }
+  25% { transform: translateY(-8px) scale(1.08); opacity: 1; }
+  100% { transform: translateY(-24px) scale(0.95); opacity: 0; }
+}
+
+@keyframes pixel-dust-puff {
+  0% { transform: translate(0px, 0px) scale(0.6); opacity: 0.85; }
+  100% { transform: translate(-18px, -6px) scale(1.3); opacity: 0; }
+}
+
+@keyframes pixel-sword-pull {
+  0% { transform: translateY(14px) scale(0.95); }
+  60% { transform: translateY(-8px) scale(1.12); filter: drop-shadow(0 0 14px rgba(56,189,248,0.95)); }
+  100% { transform: translateY(-2px) scale(1); filter: drop-shadow(0 0 8px rgba(56,189,248,0.75)); }
+}
+
+@keyframes pixel-lunge-stalk {
+  0%, 100% { transform: translateX(0px) translateY(0px); }
+  50% { transform: translateX(16px) translateY(-4px); }
+}
+
+@keyframes pixel-scroll-ground {
+  0% { transform: translateX(0px); }
+  100% { transform: translateX(-64px); }
 }
 
 .pixel-idle-breathe {
@@ -1420,17 +1469,49 @@ svg.w-5, svg.h-5 { width: 1.375rem; height: 1.375rem; }
 }
 
 .pixel-idle-float {
-  animation: pixel-hover-smooth 2.8s ease-in-out infinite;
+  animation: pixel-hover-smooth 2.6s ease-in-out infinite;
 }
 
-.pixel-run-bob {
-  animation: pixel-run-bob 0.42s steps(2, end) infinite;
+.pixel-run-stride {
+  animation: pixel-run-stride 0.38s steps(4, end) infinite;
+}
+
+.pixel-dash-anim {
+  animation: pixel-dash-attack 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pixel-hurt-anim {
+  animation: pixel-hurt-shake 0.45s ease-out;
 }
 
 .pixel-slash-anim {
-  animation: pixel-sword-slash 0.38s ease-out;
+  animation: pixel-sword-slash 0.45s ease-out;
+}
+
+.pixel-slash-arc {
+  animation: pixel-slash-arc-pop 0.45s ease-out forwards;
 }
 
 .pixel-hit-anim {
-  animation: pixel-hit-recoil 0.38s ease-out;
+  animation: pixel-hit-recoil 0.42s ease-out;
+}
+
+.pixel-float-text {
+  animation: pixel-float-pop 0.95s ease-out forwards;
+}
+
+.pixel-dust {
+  animation: pixel-dust-puff 0.55s ease-out infinite;
+}
+
+.pixel-sword-draw {
+  animation: pixel-sword-pull 1.1s ease-out forwards;
+}
+
+.pixel-stalk-lunge {
+  animation: pixel-lunge-stalk 1.4s ease-in-out infinite;
+}
+
+.pixel-ground-scroll {
+  animation: pixel-scroll-ground 0.9s linear infinite;
 }

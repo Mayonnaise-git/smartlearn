@@ -33,7 +33,7 @@ interface SyntaxValleyGameProps {
   tier: GameDifficultyTier;
   characterConfig: CharacterConfig;
   characterReady: boolean;
-  timerSeconds: number | null; // Whole-realm timer in seconds (null = untimed)
+  timerSeconds: number | null;
   onComplete: (correctCount: number, totalEncounters: number) => Promise<void> | void;
   onFailed: (
     correctCount: number,
@@ -60,15 +60,12 @@ function PixelSwordSvg({ className = '' }: { className?: string }) {
       aria-hidden="true"
       style={{ imageRendering: 'pixelated' }}
     >
-      {/* Pommel & Grip */}
       <rect x="2" y="13" width="2" height="2" fill="#d97706" />
       <rect x="3" y="11" width="2" height="2" fill="#78350f" />
       <rect x="4" y="10" width="2" height="2" fill="#92400e" />
-      {/* Crossguard */}
       <rect x="3" y="8" width="2" height="2" fill="#fbbf24" />
       <rect x="5" y="9" width="2" height="2" fill="#f59e0b" />
       <rect x="6" y="11" width="2" height="2" fill="#fbbf24" />
-      {/* Steel & Arcane Blade */}
       <rect x="6" y="8" width="2" height="2" fill="#e2e8f0" />
       <rect x="7" y="7" width="2" height="2" fill="#f8fafc" />
       <rect x="8" y="6" width="2" height="2" fill="#38bdf8" />
@@ -77,7 +74,6 @@ function PixelSwordSvg({ className = '' }: { className?: string }) {
       <rect x="11" y="3" width="2" height="2" fill="#f8fafc" />
       <rect x="12" y="2" width="2" height="2" fill="#e2e8f0" />
       <rect x="13" y="1" width="2" height="2" fill="#ffffff" />
-      {/* Edge shading */}
       <rect x="7" y="9" width="1" height="1" fill="#94a3b8" />
       <rect x="9" y="7" width="1" height="1" fill="#94a3b8" />
       <rect x="11" y="5" width="1" height="1" fill="#94a3b8" />
@@ -85,7 +81,13 @@ function PixelSwordSvg({ className = '' }: { className?: string }) {
   );
 }
 
-/** Authentic 16x16 / 20x20 8-Bit Pixel Art Monster & Villager Sprites */
+/**
+ * Authentic 8-Bit Pixel Art Sprites with Difficulty-Scaled Sizing:
+ * - NPC Villager: Grounded human scale (h-16 w-16)
+ * - Easy (Forest Slime): Small knee-high ooze (h-12 w-12)
+ * - Intermediate (Horned River Troll): Large towering brute (h-24 w-24)
+ * - Advanced (Mist-Wraith Stalker): Huge, terrifying skeletal-spectral horror (h-32 w-32)
+ */
 function PixelSprite({
   kind,
   tier,
@@ -96,36 +98,28 @@ function PixelSprite({
   hitFlash: boolean;
 }) {
   if (kind === 'npc') {
-    /* 8-Bit Settlement Villager holding a lantern */
     return (
       <svg
         viewBox="0 0 16 18"
         shapeRendering="crispEdges"
-        className={`h-24 w-24 pixel-idle-breathe ${hitFlash ? 'scale-105' : ''}`}
+        className={`h-16 w-16 pixel-idle-breathe ${hitFlash ? 'scale-105' : ''}`}
         style={{ imageRendering: 'pixelated' }}
         aria-hidden="true"
       >
-        {/* Shadow */}
         <rect x="3" y="17" width="10" height="1" fill="#000000" opacity="0.45" />
-        {/* Hood / Hat */}
         <rect x="5" y="1" width="6" height="1" fill="#1e3a8a" />
         <rect x="4" y="2" width="8" height="2" fill="#1d4ed8" />
         <rect x="3" y="4" width="10" height="1" fill="#2563eb" />
-        {/* Face */}
         <rect x="5" y="5" width="6" height="4" fill="#fde68a" />
         <rect x="6" y="6" width="1" height="1" fill="#0f172a" />
         <rect x="9" y="6" width="1" height="1" fill="#0f172a" />
         <rect x="7" y="8" width="2" height="1" fill="#b45309" />
-        {/* Scarf */}
         <rect x="4" y="9" width="8" height="1" fill="#f59e0b" />
         <rect x="9" y="10" width="2" height="2" fill="#d97706" />
-        {/* Cloak */}
         <rect x="4" y="10" width="8" height="5" fill="#1e40af" />
         <rect x="5" y="10" width="2" height="5" fill="#2563eb" />
-        {/* Boots */}
         <rect x="5" y="15" width="2" height="2" fill="#451a03" />
         <rect x="9" y="15" width="2" height="2" fill="#451a03" />
-        {/* Glowing Lantern in hand */}
         <rect x="12" y="10" width="3" height="1" fill="#78350f" />
         <rect x="12" y="11" width="3" height="3" fill="#fde047" />
         <rect x="13" y="12" width="1" height="1" fill="#ffffff" />
@@ -135,76 +129,63 @@ function PixelSprite({
   }
 
   if (tier === 'easy') {
-    /* 8-Bit Forest Slime (classic RPG pixel slime) */
+    /* EASY: Small knee-high 8-Bit Forest Slime */
     return (
       <svg
         viewBox="0 0 16 14"
         shapeRendering="crispEdges"
-        className={`h-24 w-24 ${hitFlash ? 'pixel-hit-anim' : 'pixel-idle-breathe'}`}
+        className={`h-12 w-14 ${hitFlash ? 'pixel-hit-anim' : 'pixel-idle-breathe'}`}
         style={{ imageRendering: 'pixelated' }}
         aria-hidden="true"
       >
         <rect x="2" y="13" width="12" height="1" fill="#000000" opacity="0.45" />
-        {/* Dark pixel outline */}
         <rect x="5" y="2" width="6" height="1" fill="#052e16" />
         <rect x="3" y="3" width="10" height="1" fill="#052e16" />
         <rect x="2" y="4" width="12" height="2" fill="#052e16" />
         <rect x="1" y="6" width="14" height="5" fill="#052e16" />
         <rect x="2" y="11" width="12" height="1" fill="#052e16" />
-        {/* Slime body */}
         <rect x="5" y="3" width="6" height="1" fill="#4ade80" />
         <rect x="3" y="4" width="10" height="2" fill="#22c55e" />
         <rect x="2" y="6" width="12" height="4" fill="#22c55e" />
         <rect x="3" y="10" width="10" height="1" fill="#16a34a" />
-        {/* Pixel gloss shine */}
         <rect x="4" y="4" width="2" height="1" fill="#bbf7d0" />
         <rect x="3" y="5" width="1" height="1" fill="#bbf7d0" />
-        {/* Eyes */}
         <rect x="4" y="7" width="2" height="2" fill="#052e16" />
         <rect x="10" y="7" width="2" height="2" fill="#052e16" />
         <rect x="4" y="7" width="1" height="1" fill="#ffffff" />
         <rect x="10" y="7" width="1" height="1" fill="#ffffff" />
-        {/* Cute pixel mouth */}
         <rect x="7" y="9" width="2" height="1" fill="#052e16" />
       </svg>
     );
   }
 
   if (tier === 'intermediate') {
-    /* 8-Bit Horned River Troll */
+    /* INTERMEDIATE: Large towering 8-Bit Horned River Troll */
     return (
       <svg
         viewBox="0 0 20 20"
         shapeRendering="crispEdges"
-        className={`h-28 w-28 ${hitFlash ? 'pixel-hit-anim' : 'pixel-idle-breathe'}`}
+        className={`h-24 w-24 ${hitFlash ? 'pixel-hit-anim' : 'pixel-idle-breathe'}`}
         style={{ imageRendering: 'pixelated' }}
         aria-hidden="true"
       >
         <rect x="3" y="19" width="14" height="1" fill="#000000" opacity="0.5" />
-        {/* Horns */}
         <rect x="3" y="2" width="2" height="2" fill="#fef3c7" />
         <rect x="4" y="4" width="2" height="1" fill="#fde68a" />
         <rect x="13" y="2" width="2" height="2" fill="#fef3c7" />
         <rect x="12" y="4" width="2" height="1" fill="#fde68a" />
-        {/* Head */}
         <rect x="6" y="3" width="6" height="5" fill="#4d7c0f" />
         <rect x="5" y="4" width="8" height="4" fill="#65a30d" />
-        {/* Glowing Amber Eyes */}
         <rect x="6" y="5" width="2" height="1" fill="#fbbf24" />
         <rect x="10" y="5" width="2" height="1" fill="#fbbf24" />
-        {/* Tusks */}
         <rect x="6" y="7" width="1" height="1" fill="#fef9c3" />
         <rect x="11" y="7" width="1" height="1" fill="#fef9c3" />
-        {/* Broad Armored Torso */}
         <rect x="3" y="8" width="12" height="7" fill="#3f6212" />
         <rect x="4" y="9" width="10" height="5" fill="#4d7c0f" />
-        {/* Belt */}
         <rect x="4" y="13" width="10" height="2" fill="#451a03" />
         <rect x="8" y="13" width="2" height="2" fill="#f59e0b" />
-        {/* Legs */}
         <rect x="4" y="15" width="3" height="4" fill="#365314" />
         <rect x="11" y="15" width="3" height="4" fill="#365314" />
-        {/* Heavy Stone Club */}
         <rect x="15" y="10" width="2" height="4" fill="#78350f" />
         <rect x="15" y="4" width="3" height="6" fill="#57534e" />
         <rect x="16" y="5" width="1" height="4" fill="#a8a29e" />
@@ -212,43 +193,80 @@ function PixelSprite({
     );
   }
 
-  /* 8-Bit Mist-Wraith Stalker (Advanced) */
+  /* ADVANCED: HUGE, TERRIFYING 28x32 Skeletal Mist-Wraith Stalker (gaunt shadow horror with scythe claws & ribcage) */
   return (
     <svg
-      viewBox="0 0 18 20"
+      viewBox="0 0 28 32"
       shapeRendering="crispEdges"
-      className={`h-28 w-28 ${hitFlash ? 'pixel-hit-anim' : 'pixel-idle-float'}`}
+      className={`h-32 w-32 drop-shadow-[0_0_16px_rgba(244,63,94,0.5)] ${hitFlash ? 'pixel-hit-anim' : 'pixel-idle-float'}`}
       style={{ imageRendering: 'pixelated' }}
       aria-hidden="true"
     >
-      <rect x="4" y="19" width="10" height="1" fill="#4c0519" opacity="0.6" />
-      {/* Hood Crown */}
-      <rect x="6" y="1" width="6" height="1" fill="#f43f5e" />
-      <rect x="5" y="2" width="8" height="2" fill="#312e81" />
-      <rect x="4" y="4" width="10" height="4" fill="#1e1b4b" />
-      {/* Hollow Hood Face */}
-      <rect x="6" y="4" width="6" height="4" fill="#090714" />
-      {/* Piercing Crimson Eyes */}
-      <rect x="7" y="5" width="1" height="1" fill="#fb7185" />
-      <rect x="10" y="5" width="1" height="1" fill="#fb7185" />
-      {/* Spectral Shroud */}
-      <rect x="3" y="8" width="12" height="6" fill="#1e1b4b" />
-      <rect x="4" y="8" width="10" height="5" fill="#312e81" />
-      <rect x="7" y="9" width="4" height="3" fill="#be123c" opacity="0.7" />
-      {/* Tattered Floating Hem */}
-      <rect x="3" y="14" width="2" height="3" fill="#1e1b4b" />
-      <rect x="6" y="14" width="2" height="4" fill="#312e81" />
-      <rect x="10" y="14" width="2" height="4" fill="#312e81" />
-      <rect x="13" y="14" width="2" height="3" fill="#1e1b4b" />
-      {/* Claws */}
-      <rect x="1" y="10" width="2" height="2" fill="#f43f5e" />
-      <rect x="15" y="10" width="2" height="2" fill="#f43f5e" />
+      {/* Abyssal ground shadow */}
+      <rect x="5" y="30" width="18" height="2" fill="#2a0410" opacity="0.7" />
+
+      {/* Jagged Spectral Crown / Horned Mist Spikes (NOT a wizard hat!) */}
+      <rect x="9" y="1" width="1" height="3" fill="#4c0519" />
+      <rect x="18" y="1" width="1" height="3" fill="#4c0519" />
+      <rect x="11" y="2" width="6" height="2" fill="#09070d" />
+
+      {/* Gaunt Skull-like Shadow Head */}
+      <rect x="10" y="4" width="8" height="6" fill="#09070d" />
+      <rect x="11" y="5" width="6" height="4" fill="#180814" />
+      {/* Piercing Slanted Crimson Eyes */}
+      <rect x="11" y="6" width="2" height="1" fill="#fb7185" />
+      <rect x="12" y="7" width="1" height="1" fill="#f43f5e" />
+      <rect x="15" y="6" width="2" height="1" fill="#fb7185" />
+      <rect x="15" y="7" width="1" height="1" fill="#f43f5e" />
+      {/* Hollow Skeletal Jaw Teeth */}
+      <rect x="12" y="9" width="1" height="1" fill="#cbd5e1" opacity="0.75" />
+      <rect x="14" y="9" width="1" height="1" fill="#cbd5e1" opacity="0.75" />
+      <rect x="15" y="9" width="1" height="1" fill="#cbd5e1" opacity="0.55" />
+
+      {/* Broad Jagged Shoulders & Tattered Abyssal Shroud */}
+      <rect x="6" y="10" width="16" height="3" fill="#09070d" />
+      <rect x="5" y="11" width="2" height="4" fill="#2a0a1a" />
+      <rect x="21" y="11" width="2" height="4" fill="#2a0a1a" />
+      <rect x="7" y="13" width="14" height="9" fill="#0f0814" />
+      <rect x="8" y="13" width="12" height="8" fill="#1b0a1c" />
+
+      {/* Glowing Exposed Spectral Ribcage */}
+      <rect x="10" y="14" width="8" height="1" fill="#f43f5e" opacity="0.8" />
+      <rect x="11" y="16" width="6" height="1" fill="#fb7185" opacity="0.7" />
+      <rect x="12" y="18" width="4" height="1" fill="#f43f5e" opacity="0.65" />
+      <rect x="13" y="14" width="2" height="6" fill="#09070d" />
+
+      {/* Elongated Scythe-Claw Arms Reaching Outward */}
+      <rect x="2" y="13" width="4" height="2" fill="#09070d" />
+      <rect x="1" y="15" width="2" height="4" fill="#4c0519" />
+      <rect x="0" y="18" width="2" height="3" fill="#f43f5e" />
+      <rect x="2" y="19" width="1" height="2" fill="#fda4af" />
+
+      <rect x="22" y="13" width="4" height="2" fill="#09070d" />
+      <rect x="25" y="15" width="2" height="4" fill="#4c0519" />
+      <rect x="26" y="18" width="2" height="3" fill="#f43f5e" />
+      <rect x="25" y="19" width="1" height="2" fill="#fda4af" />
+
+      {/* Shredded Floating Mist Tendrils */}
+      <rect x="7" y="22" width="2" height="5" fill="#09070d" />
+      <rect x="10" y="22" width="2" height="7" fill="#1b0a1c" />
+      <rect x="13" y="22" width="2" height="6" fill="#2a0a1a" />
+      <rect x="16" y="22" width="2" height="7" fill="#1b0a1c" />
+      <rect x="19" y="22" width="2" height="5" fill="#09070d" />
+      <rect x="10" y="28" width="1" height="1" fill="#f43f5e" opacity="0.6" />
+      <rect x="17" y="28" width="1" height="1" fill="#f43f5e" opacity="0.6" />
     </svg>
   );
 }
 
-/** Layered 8-Bit Pixel-Art Forest Backdrop synced to Difficulty */
-function PixelForestBackdrop({ tier }: { tier: GameDifficultyTier }) {
+/** Layered 8-Bit Pixel-Art Forest Backdrop synced to Difficulty (supports running scroll!) */
+function PixelForestBackdrop({
+  tier,
+  scrolling = false,
+}: {
+  tier: GameDifficultyTier;
+  scrolling?: boolean;
+}) {
   const palette =
     tier === 'advanced'
       ? {
@@ -301,12 +319,10 @@ function PixelForestBackdrop({ tier }: { tier: GameDifficultyTier }) {
       style={{ imageRendering: 'pixelated' }}
       aria-hidden="true"
     >
-      {/* Stepped 8-bit sky bands */}
       <rect x="0" y="0" width="320" height="32" fill={palette.sky1} />
       <rect x="0" y="32" width="320" height="32" fill={palette.sky2} />
       <rect x="0" y="64" width="320" height="32" fill={palette.sky3} />
 
-      {/* Pixel Stars */}
       {[18, 54, 96, 134, 188, 222, 294].map((x, idx) => (
         <rect
           key={x}
@@ -319,7 +335,6 @@ function PixelForestBackdrop({ tier }: { tier: GameDifficultyTier }) {
         />
       ))}
 
-      {/* Pixel Moon / Eclipse */}
       <rect x="260" y="10" width="16" height="16" fill={palette.moon} />
       <rect x="258" y="12" width="20" height="12" fill={palette.moon} />
       <rect x="262" y="8" width="12" height="20" fill={palette.moon} />
@@ -330,7 +345,7 @@ function PixelForestBackdrop({ tier }: { tier: GameDifficultyTier }) {
         <rect x="266" y="10" width="10" height="12" fill={palette.moonHole} />
       )}
 
-      {/* Back Layer Stepped 8-Bit Pine Trees */}
+      {/* Back Layer Trees */}
       {[10, 62, 118, 174, 232, 286].map((x) => (
         <g key={`tb-${x}`}>
           <rect x={x + 8} y="34" width="4" height="6" fill={palette.treeBack} />
@@ -340,23 +355,27 @@ function PixelForestBackdrop({ tier }: { tier: GameDifficultyTier }) {
         </g>
       ))}
 
-      {/* Front Layer Stepped 8-Bit Pine Trees */}
-      {[-4, 42, 92, 152, 208, 264].map((x) => (
-        <g key={`tf-${x}`}>
-          <rect x={x + 10} y="44" width="4" height="6" fill={palette.treeFront} />
-          <rect x={x + 6} y="50" width="12" height="10" fill={palette.treeFront} />
-          <rect x={x + 2} y="60" width="20" height="12" fill={palette.treeFront} />
-          <rect x={x - 2} y="72" width="28" height="16" fill={palette.treeFront} />
-          <rect x={x + 9} y="88" width="6" height="8" fill={palette.trunk} />
-        </g>
-      ))}
+      {/* Front Layer Trees (scrolls during running cutscene/advance!) */}
+      <g className={scrolling ? 'pixel-ground-scroll' : undefined}>
+        {[-4, 42, 92, 152, 208, 264, 316, 362].map((x) => (
+          <g key={`tf-${x}`}>
+            <rect x={x + 10} y="44" width="4" height="6" fill={palette.treeFront} />
+            <rect x={x + 6} y="50" width="12" height="10" fill={palette.treeFront} />
+            <rect x={x + 2} y="60" width="20" height="12" fill={palette.treeFront} />
+            <rect x={x - 2} y="72" width="28" height="16" fill={palette.treeFront} />
+            <rect x={x + 9} y="88" width="6" height="8" fill={palette.trunk} />
+          </g>
+        ))}
+      </g>
 
-      {/* Pixel Grass Border & Cobblestone Trail */}
+      {/* Grass & Scrolling Cobblestone Path */}
       <rect x="0" y="92" width="320" height="6" fill={palette.grass} />
       <rect x="0" y="98" width="320" height="22" fill={palette.dirt} />
-      {[12, 48, 86, 132, 170, 214, 256, 292].map((x) => (
-        <rect key={`st-${x}`} x={x} y="104" width="14" height="4" fill={palette.stone} opacity="0.6" />
-      ))}
+      <g className={scrolling ? 'pixel-ground-scroll' : undefined}>
+        {[12, 48, 86, 132, 170, 214, 256, 292, 336, 372].map((x) => (
+          <rect key={`st-${x}`} x={x} y="104" width="14" height="4" fill={palette.stone} opacity="0.65" />
+        ))}
+      </g>
     </svg>
   );
 }
@@ -375,7 +394,7 @@ export function SyntaxValleyGame({
   const [encounters, setEncounters] = useState<GeneratedSyntaxEncounter[]>(() =>
     generateSyntaxValleyRun(tier)
   );
-  const [cutsceneStep, setCutsceneStep] = useState<0 | 1 | 2 | 3>(0); // 3 = active gameplay
+  const [cutsceneStep, setCutsceneStep] = useState<0 | 1 | 2 | 3>(0);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [hearts, setHearts] = useState(3);
   const [score, setScore] = useState(0);
@@ -389,7 +408,11 @@ export function SyntaxValleyGame({
     explanation: string;
     sampleSolution?: string;
   } | null>(null);
-  const [slashEffect, setSlashEffect] = useState(false);
+
+  // Alive avatar acting states: 'idle' | 'running' | 'attacking' | 'hurt' | 'cheering'
+  const [avatarAction, setAvatarAction] = useState<'idle' | 'running' | 'attacking' | 'hurt' | 'cheering'>('idle');
+  const [floatingText, setFloatingText] = useState<{ text: string; color: string; id: number } | null>(null);
+  const [hitFlash, setHitFlash] = useState(false);
 
   const [tabSwitches, setTabSwitches] = useState(0);
   const [antiCheatWarning, setAntiCheatWarning] = useState<string | null>(null);
@@ -407,15 +430,16 @@ export function SyntaxValleyGame({
     }
     setSelectedOptionId(null);
     setFeedback(null);
-    setSlashEffect(false);
+    setHitFlash(false);
+    setFloatingText(null);
   }, [currentIndex, currentEncounter]);
 
-  // Cutscene smooth auto-advance (student can also click Next or Skip)
+  // Cutscene auto-advance (3.8s per scene so animations breathe)
   useEffect(() => {
     if (cutsceneStep >= 3) return;
     const t = window.setTimeout(() => {
       setCutsceneStep((prev) => (prev < 3 ? ((prev + 1) as 0 | 1 | 2 | 3) : 3));
-    }, 3400);
+    }, 3800);
     return () => window.clearTimeout(t);
   }, [cutsceneStep]);
 
@@ -492,12 +516,8 @@ export function SyntaxValleyGame({
       if (!chosen) return;
       isCorrect = chosen.isCorrect;
       message = isCorrect
-        ? currentEncounter.kind === 'monster'
-          ? `Direct Slash! You defeated the ${monsterMeta.name}!`
-          : `${currentEncounter.npcName}: "Thank you, adventurer! That fixed our C++ problem!"`
-        : currentEncounter.kind === 'monster'
-          ? `The ${monsterMeta.name} countered! (-1 Shield)`
-          : `${currentEncounter.npcName}: "Hmm, that doesn't compile right..." (-1 Shield)`;
+        ? `${currentEncounter.npcName}: "Thank you, adventurer! That fixed our C++ issue!"`
+        : `${currentEncounter.npcName}: "Hmm, that doesn't compile right..." (-1 Shield)`;
     }
 
     const nextScore = isCorrect ? score + 1 : score;
@@ -505,7 +525,29 @@ export function SyntaxValleyGame({
 
     setScore(nextScore);
     setHearts(nextHearts);
-    setSlashEffect(isCorrect);
+
+    // Trigger alive acting animation + floating combat/dialogue text
+    if (isCorrect) {
+      setAvatarAction(currentEncounter.kind === 'monster' ? 'attacking' : 'cheering');
+      setHitFlash(true);
+      setFloatingText({
+        text: currentEncounter.kind === 'monster' ? 'CRITICAL SLASH!' : '+HELPED!',
+        color: currentEncounter.kind === 'monster' ? 'text-amber-300' : 'text-emerald-300',
+        id: Date.now(),
+      });
+    } else {
+      setAvatarAction('hurt');
+      setFloatingText({
+        text: '-1 SHIELD',
+        color: 'text-rose-400',
+        id: Date.now(),
+      });
+    }
+
+    window.setTimeout(() => {
+      setAvatarAction('idle');
+    }, 650);
+
     setFeedback({
       isCorrect,
       message,
@@ -530,7 +572,12 @@ export function SyntaxValleyGame({
         void onComplete(score, encounters.length);
       }
     } else {
-      setCurrentIndex(nextIdx);
+      // Brief lively running stride along the forest trail before next encounter
+      setAvatarAction('running');
+      window.setTimeout(() => {
+        setAvatarAction('idle');
+        setCurrentIndex(nextIdx);
+      }, 520);
     }
   };
 
@@ -546,32 +593,32 @@ export function SyntaxValleyGame({
     setAntiCheatWarning(null);
     setRunEnded('none');
     setFeedback(null);
+    setAvatarAction('idle');
   };
 
-  // ── 8-BIT CINEMATIC OPENING CUTSCENE ───────────────────────────────────────
+  // ── ANIMATED 8-BIT CINEMATIC CUTSCENE ──────────────────────────────────────
   if (cutsceneStep < 3) {
     const scenes = [
       {
-        chapter: 'SCENE 1 / 3',
+        chapter: 'SCENE 1 / 3 · THE CHASE',
         speaker: 'NARRATOR',
-        text: `Footsteps thunder behind you through the dark pines of Syntax Valley. A shadowy ${monsterMeta.name} is closing in fast—keep running!`,
+        text: `Branches snap behind you! A towering ${monsterMeta.name} stalks through the pines as you sprint down the Syntax Valley trail...`,
       },
       {
-        chapter: 'SCENE 2 / 3',
+        chapter: 'SCENE 2 / 3 · THE SYNTAX BLADE',
         speaker: 'DISCOVERY',
-        text: 'Ahead on the mossy trail, an 8-bit Syntax Blade gleams inside an ancient stone pedestal. You grip the hilt and pull it free!',
+        text: 'You skid to a halt before a mossy rune stone—an 8-bit Syntax Blade gleams inside! You pull it free with a flash of C++ light!',
       },
       {
-        chapter: 'SCENE 3 / 3',
+        chapter: 'SCENE 3 / 3 · STAND YOUR GROUND',
         speaker: 'SYNTAX VALLEY',
-        text: `Blade in hand, you turn to face ${monsterMeta.encounterCount} randomized C++ encounters—battling ${monsterMeta.name}s and aiding nearby villagers!`,
+        text: `Monsters challenge you to LIVE C++ CODING duels; villagers ask MULTIPLE-CHOICE help. Survive ${monsterMeta.encounterCount} random encounters!`,
       },
     ];
     const scene = scenes[cutsceneStep];
 
     return (
       <div className={`overflow-hidden border-2 ${frameBorder} bg-[#070d0a] shadow-2xl`}>
-        {/* Top Letterbox Bar */}
         <div className="flex items-center justify-between bg-black px-4 py-2.5 border-b border-white/10">
           <div className="flex items-center gap-2">
             <span
@@ -580,7 +627,6 @@ export function SyntaxValleyGame({
             >
               {scene.chapter}
             </span>
-            <span className="text-[10px] text-stone-400">· Syntax Valley ({tier.toUpperCase()})</span>
           </div>
           <button
             type="button"
@@ -591,41 +637,46 @@ export function SyntaxValleyGame({
           </button>
         </div>
 
-        {/* Widescreen 8-Bit Pixel Cutscene Viewport */}
+        {/* Animated 8-Bit Widescreen Viewport */}
         <div className="relative h-56 w-full overflow-hidden">
-          <PixelForestBackdrop tier={tier} />
+          <PixelForestBackdrop tier={tier} scrolling={cutsceneStep === 0} />
 
-          {/* Scene 0: Running from pursuer along the pixel trail */}
+          {/* Scene 0: Active Sprint + Dust Puffs + Stalking Monster Behind */}
           {cutsceneStep === 0 && (
-            <div className="relative z-10 flex h-full w-full items-end justify-between px-10 sm:px-20 pb-5">
-              <div className="flex flex-col items-center opacity-85">
+            <div className="relative z-10 flex h-full w-full items-end justify-between px-10 sm:px-24 pb-4">
+              <div className="pixel-stalk-lunge opacity-90">
                 <PixelSprite kind="monster" tier={tier} hitFlash={false} />
               </div>
-              <div className="flex flex-col items-center pixel-run-bob">
-                {characterReady && <PixelCharacter config={characterConfig} size={0.34} animate={true} />}
+              <div className="relative flex items-end">
+                {/* Running pixel dust puffs */}
+                <span className="pixel-dust absolute -left-4 bottom-2 h-2.5 w-2.5 bg-amber-200/70" />
+                <span className="pixel-dust absolute -left-7 bottom-1 h-2 w-2 bg-stone-300/60" style={{ animationDelay: '0.25s' }} />
+                <div className="pixel-run-stride">
+                  {characterReady && <PixelCharacter config={characterConfig} size={0.23} animate={true} />}
+                </div>
               </div>
             </div>
           )}
 
-          {/* Scene 1: Pulling the 8-bit Syntax Blade from the mossy stone */}
+          {/* Scene 1: Drawing the Gleaming Syntax Blade from the Rune Stone */}
           {cutsceneStep === 1 && (
-            <div className="relative z-10 flex h-full w-full items-end justify-center gap-6 pb-5">
+            <div className="relative z-10 flex h-full w-full items-end justify-center gap-5 pb-4">
               <div className="pixel-idle-breathe">
-                {characterReady && <PixelCharacter config={characterConfig} size={0.35} animate={true} />}
+                {characterReady && <PixelCharacter config={characterConfig} size={0.24} animate={true} />}
               </div>
               <div className="flex flex-col items-center">
-                <PixelSwordSvg className="h-14 w-14 pixel-idle-float drop-shadow-[0_0_12px_rgba(56,189,248,0.85)]" />
-                <div className="mt-1 h-6 w-14 border-2 border-stone-500 bg-stone-700 shadow-inner" />
+                <PixelSwordSvg className="h-12 w-12 pixel-sword-draw" />
+                <div className="mt-1 h-5 w-12 border-2 border-stone-500 bg-stone-700 shadow-inner" />
               </div>
             </div>
           )}
 
-          {/* Scene 2: Facing the Valley Monster with Sword Drawn */}
+          {/* Scene 2: Ready Standoff with Sword Raised */}
           {cutsceneStep === 2 && (
-            <div className="relative z-10 flex h-full w-full items-end justify-between px-10 sm:px-24 pb-5">
-              <div className="flex items-end gap-1 pixel-idle-breathe">
-                {characterReady && <PixelCharacter config={characterConfig} size={0.35} animate={true} />}
-                <PixelSwordSvg className="h-12 w-12 mb-6" />
+            <div className="relative z-10 flex h-full w-full items-end justify-between px-12 sm:px-28 pb-4">
+              <div className="flex items-end gap-0.5 pixel-idle-breathe">
+                {characterReady && <PixelCharacter config={characterConfig} size={0.23} animate={true} />}
+                <PixelSwordSvg className="h-9 w-9 mb-4" />
               </div>
               <PixelSprite kind="monster" tier={tier} hitFlash={false} />
             </div>
@@ -705,6 +756,17 @@ export function SyntaxValleyGame({
   const isLowTime = remainingSeconds !== null && remainingSeconds <= 60;
   const isMidTime = remainingSeconds !== null && remainingSeconds <= 120 && remainingSeconds > 60;
 
+  const avatarMotionClass =
+    avatarAction === 'running'
+      ? 'pixel-run-stride'
+      : avatarAction === 'attacking'
+        ? 'pixel-dash-anim'
+        : avatarAction === 'hurt'
+          ? 'pixel-hurt-anim'
+          : avatarAction === 'cheering'
+            ? 'pixel-idle-float'
+            : 'pixel-idle-breathe';
+
   return (
     <div className="space-y-4">
       {/* ── TOP 8-BIT HUD BAR ── */}
@@ -782,14 +844,15 @@ export function SyntaxValleyGame({
 
       {/* ── 8-BIT PIXEL BATTLE / DIALOGUE ARENA ── */}
       <div className={`overflow-hidden border-2 ${frameBorder} bg-[#09120e] shadow-xl`}>
-        {/* Pixel Viewport */}
         <div className="relative h-52 w-full overflow-hidden border-b-2 border-black/70">
-          <PixelForestBackdrop tier={tier} />
+          <PixelForestBackdrop tier={tier} scrolling={avatarAction === 'running'} />
 
           {/* Top-left & Top-right pixel status tags */}
           <div className="absolute left-3 top-2.5 z-20 flex items-center gap-2">
             <span className="border border-white/15 bg-black/75 px-2 py-0.5 text-[9px] font-black uppercase text-emerald-200">
-              {currentEncounter.kind === 'monster' ? monsterMeta.name : `${currentEncounter.npcName} (${currentEncounter.npcRole})`}
+              {currentEncounter.kind === 'monster'
+                ? monsterMeta.name
+                : `${currentEncounter.npcName} (${currentEncounter.npcRole})`}
             </span>
           </div>
           <div className="absolute right-3 top-2.5 z-20">
@@ -800,47 +863,76 @@ export function SyntaxValleyGame({
                   : 'border-sky-400/80 bg-sky-950/90 text-sky-200'
               }`}
             >
-              {currentEncounter.mode === 'coding' ? 'Live C++ Coding' : 'Multiple Choice'}
+              {currentEncounter.mode === 'coding' ? 'Monster · C++ Coding' : 'Villager · Multiple Choice'}
             </span>
           </div>
 
-          {/* Sprites positioned cleanly on the cobblestone pixel trail */}
-          <div className="relative z-10 flex h-full w-full items-end justify-between px-8 sm:px-20 pb-4">
-            {/* Left: Adventurer + 8-Bit Sword */}
-            <div className="flex items-end gap-1">
-              <div className="flex flex-col items-center pixel-idle-breathe">
-                {characterReady && <PixelCharacter config={characterConfig} size={0.34} animate={true} />}
+          {/* Grounded Sprites on the Cobblestone Trail */}
+          <div className="relative z-10 flex h-full w-full items-end justify-between px-10 sm:px-24 pb-3">
+            {/* Left: Grounded Alive Avatar + 8-Bit Sword + Running Dust */}
+            <div className={`relative flex items-end gap-0.5 ${avatarMotionClass}`}>
+              {avatarAction === 'running' && (
+                <>
+                  <span className="pixel-dust absolute -left-3 bottom-3 h-2 w-2 bg-amber-200/75" />
+                  <span className="pixel-dust absolute -left-6 bottom-2 h-1.5 w-1.5 bg-stone-300/60" style={{ animationDelay: '0.2s' }} />
+                </>
+              )}
+              <div className="flex flex-col items-center">
+                {characterReady && <PixelCharacter config={characterConfig} size={0.23} animate={true} />}
+                <div className="h-1.5 w-10 rounded-full bg-black/45 -mt-0.5" />
                 <span className="mt-1 border border-emerald-700/70 bg-black/80 px-2 py-0.5 text-[8px] font-black uppercase text-emerald-200">
                   Adventurer
                 </span>
               </div>
               <PixelSwordSvg
-                className={`h-12 w-12 mb-7 ${slashEffect ? 'pixel-slash-anim' : ''}`}
+                className={`h-9 w-9 mb-6 ${avatarAction === 'attacking' ? 'pixel-slash-anim' : ''}`}
               />
             </div>
 
-            {/* Center Tag */}
-            <div className="mb-14 hidden sm:block">
-              {currentEncounter.kind === 'monster' ? (
+            {/* Center Slash Arc & Floating Combat/Dialogue Text */}
+            <div className="relative mb-12 flex flex-col items-center">
+              {floatingText && (
                 <span
-                  className="border border-rose-500/70 bg-black/80 px-2.5 py-1 text-[9px] font-black uppercase text-rose-300"
+                  key={floatingText.id}
+                  className={`pixel-float-text whitespace-nowrap text-[10px] font-black uppercase drop-shadow-[0_2px_2px_rgba(0,0,0,0.95)] ${floatingText.color}`}
                   style={{ fontFamily: "'Press Start 2P', monospace" }}
                 >
-                  VS
+                  {floatingText.text}
                 </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 border border-sky-500/70 bg-black/80 px-2.5 py-1 text-[9px] font-black uppercase text-sky-200">
-                  <MessageSquare size={11} /> TALK
-                </span>
+              )}
+              {avatarAction === 'attacking' && (
+                <svg
+                  viewBox="0 0 40 40"
+                  shapeRendering="crispEdges"
+                  className="pixel-slash-arc h-14 w-14"
+                  aria-hidden="true"
+                >
+                  <path d="M6 34 L34 6" stroke="#38bdf8" strokeWidth="4" />
+                  <path d="M12 34 L34 12" stroke="#fef08a" strokeWidth="2.5" />
+                </svg>
+              )}
+              {!floatingText && avatarAction !== 'attacking' && (
+                currentEncounter.kind === 'monster' ? (
+                  <span
+                    className="hidden sm:inline-block border border-rose-500/70 bg-black/80 px-2 py-1 text-[8px] font-black uppercase text-rose-300"
+                    style={{ fontFamily: "'Press Start 2P', monospace" }}
+                  >
+                    VS
+                  </span>
+                ) : (
+                  <span className="hidden sm:inline-flex items-center gap-1 border border-sky-500/70 bg-black/80 px-2 py-1 text-[8px] font-black uppercase text-sky-200">
+                    <MessageSquare size={10} /> TALK
+                  </span>
+                )
               )}
             </div>
 
-            {/* Right: 8-Bit Monster or Villager */}
+            {/* Right: Difficulty-Scaled 8-Bit Monster or Villager */}
             <div className="flex flex-col items-center">
               <PixelSprite
                 kind={currentEncounter.kind}
                 tier={tier}
-                hitFlash={slashEffect}
+                hitFlash={hitFlash}
               />
               <span className="mt-1 border border-amber-600/70 bg-black/80 px-2 py-0.5 text-[8px] font-black uppercase text-amber-200">
                 {currentEncounter.kind === 'monster' ? monsterMeta.name : currentEncounter.npcName}
@@ -860,7 +952,7 @@ export function SyntaxValleyGame({
                 {currentEncounter.question.cloCode} · {currentEncounter.question.concept}
               </span>
               <span className="text-emerald-300/65">
-                {currentEncounter.kind === 'npc' ? 'Settlement Help Request' : 'Wild Forest Encounter'}
+                {currentEncounter.kind === 'npc' ? 'Villager Dialogue · Multiple Choice' : 'Monster Battle · Live C++ Coding'}
               </span>
             </div>
 
@@ -885,12 +977,12 @@ export function SyntaxValleyGame({
             )}
           </div>
 
-          {/* Input: Live C++ Coding or Multiple Choice */}
+          {/* Input: Monster = Live C++ Coding | NPC = Multiple Choice */}
           {currentEncounter.mode === 'coding' ? (
             <div className="space-y-2">
               <div className="flex items-center justify-between text-[10px] font-bold uppercase text-fuchsia-300">
                 <span className="inline-flex items-center gap-1.5">
-                  <Code2 size={13} /> Write Your C++ Statement
+                  <Code2 size={13} /> Write C++ to Strike the {monsterMeta.name}
                 </span>
                 <span className="text-stone-400">End statements with `;`</span>
               </div>
@@ -951,11 +1043,7 @@ export function SyntaxValleyGame({
             >
               {currentEncounter.kind === 'monster' ? <Sword size={15} /> : <Sparkles size={15} />}
               <span>
-                {currentEncounter.mode === 'coding'
-                  ? 'Run C++ & Strike'
-                  : currentEncounter.kind === 'monster'
-                    ? 'Strike Monster'
-                    : 'Answer Villager'}
+                {currentEncounter.kind === 'monster' ? 'Run C++ & Strike' : 'Answer Villager'}
               </span>
             </button>
           ) : (
@@ -984,9 +1072,10 @@ export function SyntaxValleyGame({
                 <button
                   type="button"
                   onClick={handleNextEncounter}
-                  className="inline-flex items-center gap-2 border-2 border-amber-400 bg-amber-400 px-5 py-2 text-xs font-black uppercase text-amber-950 hover:bg-amber-300"
+                  disabled={avatarAction === 'running'}
+                  className="inline-flex items-center gap-2 border-2 border-amber-400 bg-amber-400 px-5 py-2 text-xs font-black uppercase text-amber-950 hover:bg-amber-300 disabled:opacity-60"
                 >
-                  {currentIndex + 1 >= encounters.length ? 'Finish Syntax Valley' : 'Continue Trail'}{' '}
+                  {currentIndex + 1 >= encounters.length ? 'Finish Syntax Valley' : 'Run Ahead'}{' '}
                   <ArrowRight size={14} />
                 </button>
               </div>

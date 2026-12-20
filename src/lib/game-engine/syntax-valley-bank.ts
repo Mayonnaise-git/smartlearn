@@ -528,16 +528,19 @@ function shuffleArray<T>(items: T[]): T[] {
  * Generates a randomized, anti-cheat encounter sequence for Syntax Valley.
  * - Easy: 10 encounters, Intermediate: 15 encounters, Advanced: 20 encounters
  * - Shuffles questions AND answer choices per run
- * - Probabilistically assigns Monster vs. Civilian NPC and Multiple-Choice vs. Live C++ Coding
+ * - Probabilistically rolls Monster vs. Civilian NPC:
+ *     - Monster encounters => Live C++ Coding challenges
+ *     - Civilian NPC encounters => Multiple-Choice dialogue challenges
  */
 export function generateSyntaxValleyRun(tier: GameDifficultyTier): GeneratedSyntaxEncounter[] {
   const config = SYNTAX_VALLEY_MONSTERS[tier];
   const selectedQuestions = shuffleArray(SYNTAX_VALLEY_QUESTION_BANK).slice(0, config.encounterCount);
 
   return selectedQuestions.map((question, idx) => {
-    const isNpc = Math.random() < 0.35;
-    const isCoding = Math.random() < config.codingProbability;
-    const npc = isNpc
+    // Monster probability scales with difficulty (Easy 50%, Intermediate 60%, Advanced 70%)
+    const monsterProb = tier === 'easy' ? 0.5 : tier === 'intermediate' ? 0.6 : 0.7;
+    const isMonster = Math.random() < monsterProb;
+    const npc = !isMonster
       ? SYNTAX_VALLEY_NPCS[Math.floor(Math.random() * SYNTAX_VALLEY_NPCS.length)]
       : undefined;
 
@@ -550,8 +553,8 @@ export function generateSyntaxValleyRun(tier: GameDifficultyTier): GeneratedSynt
     return {
       encounterNumber: idx + 1,
       question,
-      kind: isNpc ? 'npc' : 'monster',
-      mode: isCoding ? 'coding' : 'multiple_choice',
+      kind: isMonster ? 'monster' : 'npc',
+      mode: isMonster ? 'coding' : 'multiple_choice',
       npcName: npc?.name,
       npcRole: npc?.role,
       shuffledOptions: shuffleArray(rawOptions),
