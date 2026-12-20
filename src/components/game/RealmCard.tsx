@@ -756,11 +756,17 @@ export function RealmCard({
                     ? 'GOLDEN SANCTUARY · All 3 Difficulties Mastered!'
                     : visualState === 'purified'
                       ? `TIER PURIFIED · ${completedTiersCount}/3 Difficulties Completed`
-                      : studentDifficulty === 'struggling'
-                        ? 'ENTRY TRIAL · Foundational (5 Encounters)'
-                        : studentDifficulty === 'moderate'
-                          ? 'STORM TRIAL · Intermediate (8 Encounters)'
-                          : 'BOSS GAUNTLET · Advanced (10 Encounters)'}
+                      : scenario.topicId === 'cp1_variables'
+                        ? studentDifficulty === 'struggling'
+                          ? 'ENTRY TRIAL · Slime Forest (10 Encounters)'
+                          : studentDifficulty === 'moderate'
+                            ? 'STORM TRIAL · Horned River Troll (15 Encounters)'
+                            : 'BOSS GAUNTLET · Mist-Wraith Stalker (20 Encounters)'
+                        : studentDifficulty === 'struggling'
+                          ? 'ENTRY TRIAL · Foundational (5 Encounters)'
+                          : studentDifficulty === 'moderate'
+                            ? 'STORM TRIAL · Intermediate (8 Encounters)'
+                            : 'BOSS GAUNTLET · Advanced (10 Encounters)'}
                 </span>
               </div>
             )

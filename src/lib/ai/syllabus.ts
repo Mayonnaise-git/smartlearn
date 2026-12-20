@@ -15,6 +15,14 @@ export type SyllabusTermPeriod = 'prelim' | 'midterm' | 'finals';
  */
 export type RealmAccessMode = 'auto' | 'open' | 'locked' | 'closed';
 
+/**
+ * Whole-realm timer mode configured in Syllabus & AI:
+ * - 'auto': Automatically synced to difficulty (Easy = 8m, Intermediate = 12m, Advanced = 15m)
+ * - 'custom': Professor-defined whole-realm countdown in minutes
+ * - 'off': Untimed practice
+ */
+export type RealmTimerMode = 'auto' | 'custom' | 'off';
+
 export interface ProgramCompetency {
   id: string;
   code: string;
@@ -35,6 +43,8 @@ export interface SyllabusTopicAlignment {
   targetMasteryScore: number; // Percentage 0-100
   prerequisiteTopicIds: string[];
   accessMode?: RealmAccessMode;
+  timerMode?: RealmTimerMode;
+  customTimerMinutes?: number | null;
 }
 
 export interface ActiveSyllabusWindow {
@@ -202,4 +212,23 @@ export function evaluateRealmAccess(
     };
   }
   return { isOpen: true, accessMode: 'auto', lockReason: null };
+}
+
+/**
+ * Resolves the whole-realm countdown timer in seconds based on the syllabus timer setting
+ * and selected difficulty tier. Returns `null` when untimed (`timerMode === 'off'`).
+ */
+export function resolveRealmTimerSeconds(
+  alignment: SyllabusTopicAlignment | undefined,
+  tier: 'easy' | 'intermediate' | 'advanced'
+): number | null {
+  const mode: RealmTimerMode = alignment?.timerMode || 'auto';
+  if (mode === 'off') return null;
+  if (mode === 'custom' && alignment?.customTimerMinutes && alignment.customTimerMinutes > 0) {
+    return Math.round(alignment.customTimerMinutes * 60);
+  }
+  // Auto-synced to syllabus difficulty tier
+  if (tier === 'easy') return 8 * 60; // 8 minutes for 10 encounters
+  if (tier === 'intermediate') return 12 * 60; // 12 minutes for 15 encounters
+  return 15 * 60; // 15 minutes for 20 encounters
 }

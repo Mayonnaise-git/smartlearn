@@ -20,6 +20,7 @@ import {
   ActiveSyllabusWindow,
   ProgramCompetency,
   RealmAccessMode,
+  RealmTimerMode,
   SyllabusTermPeriod,
   SyllabusTopicAlignment,
   TERM_PERIOD_LABELS,
@@ -408,7 +409,7 @@ export function SyllabusManager() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                  <div className="grid grid-cols-2 sm:grid-cols-6 gap-3 text-xs">
                     <label className="flex flex-col gap-1">
                       <span className="text-[10px] text-emerald-300/70">Term Period</span>
                       <select
@@ -468,6 +469,43 @@ export function SyllabusManager() {
                           })
                         }
                         className="px-2.5 py-1.5 bg-[#05110c] border border-emerald-800 text-xs text-emerald-100"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-1">
+                      <span className="text-[10px] text-sky-300/80">Realm Timer</span>
+                      <select
+                        value={alignment.timerMode || 'auto'}
+                        onChange={(e) =>
+                          handleTopicChange(alignment.topicId, {
+                            timerMode: e.target.value as RealmTimerMode,
+                            customTimerMinutes:
+                              e.target.value === 'custom'
+                                ? alignment.customTimerMinutes || 5
+                                : null,
+                          })
+                        }
+                        className="px-2.5 py-1.5 bg-[#05110c] border border-sky-800 text-xs text-sky-100"
+                      >
+                        <option value="auto">Auto (8/12/15m)</option>
+                        <option value="custom">Custom Mins</option>
+                        <option value="off">No Timer</option>
+                      </select>
+                    </label>
+                    <label className="flex flex-col gap-1">
+                      <span className="text-[10px] text-sky-300/80">Custom Mins</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={60}
+                        disabled={(alignment.timerMode || 'auto') !== 'custom'}
+                        value={alignment.customTimerMinutes ?? ''}
+                        placeholder="Auto"
+                        onChange={(e) =>
+                          handleTopicChange(alignment.topicId, {
+                            customTimerMinutes: Math.max(1, Math.min(60, Number(e.target.value) || 5)),
+                          })
+                        }
+                        className="px-2.5 py-1.5 bg-[#05110c] border border-sky-800 text-xs text-sky-100 disabled:opacity-40"
                       />
                     </label>
                   </div>

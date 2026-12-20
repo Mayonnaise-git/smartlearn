@@ -48,8 +48,9 @@ import {
   loadSyllabusConfig,
   LoadedSyllabusConfig,
 } from '@/lib/ai/syllabus-service';
-import { TERM_PERIOD_LABELS } from '@/lib/ai/syllabus';
+import { TERM_PERIOD_LABELS, resolveRealmTimerSeconds } from '@/lib/ai/syllabus';
 import { fetchQuestsForSubject, fetchSubmissions } from '@/lib/data-service';
+import { SyntaxValleyGame } from '@/components/game/SyntaxValleyGame';
 import { AdventureHUD } from '@/components/game/AdventureHUD';
 import { GameWorldCanvas } from '@/components/game/GameWorldCanvas';
 import { PlayableRPGRoom } from '@/components/game/PlayableRPGRoom';
@@ -597,6 +598,83 @@ export default function GameRealmPage() {
     }
   };
 
+  // ── Syntax Valley Custom Game Completion & Failure Handlers ───────────────
+  const handleCustomRealmComplete = async (correctCount: number, totalEncounters: number) => {
+    if (!activeScenario) return;
+    if (profile?.id) {
+      const scenarioProgressKey = getDifficultyProgressKey(
+        activeScenario.id,
+        ratingForDifficultyTier(activeScenario.difficultyTier)
+      );
+      const { updatedRecord, currentResult } = recordRealmCompletion({
+        profileId: profile.id,
+        scenarioId: scenarioProgressKey,
+        correctCount,
+        totalStages: totalEncounters,
+        relicName: activeScenario.relicReward?.name,
+        existingProgress: realmProgress,
+      });
+
+      try {
+        setProgressError(null);
+        await assertAuthenticatedStudent(profile.id);
+        await saveRealmProgressToSupabase(profile.id, scenarioProgressKey, updatedRecord);
+        broadcastRealtimeEvent('ADVENTURE_PROGRESS_UPDATED', {
+          student_id: profile.id,
+          xpEarned: updatedRecord.xp,
+        });
+        const confirmedProgress = await loadRealmProgressFromSupabase(profile.id);
+        setRealmProgress(confirmedProgress);
+        setCompletionResult({ ...currentResult, isSaved: Boolean(confirmedProgress[scenarioProgressKey]) });
+      } catch (error) {
+        console.error('Could not save Syntax Valley progress:', error);
+        setProgressError(
+          error instanceof Error ? error.message : 'Your result could not be saved to Supabase.'
+        );
+        setCompletionResult({ ...currentResult, isSaved: false });
+      }
+    } else {
+      const scorePercentage = totalEncounters > 0 ? Math.round((correctCount / totalEncounters) * 100) : 0;
+      const xpEarned = xpForScore(correctCount, totalEncounters);
+      const stars = starsForScore(scorePercentage);
+      setCompletionResult({
+        scorePercentage,
+        xpEarned,
+        stars,
+        isFlawless: correctCount === totalEncounters,
+        relicUnlocked: stars === 3,
+        isSaved: false,
+      });
+    }
+
+    setRunState((prev) => ({
+      ...prev,
+      score: correctCount,
+      isFinished: true,
+    }));
+  };
+
+  const handleCustomRealmFailed = async (correctCount: number, totalEncounters: number) => {
+    if (!activeScenario || !profile?.id) return;
+    const progressKey = getDifficultyProgressKey(
+      activeScenario.id,
+      ratingForDifficultyTier(activeScenario.difficultyTier)
+    );
+    const nextProgress = recordFailedRealmAttempt({
+      scenarioId: progressKey,
+      correctCount,
+      totalStages: totalEncounters,
+      existingProgress: realmProgress,
+    });
+    try {
+      await assertAuthenticatedStudent(profile.id);
+      await saveRealmProgressToSupabase(profile.id, progressKey, nextProgress[progressKey]);
+      setRealmProgress(nextProgress);
+    } catch (error) {
+      console.error('Could not save failed Syntax Valley attempt:', error);
+    }
+  };
+
   // ── Restart Current Realm ─────────────────────────────────────────────────
   const handleRestart = () => {
     resolvingEncounterRef.current = false;
@@ -989,6 +1067,23 @@ export default function GameRealmPage() {
             </p>
           </section>
         </>
+      ) : activeScenario.topicId === 'cp1_variables' && !runState.isFinished ? (
+        /* ─────────────────────────────────────────────────────────────────── */
+        /* VIEW B-1: REALM 01 — SYNTAX VALLEY CUSTOM FOREST RPG EXPERIENCE     */
+        /* ─────────────────────────────────────────────────────────────────── */
+        <SyntaxValleyGame
+          key={activeScenario.id}
+          tier={activeScenario.difficultyTier}
+          characterConfig={characterConfig}
+          characterReady={characterReady}
+          timerSeconds={resolveRealmTimerSeconds(
+            topicEvaluationMap.get('cp1_variables')?.alignment,
+            activeScenario.difficultyTier
+          )}
+          onComplete={handleCustomRealmComplete}
+          onFailed={handleCustomRealmFailed}
+          onExit={handleExitToHub}
+        />
       ) : (
         /* ─────────────────────────────────────────────────────────────────── */
         /* VIEW B: ACTIVE INTERACTIVE RPG REALM SESSION                        */

@@ -8,6 +8,7 @@ import {
   PROGRAM_COMPETENCIES,
   ProgramCompetency,
   RealmAccessMode,
+  RealmTimerMode,
   SyllabusTermPeriod,
   SyllabusTopicAlignment,
   evaluateRealmAccess,
@@ -27,6 +28,34 @@ export interface LoadedSyllabusConfig {
 
 const LOCAL_SYLLABUS_WINDOW_KEY = 'smartlearn:syllabus_window_override';
 const LOCAL_ACCESS_MODES_KEY = 'smartlearn:syllabus_access_modes';
+const LOCAL_TIMER_CONFIGS_KEY = 'smartlearn:syllabus_timer_configs';
+
+function readLocalTimerConfigs(): Record<string, { timerMode: RealmTimerMode; customTimerMinutes: number | null }> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(LOCAL_TIMER_CONFIGS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveLocalTimerConfig(
+  topicId: string,
+  timerMode: RealmTimerMode,
+  customTimerMinutes: number | null
+): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const current = readLocalTimerConfigs();
+    current[topicId] = { timerMode, customTimerMinutes };
+    window.localStorage.setItem(LOCAL_TIMER_CONFIGS_KEY, JSON.stringify(current));
+  } catch {
+    // ignore
+  }
+}
 
 function readLocalAccessModes(): Record<string, RealmAccessMode> {
   if (typeof window === 'undefined') return {};
@@ -131,6 +160,7 @@ export async function loadSyllabusConfig(): Promise<LoadedSyllabusConfig> {
         : PROGRAM_COMPETENCIES;
 
     const localModes = readLocalAccessModes();
+    const localTimers = readLocalTimerConfigs();
     const dbTopicMap = new Map<string, SyllabusTopicAlignment>();
     if (topicRes.data && topicRes.data.length > 0) {
       for (const row of topicRes.data as any[]) {
@@ -141,6 +171,14 @@ export async function loadSyllabusConfig(): Promise<LoadedSyllabusConfig> {
           row.access_mode === 'auto'
             ? (row.access_mode as RealmAccessMode)
             : localModes[row.topic_id] || 'auto';
+        const dbTimerMode: RealmTimerMode =
+          row.timer_mode === 'auto' || row.timer_mode === 'custom' || row.timer_mode === 'off'
+            ? row.timer_mode
+            : localTimers[row.topic_id]?.timerMode || 'auto';
+        const dbCustomMinutes =
+          typeof row.custom_timer_minutes === 'number'
+            ? row.custom_timer_minutes
+            : localTimers[row.topic_id]?.customTimerMinutes ?? null;
         dbTopicMap.set(row.topic_id, {
           topicId: row.topic_id,
           subjectCode: row.subject_code,
@@ -153,6 +191,8 @@ export async function loadSyllabusConfig(): Promise<LoadedSyllabusConfig> {
           targetMasteryScore: Number(row.target_mastery_score) || 75,
           prerequisiteTopicIds: Array.isArray(row.prerequisite_topic_ids) ? row.prerequisite_topic_ids : [],
           accessMode: dbMode,
+          timerMode: dbTimerMode,
+          customTimerMinutes: dbCustomMinutes,
         });
       }
     }
@@ -163,6 +203,8 @@ export async function loadSyllabusConfig(): Promise<LoadedSyllabusConfig> {
       return {
         ...canonical,
         accessMode: localModes[canonical.topicId] || canonical.accessMode || 'auto',
+        timerMode: localTimers[canonical.topicId]?.timerMode || 'auto',
+        customTimerMinutes: localTimers[canonical.topicId]?.customTimerMinutes ?? null,
       };
     });
 
@@ -234,7 +276,14 @@ export async function updateSyllabusTopicAlignment(
   alignment: SyllabusTopicAlignment
 ): Promise<{ success: boolean; message: string }> {
   const mode: RealmAccessMode = alignment.accessMode || 'auto';
+  const timerMode: RealmTimerMode = alignment.timerMode || 'auto';
+  const customTimerMinutes =
+    timerMode === 'custom' && alignment.customTimerMinutes && alignment.customTimerMinutes > 0
+      ? Math.round(alignment.customTimerMinutes)
+      : null;
+
   saveLocalAccessMode(alignment.topicId, mode);
+  saveLocalTimerConfig(alignment.topicId, timerMode, customTimerMinutes);
 
   try {
     const supabase = createClient();
@@ -254,18 +303,27 @@ export async function updateSyllabusTopicAlignment(
 
     const { error } = await supabase
       .from('syllabus_topics')
-      .upsert({ ...basePayload, access_mode: mode }, { onConflict: 'topic_id' });
+      .upsert(
+        {
+          ...basePayload,
+          access_mode: mode,
+          timer_mode: timerMode,
+          custom_timer_minutes: customTimerMinutes,
+        },
+        { onConflict: 'topic_id' }
+      );
 
     if (error) {
-      // If Migration 28 (access_mode column) hasn't been applied yet, still save the rest of the row cleanly
-      if (String(error.message || '').includes('access_mode')) {
+      // Fallback if optional Migration 28/29 columns are not yet applied
+      const msg = String(error.message || '');
+      if (msg.includes('timer_mode') || msg.includes('custom_timer_minutes') || msg.includes('access_mode')) {
         const retry = await supabase
           .from('syllabus_topics')
-          .upsert(basePayload, { onConflict: 'topic_id' });
+          .upsert({ ...basePayload, ...(msg.includes('access_mode') ? {} : { access_mode: mode }) }, { onConflict: 'topic_id' });
         if (!retry.error) {
           return {
             success: true,
-            message: `Saved ${alignment.cloCode}. Run Migration 28 in Supabase to sync manual Open/Lock overrides across all users.`,
+            message: `Saved ${alignment.cloCode}. Run Migration 29 in Supabase to sync custom timer overrides across all users.`,
           };
         }
       }
@@ -285,7 +343,7 @@ export async function updateSyllabusTopicAlignment(
             : mode === 'closed'
               ? 'Closed (Ended / Ruined)'
               : 'Auto by Week'
-      }).`,
+      } · Timer: ${timerMode === 'custom' && customTimerMinutes ? `${customTimerMinutes} min` : timerMode === 'off' ? 'Off' : 'Auto'}).`,
     };
   } catch (err) {
     return {
