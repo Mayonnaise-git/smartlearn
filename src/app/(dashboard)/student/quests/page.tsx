@@ -132,6 +132,23 @@ export default function StudentQuestsPage() {
       .map((submission) => submission.quest_id)
   );
 
+  const getSubject = (quest: Quest) =>
+    subjects.find(
+      (subject) =>
+        subject.id === quest.subject_id ||
+        subject.code === (quest as any).subject_code
+    );
+
+  const getSubjectCode = (quest: Quest) =>
+    (quest as any).subject_code || getSubject(quest)?.code || 'subject';
+
+  const getCompletedSubmission = (questId: string) =>
+    submissions.find(
+      (submission) =>
+        submission.quest_id === questId &&
+        (submission.status === 'approved' || submission.status === 'graded')
+    );
+
   const getTopicEvaluationForQuest = (quest: Quest) => {
     if (!needsReport) return null;
     const topicId = resolveQuestTopicId(quest, getSubjectCode(quest));
@@ -150,23 +167,6 @@ export default function StudentQuestsPage() {
   const completedQuests = quests.filter((quest) =>
     completedQuestIds.has(quest.id)
   );
-
-  const getSubject = (quest: Quest) =>
-    subjects.find(
-      (subject) =>
-        subject.id === quest.subject_id ||
-        subject.code === (quest as any).subject_code
-    );
-
-  const getSubjectCode = (quest: Quest) =>
-    (quest as any).subject_code || getSubject(quest)?.code || 'subject';
-
-  const getCompletedSubmission = (questId: string) =>
-    submissions.find(
-      (submission) =>
-        submission.quest_id === questId &&
-        (submission.status === 'approved' || submission.status === 'graded')
-    );
 
   return (
     <div className="flex flex-col gap-6">
@@ -195,7 +195,7 @@ export default function StudentQuestsPage() {
           {needsReport && (
             <span className="inline-flex items-center gap-1 px-3 py-2 bg-sky-950 text-sky-200 border border-sky-600">
               <Calendar className="w-3 h-3" />
-              {TERM_PERIOD_LABELS[needsReport.syllabusWindow.activeTerm].label} · W{needsReport.syllabusWindow.activeWeek}
+              {(TERM_PERIOD_LABELS[needsReport.syllabusWindow.activeTerm]?.label || needsReport.syllabusWindow.activeTerm.toUpperCase())} · W{needsReport.syllabusWindow.activeWeek}
             </span>
           )}
           <span className="px-3 py-2 bg-amber-950 text-amber-300 border border-amber-600">
