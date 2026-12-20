@@ -11,6 +11,7 @@ import {
   Sparkles,
   Brain,
   Calendar,
+  Lock,
 } from 'lucide-react';
 import { useProfile } from '@/hooks/useProfile';
 import { Subject, Quest } from '@/types';
@@ -335,6 +336,11 @@ export default function StudentQuestsPage() {
                         <div className="p-2 bg-amber-950/60 border border-amber-600 text-center text-xs text-amber-300 font-mono flex items-center justify-center gap-1.5">
                           <Clock className="w-3.5 h-3.5" />
                           Pending Review
+                        </div>
+                      ) : evalItem && !evalItem.isRealmOpen ? (
+                        <div className="p-2 bg-rose-950/50 border border-rose-700/80 text-center text-[11px] text-rose-200 font-mono flex items-center justify-center gap-1.5">
+                          <Lock className="w-3.5 h-3.5 shrink-0" />
+                          <span>{evalItem.lockReason || 'Locked until scheduled syllabus week'}</span>
                         </div>
                       ) : (
                         <Link

@@ -7,6 +7,7 @@ import {
   DEFAULT_SYLLABUS_WINDOW,
   PROGRAM_COMPETENCIES,
   ProgramCompetency,
+  RealmAccessMode,
   SyllabusTermPeriod,
   SyllabusTopicAlignment,
   inferTermFromWeek,
@@ -24,6 +25,30 @@ export interface LoadedSyllabusConfig {
 }
 
 const LOCAL_SYLLABUS_WINDOW_KEY = 'smartlearn:syllabus_window_override';
+const LOCAL_ACCESS_MODES_KEY = 'smartlearn:syllabus_access_modes';
+
+function readLocalAccessModes(): Record<string, RealmAccessMode> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(LOCAL_ACCESS_MODES_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveLocalAccessMode(topicId: string, mode: RealmAccessMode): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const current = readLocalAccessModes();
+    current[topicId] = mode;
+    window.localStorage.setItem(LOCAL_ACCESS_MODES_KEY, JSON.stringify(current));
+  } catch {
+    // ignore
+  }
+}
 
 function readLocalSyllabusWindow(): ActiveSyllabusWindow | null {
   if (typeof window === 'undefined') return null;
@@ -74,9 +99,7 @@ export async function loadSyllabusConfig(): Promise<LoadedSyllabusConfig> {
         .order('code', { ascending: true }),
       supabase
         .from('syllabus_topics')
-        .select(
-          'topic_id, subject_code, clo_code, clo_statement, competency_ids, term_period, week_start, week_end, target_mastery_score, prerequisite_topic_ids'
-        ),
+        .select('*'),
     ]);
 
     if (settingsRes.error && compRes.error && topicRes.error) {
@@ -106,9 +129,14 @@ export async function loadSyllabusConfig(): Promise<LoadedSyllabusConfig> {
             }))
         : PROGRAM_COMPETENCIES;
 
+    const localModes = readLocalAccessModes();
     const dbTopicMap = new Map<string, SyllabusTopicAlignment>();
     if (topicRes.data && topicRes.data.length > 0) {
       for (const row of topicRes.data as any[]) {
+        const dbMode =
+          row.access_mode === 'open' || row.access_mode === 'locked' || row.access_mode === 'auto'
+            ? (row.access_mode as RealmAccessMode)
+            : localModes[row.topic_id] || 'auto';
         dbTopicMap.set(row.topic_id, {
           topicId: row.topic_id,
           subjectCode: row.subject_code,
@@ -120,13 +148,19 @@ export async function loadSyllabusConfig(): Promise<LoadedSyllabusConfig> {
           weekEnd: Number(row.week_end) || 6,
           targetMasteryScore: Number(row.target_mastery_score) || 75,
           prerequisiteTopicIds: Array.isArray(row.prerequisite_topic_ids) ? row.prerequisite_topic_ids : [],
+          accessMode: dbMode,
         });
       }
     }
 
-    const mergedAlignments = CANONICAL_SYLLABUS_ALIGNMENTS.map(
-      (canonical) => dbTopicMap.get(canonical.topicId) || canonical
-    );
+    const mergedAlignments = CANONICAL_SYLLABUS_ALIGNMENTS.map((canonical) => {
+      const fromDb = dbTopicMap.get(canonical.topicId);
+      if (fromDb) return fromDb;
+      return {
+        ...canonical,
+        accessMode: localModes[canonical.topicId] || canonical.accessMode || 'auto',
+      };
+    });
 
     return {
       window: windowConfig,
@@ -195,33 +229,52 @@ export async function saveActiveSyllabusWindow(
 export async function updateSyllabusTopicAlignment(
   alignment: SyllabusTopicAlignment
 ): Promise<{ success: boolean; message: string }> {
+  const mode: RealmAccessMode = alignment.accessMode || 'auto';
+  saveLocalAccessMode(alignment.topicId, mode);
+
   try {
     const supabase = createClient();
-    const { error } = await supabase.from('syllabus_topics').upsert(
-      {
-        topic_id: alignment.topicId,
-        subject_code: alignment.subjectCode,
-        clo_code: alignment.cloCode,
-        clo_statement: alignment.cloStatement,
-        competency_ids: alignment.competencyIds,
-        term_period: alignment.termPeriod,
-        week_start: alignment.weekStart,
-        week_end: alignment.weekEnd,
-        target_mastery_score: alignment.targetMasteryScore,
-        prerequisite_topic_ids: alignment.prerequisiteTopicIds,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: 'topic_id' }
-    );
+    const basePayload = {
+      topic_id: alignment.topicId,
+      subject_code: alignment.subjectCode,
+      clo_code: alignment.cloCode,
+      clo_statement: alignment.cloStatement,
+      competency_ids: alignment.competencyIds,
+      term_period: alignment.termPeriod,
+      week_start: alignment.weekStart,
+      week_end: alignment.weekEnd,
+      target_mastery_score: alignment.targetMasteryScore,
+      prerequisite_topic_ids: alignment.prerequisiteTopicIds,
+      updated_at: new Date().toISOString(),
+    };
+
+    const { error } = await supabase
+      .from('syllabus_topics')
+      .upsert({ ...basePayload, access_mode: mode }, { onConflict: 'topic_id' });
 
     if (error) {
+      // If Migration 28 (access_mode column) hasn't been applied yet, still save the rest of the row cleanly
+      if (String(error.message || '').includes('access_mode')) {
+        const retry = await supabase
+          .from('syllabus_topics')
+          .upsert(basePayload, { onConflict: 'topic_id' });
+        if (!retry.error) {
+          return {
+            success: true,
+            message: `Saved ${alignment.cloCode}. Run Migration 28 in Supabase to sync manual Open/Lock overrides across all users.`,
+          };
+        }
+      }
       return {
         success: false,
-        message: `Could not update syllabus topic (apply Migration 27 first): ${error.message}`,
+        message: `Could not update syllabus topic: ${error.message}`,
       };
     }
 
-    return { success: true, message: `Updated ${alignment.cloCode} syllabus alignment.` };
+    return {
+      success: true,
+      message: `Updated ${alignment.cloCode} (${mode === 'open' ? 'Manually Open' : mode === 'locked' ? 'Manually Locked' : 'Auto by Week'}).`,
+    };
   } catch (err) {
     return {
       success: false,

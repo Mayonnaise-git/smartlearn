@@ -6,6 +6,14 @@
 
 export type SyllabusTermPeriod = 'prelim' | 'midterm' | 'finals';
 
+/**
+ * Controls whether a syllabus topic's Adventure Realm and aligned assessments are open to students:
+ * - 'auto': Follows the active syllabus week (Open once activeWeek >= weekStart; Locked for future weeks)
+ * - 'open': Manually opened by professor/admin regardless of active week
+ * - 'locked': Manually closed/locked by professor/admin regardless of active week
+ */
+export type RealmAccessMode = 'auto' | 'open' | 'locked';
+
 export interface ProgramCompetency {
   id: string;
   code: string;
@@ -25,6 +33,7 @@ export interface SyllabusTopicAlignment {
   weekEnd: number;
   targetMasteryScore: number; // Percentage 0-100
   prerequisiteTopicIds: string[];
+  accessMode?: RealmAccessMode;
 }
 
 export interface ActiveSyllabusWindow {
@@ -159,4 +168,30 @@ export function inferTermFromWeek(week: number): SyllabusTermPeriod {
   if (week <= 6) return 'prelim';
   if (week <= 12) return 'midterm';
   return 'finals';
+}
+
+export function evaluateRealmAccess(
+  alignment: SyllabusTopicAlignment,
+  window: ActiveSyllabusWindow
+): { isOpen: boolean; accessMode: RealmAccessMode; lockReason: string | null } {
+  const mode: RealmAccessMode = alignment.accessMode || 'auto';
+  if (mode === 'open') {
+    return { isOpen: true, accessMode: 'open', lockReason: null };
+  }
+  if (mode === 'locked') {
+    return {
+      isOpen: false,
+      accessMode: 'locked',
+      lockReason: 'Closed by your professor. Check back when your professor opens this realm.',
+    };
+  }
+  const activeWeek = Math.max(1, Math.min(18, Math.round(window.activeWeek || 1)));
+  if (activeWeek < alignment.weekStart) {
+    return {
+      isOpen: false,
+      accessMode: 'auto',
+      lockReason: `Locked until Week ${alignment.weekStart} (${alignment.termPeriod.toUpperCase()}). Currently Week ${activeWeek}.`,
+    };
+  }
+  return { isOpen: true, accessMode: 'auto', lockReason: null };
 }

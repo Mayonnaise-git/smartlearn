@@ -18,8 +18,10 @@ import {
   DEFAULT_SYLLABUS_WINDOW,
   PROGRAM_COMPETENCIES,
   ProgramCompetency,
+  RealmAccessMode,
   SyllabusTermPeriod,
   SyllabusTopicAlignment,
+  evaluateRealmAccess,
   getTermOrder,
 } from './syllabus';
 
@@ -67,6 +69,9 @@ export interface TopicMasteryEvaluation {
   timeStatus: TimeAlignmentStatus;
   priorityScore: number; // Higher = more urgent learning need right now
   isCurrentLearningNeed: boolean;
+  isRealmOpen: boolean;
+  accessMode: RealmAccessMode;
+  lockReason: string | null;
 }
 
 export interface CompetencyMasterySummary {
@@ -295,25 +300,30 @@ export function evaluateTopicMastery(params: {
       : `No mastery evidence recorded yet. Rule starts learner at Foundational level (5 encounters).`;
   }
 
-  // ── Time Alignment & Learning Need Priority ────────────────────────────────
+  // ── Time Alignment, Realm Access Lock & Learning Need Priority ─────────────
   const timeStatus = classifyTimeAlignment(alignment, syllabusWindow);
+  const access = evaluateRealmAccess(alignment, syllabusWindow);
   const gap = Math.max(0, alignment.targetMasteryScore - masteryScore);
   const isUnmastered = masteryScore < alignment.targetMasteryScore;
 
   // Priority formula:
+  // - Locked realms get 0 priority so open current-period realms always lead
   // - Current-period unmastered topics get +100 base priority
   // - Overdue unmastered topics get +85 base priority (remediation)
-  // - Upcoming topics get +25 base priority
+  // - Upcoming (manually opened) topics get +25 base priority
   // - Plus competency gap magnitude (0-75)
   let priorityScore = 0;
-  if (isUnmastered) {
+  if (!access.isOpen) {
+    priorityScore = 0;
+  } else if (isUnmastered) {
     const timeWeight = timeStatus === 'current' ? 100 : timeStatus === 'overdue' ? 85 : 25;
     priorityScore = Math.round(timeWeight + gap);
   } else {
     priorityScore = timeStatus === 'current' ? 15 : 5;
   }
 
-  const isCurrentLearningNeed = isUnmastered && (timeStatus === 'current' || timeStatus === 'overdue');
+  const isCurrentLearningNeed =
+    access.isOpen && isUnmastered && (timeStatus === 'current' || timeStatus === 'overdue');
 
   const topicCompetencies = alignment.competencyIds
     .map((id) => competencies.find((c) => c.id === id))
@@ -338,6 +348,9 @@ export function evaluateTopicMastery(params: {
     timeStatus,
     priorityScore,
     isCurrentLearningNeed,
+    isRealmOpen: access.isOpen,
+    accessMode: access.accessMode,
+    lockReason: access.lockReason,
   };
 }
 

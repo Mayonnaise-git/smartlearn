@@ -347,12 +347,18 @@ export default function GameRealmPage() {
 
   const selectedSubject = PILOT_SUBJECTS.find((subject) => subject.code === selectedSubjectCode);
 
-  // ── Launch a Realm (enforcing mastery-gated tier rules) ───────────────────
+  // ── Launch a Realm (enforcing syllabus access + mastery-gated tier rules) ──
   const startRealm = (scenarioId: string) => {
     if (!loaded) return;
     const scenario = GAME_SCENARIOS.find((s) => s.id === scenarioId);
     if (scenario) {
       const evalItem = topicEvaluationMap.get(scenario.topicId);
+      if (evalItem && !evalItem.isRealmOpen) {
+        setProgressError(
+          `Realm Locked: ${evalItem.realmTitle} is currently closed. ${evalItem.lockReason || 'Wait for the scheduled syllabus week or for your professor to open it.'}`
+        );
+        return;
+      }
       if (evalItem && !evalItem.unlockedTiers.includes(scenario.difficultyTier)) {
         setProgressError(
           `Mastery Rule: ${getTierLabel(scenario.difficultyTier)} is locked for ${evalItem.topicName}. ${evalItem.nextUnlockRule || 'Complete the preceding difficulty tier first.'}`
@@ -390,7 +396,7 @@ export default function GameRealmPage() {
     const requestedScenario = GAME_SCENARIOS.find((scenario) => scenario.id === requestedScenarioId);
     if (requestedScenario) {
       const evalItem = topicEvaluationMap.get(requestedScenario.topicId);
-      if (!evalItem || evalItem.unlockedTiers.includes(requestedScenario.difficultyTier)) {
+      if (!evalItem || (evalItem.isRealmOpen && evalItem.unlockedTiers.includes(requestedScenario.difficultyTier))) {
         requestedScenarioHandled.current = true;
         startRealm(requestedScenario.id);
       }
@@ -789,7 +795,7 @@ export default function GameRealmPage() {
                   <Filter size={12} /> {onlyCurrentNeeds ? 'Showing Current Period Needs' : 'Filter: Current Needs Only'}
                 </button>
                 <span className="border border-emerald-800 bg-[#0d2018] px-3 py-2 text-[10px] font-mono text-emerald-200/75">
-                  {subjectTopicCards.length} REALM{subjectTopicCards.length === 1 ? '' : 'S'}
+                  {subjectTopicCards.filter((c) => c.evaluation.isRealmOpen).length} OPEN · {subjectTopicCards.filter((c) => !c.evaluation.isRealmOpen).length} LOCKED
                 </span>
               </div>
             </div>
@@ -805,6 +811,57 @@ export default function GameRealmPage() {
                   const saved =
                     realmProgress[getDifficultyProgressKey(scenario.id, tierRating)] ||
                     realmProgress[scenario.id];
+
+                  if (!evaluation.isRealmOpen) {
+                    return (
+                      <div
+                        id={`realm-${scenario.id}`}
+                        key={evaluation.topicId}
+                        className="scroll-mt-24 flex flex-col gap-2 opacity-80"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-1.5 text-[9px]">
+                          <div className="flex flex-wrap items-center gap-1">
+                            <span className="font-black uppercase tracking-wider text-stone-300 border border-stone-700 bg-stone-900 px-1.5 py-0.5">
+                              {evaluation.alignment.cloCode} · W{evaluation.alignment.weekStart}–W{evaluation.alignment.weekEnd}
+                            </span>
+                            {evaluation.competencies.map((comp) => (
+                              <span
+                                key={comp.id}
+                                className="font-bold text-stone-300 border border-stone-700 bg-stone-900 px-1.5 py-0.5"
+                              >
+                                {comp.code}
+                              </span>
+                            ))}
+                          </div>
+                          <span className="inline-flex items-center gap-1 font-black uppercase text-rose-200 border border-rose-700/80 bg-rose-950/70 px-1.5 py-0.5">
+                            <Lock size={10} /> Locked
+                          </span>
+                        </div>
+
+                        <div className="flex-1 border-2 border-dashed border-stone-700 bg-[#111211] p-5 flex flex-col justify-between gap-4">
+                          <div>
+                            <div className="flex items-center gap-2 text-stone-400 text-[10px] font-black uppercase tracking-widest">
+                              <Lock size={14} className="text-rose-400" />
+                              <span>{evaluation.alignment.termPeriod.toUpperCase()} · Weeks {evaluation.alignment.weekStart}–{evaluation.alignment.weekEnd}</span>
+                            </div>
+                            <h3 className="mt-2 text-base font-black text-stone-200">
+                              {evaluation.realmTitle}
+                            </h3>
+                            <p className="mt-1 text-xs font-semibold text-stone-300/80">
+                              {evaluation.topicName}
+                            </p>
+                            <p className="mt-2 text-[11px] leading-5 text-stone-400">
+                              {evaluation.alignment.cloStatement}
+                            </p>
+                          </div>
+
+                          <div className="border border-rose-900/70 bg-rose-950/30 p-3 text-[11px] text-rose-200/90">
+                            {evaluation.lockReason || 'Locked by syllabus schedule.'}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  }
 
                   return (
                     <div id={`realm-${scenario.id}`} key={evaluation.topicId} className="scroll-mt-24 flex flex-col gap-2">

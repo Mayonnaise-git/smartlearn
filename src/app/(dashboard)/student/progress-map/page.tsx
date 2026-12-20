@@ -129,13 +129,15 @@ export default function AdventureProgressMapPage() {
         : undefined;
       const status = !scenario
         ? 'content'
-        : evaluation?.masteryLevel === 'mastered'
-          ? 'mastered'
-          : evaluation?.isCurrentLearningNeed
-            ? 'priority'
-            : record?.completed
-              ? 'completed'
-              : 'unlocked';
+        : evaluation && !evaluation.isRealmOpen
+          ? 'locked'
+          : evaluation?.masteryLevel === 'mastered'
+            ? 'mastered'
+            : evaluation?.isCurrentLearningNeed
+              ? 'priority'
+              : record?.completed
+                ? 'completed'
+                : 'unlocked';
 
       return { topic, evaluation, scenario, record, status };
     });
@@ -247,25 +249,30 @@ export default function AdventureProgressMapPage() {
             {summary.states.map(({ topic, evaluation, scenario, record, status }, index) => {
               const mastered = status === 'mastered';
               const priority = status === 'priority';
-              const Icon = mastered ? CheckCircle2 : priority ? ShieldCheck : scenario ? CircleDashed : LockKeyhole;
+              const locked = status === 'locked';
+              const Icon = locked ? LockKeyhole : mastered ? CheckCircle2 : priority ? ShieldCheck : scenario ? CircleDashed : LockKeyhole;
               return (
                 <div
                   key={topic.id}
                   className={`relative flex flex-col sm:flex-row gap-4 border p-4 ${
-                    mastered
-                      ? 'border-emerald-700/70 bg-emerald-950/25'
-                      : priority
-                        ? 'border-amber-500/70 bg-amber-950/20'
-                        : 'border-sky-800/60 bg-sky-950/15'
+                    locked
+                      ? 'border-stone-800 bg-[#141312] opacity-80'
+                      : mastered
+                        ? 'border-emerald-700/70 bg-emerald-950/25'
+                        : priority
+                          ? 'border-amber-500/70 bg-amber-950/20'
+                          : 'border-sky-800/60 bg-sky-950/15'
                   }`}
                 >
                   <div
                     className={`z-10 flex h-8 w-8 shrink-0 items-center justify-center border-2 bg-[#17130f] ${
-                      mastered
-                        ? 'border-emerald-400 text-emerald-300'
-                        : priority
-                          ? 'border-amber-400 text-amber-300'
-                          : 'border-sky-400 text-sky-300'
+                      locked
+                        ? 'border-rose-700 text-rose-400'
+                        : mastered
+                          ? 'border-emerald-400 text-emerald-300'
+                          : priority
+                            ? 'border-amber-400 text-amber-300'
+                            : 'border-sky-400 text-sky-300'
                     }`}
                   >
                     <Icon size={16} />
@@ -336,7 +343,11 @@ export default function AdventureProgressMapPage() {
                       </div>
                     )}
                   </div>
-                  {scenario && (
+                  {locked ? (
+                    <div className="my-auto shrink-0 border border-rose-800/80 bg-rose-950/40 px-3 py-2 text-[9px] font-black uppercase tracking-wider text-rose-200 text-center max-w-[200px]">
+                      {evaluation?.lockReason || 'Locked by syllabus'}
+                    </div>
+                  ) : scenario && (
                     <Link
                       href={`/student/realm?subject=${subjectCode}&scenario=${encodeURIComponent(scenario.id)}`}
                       className={`my-auto inline-flex shrink-0 items-center gap-1 border px-3 py-2 text-[9px] font-black uppercase tracking-wider ${

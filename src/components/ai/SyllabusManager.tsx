@@ -10,14 +10,19 @@ import {
   Target,
   BookOpen,
   Loader2,
+  Lock,
+  Unlock,
+  Clock,
 } from 'lucide-react';
 import { CANONICAL_TOPICS, PILOT_SUBJECTS } from '@/lib/constants';
 import {
   ActiveSyllabusWindow,
   ProgramCompetency,
+  RealmAccessMode,
   SyllabusTermPeriod,
   SyllabusTopicAlignment,
   TERM_PERIOD_LABELS,
+  evaluateRealmAccess,
   inferTermFromWeek,
 } from '@/lib/ai/syllabus';
 import { MASTERY_RULES } from '@/lib/ai/mastery-engine';
@@ -84,6 +89,15 @@ export function SyllabusManager() {
     const res = await updateSyllabusTopicAlignment(alignment);
     setStatusMessage(res.message);
     setSavingTopicId(null);
+  };
+
+  const handleQuickAccessChange = async (
+    alignment: SyllabusTopicAlignment,
+    nextMode: RealmAccessMode
+  ) => {
+    const updated: SyllabusTopicAlignment = { ...alignment, accessMode: nextMode };
+    handleTopicChange(alignment.topicId, { accessMode: nextMode });
+    await handleSaveTopic(updated);
   };
 
   const subjectAlignments = alignments.filter((a) => a.subjectCode === selectedSubject);
@@ -278,10 +292,16 @@ export function SyllabusManager() {
           <div className="space-y-3">
             {subjectAlignments.map((alignment) => {
               const topic = CANONICAL_TOPICS.find((t) => t.id === alignment.topicId);
+              const access = evaluateRealmAccess(alignment, windowConfig);
+              const currentMode: RealmAccessMode = alignment.accessMode || 'auto';
               return (
                 <div
                   key={alignment.topicId}
-                  className="border border-emerald-900 bg-[#07150f] p-4 flex flex-col gap-3"
+                  className={`border p-4 flex flex-col gap-3 ${
+                    access.isOpen
+                      ? 'border-emerald-800 bg-[#07150f]'
+                      : 'border-amber-900/80 bg-[#14100b]'
+                  }`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
@@ -295,22 +315,79 @@ export function SyllabusManager() {
                             {cid}
                           </span>
                         ))}
+                        {access.isOpen ? (
+                          <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase px-2 py-0.5 border border-emerald-500/70 bg-emerald-950/80 text-emerald-300">
+                            <Unlock className="w-3 h-3" /> Open to Students
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase px-2 py-0.5 border border-rose-500/70 bg-rose-950/80 text-rose-200">
+                            <Lock className="w-3 h-3" /> Locked for Students
+                          </span>
+                        )}
                       </div>
                       <h3 className="text-sm font-bold text-emerald-50 mt-1">
                         {topic?.name || alignment.topicId} ({topic?.realm_title})
                       </h3>
                       <p className="text-xs text-emerald-100/70 mt-0.5">{alignment.cloStatement}</p>
+                      {!access.isOpen && access.lockReason && (
+                        <p className="text-[11px] text-rose-300/85 mt-1">{access.lockReason}</p>
+                      )}
                     </div>
 
-                    <button
-                      type="button"
-                      disabled={savingTopicId === alignment.topicId}
-                      onClick={() => void handleSaveTopic(alignment)}
-                      className="inline-flex items-center gap-1.5 border border-amber-400/80 bg-amber-950/60 px-3 py-1.5 text-[10px] font-black uppercase text-amber-200 hover:bg-amber-400 hover:text-amber-950 disabled:opacity-50"
-                    >
-                      <Save className="w-3.5 h-3.5" />
-                      {savingTopicId === alignment.topicId ? 'Saving...' : 'Save Row'}
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {/* Quick Professor Open / Close / Auto Realm Toggle */}
+                      <div className="inline-flex border border-emerald-800 bg-[#05100b]">
+                        <button
+                          type="button"
+                          disabled={savingTopicId === alignment.topicId}
+                          onClick={() => void handleQuickAccessChange(alignment, 'auto')}
+                          title="Automatically open once active syllabus week reaches Week Start; lock future weeks"
+                          className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-[10px] font-bold uppercase transition ${
+                            currentMode === 'auto'
+                              ? 'bg-sky-500 text-slate-950'
+                              : 'text-sky-200/70 hover:text-white'
+                          }`}
+                        >
+                          <Clock className="w-3 h-3" /> Auto
+                        </button>
+                        <button
+                          type="button"
+                          disabled={savingTopicId === alignment.topicId}
+                          onClick={() => void handleQuickAccessChange(alignment, 'open')}
+                          title="Manually open this realm for students immediately"
+                          className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-[10px] font-bold uppercase border-l border-emerald-800 transition ${
+                            currentMode === 'open'
+                              ? 'bg-emerald-400 text-emerald-950'
+                              : 'text-emerald-200/70 hover:text-white'
+                          }`}
+                        >
+                          <Unlock className="w-3 h-3" /> Open
+                        </button>
+                        <button
+                          type="button"
+                          disabled={savingTopicId === alignment.topicId}
+                          onClick={() => void handleQuickAccessChange(alignment, 'locked')}
+                          title="Manually close/lock this realm for students"
+                          className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-[10px] font-bold uppercase border-l border-emerald-800 transition ${
+                            currentMode === 'locked'
+                              ? 'bg-rose-500 text-white'
+                              : 'text-rose-200/70 hover:text-white'
+                          }`}
+                        >
+                          <Lock className="w-3 h-3" /> Lock
+                        </button>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={savingTopicId === alignment.topicId}
+                        onClick={() => void handleSaveTopic(alignment)}
+                        className="inline-flex items-center gap-1.5 border border-amber-400/80 bg-amber-950/60 px-3 py-1.5 text-[10px] font-black uppercase text-amber-200 hover:bg-amber-400 hover:text-amber-950 disabled:opacity-50"
+                      >
+                        <Save className="w-3.5 h-3.5" />
+                        {savingTopicId === alignment.topicId ? 'Saving...' : 'Save Row'}
+                      </button>
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
