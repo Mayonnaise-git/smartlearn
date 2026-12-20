@@ -10,6 +10,7 @@ import {
   RealmAccessMode,
   SyllabusTermPeriod,
   SyllabusTopicAlignment,
+  evaluateRealmAccess,
   inferTermFromWeek,
 } from './syllabus';
 import type { TopicAcademicScore } from './mastery-engine';
@@ -370,4 +371,112 @@ export function extractAcademicTopicScores(
     scores.push({ topicId, percentage });
   }
   return scores;
+}
+
+export type QuestScheduleState = 'open' | 'locked' | 'closed';
+
+export interface EvaluatedQuestSlot {
+  quest: Quest;
+  topicId: string | null;
+  alignment: SyllabusTopicAlignment | null;
+  weekNumber: number; // 1-18 designated slot
+  accessState: QuestScheduleState;
+  statusReason: string | null;
+}
+
+/**
+ * Assigns every quest a steady, deterministic Syllabus Week slot (1-18) following
+ * "1 quest = 1 week" logic:
+ * - Uses explicit `interactive_data.syllabus_week` if set by the professor.
+ * - Otherwise assigns sequential week slots within its aligned topic's week range
+ *   sorted stably by order_index and created_at.
+ * Then evaluates access synced with the professor's Realm Controls (Auto / Open / Lock / Close)
+ * and the active syllabus week.
+ */
+export function evaluateWeeklyQuestSlots(params: {
+  quests: Quest[];
+  alignments: SyllabusTopicAlignment[];
+  syllabusWindow: ActiveSyllabusWindow;
+  getSubjectCode?: (quest: Quest) => string | undefined;
+}): EvaluatedQuestSlot[] {
+  const { quests, alignments, syllabusWindow, getSubjectCode } = params;
+  const activeWeek = Math.max(1, Math.min(18, Math.round(syllabusWindow.activeWeek || 1)));
+
+  // Stable chronological sort before auto-assigning fallback week numbers
+  const stablyOrdered = [...quests].sort((a, b) => {
+    const orderDiff = (Number(a.order_index) || 0) - (Number(b.order_index) || 0);
+    if (orderDiff !== 0) return orderDiff;
+    return String(a.created_at || '').localeCompare(String(b.created_at || ''));
+  });
+
+  // Track how many auto-slotted quests have been placed per topic so each gets its own week (1 quest = 1 week)
+  const topicAutoCounter = new Map<string, number>();
+
+  const slots: EvaluatedQuestSlot[] = stablyOrdered.map((quest, globalIndex) => {
+    const subjectCode = getSubjectCode ? getSubjectCode(quest) : (quest as any).subject_code;
+    const topicId = resolveQuestTopicId(quest, subjectCode);
+    const alignment = topicId
+      ? alignments.find((a) => a.topicId === topicId) || null
+      : null;
+
+    const explicitWeek = Number((quest.interactive_data as any)?.syllabus_week);
+    let weekNumber: number;
+    if (Number.isFinite(explicitWeek) && explicitWeek >= 1 && explicitWeek <= 18) {
+      weekNumber = Math.round(explicitWeek);
+    } else if (alignment) {
+      const offset = topicAutoCounter.get(alignment.topicId) || 0;
+      topicAutoCounter.set(alignment.topicId, offset + 1);
+      weekNumber = Math.min(18, alignment.weekStart + offset);
+    } else {
+      weekNumber = Math.min(18, globalIndex + 1);
+    }
+
+    // Sync directly with Professor's Realm Control (Auto / Open / Lock / Close)
+    let accessState: QuestScheduleState = 'open';
+    let statusReason: string | null = null;
+
+    if (alignment) {
+      const realmAccess = evaluateRealmAccess(alignment, syllabusWindow);
+      if (realmAccess.accessMode === 'closed') {
+        accessState = 'closed';
+        statusReason = realmAccess.lockReason || 'Realm closed by professor — period ended.';
+      } else if (realmAccess.accessMode === 'locked') {
+        accessState = 'locked';
+        statusReason = realmAccess.lockReason || 'Locked by professor — not yet opened.';
+      } else if (realmAccess.accessMode === 'open') {
+        // Professor explicitly opened this realm -> its quests are open
+        accessState = 'open';
+        statusReason = null;
+      } else {
+        // Auto mode: must have realm open AND this quest's specific week reached
+        if (!realmAccess.isOpen || weekNumber > activeWeek) {
+          accessState = 'locked';
+          statusReason = `Locked until Week ${weekNumber} (${alignment.termPeriod.toUpperCase()}). Currently Week ${activeWeek}.`;
+        } else {
+          accessState = 'open';
+          statusReason = null;
+        }
+      }
+    } else if (weekNumber > activeWeek) {
+      accessState = 'locked';
+      statusReason = `Locked until Week ${weekNumber}. Currently Week ${activeWeek}.`;
+    }
+
+    return {
+      quest,
+      topicId,
+      alignment,
+      weekNumber,
+      accessState,
+      statusReason,
+    };
+  });
+
+  // Always keep steady chronological Week 1 -> Week 18 order
+  return slots.sort((a, b) => {
+    if (a.weekNumber !== b.weekNumber) return a.weekNumber - b.weekNumber;
+    const orderDiff = (Number(a.quest.order_index) || 0) - (Number(b.quest.order_index) || 0);
+    if (orderDiff !== 0) return orderDiff;
+    return String(a.quest.created_at || '').localeCompare(String(b.quest.created_at || ''));
+  });
 }

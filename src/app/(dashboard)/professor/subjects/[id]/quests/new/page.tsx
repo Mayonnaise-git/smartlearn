@@ -17,7 +17,10 @@ export default function QuestBuilderPage() {
   const subjectId = (params?.id as string)?.toUpperCase() || 'CP1';
 
   const subjectTopics = CANONICAL_TOPICS.filter((t) => t.subject_code === subjectId);
-  const [selectedTopicId, setSelectedTopicId] = useState(subjectTopics[0]?.id || '');
+  const initialTopicId = subjectTopics[0]?.id || '';
+  const initialAlignment = CANONICAL_SYLLABUS_ALIGNMENTS.find((a) => a.topicId === initialTopicId);
+  const [selectedTopicId, setSelectedTopicId] = useState(initialTopicId);
+  const [syllabusWeek, setSyllabusWeek] = useState<number>(initialAlignment?.weekStart || 1);
   const [difficultyLevel, setDifficultyLevel] = useState<'foundational' | 'intermediate' | 'advanced'>('foundational');
   const [title, setTitle] = useState('');
   const [instructions, setInstructions] = useState('');
@@ -65,6 +68,7 @@ export default function QuestBuilderPage() {
               ]
             : [],
           syllabus_topic_id: selectedTopicId || undefined,
+          syllabus_week: syllabusWeek,
           clo_code: selectedAlignment?.cloCode,
           competency_ids: selectedAlignment?.competencyIds,
           term_period: selectedAlignment?.termPeriod,
@@ -128,23 +132,42 @@ export default function QuestBuilderPage() {
             </div>
 
             {subjectTopics.length > 0 && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-semibold text-emerald-200">Syllabus Topic &amp; Competency Alignment</label>
+                  <label className="text-xs font-semibold text-emerald-200">Syllabus Topic / Realm</label>
                   <select
                     value={selectedTopicId}
-                    onChange={(e) => setSelectedTopicId(e.target.value)}
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      setSelectedTopicId(nextId);
+                      const align = CANONICAL_SYLLABUS_ALIGNMENTS.find((a) => a.topicId === nextId);
+                      if (align) setSyllabusWeek(align.weekStart);
+                    }}
                     className={fieldClass}
                   >
                     {subjectTopics.map((topic) => {
                       const align = CANONICAL_SYLLABUS_ALIGNMENTS.find((a) => a.topicId === topic.id);
                       return (
                         <option key={topic.id} value={topic.id}>
-                          {align ? `${align.cloCode} (${align.termPeriod.toUpperCase()} W${align.weekStart}-W${align.weekEnd}) · ` : ''}
+                          {align ? `${align.cloCode} (W${align.weekStart}-W${align.weekEnd}) · ` : ''}
                           {topic.name}
                         </option>
                       );
                     })}
+                  </select>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-semibold text-emerald-200">Assigned Syllabus Week</label>
+                  <select
+                    value={syllabusWeek}
+                    onChange={(e) => setSyllabusWeek(Number(e.target.value))}
+                    className={fieldClass}
+                  >
+                    {Array.from({ length: 18 }, (_, i) => i + 1).map((week) => (
+                      <option key={week} value={week}>
+                        Week {week} ({week <= 6 ? 'Prelim' : week <= 12 ? 'Midterm' : 'Finals'})
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div className="flex flex-col gap-1.5">
@@ -155,8 +178,8 @@ export default function QuestBuilderPage() {
                     className={fieldClass}
                   >
                     <option value="foundational">Foundational (Easy · Novice)</option>
-                    <option value="intermediate">Intermediate (Need Practice · Developing)</option>
-                    <option value="advanced">Advanced (Confident · Proficient)</option>
+                    <option value="intermediate">Intermediate (Need Practice)</option>
+                    <option value="advanced">Advanced (Confident)</option>
                   </select>
                 </div>
               </div>

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import {
   ArrowLeft, BookOpen, CheckCircle, Clock, Code2, FileCode,
-  Lightbulb, RotateCcw, Send, Sparkles, Trophy, XCircle, Zap
+  Lightbulb, Lock, RotateCcw, Send, Sparkles, Trophy, XCircle, Zap
 } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
@@ -18,6 +18,7 @@ import {
   ExtendedSubmission,
 } from '@/lib/data-service';
 import { CANONICAL_INTERVENTION_QUESTS } from '@/lib/constants';
+import { evaluateWeeklyQuestSlots, loadSyllabusConfig } from '@/lib/ai/syllabus-service';
 
 type QuizQuestion = {
   id: string;
@@ -65,6 +66,8 @@ export default function QuestDetailPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [submitError, setSubmitError] = useState('');
+  const [questAccessState, setQuestAccessState] = useState<'open' | 'locked' | 'closed'>('open');
+  const [questAccessReason, setQuestAccessReason] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -84,9 +87,10 @@ export default function QuestDetailPage() {
           ? fetchSubmissions(subjectId, profile.id)
           : Promise.resolve([] as ExtendedSubmission[]);
 
-        const [quests, subs] = await Promise.all([
+        const [quests, subs, loadedSyllabus] = await Promise.all([
           fetchQuestsForSubject(subjectId),
           submissionsPromise,
+          loadSyllabusConfig(),
         ]);
 
         if (cancelled) return;
@@ -116,6 +120,22 @@ export default function QuestDetailPage() {
           topic_name: (loadedQuest as any).topic_name || canonical?.topic_name,
           topic_id: (loadedQuest as any).topic_id || canonical?.topic_id,
         } as any);
+
+        // Enforce professor realm Lock / Close and weekly schedule on direct URL access
+        const slots = evaluateWeeklyQuestSlots({
+          quests: quests.length > 0 ? quests : [loadedQuest as any],
+          alignments: loadedSyllabus.alignments,
+          syllabusWindow: loadedSyllabus.window,
+          getSubjectCode: () => subjectId,
+        });
+        const matchedSlot = slots.find((s) => s.quest.id === (loadedQuest.id || questId));
+        if (matchedSlot) {
+          setQuestAccessState(matchedSlot.accessState);
+          setQuestAccessReason(matchedSlot.statusReason);
+        } else {
+          setQuestAccessState('open');
+          setQuestAccessReason(null);
+        }
 
         const mySub = profile?.id
           ? subs.find((s) => s.quest_id === questId && s.student_id === profile.id)
@@ -268,6 +288,36 @@ export default function QuestDetailPage() {
 
   if (loading) {
     return <div className="max-w-4xl mx-auto p-12 text-center text-xs text-emerald-400">Loading quest brief...</div>;
+  }
+
+  // Block new submissions if the professor locked/closed the realm or the quest week hasn't opened yet
+  if (!existingSub && questAccessState !== 'open') {
+    return (
+      <div className="flex flex-col gap-6 max-w-3xl mx-auto">
+        <Link href="/student/quests" className="inline-flex items-center gap-1.5 text-xs text-emerald-400 hover:text-lime-300">
+          <ArrowLeft className="w-4 h-4" /> Back to Quest Board
+        </Link>
+        <Card className="p-8 text-center flex flex-col items-center gap-4 border-2 border-rose-800/70 bg-[#140e0e]">
+          {questAccessState === 'closed' ? (
+            <XCircle className="w-12 h-12 text-rose-400" />
+          ) : (
+            <Lock className="w-12 h-12 text-amber-400" />
+          )}
+          <h2 className="text-xl font-bold text-white">
+            {questAccessState === 'closed' ? 'This Quest Period Is Closed' : 'This Quest Is Currently Locked'}
+          </h2>
+          <p className="text-xs text-stone-300 max-w-md leading-6">
+            {questAccessReason || 'Your professor has not opened this syllabus week or realm yet.'}
+          </p>
+          <Link
+            href="/student/quests"
+            className="inline-flex items-center gap-2 border border-amber-400 bg-amber-400 px-4 py-2 text-xs font-black uppercase text-amber-950 hover:bg-amber-300"
+          >
+            Return to Quest Board
+          </Link>
+        </Card>
+      </div>
+    );
   }
 
   return (
