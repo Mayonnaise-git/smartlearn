@@ -177,7 +177,7 @@ export default function StudentDashboardPage() {
           <h2 className="text-sm font-bold uppercase tracking-wide text-emerald-200" style={{ fontFamily: "'Press Start 2P', monospace" }}>Adventure Mode Learning Subjects</h2>
           <p className="text-xs text-emerald-100/65">Explore core CITCS topics and practice at your own pace through Adventure Mode. No professor enrollment is required.</p>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 gap-3">
           {PILOT_SUBJECTS.map((subject) => (
             <Link key={subject.code} href={`/student/topics?subject=${subject.code}`} className="group border-2 border-emerald-800 bg-[#0c2118] p-4 transition hover:border-amber-400 hover:bg-[#102b20]">
               <div className="text-[10px] font-black tracking-widest text-amber-300">{subject.code}</div>

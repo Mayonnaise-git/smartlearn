@@ -81,7 +81,7 @@ console.log(`Stages: ${stageCount}`);
 console.log(`Answer options evaluated: ${optionCount}`);
 console.log(`Tier encounter totals: Difficult=${tierEncounterTotals.easy}, Need Practice=${tierEncounterTotals.intermediate}, Confident=${tierEncounterTotals.advanced}`);
 console.log(`Total encounters: ${Object.values(tierEncounterTotals).reduce((sum, count) => sum + count, 0)}`);
-console.log(`Topics with expected 23 encounters: ${Object.values(topicEncounterTotals).filter((count) => count === 23).length}/15`);
+console.log(`Topics with expected 23 encounters: ${Object.values(topicEncounterTotals).filter((count) => count === 23).length}/${Object.keys(topicEncounterTotals).length}`);
 console.log(`Scenario coverage: ${Object.entries(coverage).map(([code, count]) => `${code}=${count}`).join(', ')}`);
 console.log(`Validation issues: ${failures.length}`);
 

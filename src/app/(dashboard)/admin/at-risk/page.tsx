@@ -223,7 +223,7 @@ export default function LearningSupportPage() {
             </div>
             <h1 className="mt-3 text-2xl font-extrabold text-white">Student Learning Insights</h1>
             <p className="mt-2 max-w-3xl text-sm leading-6 text-emerald-100/70">
-              Evidence-based learning indicators from recorded Professor activities in CP1, DS, and DBM, including practice and testing activities.
+              Evidence-based learning indicators from recorded Professor activities in CP1 (Computer Programming 1), including practice and testing activities.
               These results support human review and are not official academic grades, failure decisions, or dropout predictions.
             </p>
           </div>
@@ -271,7 +271,7 @@ export default function LearningSupportPage() {
         </div>
         <details className="mt-4 border border-amber-700/40 bg-amber-950/20 p-4 text-xs leading-5 text-amber-100/80">
           <summary className="cursor-pointer font-bold text-amber-200">Scope and limitations</summary>
-          <p className="mt-2">Scored professor-created activities in CP1, DS, and DBM are analyzed as learning indicators. All graded activity results are included as learning indicators, including activities titled test, testing, demo, or sample. These are practice indicators and must not be interpreted as official academic grades. Practice and testing activities are included when they have a recorded grade. Pending or unsubmitted activities are not counted as low results. Adventure Mode XP, stars, attempts, and inactivity are not used. These indicators do not change official academic grades. The current quest schema has no explicit required-activity flag, so overdue work is not calculated. Indicators support human review and do not automatically change student grades, roles, or status.</p>
+          <p className="mt-2">Scored professor-created activities in CP1 (Computer Programming 1) are analyzed as learning indicators. All graded activity results are included as learning indicators, including activities titled test, testing, demo, or sample. These are practice indicators and must not be interpreted as official academic grades. Practice and testing activities are included when they have a recorded grade. Pending or unsubmitted activities are not counted as low results. Adventure Mode XP, stars, attempts, and inactivity are not used. These indicators do not change official academic grades. The current quest schema has no explicit required-activity flag, so overdue work is not calculated. Indicators support human review and do not automatically change student grades, roles, or status.</p>
         </details>
       </Card>
 

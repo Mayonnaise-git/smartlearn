@@ -122,11 +122,11 @@ export async function fetchAllSubjects(): Promise<Subject[]> {
         .order('created_at', { ascending: false });
 
       if (!error && data !== null) {
-        // INT1 was a testing-only subject. Keep it archived in the database,
-        // but remove it from student-facing subject selectors and lists.
+        // SmartLearn is focused exclusively on CP1 (Computer Programming 1).
+        // Keep historical subjects archived in the database without exposing them in UI lists.
         return (data as any[]).filter((subject) =>
           subject.is_active !== false &&
-          String(subject.code || '').trim().toUpperCase() !== 'INT1'
+          String(subject.code || '').trim().toUpperCase() === 'CP1'
         ) as Subject[];
       }
     } catch (e) {
@@ -134,9 +134,9 @@ export async function fetchAllSubjects(): Promise<Subject[]> {
     }
   }
 
-  // Fallback to local synced storage; never surface archived test subjects.
+  // Fallback to local synced storage; keep active catalog scoped to CP1.
   return getLocalItem<Subject[]>(STORAGE_KEYS.SUBJECTS, []).filter((subject) =>
-    String(subject.code || '').trim().toUpperCase() !== 'INT1'
+    String(subject.code || '').trim().toUpperCase() === 'CP1'
   );
 }
 

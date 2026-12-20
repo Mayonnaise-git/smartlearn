@@ -22,9 +22,9 @@ export default function LeaderboardPage() {
     try {
       const allSubsPromise = fetchAllSubjects();
       const [allSubs] = await Promise.all([allSubsPromise]);
-      // Only the three Adventure-supported subjects are valid leaderboard filters.
+      // Only CP1 (Computer Programming 1) is active as a leaderboard filter.
       const adventureSubjects = allSubs.filter((subject: any) =>
-        ['CP1', 'DS', 'DBM'].includes(String(subject.code || '').trim().toUpperCase())
+        String(subject.code || '').trim().toUpperCase() === 'CP1'
       );
       setSubjects(adventureSubjects);
 

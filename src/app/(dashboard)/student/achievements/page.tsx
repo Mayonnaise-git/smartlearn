@@ -122,7 +122,7 @@ export default function AchievementsPage() {
       // Academic points are the sum of actual professor-awarded scores.
       // Each student can have only one submission per activity (DB unique key).
       // Pending/returned work and Adventure Mode XP are deliberately excluded.
-      const pointsBySubject: Record<string, number> = { CP1: 0, DS: 0, DBM: 0 };
+      const pointsBySubject: Record<string, number> = { CP1: 0 };
       submissions.forEach((submission: ExtendedSubmission) => {
         const code = String(submission.subject_code || '').trim().toUpperCase();
         if (!Object.prototype.hasOwnProperty.call(pointsBySubject, code)) return;

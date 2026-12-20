@@ -16,7 +16,7 @@ const LEGACY_STORAGE_PREFIX = 'smartlearn-game-progress:';
  */
 export function isCanonicalAdventureScenario(scenarioId: string): boolean {
     const id = String(scenarioId || '').toLowerCase();
-    return id.startsWith('cp1_') || id.startsWith('ds_') || id.startsWith('dbm_');
+    return id.startsWith('cp1_');
 }
 
 export function calculateCanonicalAdventureXp(

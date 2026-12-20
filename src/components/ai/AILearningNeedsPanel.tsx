@@ -174,7 +174,7 @@ export function AILearningNeedsPanel({ report, loading = false }: AILearningNeed
           </h3>
           <span className="text-[10px] text-emerald-200/60">Target Mastery: {MASTERY_RULES.COMPETENCY_TARGET_THRESHOLD}%+</span>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           {report.competencySummaries.map((comp) => {
             const barColor =
               comp.status === 'mastered'

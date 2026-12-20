@@ -92,15 +92,18 @@ export async function loadSyllabusConfig(): Promise<LoadedSyllabusConfig> {
         }
       : fallback.window;
 
+    const activeCompIds = new Set(PROGRAM_COMPETENCIES.map((c) => c.id));
     const competencies: ProgramCompetency[] =
       compRes.data && compRes.data.length > 0
-        ? compRes.data.map((row: any) => ({
-            id: row.id,
-            code: row.code,
-            title: row.title,
-            description: row.description,
-            program: row.program || 'BSCS / BSIT (CITCS)',
-          }))
+        ? compRes.data
+            .filter((row: any) => activeCompIds.has(row.id))
+            .map((row: any) => ({
+              id: row.id,
+              code: row.code,
+              title: row.title,
+              description: row.description,
+              program: row.program || 'BSCS / BSIT (CITCS)',
+            }))
         : PROGRAM_COMPETENCIES;
 
     const dbTopicMap = new Map<string, SyllabusTopicAlignment>();
