@@ -814,7 +814,7 @@ export default function GameRealmPage() {
                       <div
                         id={`realm-${scenario.id}`}
                         key={evaluation.topicId}
-                        className="scroll-mt-24 flex flex-col gap-2 opacity-80"
+                        className="scroll-mt-24 flex flex-col gap-2"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-1.5 text-[9px]">
                           <div className="flex flex-wrap items-center gap-1">
@@ -831,31 +831,32 @@ export default function GameRealmPage() {
                             ))}
                           </div>
                           <span className="inline-flex items-center gap-1 font-black uppercase text-rose-200 border border-rose-700/80 bg-rose-950/70 px-1.5 py-0.5">
-                            <Lock size={10} /> Locked
+                            <Lock size={10} /> Coming Soon
                           </span>
                         </div>
 
-                        <div className="flex-1 border-2 border-dashed border-stone-700 bg-[#111211] p-5 flex flex-col justify-between gap-4">
-                          <div>
-                            <div className="flex items-center gap-2 text-stone-400 text-[10px] font-black uppercase tracking-widest">
-                              <Lock size={14} className="text-rose-400" />
-                              <span>{evaluation.alignment.termPeriod.toUpperCase()} · Weeks {evaluation.alignment.weekStart}–{evaluation.alignment.weekEnd}</span>
+                        <div className="grid grid-cols-3 gap-1 opacity-45">
+                          {(['easy', 'intermediate', 'advanced'] as GameDifficultyTier[]).map((tier) => (
+                            <div
+                              key={tier}
+                              className="flex items-center justify-center gap-1 border border-stone-800 bg-[#121212] px-2 py-1 text-[9px] font-black uppercase tracking-wider text-stone-500"
+                            >
+                              <Lock size={9} />
+                              <span>{tier === 'easy' ? 'Easy' : tier === 'intermediate' ? 'Interm.' : 'Advanced'}</span>
                             </div>
-                            <h3 className="mt-2 text-base font-black text-stone-200">
-                              {evaluation.realmTitle}
-                            </h3>
-                            <p className="mt-1 text-xs font-semibold text-stone-300/80">
-                              {evaluation.topicName}
-                            </p>
-                            <p className="mt-2 text-[11px] leading-5 text-stone-400">
-                              {evaluation.alignment.cloStatement}
-                            </p>
-                          </div>
-
-                          <div className="border border-rose-900/70 bg-rose-950/30 p-3 text-[11px] text-rose-200/90">
-                            {evaluation.lockReason || 'Locked by syllabus schedule.'}
-                          </div>
+                          ))}
                         </div>
+
+                        <RealmCard
+                          scenario={scenario}
+                          index={index}
+                          savedProgress={saved}
+                          studentDifficulty={tierRating}
+                          onSelect={startRealm}
+                          isLocked={true}
+                          lockReason={evaluation.lockReason}
+                          scheduleTag={`${evaluation.alignment.termPeriod.toUpperCase()} W${evaluation.alignment.weekStart}–W${evaluation.alignment.weekEnd}`}
+                        />
                       </div>
                     );
                   }
@@ -928,6 +929,7 @@ export default function GameRealmPage() {
                         savedProgress={saved}
                         studentDifficulty={tierRating}
                         onSelect={startRealm}
+                        scheduleTag={`${evaluation.alignment.termPeriod.toUpperCase()} W${evaluation.alignment.weekStart}–W${evaluation.alignment.weekEnd}`}
                       />
 
                       {evaluation.nextUnlockRule && (

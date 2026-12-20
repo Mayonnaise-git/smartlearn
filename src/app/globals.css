@@ -1319,3 +1319,74 @@ svg.w-5, svg.h-5 { width: 1.375rem; height: 1.375rem; }
     animation: none !important;
   }
 }
+
+
+/* ── Adventure Mode Realm Portal Idle Animations & Locked Chain Effects ──── */
+@keyframes realm-vortex-spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes realm-vortex-reverse {
+  0% { transform: rotate(360deg); }
+  100% { transform: rotate(0deg); }
+}
+
+@keyframes realm-portal-breathe {
+  0%, 100% {
+    opacity: 0.78;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes realm-mote-float {
+  0% {
+    transform: translateY(14px) scale(0.6);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translateY(-28px) scale(1.1);
+    opacity: 0;
+  }
+}
+
+@keyframes realm-icon-hover {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes realm-chain-shimmer {
+  0%, 100% { opacity: 0.88; }
+  50% { opacity: 1; }
+}
+
+.realm-vortex-outer {
+  animation: realm-vortex-spin 14s linear infinite;
+}
+
+.realm-vortex-inner {
+  animation: realm-vortex-reverse 9s linear infinite;
+}
+
+.realm-portal-core {
+  animation: realm-portal-breathe 3.6s ease-in-out infinite;
+}
+
+.realm-portal-emblem {
+  animation: realm-icon-hover 3.2s ease-in-out infinite;
+}
+
+.realm-mote {
+  animation: realm-mote-float 3.4s ease-in-out infinite;
+}
+
+.realm-chain-overlay {
+  animation: realm-chain-shimmer 4s ease-in-out infinite;
+}
