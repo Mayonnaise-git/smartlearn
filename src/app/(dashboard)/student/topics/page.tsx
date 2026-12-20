@@ -27,19 +27,19 @@ const choices: {
   {
     value: 'confident',
     label: 'Confident',
-    detail: 'Advanced · 10 Encounters — High-difficulty trials testing deep mastery and edge-case problem solving.',
+    detail: 'Advanced · 10 Encounters — Boss-tier gauntlet. Zero mercy for sloppy logic; only true code wizards survive.',
     tierSummary: 'Advanced tier (10 encounters · unlocks once Intermediate reaches ≥75% mastery)',
   },
   {
     value: 'moderate',
     label: 'Need practice',
-    detail: 'Intermediate · 8 Encounters — Balanced challenges designed to sharpen core logic and application skills.',
+    detail: 'Intermediate · 8 Encounters — Classic dungeon crawl. Expect tricky bugs, clever traps, and steady skill-ups.',
     tierSummary: 'Intermediate tier (8 encounters · unlocks once Foundational reaches ≥60% mastery)',
   },
   {
     value: 'struggling',
     label: 'Difficult',
-    detail: 'Foundational · 5 Encounters — Guided entry-level quests focused on building core fundamentals.',
+    detail: 'Foundational · 5 Encounters — Adventurer training grounds. Friendly pace, clear hints, and zero judgment.',
     tierSummary: 'Foundational (Easy) tier (5 encounters · unlocked immediately for core mastery)',
   },
 ];
