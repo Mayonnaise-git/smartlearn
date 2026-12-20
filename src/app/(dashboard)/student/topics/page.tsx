@@ -27,20 +27,20 @@ const choices: {
   {
     value: 'confident',
     label: 'Confident',
-    detail: 'Advanced level (10 encounters) — I am confident in this topic and ready for harder mastery challenges.',
-    tierSummary: 'Correlates to Advanced tier (10 encounters · unlocked once Intermediate reaches ≥75% mastery)',
+    detail: 'Advanced · 10 Encounters — High-difficulty trials testing deep mastery and edge-case problem solving.',
+    tierSummary: 'Advanced tier (10 encounters · unlocks once Intermediate reaches ≥75% mastery)',
   },
   {
     value: 'moderate',
     label: 'Need practice',
-    detail: 'Intermediate level (8 encounters) — I know the basics, so I need structured practice to build proficiency.',
-    tierSummary: 'Correlates to Intermediate tier (8 encounters · unlocked once Foundational reaches ≥60% mastery)',
+    detail: 'Intermediate · 8 Encounters — Balanced challenges designed to sharpen core logic and application skills.',
+    tierSummary: 'Intermediate tier (8 encounters · unlocks once Foundational reaches ≥60% mastery)',
   },
   {
     value: 'struggling',
     label: 'Difficult',
-    detail: 'Foundational / Easy level (5 encounters) — This topic feels difficult, so I need step-by-step foundational help.',
-    tierSummary: 'Correlates to Foundational (Easy) tier (5 encounters · available immediately to build core mastery)',
+    detail: 'Foundational · 5 Encounters — Guided entry-level quests focused on building core fundamentals.',
+    tierSummary: 'Foundational (Easy) tier (5 encounters · unlocked immediately for core mastery)',
   },
 ];
 
