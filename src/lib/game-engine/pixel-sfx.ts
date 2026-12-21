@@ -140,6 +140,19 @@ class PixelSfxEngine {
     });
   }
 
+  playStampCorrect() {
+    // Heavy parchment thud + bright arcane approval chime!
+    this.tone(160, 75, 0.09, 'square', 0.1, 0);
+    this.tone(659.25, 880, 0.14, 'triangle', 0.09, 0.07);
+    this.tone(1046.5, 1046.5, 0.18, 'triangle', 0.08, 0.16);
+  }
+
+  playStampWrong() {
+    // Heavy wax stamp thud + stern wizard buzzer
+    this.tone(150, 65, 0.11, 'square', 0.11, 0);
+    this.tone(260, 175, 0.22, 'sawtooth', 0.08, 0.08);
+  }
+
   startBgm(theme: BgmTheme) {
     if (typeof window === 'undefined') return;
     if (this.activeBgmTheme === theme && this.bgmTimer !== null) return;

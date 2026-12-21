@@ -178,6 +178,7 @@ export function evaluateTopicMastery(params: {
   syllabusWindow?: ActiveSyllabusWindow;
   alignments?: SyllabusTopicAlignment[];
   competencies?: ProgramCompetency[];
+  entrancePassTiers?: GameDifficultyTier[];
 }): TopicMasteryEvaluation | null {
   const {
     topicId,
@@ -187,6 +188,7 @@ export function evaluateTopicMastery(params: {
     syllabusWindow = DEFAULT_SYLLABUS_WINDOW,
     alignments = CANONICAL_SYLLABUS_ALIGNMENTS,
     competencies = PROGRAM_COMPETENCIES,
+    entrancePassTiers = [],
   } = params;
 
   const topic = CANONICAL_TOPICS.find((t) => t.id === topicId);
@@ -245,9 +247,13 @@ export function evaluateTopicMastery(params: {
     masteryScore = selfRating === 'confident' ? 45 : selfRating === 'moderate' ? 30 : 15;
   }
 
-  // ── Explicit Mastery Rules for Level Gating ────────────────────────────────
+  // ── Explicit Mastery Rules for Level Gating (+ Entrance Pass Bypass!) ─────
   const unlockedTiers: GameDifficultyTier[] = ['easy'];
+  const entranceBypassIntermediate = entrancePassTiers.includes('intermediate');
+  const entranceBypassAdvanced = entrancePassTiers.includes('advanced');
+
   const intermediateUnlocked =
+    entranceBypassIntermediate ||
     (easyScore !== null && easyScore >= MASTERY_RULES.UNLOCK_INTERMEDIATE_SCORE) ||
     (academicAvg !== null && academicAvg >= MASTERY_RULES.UNLOCK_INTERMEDIATE_SCORE) ||
     intScore !== null ||
@@ -258,6 +264,7 @@ export function evaluateTopicMastery(params: {
   }
 
   const advancedUnlocked =
+    entranceBypassAdvanced ||
     (intScore !== null && intScore >= MASTERY_RULES.UNLOCK_ADVANCED_SCORE) ||
     (academicAvg !== null && academicAvg >= MASTERY_RULES.UNLOCK_ADVANCED_SCORE && intermediateUnlocked) ||
     advScore !== null;
@@ -366,6 +373,7 @@ export function buildStudentLearningNeedsReport(params: {
   alignments?: SyllabusTopicAlignment[];
   competencies?: ProgramCompetency[];
   subjectFilter?: 'CP1' | 'DS' | 'DBM';
+  entrancePassTiers?: GameDifficultyTier[];
 }): StudentLearningNeedsReport {
   const {
     realmProgress,
@@ -375,6 +383,7 @@ export function buildStudentLearningNeedsReport(params: {
     alignments = CANONICAL_SYLLABUS_ALIGNMENTS,
     competencies = PROGRAM_COMPETENCIES,
     subjectFilter,
+    entrancePassTiers = [],
   } = params;
 
   const targetTopics = CANONICAL_TOPICS.filter(
@@ -391,6 +400,7 @@ export function buildStudentLearningNeedsReport(params: {
         syllabusWindow,
         alignments,
         competencies,
+        entrancePassTiers,
       })
     )
     .filter((item): item is TopicMasteryEvaluation => Boolean(item));

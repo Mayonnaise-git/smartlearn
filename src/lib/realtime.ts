@@ -16,6 +16,8 @@ export type RealtimeEventType =
   | 'AT_RISK_UPDATED'
   | 'NOTIFICATIONS_UPDATED'
   | 'EQUIPPED_REWARD_UPDATED'
+  | 'SYLLABUS_UPDATED'
+  | 'ENTRANCE_PASS_COMPLETED'
   | '*';
 
 export interface RealtimeMessage {

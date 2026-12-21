@@ -51,6 +51,13 @@ import {
 import { TERM_PERIOD_LABELS, resolveRealmTimerSeconds } from '@/lib/ai/syllabus';
 import { fetchQuestsForSubject, fetchSubmissions } from '@/lib/data-service';
 import { SyntaxValleyGame } from '@/components/game/SyntaxValleyGame';
+import { EntrancePassGame } from '@/components/game/EntrancePassGame';
+import {
+  EntrancePassResult,
+  getEntrancePassAccessMode,
+  loadStudentEntrancePassResult,
+} from '@/lib/game-engine/entrance-pass-bank';
+import { RealmAccessMode } from '@/lib/ai/syllabus';
 import { AdventureHUD } from '@/components/game/AdventureHUD';
 import { GameWorldCanvas } from '@/components/game/GameWorldCanvas';
 import { PlayableRPGRoom } from '@/components/game/PlayableRPGRoom';
@@ -144,6 +151,10 @@ export default function GameRealmPage() {
 
   // Active game session state (null = viewing realm selection)
   const [activeScenarioId, setActiveScenarioId] = useState<string | null>(null);
+  const [showEntrancePass, setShowEntrancePass] = useState(false);
+  const [entrancePassResult, setEntrancePassResult] = useState<EntrancePassResult | null>(null);
+  const [entrancePassAccessMode, setEntrancePassAccessMode] = useState<RealmAccessMode>('auto');
+  const [entrancePassLoaded, setEntrancePassLoaded] = useState(false);
 
   // The player must physically reach and interact with the scene gate before the learning encounter appears.
   const [hasReachedGate, setHasReachedGate] = useState(false);
@@ -268,16 +279,21 @@ export default function GameRealmPage() {
 
       try {
         await assertAuthenticatedStudent(profile.id);
-        const [progress, loadedSyllabus, quests, subs] = await Promise.all([
+        const [progress, loadedSyllabus, quests, subs, epResult, epMode] = await Promise.all([
           loadRealmProgressFromSupabase(profile.id),
           loadSyllabusConfig(),
           fetchQuestsForSubject().catch(() => []),
           fetchSubmissions(undefined, profile.id).catch(() => []),
+          loadStudentEntrancePassResult(profile.id).catch(() => null),
+          getEntrancePassAccessMode().catch(() => 'auto' as RealmAccessMode),
         ]);
         if (!cancelled) {
           setRealmProgress(progress);
           setSyllabusConfig(loadedSyllabus);
           setAcademicScores(extractAcademicTopicScores(subs, quests));
+          setEntrancePassResult(epResult);
+          setEntrancePassAccessMode(epMode);
+          setEntrancePassLoaded(true);
         }
       } catch (error) {
         console.error('Could not load Adventure Mode progress:', error);
@@ -321,7 +337,7 @@ export default function GameRealmPage() {
     [realmProgress]
   );
 
-  // ── AI Mastery & Syllabus-Aligned Learning Needs Report ───────────────────
+  // ── AI Mastery & Syllabus-Aligned Learning Needs Report (+ Entrance Pass Tier Bypass!) ──
   const learningNeedsReport = useMemo(() => {
     return buildStudentLearningNeedsReport({
       realmProgress,
@@ -330,8 +346,9 @@ export default function GameRealmPage() {
       syllabusWindow: syllabusConfig?.window,
       alignments: syllabusConfig?.alignments,
       competencies: syllabusConfig?.competencies,
+      entrancePassTiers: entrancePassResult?.unlockedTiers,
     });
-  }, [realmProgress, topicPreferences, academicScores, syllabusConfig]);
+  }, [realmProgress, topicPreferences, academicScores, syllabusConfig, entrancePassResult]);
 
   const topicEvaluationMap = useMemo(() => {
     const map = new Map<string, (typeof learningNeedsReport.topicEvaluations)[number]>();
@@ -761,7 +778,20 @@ export default function GameRealmPage() {
       {/* ─────────────────────────────────────────────────────────────────── */}
       {/* VIEW A: REALM SELECTION HUB                                         */}
       {/* ─────────────────────────────────────────────────────────────────── */}
-      {!activeScenario ? (
+      {showEntrancePass && profile?.id ? (
+        /* ─────────────────────────────────────────────────────────────────── */
+        /* VIEW A-0: CP1 ENTRANCE PASS (30-QUESTION MEDIEVAL WIZARD PRE-TEST)  */
+        /* ─────────────────────────────────────────────────────────────────── */
+        <EntrancePassGame
+          studentId={profile.id}
+          studentName={profile.display_name || 'Student'}
+          onComplete={(result) => {
+            setEntrancePassResult(result);
+            setShowEntrancePass(false);
+          }}
+          onExit={() => setShowEntrancePass(false)}
+        />
+      ) : !activeScenario ? (
         <>
           {/* Main Hero Header */}
           <header className="relative overflow-hidden border-2 border-amber-600 bg-gradient-to-br from-[#2a170b] via-[#14261d] to-[#081710] p-6 sm:p-8 shadow-[0_8px_0_#050b07]">
@@ -821,6 +851,67 @@ export default function GameRealmPage() {
               </span>
             </div>
           </header>
+
+          {/* CP1 ENTRANCE PASS (30-Question Pre-Test): Shown ONLY if student hasn't completed it yet! */}
+          {entrancePassLoaded && !entrancePassResult && (
+            <section
+              className={`relative overflow-hidden border-2 p-5 shadow-xl ${
+                entrancePassAccessMode === 'locked'
+                  ? 'border-stone-600 bg-[#141418]'
+                  : entrancePassAccessMode === 'closed'
+                    ? 'border-rose-800/80 bg-[#190d11]'
+                    : 'border-purple-500/80 bg-gradient-to-r from-[#1a0f2e] via-[#22123c] to-[#121a2d]'
+              }`}
+            >
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-4">
+                  <img
+                    src="/images/wizard-professor-head.png"
+                    alt="Archmage Professor"
+                    className="h-16 w-16 shrink-0 border-2 border-amber-400/80 bg-[#12091f] p-1 object-contain"
+                    style={{ imageRendering: 'pixelated' }}
+                  />
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className="border border-amber-400 bg-amber-400/20 px-2 py-0.5 text-[8px] font-black uppercase text-amber-300"
+                        style={{ fontFamily: "'Press Start 2P', monospace" }}
+                      >
+                        ENTRANCE PASS · 30-ITEM PRE-TEST
+                      </span>
+                      <span className="border border-purple-500/60 bg-purple-950/80 px-2 py-0.5 text-[9px] font-bold uppercase text-purple-200">
+                        Multiple-Choice Only · Bypass Realm Tiers
+                      </span>
+                    </div>
+                    <h2 className="text-base sm:text-lg font-black text-amber-100">
+                      Archmage Professor&apos;s CP1 Entrance Examination
+                    </h2>
+                    <p className="text-xs leading-5 text-purple-100/80 max-w-2xl">
+                      {entrancePassAccessMode === 'locked'
+                        ? 'This Entrance Pass is currently LOCKED by your professor. Check back once your professor opens it.'
+                        : entrancePassAccessMode === 'closed'
+                          ? 'This Entrance Pass has been CLOSED by your professor.'
+                          : 'Take this 30-question C++ syllabus pre-test on medieval parchment. High scores unlock Advanced tiers across all realms, Medium unlocks Intermediate, and SmartLearn AI automatically reports your readiness to your professor!'}
+                    </p>
+                  </div>
+                </div>
+
+                {entrancePassAccessMode === 'auto' || entrancePassAccessMode === 'open' ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowEntrancePass(true)}
+                    className="shrink-0 inline-flex items-center justify-center gap-2 border-2 border-amber-400 bg-amber-400 px-5 py-3 text-xs font-black uppercase tracking-wider text-amber-950 shadow-[0_4px_0_#451a03] hover:bg-amber-300"
+                  >
+                    <Sparkles size={15} /> Take Entrance Pass
+                  </button>
+                ) : (
+                  <span className="shrink-0 inline-flex items-center gap-1.5 border border-stone-600 bg-black/60 px-4 py-2 text-[10px] font-black uppercase text-stone-300">
+                    <Lock size={13} /> {entrancePassAccessMode === 'locked' ? 'Locked' : 'Closed'}
+                  </span>
+                )}
+              </div>
+            </section>
+          )}
 
           {/* Subject selector: each tab shows only its own configured RPG realms. */}
           <section className="space-y-4">

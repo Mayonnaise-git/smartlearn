@@ -1689,3 +1689,25 @@ svg.w-5, svg.h-5 { width: 1.375rem; height: 1.375rem; }
 .stage-crit-shake {
   animation: stage-crit-shake 0.34s ease-out;
 }
+
+/* ── Medieval Wizard Entrance Pass Stamp Slam & Floating Magic ── */
+@keyframes wax-stamp-slam {
+  0% { transform: scale(2.4) rotate(-18deg); opacity: 0; }
+  55% { transform: scale(0.92) rotate(-7deg); opacity: 1; }
+  75% { transform: scale(1.06) rotate(-9deg); opacity: 1; }
+  100% { transform: scale(1) rotate(-8deg); opacity: 1; }
+}
+
+@keyframes wizard-staff-cast {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  40% { transform: translateY(-8px) rotate(-6deg); }
+  70% { transform: translateY(2px) rotate(4deg); }
+}
+
+.stamp-slam-anim {
+  animation: wax-stamp-slam 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.wizard-cast-anim {
+  animation: wizard-staff-cast 0.48s ease-out;
+}

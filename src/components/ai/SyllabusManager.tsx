@@ -33,6 +33,12 @@ import {
   saveActiveSyllabusWindow,
   updateSyllabusTopicAlignment,
 } from '@/lib/ai/syllabus-service';
+import {
+  EntrancePassResult,
+  getEntrancePassAccessMode,
+  loadAllEntrancePassResults,
+  saveEntrancePassAccessMode,
+} from '@/lib/game-engine/entrance-pass-bank';
 
 export function SyllabusManager() {
   const [windowConfig, setWindowConfig] = useState<ActiveSyllabusWindow>({
@@ -48,23 +54,40 @@ export function SyllabusManager() {
   const [savingWindow, setSavingWindow] = useState(false);
   const [savingTopicId, setSavingTopicId] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState('');
+  const [entranceAccessMode, setEntranceAccessMode] = useState<RealmAccessMode>('auto');
+  const [savingEntranceMode, setSavingEntranceMode] = useState(false);
+  const [entranceResults, setEntranceResults] = useState<EntrancePassResult[]>([]);
 
   useEffect(() => {
     let active = true;
     (async () => {
       setLoading(true);
-      const loaded = await loadSyllabusConfig();
+      const [loaded, epMode, epResults] = await Promise.all([
+        loadSyllabusConfig(),
+        getEntrancePassAccessMode(),
+        loadAllEntrancePassResults(),
+      ]);
       if (!active) return;
       setWindowConfig(loaded.window);
       setCompetencies(loaded.competencies);
       setAlignments(loaded.alignments);
       setDataSource(loaded.source);
+      setEntranceAccessMode(epMode);
+      setEntranceResults(epResults);
       setLoading(false);
     })();
     return () => {
       active = false;
     };
   }, []);
+
+  const handleEntranceModeChange = async (mode: RealmAccessMode) => {
+    setSavingEntranceMode(true);
+    setEntranceAccessMode(mode);
+    await saveEntrancePassAccessMode(mode);
+    setStatusMessage(`CP1 Entrance Pass access set to ${mode.toUpperCase()}.`);
+    setSavingEntranceMode(false);
+  };
 
   const handleSaveWindow = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -210,6 +233,89 @@ export function SyllabusManager() {
           Students will immediately see topics scheduled in this window prioritized across their Dashboard, Adventure Mode, Progress Map, and Quest Board.
         </p>
       </form>
+
+      {/* CP1 Entrance Pass (30-Question Pre-Test) Syllabus Sync & AI Capability Alerts */}
+      <section className="border-2 border-purple-500/70 bg-[#140d21] p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <img
+              src="/images/wizard-professor-head.png"
+              alt="Wizard Professor"
+              className="h-11 w-11 border border-purple-500/70 bg-purple-950/80 p-0.5 object-contain"
+              style={{ imageRendering: 'pixelated' }}
+            />
+            <div>
+              <h2 className="text-xs font-black uppercase tracking-widest text-amber-300">
+                CP1 Entrance Pass (30-Question Pre-Test) · Syllabus Control &amp; AI Alerts
+              </h2>
+              <p className="text-[11px] text-purple-200/75">
+                Sync Entrance Pass availability (Auto / Open / Locked / Closed). Completed students automatically unlock realm difficulty bypasses and disappear from retake.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(['auto', 'open', 'locked', 'closed'] as RealmAccessMode[]).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                disabled={savingEntranceMode}
+                onClick={() => handleEntranceModeChange(mode)}
+                className={`border px-3 py-1.5 text-[10px] font-black uppercase transition ${
+                  entranceAccessMode === mode
+                    ? mode === 'open'
+                      ? 'border-emerald-400 bg-emerald-500 text-emerald-950'
+                      : mode === 'locked'
+                        ? 'border-amber-400 bg-amber-400 text-amber-950'
+                        : mode === 'closed'
+                          ? 'border-rose-400 bg-rose-500 text-rose-950'
+                          : 'border-sky-400 bg-sky-400 text-sky-950'
+                    : 'border-purple-800 bg-purple-950/60 text-purple-200 hover:border-amber-400'
+                }`}
+              >
+                {mode}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* AI Student Capability Notifications */}
+        <div className="border border-purple-800/80 bg-[#0c0716] p-3.5 space-y-2">
+          <p className="text-[10px] font-black uppercase tracking-wider text-sky-300">
+            AI Student Capability Alerts ({entranceResults.length} completed)
+          </p>
+          {entranceResults.length === 0 ? (
+            <p className="text-xs text-purple-200/60">
+              No students have completed the 30-question CP1 Entrance Pass yet. Once completed, their High / Medium / Low capability marks will appear here automatically.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              {entranceResults.slice(0, 8).map((res) => (
+                <div
+                  key={res.studentId}
+                  className="border border-purple-800/70 bg-[#150e24] p-3 text-xs space-y-1"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-black text-amber-100">{res.studentName}</span>
+                    <span
+                      className={`border px-2 py-0.5 text-[9px] font-black uppercase ${
+                        res.capabilityBand === 'high'
+                          ? 'border-emerald-400 bg-emerald-950 text-emerald-300'
+                          : res.capabilityBand === 'medium'
+                            ? 'border-amber-400 bg-amber-950 text-amber-300'
+                            : 'border-rose-400 bg-rose-950 text-rose-300'
+                      }`}
+                    >
+                      {res.capabilityBand} ({res.score}/{res.total} · {res.percentage}%)
+                    </span>
+                  </div>
+                  <p className="text-[11px] leading-4 text-purple-100/80">{res.aiSummary}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
 
       {/* Mastery Rules Reference Card */}
       <section className="border border-emerald-800 bg-[#0b1d15] p-5 space-y-3">
