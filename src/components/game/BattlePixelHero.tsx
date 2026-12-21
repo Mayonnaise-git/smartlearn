@@ -20,29 +20,29 @@ export type BattleHeroPose =
   | 'cheer';
 
 const SKIN: Record<SkinTone, { base: string; shadow: string; highlight: string }> = {
-  light:        { base: '#FDDBB4', shadow: '#DCA87A', highlight: '#FFF0DA' },
-  medium_light: { base: '#F1C27D', shadow: '#C4895A', highlight: '#FADCA8' },
-  medium:       { base: '#C68642', shadow: '#945724', highlight: '#DDA362' },
-  tan:          { base: '#A0522D', shadow: '#723314', highlight: '#BF6F46' },
-  dark:         { base: '#6B3A2A', shadow: '#452012', highlight: '#874D39' },
+  light:        { base: '#FDDBB4', shadow: '#DCA87A', highlight: '#FEE9CC' },
+  medium_light: { base: '#F1C27D', shadow: '#C4895A', highlight: '#F7D49A' },
+  medium:       { base: '#C68642', shadow: '#9A5E2A', highlight: '#D8A060' },
+  tan:          { base: '#A0522D', shadow: '#7A3818', highlight: '#BC6C40' },
+  dark:         { base: '#6B3A2A', shadow: '#4A2212', highlight: '#824A36' },
 };
 
 const HAIR: Record<HairColor, { base: string; shadow: string; highlight: string }> = {
-  black:      { base: '#24202C', shadow: '#131018', highlight: '#453E54' },
-  brown:      { base: '#7B4B2A', shadow: '#4A2910', highlight: '#A86B43' },
-  dark_brown: { base: '#3F2212', shadow: '#241108', highlight: '#633820' },
-  auburn:     { base: '#9E3012', shadow: '#681906', highlight: '#CE4A22' },
-  blonde:     { base: '#E8C55A', shadow: '#B58D2A', highlight: '#FDF0A6' },
-  gray:       { base: '#9CA3AF', shadow: '#646B76', highlight: '#D1D5DB' },
+  black:      { base: '#2A2118', shadow: '#1A1208', highlight: '#3E3228' },
+  brown:      { base: '#7A4A2A', shadow: '#4E2C0E', highlight: '#9A6040' },
+  dark_brown: { base: '#3D2010', shadow: '#261408', highlight: '#542C18' },
+  auburn:     { base: '#922B0C', shadow: '#6B1A06', highlight: '#BA3C14' },
+  blonde:     { base: '#D4A820', shadow: '#A07818', highlight: '#ECC840' },
+  gray:       { base: '#888880', shadow: '#555548', highlight: '#AAAAAA' },
 };
 
 const EYES: Record<EyeColor, { iris: string; shine: string }> = {
-  dark:    { iris: '#1E1B24', shine: '#FFFFFF' },
-  brown:   { iris: '#7A4A2A', shine: '#FEF3C7' },
-  blue:    { iris: '#38BDF8', shine: '#FFFFFF' },
-  emerald: { iris: '#34D399', shine: '#FFFFFF' },
-  amber:   { iris: '#FBBF24', shine: '#FFFFFF' },
-  violet:  { iris: '#C084FC', shine: '#FFFFFF' },
+  dark:    { iris: '#1A1208', shine: '#FFFFFF' },
+  brown:   { iris: '#7A4A2A', shine: '#FDF6E2' },
+  blue:    { iris: '#2575FC', shine: '#E1F5FE' },
+  emerald: { iris: '#2E8B57', shine: '#E8F5E9' },
+  amber:   { iris: '#D48806', shine: '#FFFBE6' },
+  violet:  { iris: '#8A2BE2', shine: '#F9F0FF' },
 };
 
 const CW = 58;
@@ -228,12 +228,36 @@ function drawAnimeCombatHero(
 
   const buf = new PixelBuffer(CW, CH);
 
-  // ── 1. FLOWING BACK HAIR (Swept anime silhouette behind head/shoulders) ────
+  // ── 1. BACK HAIR LAYER (Faithfully synced to the student's chosen hairstyle!) ──
   const sway = frame % 2 === 0 ? 0 : 1;
-  if (config.hairStyle === 'long' || config.hairStyle === 'ponytail' || config.hairStyle === 'braids' || config.hairStyle === 'wavy') {
-    buf.line(cx - 5, cy - 8, cx - 12 - sway, cy + 5, hr.shadow, 3);
-    buf.line(cx - 4, cy - 7, cx - 10 - sway, cy + 3, hr.base, 2);
-    buf.line(cx - 5, cy - 4, cx - 9 - sway, cy + 1, hr.highlight, 1);
+  const style = config.hairStyle;
+  if (style === 'long') {
+    // Full flowing long hair cascading down past the back & shoulders
+    buf.line(cx - 4, cy - 10, cx - 10 - sway, cy + 8, hr.shadow, 4);
+    buf.line(cx - 3, cy - 9, cx - 8 - sway, cy + 7, hr.base, 3);
+    buf.line(cx - 4, cy - 6, cx - 7 - sway, cy + 4, hr.highlight, 1);
+  } else if (style === 'ponytail') {
+    // High tied ponytail swinging behind head with hairband
+    buf.rect(cx - 6, cy - 9, 2, 3, '#DC2626');
+    buf.line(cx - 7, cy - 8, cx - 13 - sway, cy + 3, hr.shadow, 3);
+    buf.line(cx - 7, cy - 9, cx - 12 - sway, cy + 1, hr.base, 2);
+    buf.line(cx - 8, cy - 8, cx - 11 - sway, cy - 2, hr.highlight, 1);
+  } else if (style === 'braids') {
+    // Segmented braided tail draping neatly down the back with crimson tie
+    buf.rect(cx - 7, cy - 6, 3, 3, hr.shadow);
+    buf.rect(cx - 8, cy - 3, 3, 3, hr.base);
+    buf.rect(cx - 7, cy, 3, 3, hr.shadow);
+    buf.rect(cx - 8, cy + 3, 3, 3, hr.base);
+    buf.rect(cx - 7, cy + 6, 2, 2, '#DC2626');
+    buf.rect(cx - 7, cy + 8, 2, 2, hr.highlight);
+  } else if (style === 'wavy') {
+    // Soft flowing wavy locks past the neck
+    buf.line(cx - 5, cy - 8, cx - 9 - sway, cy + 2, hr.shadow, 3);
+    buf.line(cx - 4, cy - 7, cx - 8 - sway, cy + 1, hr.base, 2);
+  } else if (style === 'bob') {
+    // Smooth chin-length bob curve behind ear
+    buf.rect(cx - 7, cy - 8, 4, 8, hr.shadow);
+    buf.rect(cx - 6, cy - 7, 3, 6, hr.base);
   }
 
   // ── 2. WIDE DIAGONAL ANIME FIGHTER LEGS (A-Stance just like the reference!) ─
@@ -298,12 +322,20 @@ function drawAnimeCombatHero(
   buf.rect(cx - 4, cy, 10, 11, effectiveShirtMid);
   buf.rect(cx - 4, cy, 3, 11, effectiveShirtShade);
   buf.rect(cx + 1, cy + 1, 4, 9, effectiveShirtHi);
-  // Crisp collar + V-neck
+  // Crisp collar + V-neck + PLMun Official Ribbon (female) / Lanyard & ID (male)
   buf.rect(cx - 1, cy - 1, 5, 2, effectiveShirtHi);
   buf.set(cx + 2, cy, sk.shadow);
-  // PLMun Green Lanyard & Golden ID
-  buf.line(cx, cy + 1, cx + 2, cy + 6, lanyardGreen, 1);
-  buf.rect(cx + 1, cy + 6, 3, 3, idGold);
+  if (isFemale) {
+    // Official PLMun green chest bow ribbon
+    buf.rect(cx, cy + 1, 4, 2, '#2D5A3C');
+    buf.rect(cx + 1, cy + 1, 2, 1, '#3E8050');
+    buf.rect(cx + 1, cy + 3, 2, 3, '#1A3828');
+    buf.rect(cx + 1, cy + 6, 3, 3, idGold);
+  } else {
+    // PLMun Green Lanyard & Golden ID
+    buf.line(cx, cy + 1, cx + 2, cy + 6, lanyardGreen, 1);
+    buf.rect(cx + 1, cy + 6, 3, 3, idGold);
+  }
 
   // Damage Level 2 (1 shield left): Visually torn clothes & dark battle scuffs!
   if (isTorn) {
@@ -366,7 +398,8 @@ function drawAnimeCombatHero(
   buf.rect(hx, hy + 7, 2, 3, sk.shadow);
   buf.set(hx + 1, hy + 8, sk.base);
 
-  // Fierce Anime 3/4 Profile Eye (or wide-eyed SHOCKED anime jumpscare face!)
+  // Fierce Anime 3/4 Profile Eye synced with student's chosen EyeColor & Expression!
+  const expr = config.expression || 'classic';
   if (pose === 'shocked') {
     // Wide startled white anime eyes + tiny pinprick pupil + gasping mouth!
     buf.rect(hx + 7, hy + 5, 4, 4, '#FFFFFF');
@@ -374,16 +407,30 @@ function drawAnimeCombatHero(
     buf.rect(hx + 7, hy + 4, 4, 1, '#110D14'); // raised shocked brow
     buf.rect(hx + 8, hy + 10, 3, 2, '#991B1B'); // open gasping mouth
     buf.set(hx + 9, hy + 11, '#FCA5A5');
+  } else if (expr === 'cool') {
+    // Sleek dark sunglasses + cool smirk matching Character Customization 'cool'
+    buf.rect(hx + 6, hy + 6, 6, 3, '#111827');
+    buf.set(hx + 7, hy + 6, '#38BDF8'); // lens shine
+    buf.set(hx + 10, hy + 6, '#E2E8F0');
+    buf.rect(hx + 8, hy + 11, 2, 1, '#8A4A30');
   } else {
-    buf.rect(hx + 7, hy + 6, 4, 1, '#110D14'); // sharp angled upper brow/lash
+    buf.rect(hx + 7, hy + 6, 4, 1, '#110D14'); // upper brow/lash
+    if (expr === 'focused') {
+      buf.set(hx + 7, hy + 5, '#110D14'); // sharp angled focused brow
+    }
     buf.rect(hx + 8, hy + 7, 3, 2, '#FFFFFF'); // sclera
-    buf.rect(hx + 9, hy + 7, 2, 2, eye.iris);  // glowing colored anime iris
+    buf.rect(hx + 9, hy + 7, 2, 2, eye.iris);  // chosen eyeColor iris!
     buf.set(hx + 9, hy + 7, eye.shine);        // bright anime eye glint
+    if (expr === 'cheerful') {
+      buf.set(hx + 7, hy + 9, '#FDA4AF'); // cheerful cheek blush
+    }
     if (pose === 'swing' || pose === 'jump_attack' || pose === 'quick_slice') {
       buf.rect(hx + 8, hy + 11, 2, 1, '#991B1B');
     } else if (isCriticalDamage) {
       // Strained, weary expression on Final Survival Life
       buf.rect(hx + 8, hy + 11, 2, 1, '#7F1D1D');
+    } else if (expr === 'cheerful') {
+      buf.rect(hx + 8, hy + 11, 3, 1, '#9A3412');
     } else {
       buf.set(hx + 9, hy + 11, '#8A4A30');
     }
@@ -404,26 +451,62 @@ function drawAnimeCombatHero(
     buf.set(hx + 8, hy + 5, '#EF4444'); // blood droplet
   }
 
-  // ── 6. SWEPT-BACK LAYERED ANIME HAIR (Dynamic spikes matching reference!) ──
-  // Main crown volume
+  // ── 6. CUSTOMIZED HAIR STYLE (All 10 PLMun customization styles faithfully rendered!) ──
+  // Base crown volume
   buf.rect(hx, hy + 1, 11, 4, hr.base);
   buf.rect(hx + 2, hy, 8, 2, hr.highlight);
-  // Swept-back anime hair spikes fanning to the left (cool fighter silhouette!)
-  buf.line(hx + 1, hy + 1, hx - 5 - sway, hy - 1, hr.highlight, 2);
-  buf.line(hx, hy + 3, hx - 6 - sway, hy + 3, hr.base, 2);
-  buf.line(hx, hy + 6, hx - 5 - sway, hy + 7, hr.shadow, 2);
-  buf.line(hx + 1, hy + 8, hx - 3, hy + 10, hr.shadow, 2);
-  // Sideburn framing cheek
-  buf.line(hx + 3, hy + 4, hx + 2, hy + 10, hr.base, 2);
-  buf.set(hx + 2, hy + 6, hr.shadow);
-  // Front sweeping anime bangs
-  if (config.hairStyle === 'spiky' || config.hairStyle === 'curly') {
+
+  if (style === 'spiky') {
+    // Energetic spiky anime silhouette
+    buf.line(hx + 1, hy + 1, hx - 5 - sway, hy - 1, hr.highlight, 2);
+    buf.line(hx, hy + 3, hx - 6 - sway, hy + 3, hr.base, 2);
+    buf.line(hx, hy + 6, hx - 4 - sway, hy + 7, hr.shadow, 2);
     buf.line(hx + 5, hy, hx + 9, hy - 3, hr.highlight, 2);
     buf.line(hx + 8, hy + 1, hx + 12, hy + 3, hr.base, 2);
-    buf.line(hx + 6, hy + 3, hx + 11, hy + 5, hr.highlight, 1);
+    buf.line(hx + 3, hy + 4, hx + 2, hy + 10, hr.base, 2);
+  } else if (style === 'curly') {
+    // Rounded fluffy curly tufts on crown, back, and forehead
+    buf.rect(hx - 2, hy, 4, 4, hr.base);
+    buf.rect(hx + 1, hy - 2, 5, 3, hr.highlight);
+    buf.rect(hx + 6, hy - 1, 5, 3, hr.base);
+    buf.rect(hx - 3, hy + 3, 4, 5, hr.shadow);
+    buf.rect(hx - 2, hy + 7, 3, 3, hr.base);
+    buf.rect(hx + 8, hy + 2, 4, 3, hr.highlight);
+  } else if (style === 'swept') {
+    // Sleek side-swept fringe with tapered back
+    buf.rect(hx - 2, hy + 2, 3, 6, hr.shadow);
+    buf.line(hx + 3, hy, hx + 12, hy + 3, hr.highlight, 2);
+    buf.line(hx + 5, hy + 2, hx + 12, hy + 5, hr.base, 2);
+    buf.line(hx + 2, hy + 4, hx + 2, hy + 9, hr.base, 2);
+  } else if (style === 'wavy') {
+    // Soft wavy fringe & flowing side locks
+    buf.rect(hx - 2, hy + 2, 3, 8, hr.base);
+    buf.line(hx + 4, hy + 1, hx + 11, hy + 4, hr.highlight, 2);
+    buf.line(hx + 2, hy + 4, hx + 1, hy + 11, hr.base, 2);
+    buf.set(hx + 1, hy + 8, hr.highlight);
+  } else if (style === 'bob') {
+    // Neat smooth chin-length bob framing face
+    buf.rect(hx - 2, hy + 2, 4, 10, hr.base);
+    buf.rect(hx - 1, hy + 11, 4, 2, hr.shadow);
+    buf.rect(hx + 3, hy + 3, 8, 2, hr.base);
+    buf.rect(hx + 5, hy + 2, 5, 2, hr.highlight);
+  } else if (style === 'long' || style === 'ponytail' || style === 'braids') {
+    // Smooth feminine crown with soft sweeping bangs & side framing strand
+    buf.rect(hx - 1, hy + 2, 3, 8, hr.base);
+    buf.line(hx + 4, hy + 1, hx + 11, hy + 4, hr.base, 2);
+    buf.line(hx + 5, hy + 2, hx + 10, hy + 4, hr.highlight, 1);
+    buf.line(hx + 3, hy + 4, hx + 2, hy + 12, hr.base, 2);
+  } else if (style === 'pixie') {
+    // Short feathery pixie cut with soft wispy bangs
+    buf.rect(hx - 1, hy + 2, 3, 5, hr.shadow);
+    buf.line(hx + 5, hy + 1, hx + 11, hy + 4, hr.highlight, 2);
+    buf.rect(hx + 2, hy + 4, 2, 4, hr.base);
   } else {
-    buf.line(hx + 6, hy + 1, hx + 12, hy + 4, hr.base, 2);
-    buf.line(hx + 7, hy + 2, hx + 11, hy + 5, hr.highlight, 1);
+    // 'short' — Clean, classic neat short student haircut (no wild spikes!)
+    buf.rect(hx - 1, hy + 2, 3, 6, hr.shadow);
+    buf.rect(hx + 1, hy + 1, 9, 3, hr.base);
+    buf.rect(hx + 3, hy + 3, 7, 2, hr.base);
+    buf.rect(hx + 2, hy + 4, 2, 4, hr.shadow);
   }
 
   // ── 7. FRONT ARM (+ SLEEK ANIME BLADE WHEN EQUIPPED) ───────────────────────

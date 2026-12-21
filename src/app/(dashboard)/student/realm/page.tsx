@@ -177,24 +177,47 @@ export default function GameRealmPage() {
     isSaved: boolean;
   } | null>(null);
 
-  // ── 1. Parse student's custom avatar from profile ─────────────────────────
+  // ── 1. Parse student's custom avatar from profile + verify latest from Supabase ──
   useEffect(() => {
-    // Avoid briefly showing the default sprite while the profile request is pending.
     if (!profile) {
       setCharacterReady(false);
       return;
     }
-    if (profile.avatar_url?.startsWith('character:')) {
-      try {
-        const parsed = JSON.parse(profile.avatar_url.replace('character:', ''));
-        setCharacterConfig({ ...DEFAULT_CHARACTER, ...parsed });
-      } catch {
+
+    const applyAvatarUrl = (avatarUrl?: string | null) => {
+      if (avatarUrl?.startsWith('character:')) {
+        try {
+          const parsed = JSON.parse(avatarUrl.replace('character:', ''));
+          setCharacterConfig({ ...DEFAULT_CHARACTER, ...parsed });
+        } catch {
+          setCharacterConfig(DEFAULT_CHARACTER);
+        }
+      } else {
         setCharacterConfig(DEFAULT_CHARACTER);
       }
-    } else {
-      setCharacterConfig(DEFAULT_CHARACTER);
-    }
-    setCharacterReady(true);
+      setCharacterReady(true);
+    };
+
+    // Apply immediately from cached profile
+    applyAvatarUrl(profile.avatar_url);
+
+    // Also re-sync directly from Supabase so any recent Character Customization change is always reflected!
+    let cancelled = false;
+    const supabase = createClient();
+    void supabase
+      .from('profiles')
+      .select('avatar_url')
+      .eq('id', profile.id)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!cancelled && data?.avatar_url) {
+          applyAvatarUrl(data.avatar_url);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [profile?.id, profile?.avatar_url]);
 
   // ── 2. Load student topic difficulty preferences from Supabase ────────────
