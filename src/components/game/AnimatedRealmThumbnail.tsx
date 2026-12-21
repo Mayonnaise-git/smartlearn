@@ -134,6 +134,7 @@ export function AnimatedRealmThumbnail({
       <img
         src={src}
         alt={alt}
+        decoding="async"
         className={`h-full w-full object-cover object-center transition-transform duration-700 ${imgFilterClass} ${
           isActive ? 'realm-thumb-breathe group-hover:scale-[1.09]' : 'scale-[1.02]'
         }`}
@@ -154,7 +155,7 @@ export function AnimatedRealmThumbnail({
           ].map((s, i) => (
             <span
               key={i}
-              className="realm-star-twinkle absolute rounded-full bg-indigo-100 shadow-[0_0_6px_2px_rgba(199,210,254,0.85)]"
+              className="realm-star-twinkle absolute rounded-none bg-indigo-100 shadow-[0_0_4px_1px_rgba(199,210,254,0.85)]"
               style={{
                 left: s.left,
                 top: s.top,
@@ -167,11 +168,11 @@ export function AnimatedRealmThumbnail({
 
           {/* Pulsing Crystal Auras (aligned to big cliff crystal, foreground right, ruins, arch portal) */}
           <div
-            className="realm-crystal-pulse absolute h-20 w-14 -translate-x-1/2 -translate-y-1/2 rounded-full bg-violet-400/35 blur-md mix-blend-screen"
+            className="realm-crystal-pulse absolute h-20 w-14 -translate-x-1/2 -translate-y-1/2 rounded-full bg-violet-400/35 blur-[4px] mix-blend-screen"
             style={{ left: '71%', top: '38%' }}
           />
           <div
-            className="realm-crystal-pulse absolute h-12 w-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-sky-400/35 blur-md mix-blend-screen"
+            className="realm-crystal-pulse absolute h-12 w-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-sky-400/35 blur-[4px] mix-blend-screen"
             style={{ left: '80%', top: '83%', animationDelay: '1.2s' }}
           />
           <div
@@ -201,7 +202,7 @@ export function AnimatedRealmThumbnail({
           ].map((f, i) => (
             <span
               key={i}
-              className="realm-mote-rise absolute h-1 w-1 rounded-full bg-cyan-200 shadow-[0_0_6px_2px_rgba(125,211,252,0.9)]"
+              className="realm-mote-rise absolute h-1 w-1 rounded-none bg-cyan-200 shadow-[0_0_6px_2px_rgba(125,211,252,0.9)]"
               style={{
                 left: f.left,
                 top: f.top,
@@ -227,7 +228,7 @@ export function AnimatedRealmThumbnail({
 
           {/* Pulsing Magma Core on Obsidian Spire & Ground Fissures */}
           <div
-            className="realm-crystal-pulse absolute h-20 w-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-rose-500/35 blur-md mix-blend-screen"
+            className="realm-crystal-pulse absolute h-20 w-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-rose-500/35 blur-[4px] mix-blend-screen"
             style={{ left: '72%', top: '44%', animationDuration: '2.6s' }}
           />
           <div
@@ -259,7 +260,7 @@ export function AnimatedRealmThumbnail({
           ].map((e, i) => (
             <span
               key={i}
-              className="realm-ember-rise absolute h-1 w-1 rounded-full bg-orange-300 shadow-[0_0_5px_1.5px_rgba(244,63,94,0.95)]"
+              className="realm-ember-rise absolute h-1 w-1 rounded-none bg-orange-300 shadow-[0_0_5px_1.5px_rgba(244,63,94,0.95)]"
               style={{
                 left: e.left,
                 top: e.top,
@@ -286,11 +287,11 @@ export function AnimatedRealmThumbnail({
 
           {/* Pulsing Amethyst Monolith & Foreground Void Crystal */}
           <div
-            className="realm-crystal-pulse absolute h-24 w-16 -translate-x-1/2 -translate-y-1/2 rounded-full bg-fuchsia-500/38 blur-md mix-blend-screen"
+            className="realm-crystal-pulse absolute h-24 w-16 -translate-x-1/2 -translate-y-1/2 rounded-full bg-fuchsia-500/38 blur-[4px] mix-blend-screen"
             style={{ left: '72%', top: '38%', animationDuration: '2.9s' }}
           />
           <div
-            className="realm-crystal-pulse absolute h-12 w-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-purple-500/40 blur-md mix-blend-screen"
+            className="realm-crystal-pulse absolute h-12 w-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-purple-500/40 blur-[4px] mix-blend-screen"
             style={{ left: '80%', top: '82%', animationDelay: '1.1s', animationDuration: '3.1s' }}
           />
 
@@ -313,7 +314,7 @@ export function AnimatedRealmThumbnail({
           ].map((m, i) => (
             <span
               key={i}
-              className="realm-mote-rise absolute h-1.5 w-1.5 rounded-full bg-fuchsia-300 shadow-[0_0_6px_2px_rgba(192,38,211,0.9)]"
+              className="realm-mote-rise absolute h-1.5 w-1.5 rounded-none bg-fuchsia-300 shadow-[0_0_6px_2px_rgba(192,38,211,0.9)]"
               style={{
                 left: m.left,
                 top: m.top,
@@ -367,11 +368,11 @@ export function AnimatedRealmThumbnail({
 
           {/* Warm Amber Crystal Glints */}
           <div
-            className="realm-crystal-pulse absolute h-14 w-9 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-300/40 blur-md mix-blend-screen"
+            className="realm-crystal-pulse absolute h-14 w-9 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-300/40 blur-[4px] mix-blend-screen"
             style={{ left: '72%', top: '28%' }}
           />
           <div
-            className="realm-crystal-pulse absolute h-12 w-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-yellow-300/40 blur-md mix-blend-screen"
+            className="realm-crystal-pulse absolute h-12 w-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-yellow-300/40 blur-[4px] mix-blend-screen"
             style={{ left: '80%', top: '83%', animationDelay: '1.1s' }}
           />
           <div
@@ -387,7 +388,7 @@ export function AnimatedRealmThumbnail({
           ].map((m, i) => (
             <span
               key={i}
-              className="realm-mote-rise absolute h-1 w-1 rounded-full bg-yellow-100 shadow-[0_0_6px_2px_rgba(253,224,71,0.9)]"
+              className="realm-mote-rise absolute h-1 w-1 rounded-none bg-yellow-100 shadow-[0_0_6px_2px_rgba(253,224,71,0.9)]"
               style={{
                 left: m.left,
                 top: m.top,
@@ -404,11 +405,11 @@ export function AnimatedRealmThumbnail({
         <div className="pointer-events-none absolute inset-0">
           {/* Radiant Halo Behind Floating Center Emerald Crystal */}
           <div
-            className="realm-crystal-pulse absolute h-16 w-14 -translate-x-1/2 -translate-y-1/2 rounded-full bg-emerald-300/45 blur-md mix-blend-screen"
+            className="realm-crystal-pulse absolute h-16 w-14 -translate-x-1/2 -translate-y-1/2 rounded-full bg-emerald-300/45 blur-[4px] mix-blend-screen"
             style={{ left: '50%', top: '21%', animationDuration: '2.6s' }}
           />
           <div
-            className="realm-crystal-pulse absolute h-12 w-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-emerald-400/35 blur-md mix-blend-screen"
+            className="realm-crystal-pulse absolute h-12 w-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-emerald-400/35 blur-[4px] mix-blend-screen"
             style={{ left: '80%', top: '82%', animationDelay: '0.9s' }}
           />
           <div
@@ -449,7 +450,7 @@ export function AnimatedRealmThumbnail({
           ].map((p, i) => (
             <span
               key={i}
-              className="realm-petal-drift absolute h-1.5 w-2 rounded-full bg-pink-200/90 shadow-[0_0_4px_rgba(244,114,182,0.75)]"
+              className="realm-petal-drift absolute h-1.5 w-2 rounded-none bg-pink-200/90 shadow-[0_0_4px_rgba(244,114,182,0.75)]"
               style={{
                 left: p.left,
                 top: p.top,
@@ -475,11 +476,11 @@ export function AnimatedRealmThumbnail({
 
           {/* Radiant Diamond Citadel Spire Pulse */}
           <div
-            className="realm-crystal-pulse absolute h-24 w-16 -translate-x-1/2 -translate-y-1/2 rounded-full bg-sky-200/42 blur-md mix-blend-screen"
+            className="realm-crystal-pulse absolute h-24 w-16 -translate-x-1/2 -translate-y-1/2 rounded-full bg-sky-200/42 blur-[4px] mix-blend-screen"
             style={{ left: '50%', top: '34%', animationDuration: '3s' }}
           />
           <div
-            className="realm-crystal-pulse absolute h-12 w-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-cyan-300/40 blur-md mix-blend-screen"
+            className="realm-crystal-pulse absolute h-12 w-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-cyan-300/40 blur-[4px] mix-blend-screen"
             style={{ left: '80%', top: '82%', animationDelay: '1.1s' }}
           />
           <div
@@ -519,7 +520,7 @@ export function AnimatedRealmThumbnail({
           ].map((s, i) => (
             <span
               key={i}
-              className="realm-mote-rise absolute h-1 w-1 rounded-full bg-white shadow-[0_0_6px_2px_rgba(186,230,253,0.95)]"
+              className="realm-mote-rise absolute h-1 w-1 rounded-none bg-white shadow-[0_0_6px_2px_rgba(186,230,253,0.95)]"
               style={{
                 left: s.left,
                 top: s.top,
@@ -544,7 +545,7 @@ export function AnimatedRealmThumbnail({
           ].map((s, i) => (
             <span
               key={i}
-              className="realm-star-twinkle absolute rounded-full bg-indigo-100 shadow-[0_0_5px_2px_rgba(199,210,254,0.85)]"
+              className="realm-star-twinkle absolute rounded-none bg-indigo-100 shadow-[0_0_4px_1px_rgba(199,210,254,0.85)]"
               style={{
                 left: s.left,
                 top: s.top,
@@ -564,7 +565,7 @@ export function AnimatedRealmThumbnail({
           ].map((t, i) => (
             <div
               key={i}
-              className={`realm-torch-flicker absolute ${t.size} rounded-full bg-amber-400/45 blur-md mix-blend-screen`}
+              className={`realm-torch-flicker absolute ${t.size} rounded-full bg-amber-400/45 blur-[4px] mix-blend-screen`}
               style={{ left: t.left, top: t.top, animationDelay: t.delay }}
             />
           ))}
@@ -600,7 +601,7 @@ export function AnimatedRealmThumbnail({
 
           {/* Fiery Portcullis & Citadel Heart Glow */}
           <div
-            className="realm-crystal-pulse absolute h-16 w-16 rounded-full bg-orange-500/40 blur-md mix-blend-screen"
+            className="realm-crystal-pulse absolute h-16 w-16 rounded-full bg-orange-500/40 blur-[4px] mix-blend-screen"
             style={{ left: '50%', top: '68%', animationDuration: '2.4s' }}
           />
           <div
@@ -610,11 +611,11 @@ export function AnimatedRealmThumbnail({
 
           {/* Flickering Gate Torches */}
           <div
-            className="realm-torch-flicker absolute h-9 w-9 rounded-full bg-amber-400/50 blur-md mix-blend-screen"
+            className="realm-torch-flicker absolute h-9 w-9 rounded-full bg-amber-400/50 blur-[4px] mix-blend-screen"
             style={{ left: '38%', top: '63%' }}
           />
           <div
-            className="realm-torch-flicker absolute h-9 w-9 rounded-full bg-amber-400/50 blur-md mix-blend-screen"
+            className="realm-torch-flicker absolute h-9 w-9 rounded-full bg-amber-400/50 blur-[4px] mix-blend-screen"
             style={{ left: '62%', top: '63%', animationDelay: '0.55s' }}
           />
 
@@ -638,7 +639,7 @@ export function AnimatedRealmThumbnail({
           ].map((e, i) => (
             <span
               key={i}
-              className="realm-ember-rise absolute h-1 w-1 rounded-full bg-amber-300 shadow-[0_0_5px_1.5px_rgba(249,115,22,0.95)]"
+              className="realm-ember-rise absolute h-1 w-1 rounded-none bg-amber-300 shadow-[0_0_5px_1.5px_rgba(249,115,22,0.95)]"
               style={{
                 left: e.left,
                 top: e.top,
@@ -665,21 +666,21 @@ export function AnimatedRealmThumbnail({
 
           {/* Pulsing Void Keystone & Rift Archway */}
           <div
-            className="realm-crystal-pulse absolute h-16 w-14 rounded-full bg-fuchsia-500/45 blur-md mix-blend-screen"
+            className="realm-crystal-pulse absolute h-16 w-14 rounded-full bg-fuchsia-500/45 blur-[4px] mix-blend-screen"
             style={{ left: '50%', top: '42%', animationDuration: '2.5s' }}
           />
           <div
-            className="realm-crystal-pulse absolute h-16 w-16 rounded-full bg-purple-500/35 blur-md mix-blend-screen"
+            className="realm-crystal-pulse absolute h-16 w-16 rounded-full bg-purple-500/35 blur-[4px] mix-blend-screen"
             style={{ left: '50%', top: '67%', animationDelay: '0.8s', animationDuration: '3.2s' }}
           />
 
           {/* Flickering Amethyst Flame Sconces */}
           <div
-            className="realm-torch-flicker absolute h-9 w-9 rounded-full bg-fuchsia-400/50 blur-md mix-blend-screen"
+            className="realm-torch-flicker absolute h-9 w-9 rounded-full bg-fuchsia-400/50 blur-[4px] mix-blend-screen"
             style={{ left: '38.5%', top: '64%' }}
           />
           <div
-            className="realm-torch-flicker absolute h-9 w-9 rounded-full bg-fuchsia-400/50 blur-md mix-blend-screen"
+            className="realm-torch-flicker absolute h-9 w-9 rounded-full bg-fuchsia-400/50 blur-[4px] mix-blend-screen"
             style={{ left: '62.5%', top: '64%', animationDelay: '0.6s' }}
           />
 
@@ -701,7 +702,7 @@ export function AnimatedRealmThumbnail({
           ].map((m, i) => (
             <span
               key={i}
-              className="realm-mote-rise absolute h-1.5 w-1.5 rounded-full bg-fuchsia-300 shadow-[0_0_6px_2px_rgba(192,38,211,0.9)]"
+              className="realm-mote-rise absolute h-1.5 w-1.5 rounded-none bg-fuchsia-300 shadow-[0_0_6px_2px_rgba(192,38,211,0.9)]"
               style={{
                 left: m.left,
                 top: m.top,
@@ -727,7 +728,7 @@ export function AnimatedRealmThumbnail({
 
           {/* Warm Sunlit Gate Glow */}
           <div
-            className="realm-crystal-pulse absolute h-14 w-16 rounded-full bg-amber-200/32 blur-md mix-blend-screen"
+            className="realm-crystal-pulse absolute h-14 w-16 rounded-full bg-amber-200/32 blur-[4px] mix-blend-screen"
             style={{ left: '50%', top: '70%', animationDuration: '4.2s' }}
           />
 
@@ -740,7 +741,7 @@ export function AnimatedRealmThumbnail({
           ].map((t, i) => (
             <div
               key={i}
-              className={`realm-torch-flicker absolute ${t.size} rounded-full bg-amber-300/42 blur-md mix-blend-screen`}
+              className={`realm-torch-flicker absolute ${t.size} rounded-full bg-amber-300/42 blur-[4px] mix-blend-screen`}
               style={{ left: t.left, top: t.top, animationDelay: t.delay }}
             />
           ))}
@@ -753,7 +754,7 @@ export function AnimatedRealmThumbnail({
           ].map((m, i) => (
             <span
               key={i}
-              className="realm-mote-rise absolute h-1 w-1 rounded-full bg-yellow-100 shadow-[0_0_6px_2px_rgba(253,224,71,0.9)]"
+              className="realm-mote-rise absolute h-1 w-1 rounded-none bg-yellow-100 shadow-[0_0_6px_2px_rgba(253,224,71,0.9)]"
               style={{
                 left: m.left,
                 top: m.top,
@@ -792,15 +793,15 @@ export function AnimatedRealmThumbnail({
 
           {/* Emerald Spire Crest & Warm Gate Lanterns */}
           <div
-            className="realm-crystal-pulse absolute h-12 w-12 rounded-full bg-emerald-300/38 blur-md mix-blend-screen"
+            className="realm-crystal-pulse absolute h-12 w-12 rounded-full bg-emerald-300/38 blur-[4px] mix-blend-screen"
             style={{ left: '50%', top: '39%', animationDuration: '3.2s' }}
           />
           <div
-            className="realm-torch-flicker absolute h-8 w-8 rounded-full bg-amber-300/45 blur-md mix-blend-screen"
+            className="realm-torch-flicker absolute h-8 w-8 rounded-full bg-amber-300/45 blur-[4px] mix-blend-screen"
             style={{ left: '38.5%', top: '64%' }}
           />
           <div
-            className="realm-torch-flicker absolute h-8 w-8 rounded-full bg-amber-300/45 blur-md mix-blend-screen"
+            className="realm-torch-flicker absolute h-8 w-8 rounded-full bg-amber-300/45 blur-[4px] mix-blend-screen"
             style={{ left: '62.5%', top: '64%', animationDelay: '0.5s' }}
           />
 
@@ -814,7 +815,7 @@ export function AnimatedRealmThumbnail({
           ].map((p, i) => (
             <span
               key={i}
-              className="realm-petal-drift absolute h-1.5 w-2 rounded-full bg-pink-200/90 shadow-[0_0_4px_rgba(244,114,182,0.75)]"
+              className="realm-petal-drift absolute h-1.5 w-2 rounded-none bg-pink-200/90 shadow-[0_0_4px_rgba(244,114,182,0.75)]"
               style={{
                 left: p.left,
                 top: p.top,
@@ -840,15 +841,15 @@ export function AnimatedRealmThumbnail({
 
           {/* Glowing Celestial Grand Portal & Side Crystal Arches */}
           <div
-            className="realm-crystal-pulse absolute h-20 w-16 rounded-full bg-sky-200/48 blur-md mix-blend-screen"
+            className="realm-crystal-pulse absolute h-20 w-16 rounded-full bg-sky-200/48 blur-[4px] mix-blend-screen"
             style={{ left: '50%', top: '68%', animationDuration: '2.9s' }}
           />
           <div
-            className="realm-crystal-pulse absolute h-14 w-9 rounded-full bg-cyan-300/38 blur-md mix-blend-screen"
+            className="realm-crystal-pulse absolute h-14 w-9 rounded-full bg-cyan-300/38 blur-[4px] mix-blend-screen"
             style={{ left: '32%', top: '69%', animationDelay: '0.8s' }}
           />
           <div
-            className="realm-crystal-pulse absolute h-14 w-9 rounded-full bg-cyan-300/38 blur-md mix-blend-screen"
+            className="realm-crystal-pulse absolute h-14 w-9 rounded-full bg-cyan-300/38 blur-[4px] mix-blend-screen"
             style={{ left: '68%', top: '69%', animationDelay: '1.3s' }}
           />
 
@@ -883,7 +884,7 @@ export function AnimatedRealmThumbnail({
           ].map((s, i) => (
             <span
               key={i}
-              className="realm-mote-rise absolute h-1 w-1 rounded-full bg-white shadow-[0_0_6px_2px_rgba(186,230,253,0.95)]"
+              className="realm-mote-rise absolute h-1 w-1 rounded-none bg-white shadow-[0_0_6px_2px_rgba(186,230,253,0.95)]"
               style={{
                 left: s.left,
                 top: s.top,
@@ -908,7 +909,7 @@ export function AnimatedRealmThumbnail({
           ].map((s, i) => (
             <span
               key={i}
-              className="realm-star-twinkle absolute rounded-full bg-indigo-100 shadow-[0_0_6px_2px_rgba(199,210,254,0.9)]"
+              className="realm-star-twinkle absolute rounded-none bg-indigo-100 shadow-[0_0_4px_1px_rgba(199,210,254,0.9)]"
               style={{
                 left: s.left,
                 top: s.top,
@@ -931,17 +932,17 @@ export function AnimatedRealmThumbnail({
             }}
           />
           <div
-            className="realm-crystal-pulse absolute h-10 w-16 rounded-full bg-violet-200/45 blur-md mix-blend-screen"
+            className="realm-crystal-pulse absolute h-10 w-16 rounded-full bg-violet-200/45 blur-[4px] mix-blend-screen"
             style={{ left: '73%', top: '14%', animationDuration: '3.6s' }}
           />
 
           {/* Twin Pulsing Violet Portals */}
           <div
-            className="realm-crystal-pulse absolute h-14 w-11 rounded-full bg-violet-400/50 blur-md mix-blend-screen"
+            className="realm-crystal-pulse absolute h-14 w-11 rounded-full bg-violet-400/50 blur-[4px] mix-blend-screen"
             style={{ left: '16.5%', top: '19%', animationDuration: '2.8s' }}
           />
           <div
-            className="realm-crystal-pulse absolute h-18 w-14 rounded-full bg-fuchsia-400/48 blur-md mix-blend-screen"
+            className="realm-crystal-pulse absolute h-18 w-14 rounded-full bg-fuchsia-400/48 blur-[4px] mix-blend-screen"
             style={{ left: '85.5%', top: '63%', animationDelay: '0.9s', animationDuration: '2.8s' }}
           />
 
@@ -996,11 +997,11 @@ export function AnimatedRealmThumbnail({
 
           {/* Twin Fiery Portals */}
           <div
-            className="realm-torch-flicker absolute h-14 w-11 rounded-full bg-orange-500/55 blur-md mix-blend-screen"
+            className="realm-torch-flicker absolute h-14 w-11 rounded-full bg-orange-500/55 blur-[4px] mix-blend-screen"
             style={{ left: '16.5%', top: '19%' }}
           />
           <div
-            className="realm-torch-flicker absolute h-20 w-15 rounded-full bg-orange-500/55 blur-md mix-blend-screen"
+            className="realm-torch-flicker absolute h-20 w-15 rounded-full bg-orange-500/55 blur-[4px] mix-blend-screen"
             style={{ left: '85.5%', top: '63%', animationDelay: '0.5s' }}
           />
 
@@ -1024,7 +1025,7 @@ export function AnimatedRealmThumbnail({
           ].map((e, i) => (
             <span
               key={i}
-              className="realm-ember-rise absolute h-1 w-1 rounded-full bg-amber-300 shadow-[0_0_5px_1.5px_rgba(249,115,22,0.95)]"
+              className="realm-ember-rise absolute h-1 w-1 rounded-none bg-amber-300 shadow-[0_0_5px_1.5px_rgba(249,115,22,0.95)]"
               style={{
                 left: e.left,
                 top: e.top,
@@ -1053,11 +1054,11 @@ export function AnimatedRealmThumbnail({
 
           {/* Twin Void Portals */}
           <div
-            className="realm-crystal-pulse absolute h-14 w-11 rounded-full bg-fuchsia-500/52 blur-md mix-blend-screen"
+            className="realm-crystal-pulse absolute h-14 w-11 rounded-full bg-fuchsia-500/52 blur-[4px] mix-blend-screen"
             style={{ left: '16.5%', top: '19%', animationDuration: '2.5s' }}
           />
           <div
-            className="realm-crystal-pulse absolute h-20 w-15 rounded-full bg-purple-500/52 blur-md mix-blend-screen"
+            className="realm-crystal-pulse absolute h-20 w-15 rounded-full bg-purple-500/52 blur-[4px] mix-blend-screen"
             style={{ left: '85.5%', top: '63%', animationDelay: '0.8s', animationDuration: '2.6s' }}
           />
 
@@ -1089,7 +1090,7 @@ export function AnimatedRealmThumbnail({
           ].map((m, i) => (
             <span
               key={i}
-              className="realm-mote-rise absolute h-1.5 w-1.5 rounded-full bg-fuchsia-300 shadow-[0_0_6px_2px_rgba(192,38,211,0.9)]"
+              className="realm-mote-rise absolute h-1.5 w-1.5 rounded-none bg-fuchsia-300 shadow-[0_0_6px_2px_rgba(192,38,211,0.9)]"
               style={{
                 left: m.left,
                 top: m.top,
@@ -1127,11 +1128,11 @@ export function AnimatedRealmThumbnail({
 
           {/* Twin Warm Golden Portals */}
           <div
-            className="realm-crystal-pulse absolute h-14 w-11 rounded-full bg-amber-200/48 blur-md mix-blend-screen"
+            className="realm-crystal-pulse absolute h-14 w-11 rounded-full bg-amber-200/48 blur-[4px] mix-blend-screen"
             style={{ left: '16.5%', top: '19%', animationDuration: '3.2s' }}
           />
           <div
-            className="realm-crystal-pulse absolute h-18 w-14 rounded-full bg-amber-300/48 blur-md mix-blend-screen"
+            className="realm-crystal-pulse absolute h-18 w-14 rounded-full bg-amber-300/48 blur-[4px] mix-blend-screen"
             style={{ left: '85.5%', top: '63%', animationDelay: '1.0s', animationDuration: '3.2s' }}
           />
 
@@ -1143,7 +1144,7 @@ export function AnimatedRealmThumbnail({
           ].map((m, i) => (
             <span
               key={i}
-              className="realm-mote-rise absolute h-1 w-1 rounded-full bg-yellow-100 shadow-[0_0_6px_2px_rgba(253,224,71,0.9)]"
+              className="realm-mote-rise absolute h-1 w-1 rounded-none bg-yellow-100 shadow-[0_0_6px_2px_rgba(253,224,71,0.9)]"
               style={{
                 left: m.left,
                 top: m.top,
@@ -1172,11 +1173,11 @@ export function AnimatedRealmThumbnail({
 
           {/* Twin Glowing Emerald Portals */}
           <div
-            className="realm-crystal-pulse absolute h-14 w-11 rounded-full bg-emerald-300/48 blur-md mix-blend-screen"
+            className="realm-crystal-pulse absolute h-14 w-11 rounded-full bg-emerald-300/48 blur-[4px] mix-blend-screen"
             style={{ left: '16.5%', top: '19%', animationDuration: '3.0s' }}
           />
           <div
-            className="realm-crystal-pulse absolute h-20 w-15 rounded-full bg-emerald-300/48 blur-md mix-blend-screen"
+            className="realm-crystal-pulse absolute h-20 w-15 rounded-full bg-emerald-300/48 blur-[4px] mix-blend-screen"
             style={{ left: '85.5%', top: '63%', animationDelay: '0.9s', animationDuration: '3.0s' }}
           />
 
@@ -1211,7 +1212,7 @@ export function AnimatedRealmThumbnail({
           ].map((p, i) => (
             <span
               key={i}
-              className="realm-petal-drift absolute h-1.5 w-2 rounded-full bg-pink-200/90 shadow-[0_0_4px_rgba(244,114,182,0.75)]"
+              className="realm-petal-drift absolute h-1.5 w-2 rounded-none bg-pink-200/90 shadow-[0_0_4px_rgba(244,114,182,0.75)]"
               style={{
                 left: p.left,
                 top: p.top,
@@ -1249,11 +1250,11 @@ export function AnimatedRealmThumbnail({
 
           {/* Twin Radiant Cyan-White Portals */}
           <div
-            className="realm-crystal-pulse absolute h-14 w-11 rounded-full bg-sky-200/52 blur-md mix-blend-screen"
+            className="realm-crystal-pulse absolute h-14 w-11 rounded-full bg-sky-200/52 blur-[4px] mix-blend-screen"
             style={{ left: '16.5%', top: '19%', animationDuration: '2.9s' }}
           />
           <div
-            className="realm-crystal-pulse absolute h-20 w-15 rounded-full bg-cyan-200/52 blur-md mix-blend-screen"
+            className="realm-crystal-pulse absolute h-20 w-15 rounded-full bg-cyan-200/52 blur-[4px] mix-blend-screen"
             style={{ left: '85.5%', top: '63%', animationDelay: '0.9s', animationDuration: '2.9s' }}
           />
 
@@ -1288,7 +1289,7 @@ export function AnimatedRealmThumbnail({
           ].map((s, i) => (
             <span
               key={i}
-              className="realm-mote-rise absolute h-1 w-1 rounded-full bg-white shadow-[0_0_6px_2px_rgba(186,230,253,0.95)]"
+              className="realm-mote-rise absolute h-1 w-1 rounded-none bg-white shadow-[0_0_6px_2px_rgba(186,230,253,0.95)]"
               style={{
                 left: s.left,
                 top: s.top,
@@ -1306,17 +1307,17 @@ export function AnimatedRealmThumbnail({
         <div className="pointer-events-none absolute inset-0">
           {/* Flickering Twin Violet Wall Torches */}
           <div
-            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-violet-400/50 blur-md mix-blend-screen"
+            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-violet-400/50 blur-[4px] mix-blend-screen"
             style={{ left: '6.5%', top: '46%' }}
           />
           <div
-            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-violet-400/50 blur-md mix-blend-screen"
+            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-violet-400/50 blur-[4px] mix-blend-screen"
             style={{ left: '93.5%', top: '46%', animationDelay: '0.55s' }}
           />
 
           {/* Smoldering Furnace Hearth */}
           <div
-            className="realm-torch-flicker absolute h-14 w-14 rounded-full bg-orange-400/45 blur-md mix-blend-screen"
+            className="realm-torch-flicker absolute h-14 w-14 rounded-full bg-orange-400/45 blur-[4px] mix-blend-screen"
             style={{ left: '24.5%', top: '57%', animationDuration: '2.6s' }}
           />
 
@@ -1337,7 +1338,7 @@ export function AnimatedRealmThumbnail({
           ].map((e, i) => (
             <span
               key={i}
-              className="realm-ember-rise absolute h-1 w-1 rounded-full bg-amber-300 shadow-[0_0_5px_1.5px_rgba(251,146,60,0.9)]"
+              className="realm-ember-rise absolute h-1 w-1 rounded-none bg-amber-300 shadow-[0_0_5px_1.5px_rgba(251,146,60,0.9)]"
               style={{
                 left: e.left,
                 top: e.top,
@@ -1363,19 +1364,19 @@ export function AnimatedRealmThumbnail({
 
           {/* Blazing Furnace Mouths & Wall Torches */}
           <div
-            className="realm-torch-flicker absolute h-18 w-16 rounded-full bg-orange-500/55 blur-md mix-blend-screen"
+            className="realm-torch-flicker absolute h-18 w-16 rounded-full bg-orange-500/55 blur-[4px] mix-blend-screen"
             style={{ left: '24.5%', top: '57%' }}
           />
           <div
-            className="realm-torch-flicker absolute h-12 w-12 rounded-full bg-amber-500/50 blur-md mix-blend-screen"
+            className="realm-torch-flicker absolute h-12 w-12 rounded-full bg-amber-500/50 blur-[4px] mix-blend-screen"
             style={{ left: '38.5%', top: '49%', animationDelay: '0.4s' }}
           />
           <div
-            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-orange-500/52 blur-md mix-blend-screen"
+            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-orange-500/52 blur-[4px] mix-blend-screen"
             style={{ left: '6.5%', top: '46%', animationDelay: '0.7s' }}
           />
           <div
-            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-orange-500/52 blur-md mix-blend-screen"
+            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-orange-500/52 blur-[4px] mix-blend-screen"
             style={{ left: '93.5%', top: '46%', animationDelay: '0.25s' }}
           />
 
@@ -1399,7 +1400,7 @@ export function AnimatedRealmThumbnail({
           ].map((e, i) => (
             <span
               key={i}
-              className="realm-ember-rise absolute h-1 w-1 rounded-full bg-amber-200 shadow-[0_0_5px_1.5px_rgba(249,115,22,0.95)]"
+              className="realm-ember-rise absolute h-1 w-1 rounded-none bg-amber-200 shadow-[0_0_5px_1.5px_rgba(249,115,22,0.95)]"
               style={{
                 left: e.left,
                 top: e.top,
@@ -1416,21 +1417,21 @@ export function AnimatedRealmThumbnail({
         <div className="pointer-events-none absolute inset-0">
           {/* Twin Flickering Amethyst Wall Torches */}
           <div
-            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-fuchsia-400/52 blur-md mix-blend-screen"
+            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-fuchsia-400/52 blur-[4px] mix-blend-screen"
             style={{ left: '6.5%', top: '46%' }}
           />
           <div
-            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-fuchsia-400/52 blur-md mix-blend-screen"
+            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-fuchsia-400/52 blur-[4px] mix-blend-screen"
             style={{ left: '93.5%', top: '46%', animationDelay: '0.6s' }}
           />
 
           {/* Pulsing Void Furnace & Cursed Anvil Shards */}
           <div
-            className="realm-crystal-pulse absolute h-16 w-14 rounded-full bg-purple-500/48 blur-md mix-blend-screen"
+            className="realm-crystal-pulse absolute h-16 w-14 rounded-full bg-purple-500/48 blur-[4px] mix-blend-screen"
             style={{ left: '24.5%', top: '57%', animationDuration: '2.7s' }}
           />
           <div
-            className="realm-crystal-pulse absolute h-14 w-16 rounded-full bg-fuchsia-500/38 blur-md mix-blend-screen"
+            className="realm-crystal-pulse absolute h-14 w-16 rounded-full bg-fuchsia-500/38 blur-[4px] mix-blend-screen"
             style={{ left: '59%', top: '58%', animationDelay: '0.9s', animationDuration: '3.1s' }}
           />
 
@@ -1462,7 +1463,7 @@ export function AnimatedRealmThumbnail({
           ].map((m, i) => (
             <span
               key={i}
-              className="realm-mote-rise absolute h-1.5 w-1.5 rounded-full bg-fuchsia-300 shadow-[0_0_6px_2px_rgba(192,38,211,0.9)]"
+              className="realm-mote-rise absolute h-1.5 w-1.5 rounded-none bg-fuchsia-300 shadow-[0_0_6px_2px_rgba(192,38,211,0.9)]"
               style={{
                 left: m.left,
                 top: m.top,
@@ -1488,15 +1489,15 @@ export function AnimatedRealmThumbnail({
 
           {/* Flickering Furnace Hearth, Wall Torches & Glowing Anvil Rune */}
           <div
-            className="realm-torch-flicker absolute h-16 w-14 rounded-full bg-amber-400/50 blur-md mix-blend-screen"
+            className="realm-torch-flicker absolute h-16 w-14 rounded-full bg-amber-400/50 blur-[4px] mix-blend-screen"
             style={{ left: '24.5%', top: '57%' }}
           />
           <div
-            className="realm-torch-flicker absolute h-9 w-9 rounded-full bg-amber-300/48 blur-md mix-blend-screen"
+            className="realm-torch-flicker absolute h-9 w-9 rounded-full bg-amber-300/48 blur-[4px] mix-blend-screen"
             style={{ left: '6.5%', top: '46%', animationDelay: '0.4s' }}
           />
           <div
-            className="realm-torch-flicker absolute h-9 w-9 rounded-full bg-amber-300/48 blur-md mix-blend-screen"
+            className="realm-torch-flicker absolute h-9 w-9 rounded-full bg-amber-300/48 blur-[4px] mix-blend-screen"
             style={{ left: '93.5%', top: '46%', animationDelay: '0.8s' }}
           />
           <div
@@ -1512,7 +1513,7 @@ export function AnimatedRealmThumbnail({
           ].map((e, i) => (
             <span
               key={i}
-              className="realm-mote-rise absolute h-1 w-1 rounded-full bg-yellow-100 shadow-[0_0_6px_2px_rgba(251,191,36,0.92)]"
+              className="realm-mote-rise absolute h-1 w-1 rounded-none bg-yellow-100 shadow-[0_0_6px_2px_rgba(251,191,36,0.92)]"
               style={{
                 left: e.left,
                 top: e.top,
@@ -1529,7 +1530,7 @@ export function AnimatedRealmThumbnail({
         <div className="pointer-events-none absolute inset-0">
           {/* Radiant Anvil Hammer-Strike Spark Flash */}
           <div
-            className="realm-crystal-pulse absolute h-18 w-24 rounded-full bg-yellow-200/50 blur-md mix-blend-screen"
+            className="realm-crystal-pulse absolute h-18 w-24 rounded-full bg-yellow-200/50 blur-[4px] mix-blend-screen"
             style={{ left: '60%', top: '58%', animationDuration: '2.2s' }}
           />
           <div
@@ -1539,11 +1540,11 @@ export function AnimatedRealmThumbnail({
 
           {/* Twin Blazing Furnaces */}
           <div
-            className="realm-torch-flicker absolute h-18 w-16 rounded-full bg-orange-400/52 blur-md mix-blend-screen"
+            className="realm-torch-flicker absolute h-18 w-16 rounded-full bg-orange-400/52 blur-[4px] mix-blend-screen"
             style={{ left: '24.5%', top: '57%' }}
           />
           <div
-            className="realm-torch-flicker absolute h-12 w-10 rounded-full bg-amber-400/48 blur-md mix-blend-screen"
+            className="realm-torch-flicker absolute h-12 w-10 rounded-full bg-amber-400/48 blur-[4px] mix-blend-screen"
             style={{ left: '38.5%', top: '50%', animationDelay: '0.5s' }}
           />
 
@@ -1567,7 +1568,7 @@ export function AnimatedRealmThumbnail({
           ].map((e, i) => (
             <span
               key={i}
-              className="realm-ember-rise absolute h-1 w-1 rounded-full bg-yellow-100 shadow-[0_0_5px_1.5px_rgba(251,191,36,0.95)]"
+              className="realm-ember-rise absolute h-1 w-1 rounded-none bg-yellow-100 shadow-[0_0_5px_1.5px_rgba(251,191,36,0.95)]"
               style={{
                 left: e.left,
                 top: e.top,
@@ -1593,11 +1594,11 @@ export function AnimatedRealmThumbnail({
 
           {/* Glowing Celestial Furnace & Cyan Runic Crystals */}
           <div
-            className="realm-torch-flicker absolute h-18 w-16 rounded-full bg-amber-300/52 blur-md mix-blend-screen"
+            className="realm-torch-flicker absolute h-18 w-16 rounded-full bg-amber-300/52 blur-[4px] mix-blend-screen"
             style={{ left: '24.5%', top: '57%' }}
           />
           <div
-            className="realm-crystal-pulse absolute h-12 w-14 rounded-full bg-cyan-300/48 blur-md mix-blend-screen"
+            className="realm-crystal-pulse absolute h-12 w-14 rounded-full bg-cyan-300/48 blur-[4px] mix-blend-screen"
             style={{ left: '60%', top: '70%', animationDuration: '2.8s' }}
           />
           <div
@@ -1607,11 +1608,11 @@ export function AnimatedRealmThumbnail({
 
           {/* Twin Foreground Golden Braziers */}
           <div
-            className="realm-torch-flicker absolute h-12 w-12 rounded-full bg-amber-300/52 blur-md mix-blend-screen"
+            className="realm-torch-flicker absolute h-12 w-12 rounded-full bg-amber-300/52 blur-[4px] mix-blend-screen"
             style={{ left: '8%', top: '82%' }}
           />
           <div
-            className="realm-torch-flicker absolute h-12 w-12 rounded-full bg-amber-300/52 blur-md mix-blend-screen"
+            className="realm-torch-flicker absolute h-12 w-12 rounded-full bg-amber-300/52 blur-[4px] mix-blend-screen"
             style={{ left: '92%', top: '82%', animationDelay: '0.5s' }}
           />
 
@@ -1624,7 +1625,7 @@ export function AnimatedRealmThumbnail({
           ].map((s, i) => (
             <span
               key={i}
-              className="realm-mote-rise absolute h-1 w-1 rounded-full bg-yellow-50 shadow-[0_0_6px_2px_rgba(253,224,71,0.95)]"
+              className="realm-mote-rise absolute h-1 w-1 rounded-none bg-yellow-50 shadow-[0_0_6px_2px_rgba(253,224,71,0.95)]"
               style={{
                 left: s.left,
                 top: s.top,
@@ -1642,11 +1643,11 @@ export function AnimatedRealmThumbnail({
         <div className="pointer-events-none absolute inset-0">
           {/* Twin Flickering Violet Sconces */}
           <div
-            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-violet-400/52 blur-md mix-blend-screen"
+            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-violet-400/52 blur-[4px] mix-blend-screen"
             style={{ left: '6.5%', top: '46%' }}
           />
           <div
-            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-violet-400/52 blur-md mix-blend-screen"
+            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-violet-400/52 blur-[4px] mix-blend-screen"
             style={{ left: '93.5%', top: '46%', animationDelay: '0.55s' }}
           />
 
@@ -1680,7 +1681,7 @@ export function AnimatedRealmThumbnail({
           ].map((m, i) => (
             <span
               key={i}
-              className="realm-mote-rise absolute h-1 w-1 rounded-full bg-cyan-200 shadow-[0_0_6px_2px_rgba(103,232,249,0.9)]"
+              className="realm-mote-rise absolute h-1 w-1 rounded-none bg-cyan-200 shadow-[0_0_6px_2px_rgba(103,232,249,0.9)]"
               style={{
                 left: m.left,
                 top: m.top,
@@ -1697,11 +1698,11 @@ export function AnimatedRealmThumbnail({
         <div className="pointer-events-none absolute inset-0">
           {/* Twin Flickering Wall Torches */}
           <div
-            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-orange-500/55 blur-md mix-blend-screen"
+            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-orange-500/55 blur-[4px] mix-blend-screen"
             style={{ left: '6.5%', top: '46%' }}
           />
           <div
-            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-orange-500/55 blur-md mix-blend-screen"
+            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-orange-500/55 blur-[4px] mix-blend-screen"
             style={{ left: '93.5%', top: '46%', animationDelay: '0.5s' }}
           />
 
@@ -1713,7 +1714,7 @@ export function AnimatedRealmThumbnail({
           ].map((v, i) => (
             <div
               key={i}
-              className="realm-torch-flicker absolute h-14 w-10 rounded-full bg-orange-500/48 blur-md mix-blend-screen"
+              className="realm-torch-flicker absolute h-14 w-10 rounded-full bg-orange-500/48 blur-[4px] mix-blend-screen"
               style={{ left: v.left, top: v.top, animationDelay: v.delay }}
             />
           ))}
@@ -1749,7 +1750,7 @@ export function AnimatedRealmThumbnail({
           ].map((e, i) => (
             <span
               key={i}
-              className="realm-ember-rise absolute h-1 w-1 rounded-full bg-amber-300 shadow-[0_0_5px_1.5px_rgba(249,115,22,0.95)]"
+              className="realm-ember-rise absolute h-1 w-1 rounded-none bg-amber-300 shadow-[0_0_5px_1.5px_rgba(249,115,22,0.95)]"
               style={{
                 left: e.left,
                 top: e.top,
@@ -1766,11 +1767,11 @@ export function AnimatedRealmThumbnail({
         <div className="pointer-events-none absolute inset-0">
           {/* Twin Flickering Amethyst Wall Torches */}
           <div
-            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-fuchsia-400/52 blur-md mix-blend-screen"
+            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-fuchsia-400/52 blur-[4px] mix-blend-screen"
             style={{ left: '6.5%', top: '46%' }}
           />
           <div
-            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-fuchsia-400/52 blur-md mix-blend-screen"
+            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-fuchsia-400/52 blur-[4px] mix-blend-screen"
             style={{ left: '93.5%', top: '46%', animationDelay: '0.6s' }}
           />
 
@@ -1782,7 +1783,7 @@ export function AnimatedRealmThumbnail({
           ].map((v, i) => (
             <div
               key={i}
-              className="realm-crystal-pulse absolute h-14 w-10 rounded-full bg-fuchsia-500/48 blur-md mix-blend-screen"
+              className="realm-crystal-pulse absolute h-14 w-10 rounded-full bg-fuchsia-500/48 blur-[4px] mix-blend-screen"
               style={{ left: v.left, top: v.top, animationDelay: v.delay, animationDuration: '2.7s' }}
             />
           ))}
@@ -1805,7 +1806,7 @@ export function AnimatedRealmThumbnail({
           ].map((m, i) => (
             <span
               key={i}
-              className="realm-mote-rise absolute h-1.5 w-1.5 rounded-full bg-fuchsia-300 shadow-[0_0_6px_2px_rgba(192,38,211,0.9)]"
+              className="realm-mote-rise absolute h-1.5 w-1.5 rounded-none bg-fuchsia-300 shadow-[0_0_6px_2px_rgba(192,38,211,0.9)]"
               style={{
                 left: m.left,
                 top: m.top,
@@ -1831,11 +1832,11 @@ export function AnimatedRealmThumbnail({
 
           {/* Twin Warm Wall Torches */}
           <div
-            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-amber-300/48 blur-md mix-blend-screen"
+            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-amber-300/48 blur-[4px] mix-blend-screen"
             style={{ left: '6.5%', top: '46%' }}
           />
           <div
-            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-amber-300/48 blur-md mix-blend-screen"
+            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-amber-300/48 blur-[4px] mix-blend-screen"
             style={{ left: '93.5%', top: '46%', animationDelay: '0.55s' }}
           />
 
@@ -1847,7 +1848,7 @@ export function AnimatedRealmThumbnail({
           ].map((v, i) => (
             <div
               key={i}
-              className="realm-crystal-pulse absolute h-12 w-9 rounded-full bg-amber-200/38 blur-md mix-blend-screen"
+              className="realm-crystal-pulse absolute h-12 w-9 rounded-full bg-amber-200/38 blur-[4px] mix-blend-screen"
               style={{ left: v.left, top: v.top, animationDelay: v.delay, animationDuration: '3.4s' }}
             />
           ))}
@@ -1860,7 +1861,7 @@ export function AnimatedRealmThumbnail({
           ].map((m, i) => (
             <span
               key={i}
-              className="realm-mote-rise absolute h-1 w-1 rounded-full bg-yellow-100 shadow-[0_0_6px_2px_rgba(253,224,71,0.9)]"
+              className="realm-mote-rise absolute h-1 w-1 rounded-none bg-yellow-100 shadow-[0_0_6px_2px_rgba(253,224,71,0.9)]"
               style={{
                 left: m.left,
                 top: m.top,
@@ -1886,11 +1887,11 @@ export function AnimatedRealmThumbnail({
 
           {/* Twin Cyan Lantern Sconces */}
           <div
-            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-cyan-300/50 blur-md mix-blend-screen"
+            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-cyan-300/50 blur-[4px] mix-blend-screen"
             style={{ left: '6.5%', top: '46%' }}
           />
           <div
-            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-cyan-300/50 blur-md mix-blend-screen"
+            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-cyan-300/50 blur-[4px] mix-blend-screen"
             style={{ left: '93.5%', top: '46%', animationDelay: '0.5s' }}
           />
 
@@ -1902,7 +1903,7 @@ export function AnimatedRealmThumbnail({
           ].map((v, i) => (
             <div
               key={i}
-              className="realm-crystal-pulse absolute h-14 w-10 rounded-full bg-cyan-300/45 blur-md mix-blend-screen"
+              className="realm-crystal-pulse absolute h-14 w-10 rounded-full bg-cyan-300/45 blur-[4px] mix-blend-screen"
               style={{ left: v.left, top: v.top, animationDelay: v.delay, animationDuration: '3.0s' }}
             />
           ))}
@@ -1946,7 +1947,7 @@ export function AnimatedRealmThumbnail({
           ].map((m, i) => (
             <span
               key={i}
-              className="realm-mote-rise absolute h-1 w-1 rounded-full bg-cyan-100 shadow-[0_0_6px_2px_rgba(34,211,238,0.9)]"
+              className="realm-mote-rise absolute h-1 w-1 rounded-none bg-cyan-100 shadow-[0_0_6px_2px_rgba(34,211,238,0.9)]"
               style={{
                 left: m.left,
                 top: m.top,
@@ -1979,7 +1980,7 @@ export function AnimatedRealmThumbnail({
           ].map((c, i) => (
             <div
               key={i}
-              className={`realm-crystal-pulse absolute ${c.size} rounded-full bg-sky-300/48 blur-md mix-blend-screen`}
+              className={`realm-crystal-pulse absolute ${c.size} rounded-full bg-sky-300/48 blur-[4px] mix-blend-screen`}
               style={{ left: c.left, top: c.top, animationDelay: c.delay, animationDuration: '2.8s' }}
             />
           ))}
@@ -1990,7 +1991,7 @@ export function AnimatedRealmThumbnail({
           ].map((v, i) => (
             <div
               key={i}
-              className="realm-crystal-pulse absolute h-14 w-10 rounded-full bg-cyan-200/42 blur-md mix-blend-screen"
+              className="realm-crystal-pulse absolute h-14 w-10 rounded-full bg-cyan-200/42 blur-[4px] mix-blend-screen"
               style={{ left: v.left, top: v.top, animationDelay: v.delay, animationDuration: '3.1s' }}
             />
           ))}
@@ -2017,11 +2018,11 @@ export function AnimatedRealmThumbnail({
 
           {/* Twin Foreground Golden Braziers */}
           <div
-            className="realm-torch-flicker absolute h-12 w-12 rounded-full bg-amber-300/52 blur-md mix-blend-screen"
+            className="realm-torch-flicker absolute h-12 w-12 rounded-full bg-amber-300/52 blur-[4px] mix-blend-screen"
             style={{ left: '8%', top: '83%' }}
           />
           <div
-            className="realm-torch-flicker absolute h-12 w-12 rounded-full bg-amber-300/52 blur-md mix-blend-screen"
+            className="realm-torch-flicker absolute h-12 w-12 rounded-full bg-amber-300/52 blur-[4px] mix-blend-screen"
             style={{ left: '92%', top: '83%', animationDelay: '0.5s' }}
           />
 
@@ -2034,7 +2035,7 @@ export function AnimatedRealmThumbnail({
           ].map((s, i) => (
             <span
               key={i}
-              className="realm-mote-rise absolute h-1 w-1 rounded-full bg-white shadow-[0_0_6px_2px_rgba(253,224,71,0.95)]"
+              className="realm-mote-rise absolute h-1 w-1 rounded-none bg-white shadow-[0_0_6px_2px_rgba(253,224,71,0.95)]"
               style={{
                 left: s.left,
                 top: s.top,

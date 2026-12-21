@@ -1868,7 +1868,7 @@ svg.w-5, svg.h-5 { width: 1.375rem; height: 1.375rem; }
 }
 
 .realm-waterfall-flow {
-  animation: realm-waterfall-flow 0.65s linear infinite;
+  animation: realm-waterfall-flow 0.65s steps(5, end) infinite;
 }
 
 .realm-sunbeam-breathe {
@@ -1880,9 +1880,38 @@ svg.w-5, svg.h-5 { width: 1.375rem; height: 1.375rem; }
 }
 
 .realm-torch-flicker {
-  animation: realm-torch-flicker 1.9s ease-in-out infinite;
+  animation: realm-torch-flicker 1.8s steps(5, end) infinite;
 }
 
 .realm-vortex-spin {
   animation: realm-vortex-spin 13s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .realm-thumb-breathe,
+  .realm-crystal-pulse,
+  .realm-aura-pulse,
+  .realm-star-twinkle,
+  .realm-mist-drift,
+  .realm-mote-rise,
+  .realm-ember-rise,
+  .realm-lightning-flash,
+  .realm-waterfall-flow,
+  .realm-sunbeam-breathe,
+  .realm-petal-drift,
+  .realm-torch-flicker,
+  .realm-vortex-spin {
+    animation: none !important;
+  }
+
+  .realm-thumb-breathe {
+    transform: scale(1.02) !important;
+  }
+
+  .realm-lightning-flash,
+  .realm-mote-rise,
+  .realm-ember-rise,
+  .realm-petal-drift {
+    opacity: 0 !important;
+  }
 }
