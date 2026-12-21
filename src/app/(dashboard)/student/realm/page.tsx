@@ -1068,60 +1068,62 @@ export default function GameRealmPage() {
                           onKeyDown={(e) => {
                             if (e.key === 'Enter' || e.key === ' ') openRealmEntrancePass();
                           }}
-                          className="group relative flex min-h-[430px] flex-1 cursor-pointer flex-col justify-between overflow-hidden border-2 border-amber-400/85 bg-[#141e26] shadow-[0_6px_0_#090412] transition hover:border-amber-300 hover:-translate-y-0.5"
+                          className="group relative flex flex-1 cursor-pointer overflow-hidden border border-amber-400/80 bg-[#130a1e] p-3.5 shadow-[0_6px_0_#090412] transition hover:border-amber-300 hover:-translate-y-0.5"
                         >
-                          {/* Full-Card Pixel-Art Professor Portrait Thumbnail */}
-                          <img
-                            src={prof.cardImage}
-                            alt={prof.name}
-                            className="absolute inset-0 h-full w-full object-cover object-top transition duration-300 group-hover:scale-[1.03]"
-                            style={{ imageRendering: 'pixelated' }}
-                          />
-
-                          {/* Top subtle gradient + bottom dark readable scrim */}
-                          <div className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-black/70 via-black/25 to-transparent" />
-                          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[48%] bg-gradient-to-t from-[#090412] via-[#0d0618]/88 to-transparent" />
-
-                          {/* Top Badges */}
-                          <div className="relative z-10 flex items-center justify-between gap-2 p-3">
-                            <span className="border border-amber-400/90 bg-black/85 px-2 py-0.5 text-[8px] font-black uppercase tracking-widest text-amber-300 shadow">
-                              REALM {String(index + 1).padStart(2, '0')} · ENTRANCE PASS
-                            </span>
-                            <span className="border border-purple-400/80 bg-purple-950/90 px-2 py-0.5 text-[8px] font-black uppercase text-purple-200 shadow">
-                              30 MCQs
-                            </span>
-                          </div>
-
-                          {/* Bottom Info & Enter Exam Hall CTA */}
-                          <div className="relative z-10 mt-auto space-y-2.5 p-3.5 pt-8">
-                            <div className="flex flex-wrap items-center justify-between gap-1.5">
-                              <div>
-                                <h3 className="text-base font-black leading-tight text-amber-100 drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">
-                                  {evaluation.realmTitle}
-                                </h3>
-                                <p className="mt-0.5 text-[10px] font-black uppercase tracking-wider text-amber-300 drop-shadow">
-                                  {prof.name}
-                                </p>
-                              </div>
-                              <span className="border border-sky-400/70 bg-black/80 px-2 py-0.5 text-[8px] font-bold uppercase text-sky-200">
-                                {prof.stampStyleLabel}
-                              </span>
+                          <div className="flex w-full gap-3.5">
+                            {/* Left: Full Clean Arched Pixel-Art Professor Portrait (Zero Name Label) */}
+                            <div className="relative w-[124px] sm:w-[136px] shrink-0 self-stretch overflow-hidden border border-amber-400/50 bg-[#141e26] shadow-[0_4px_12px_rgba(0,0,0,0.6)]">
+                              <img
+                                src={prof.cardImage}
+                                alt={prof.name}
+                                className="h-full w-full object-cover object-center transition duration-300 group-hover:scale-[1.03]"
+                                style={{ imageRendering: 'pixelated' }}
+                              />
                             </div>
 
-                            <p className="text-[11px] leading-4 text-purple-100/85 drop-shadow">
-                              Complete 30 {evaluation.alignment.cloCode} C++ scrolls to unlock your eligible difficulties for {evaluation.realmTitle}.
-                            </p>
+                            {/* Right: Structured Entrance Pass Details & CTA */}
+                            <div className="flex min-w-0 flex-1 flex-col justify-between gap-3 py-0.5">
+                              <div className="space-y-2.5">
+                                <div className="flex flex-col items-start gap-1.5">
+                                  <span className="border border-amber-400/80 bg-black/50 px-2 py-0.5 text-[8px] font-black uppercase tracking-widest text-amber-300">
+                                    REALM {String(index + 1).padStart(2, '0')} · ENTRANCE PASS
+                                  </span>
+                                  <span className="border border-purple-500/70 bg-purple-950/90 px-2 py-0.5 text-[8px] font-black uppercase tracking-wider text-purple-200">
+                                    30 MCQS
+                                  </span>
+                                </div>
 
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                openRealmEntrancePass();
-                              }}
-                              className="inline-flex w-full items-center justify-center gap-1.5 border-2 border-amber-400 bg-amber-400 px-3 py-2 text-[10px] font-black uppercase tracking-wider text-amber-950 shadow-[0_3px_0_#451a03] hover:bg-amber-300"
-                            >
-                              <Sparkles size={13} /> Enter Exam Hall
-                            </button>
+                                <div>
+                                  <h3 className="text-sm sm:text-base font-black leading-snug text-amber-50">
+                                    {evaluation.realmTitle}
+                                  </h3>
+                                  <p className="mt-0.5 text-[10px] font-black uppercase tracking-wider text-amber-400">
+                                    {prof.name}
+                                  </p>
+                                </div>
+
+                                <p className="text-[11px] leading-relaxed text-purple-100/80">
+                                  Complete 30 {evaluation.alignment.cloCode} C++ scrolls to unlock your eligible difficulties for {evaluation.realmTitle}.
+                                </p>
+
+                                <div>
+                                  <span className="inline-block border border-sky-400/60 bg-sky-950/50 px-2 py-0.5 text-[8px] font-bold uppercase tracking-wider text-sky-200">
+                                    {prof.stampStyleLabel}
+                                  </span>
+                                </div>
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  openRealmEntrancePass();
+                                }}
+                                className="inline-flex w-full items-center justify-center gap-1.5 rounded-[2px] bg-amber-400 px-3 py-2 text-[10px] font-black uppercase tracking-wider text-amber-950 shadow-[0_3px_0_#78350f] transition hover:bg-amber-300"
+                              >
+                                <Sparkles size={13} /> Enter Exam Hall
+                              </button>
+                            </div>
                           </div>
                         </div>
 
