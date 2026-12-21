@@ -383,8 +383,18 @@ export function EntrancePassGame({
       <div className="overflow-hidden border-2 border-amber-500 bg-[#140e1f] shadow-2xl">
         <div className="relative flex flex-col items-center justify-center border-b-2 border-amber-600/70 px-6 py-6 text-center overflow-hidden">
           <MedievalExamHallBackdrop />
-          <div className="relative z-10 flex flex-col items-center gap-2">
-            <AnimatedWizardProfessor stampState="correct" />
+          <div className="relative z-10 flex flex-col items-center gap-2.5">
+            <div className="pixel-idle-breathe relative h-44 w-28 overflow-hidden border-2 border-amber-400/90 bg-[#141e26] shadow-[0_0_24px_rgba(251,191,36,0.35)]">
+              <img
+                src={professor.cardImage}
+                alt={professor.name}
+                className="h-full w-full object-cover object-center"
+                style={{ imageRendering: 'pixelated' }}
+              />
+            </div>
+            <p className="text-[10px] font-black uppercase tracking-widest text-amber-300">
+              Sealed by {professor.name} · {professor.stampStyleLabel}
+            </p>
             <span
               className={`border-2 px-3 py-1 text-[9px] font-black uppercase tracking-widest ${bandColor}`}
               style={{ fontFamily: "'Press Start 2P', monospace" }}
