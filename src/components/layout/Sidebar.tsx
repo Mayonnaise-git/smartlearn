@@ -11,6 +11,7 @@ import {
   Users,
   BookOpen,
   BarChart3,
+  Shield,
   AlertTriangle,
   Gamepad2,
   Map,
@@ -79,17 +80,19 @@ export function Sidebar({ role }: SidebarProps) {
   ];
 
   const professorNav = [
-    { name: 'Overview',     href: '/professor',          icon: LayoutDashboard, tag: 'HQ'  },
-    { name: 'All Subjects', href: '/professor/subjects', icon: BookOpen,        tag: 'LIB' },
-    { name: 'Syllabus & AI',href: '/professor/syllabus', icon: Compass,         tag: 'AI'  },
+    { name: 'Overview',      href: '/professor',            icon: LayoutDashboard, tag: 'HQ'  },
+    { name: 'All Subjects',  href: '/professor/subjects',   icon: BookOpen,        tag: 'LIB' },
+    { name: 'AI Monitoring', href: '/professor/monitoring', icon: BarChart3,       tag: 'MON' },
+    { name: 'Syllabus & AI', href: '/professor/syllabus',   icon: Compass,         tag: 'AI'  },
   ];
 
   const adminNav = [
-    { name: 'Overview',         href: '/admin',           icon: LayoutDashboard, tag: 'HQ'   },
-    { name: 'Heatmap',          href: '/admin/analytics', icon: BarChart3,       tag: 'DATA' },
-    { name: 'Learning Support', href: '/admin/at-risk',   icon: BookOpen,        tag: 'INSIGHT' },
-    { name: 'Syllabus & AI',    href: '/admin/syllabus',  icon: Compass,         tag: 'AI'   },
-    { name: 'User Management',  href: '/admin/users',     icon: Users,           tag: 'USR'  },
+    { name: 'Overview',         href: '/admin',            icon: LayoutDashboard, tag: 'HQ'   },
+    { name: 'AI Monitoring',    href: '/admin/monitoring', icon: Shield,          tag: 'MON'  },
+    { name: 'Heatmap',          href: '/admin/analytics',  icon: BarChart3,       tag: 'DATA' },
+    { name: 'Learning Support', href: '/admin/at-risk',    icon: BookOpen,        tag: 'INSIGHT' },
+    { name: 'Syllabus & AI',    href: '/admin/syllabus',   icon: Compass,         tag: 'AI'   },
+    { name: 'User Management',  href: '/admin/users',      icon: Users,           tag: 'USR'  },
   ];
 
   const currentNav = role === 'admin' ? adminNav : role === 'professor' ? professorNav : studentNav;

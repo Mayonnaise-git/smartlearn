@@ -48,6 +48,7 @@ import {
   loadSyllabusConfig,
   LoadedSyllabusConfig,
 } from '@/lib/ai/syllabus-service';
+import { evaluateAndEmitRealTimePerformanceAlerts } from '@/lib/ai/monitoring-engine';
 import { TERM_PERIOD_LABELS, resolveRealmTimerSeconds } from '@/lib/ai/syllabus';
 import { fetchQuestsForSubject, fetchSubmissions } from '@/lib/data-service';
 import { SyntaxValleyGame } from '@/components/game/SyntaxValleyGame';
@@ -686,6 +687,22 @@ export default function GameRealmPage() {
         const confirmedProgress = await loadRealmProgressFromSupabase(profile.id);
         setRealmProgress(confirmedProgress);
         setCompletionResult({ ...currentResult, isSaved: Boolean(confirmedProgress[scenarioProgressKey]) });
+        const unlockedForAlert: GameDifficultyTier[] =
+          currentResult.scorePercentage >= 75
+            ? ['easy', 'intermediate', 'advanced']
+            : currentResult.scorePercentage >= 60
+              ? ['easy', 'intermediate']
+              : ['easy'];
+        void evaluateAndEmitRealTimePerformanceAlerts({
+          studentId: profile.id,
+          studentName: profile.display_name || profile.email || 'CITCS Student',
+          topicId: activeScenario.id,
+          topicName: activeScenario.title,
+          scorePercent: currentResult.scorePercentage,
+          attempts: updatedRecord.attempts || 1,
+          unlockedTiers: unlockedForAlert,
+          source: 'adventure',
+        });
       } catch (error) {
         console.error('Could not save Syntax Valley progress:', error);
         setProgressError(
@@ -730,6 +747,18 @@ export default function GameRealmPage() {
       await assertAuthenticatedStudent(profile.id);
       await saveRealmProgressToSupabase(profile.id, progressKey, nextProgress[progressKey]);
       setRealmProgress(nextProgress);
+      const failPct =
+        totalEncounters > 0 ? Math.round((correctCount / totalEncounters) * 100) : 0;
+      void evaluateAndEmitRealTimePerformanceAlerts({
+        studentId: profile.id,
+        studentName: profile.display_name || profile.email || 'CITCS Student',
+        topicId: activeScenario.id,
+        topicName: activeScenario.title,
+        scorePercent: failPct,
+        attempts: nextProgress[progressKey]?.attempts || 1,
+        unlockedTiers: ['easy'],
+        source: 'adventure',
+      });
     } catch (error) {
       console.error('Could not save failed Syntax Valley attempt:', error);
     }

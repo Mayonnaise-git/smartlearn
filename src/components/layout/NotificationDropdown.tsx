@@ -20,6 +20,12 @@ import {
   deleteNotification,
   clearAllNotifications,
 } from '@/lib/data-service';
+import {
+  loadMonitoringNotifications,
+  markAllMonitoringNotificationsRead,
+  markMonitoringNotificationRead,
+} from '@/lib/ai/monitoring-engine';
+import { useProfile } from '@/hooks/useProfile';
 import { useRealtimeSubscription } from '@/lib/realtime';
 
 export interface NotificationDropdownProps {
@@ -27,6 +33,8 @@ export interface NotificationDropdownProps {
 }
 
 export function NotificationDropdown({ userId }: NotificationDropdownProps) {
+  const { profile } = useProfile();
+  const isFacultyOrAdmin = profile?.role === 'professor' || profile?.role === 'admin';
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [selectedNotification, setSelectedNotification] = useState<Notification | null>(null);
@@ -34,12 +42,32 @@ export function NotificationDropdown({ userId }: NotificationDropdownProps) {
 
   const loadNotifications = useCallback(async () => {
     try {
-      const data = await fetchNotifications(userId);
-      setNotifications(data);
+      const [data, aiAlerts] = await Promise.all([
+        fetchNotifications(userId),
+        isFacultyOrAdmin ? loadMonitoringNotifications() : Promise.resolve([]),
+      ]);
+      const mappedAi: Notification[] = aiAlerts.slice(0, 20).map((a) => ({
+        id: `ai::${a.id}`,
+        recipient_id: userId || 'faculty',
+        title: a.title,
+        message: `${a.message} — Recommended: ${a.recommendedAction}`,
+        notification_type:
+          a.severity === 'critical' || a.severity === 'warning'
+            ? 'at_risk'
+            : a.severity === 'positive'
+              ? 'badge'
+              : 'system',
+        is_read: a.isRead,
+        created_at: a.createdAt,
+      }));
+      const combined = [...mappedAi, ...data].sort(
+        (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      );
+      setNotifications(combined);
     } catch (err) {
       console.error('Error fetching notifications:', err);
     }
-  }, [userId]);
+  }, [userId, isFacultyOrAdmin]);
 
   useEffect(() => {
     loadNotifications();
@@ -68,7 +96,10 @@ export function NotificationDropdown({ userId }: NotificationDropdownProps) {
 
   const handleMarkAllRead = async () => {
     try {
-      await markAllNotificationsAsRead(userId);
+      await Promise.all([
+        markAllNotificationsAsRead(userId),
+        isFacultyOrAdmin ? markAllMonitoringNotificationsRead() : Promise.resolve(),
+      ]);
       // Update the visible list immediately after the database update succeeds.
       setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
     } catch (err) {
@@ -95,7 +126,11 @@ export function NotificationDropdown({ userId }: NotificationDropdownProps) {
 
     if (!notif.is_read) {
       try {
-        await markNotificationAsRead(notif.id);
+        if (notif.id.startsWith('ai::')) {
+          await markMonitoringNotificationRead(notif.id.slice(4));
+        } else {
+          await markNotificationAsRead(notif.id);
+        }
         setNotifications((prev) =>
           prev.map((n) => (n.id === notif.id ? { ...n, is_read: true } : n))
         );

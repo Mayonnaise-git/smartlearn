@@ -26,6 +26,7 @@ import {
   saveEntrancePassResultAndNotify,
 } from '@/lib/game-engine/entrance-pass-bank';
 import { pixelSfx } from '@/lib/game-engine/pixel-sfx';
+import { evaluateAndEmitRealTimePerformanceAlerts } from '@/lib/ai/monitoring-engine';
 
 interface EntrancePassGameProps {
   studentId: string;
@@ -295,6 +296,16 @@ export function EntrancePassGame({
     };
 
     await saveEntrancePassResultAndNotify(result);
+    void evaluateAndEmitRealTimePerformanceAlerts({
+      studentId,
+      studentName,
+      topicId,
+      topicName: realmTitle,
+      scorePercent: result.percentage,
+      attempts: 1,
+      unlockedTiers: result.unlockedTiers,
+      source: 'entrance_pass',
+    });
     pixelSfx.playPurifyVictory();
     setSaving(false);
     setFinalResult(result);
