@@ -1,0 +1,539 @@
+'use client';
+
+import React from 'react';
+import { GameDifficultyTier } from '@/lib/game-engine/types';
+
+export type RealmThumbnailVisualState =
+  | 'cursed'
+  | 'purified'
+  | 'sanctuary'
+  | 'destroyed'
+  | 'locked';
+
+interface RealmThumbnailSet {
+  cursed: Record<GameDifficultyTier, string>;
+  purified: Record<GameDifficultyTier, string>;
+}
+
+/**
+ * Registry of pixel-art realm thumbnails per topic, difficulty tier, and purification state.
+ * New realms (Logic Gate Keep, Looping Labyrinth, Function Forge, Array Catacombs) plug right in here.
+ */
+export const REALM_THUMBNAIL_ASSETS: Partial<Record<string, RealmThumbnailSet>> = {
+  cp1_variables: {
+    cursed: {
+      easy: '/images/realms/syntax-valley-easy-cursed.png',
+      intermediate: '/images/realms/syntax-valley-intermediate-cursed.png',
+      advanced: '/images/realms/syntax-valley-advanced-cursed.png',
+    },
+    purified: {
+      easy: '/images/realms/syntax-valley-easy-purified.png',
+      intermediate: '/images/realms/syntax-valley-intermediate-purified.png',
+      advanced: '/images/realms/syntax-valley-advanced-purified.png',
+    },
+  },
+};
+
+export function hasCustomRealmThumbnail(topicId: string): boolean {
+  return Boolean(REALM_THUMBNAIL_ASSETS[topicId]);
+}
+
+interface AnimatedRealmThumbnailProps {
+  topicId: string;
+  tier: GameDifficultyTier;
+  visualState: RealmThumbnailVisualState;
+  alt: string;
+}
+
+/**
+ * Brings each realm's pixel-art thumbnail to life while idling with
+ * landmark-aligned ambient animations (glowing crystals, waterfalls, lightning,
+ * drifting mist, sakura petals, sunbeams, stars, embers, and gentle parallax breathing).
+ */
+export function AnimatedRealmThumbnail({
+  topicId,
+  tier,
+  visualState,
+  alt,
+}: AnimatedRealmThumbnailProps) {
+  const assetSet = REALM_THUMBNAIL_ASSETS[topicId];
+  if (!assetSet) return null;
+
+  const isPurified = visualState === 'purified' || visualState === 'sanctuary';
+  const isSanctuary = visualState === 'sanctuary';
+  const isLocked = visualState === 'locked';
+  const isDestroyed = visualState === 'destroyed';
+  const isActive = !isLocked && !isDestroyed;
+
+  const src = isPurified ? assetSet.purified[tier] : assetSet.cursed[tier];
+
+  // Image tone treatment for locked / closed states
+  const imgFilterClass = isLocked
+    ? 'grayscale-[68%] brightness-[0.42] contrast-[1.08]'
+    : isDestroyed
+      ? 'sepia-[25%] hue-rotate-[58deg] brightness-[0.42] contrast-[1.06]'
+      : 'brightness-[1.02]';
+
+  const isSyntaxValley = topicId === 'cp1_variables';
+
+  return (
+    <div className="relative h-full w-full overflow-hidden bg-[#0a0b12]">
+      {/* Base Pixel-Art Scene with Subtle Living Parallax Breathing */}
+      <img
+        src={src}
+        alt={alt}
+        className={`h-full w-full object-cover object-center transition-transform duration-700 ${imgFilterClass} ${
+          isActive ? 'realm-thumb-breathe group-hover:scale-[1.09]' : 'scale-[1.02]'
+        }`}
+        style={{ imageRendering: 'pixelated' }}
+      />
+
+      {/* ── SYNTAX VALLEY LIVING IDLE EFFECTS ── */}
+      {isActive && isSyntaxValley && !isPurified && tier === 'easy' && (
+        /* 1. DUSK REALM (Easy · Cursed): Stars, Violet-Cyan Crystal Pulses, Twilight Mist & Fireflies */
+        <div className="pointer-events-none absolute inset-0">
+          {/* Twinkling Night Stars */}
+          {[
+            { left: '37%', top: '7%', delay: '0s', size: 2.5 },
+            { left: '49%', top: '12%', delay: '1.1s', size: 2.5 },
+            { left: '61%', top: '14%', delay: '0.5s', size: 3 },
+            { left: '66%', top: '11%', delay: '1.8s', size: 2 },
+            { left: '28%', top: '15%', delay: '2.4s', size: 2 },
+          ].map((s, i) => (
+            <span
+              key={i}
+              className="realm-star-twinkle absolute rounded-full bg-indigo-100 shadow-[0_0_6px_2px_rgba(199,210,254,0.85)]"
+              style={{
+                left: s.left,
+                top: s.top,
+                width: `${s.size}px`,
+                height: `${s.size}px`,
+                animationDelay: s.delay,
+              }}
+            />
+          ))}
+
+          {/* Pulsing Crystal Auras (aligned to big cliff crystal, foreground right, ruins, arch portal) */}
+          <div
+            className="realm-crystal-pulse absolute h-20 w-14 -translate-x-1/2 -translate-y-1/2 rounded-full bg-violet-400/35 blur-md mix-blend-screen"
+            style={{ left: '71%', top: '38%' }}
+          />
+          <div
+            className="realm-crystal-pulse absolute h-12 w-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-sky-400/35 blur-md mix-blend-screen"
+            style={{ left: '80%', top: '83%', animationDelay: '1.2s' }}
+          />
+          <div
+            className="realm-crystal-pulse absolute h-10 w-8 -translate-x-1/2 -translate-y-1/2 rounded-full bg-purple-400/35 blur-sm mix-blend-screen"
+            style={{ left: '34%', top: '76%', animationDelay: '0.7s' }}
+          />
+          <div
+            className="realm-crystal-pulse absolute h-8 w-6 -translate-x-1/2 -translate-y-1/2 rounded-full bg-cyan-300/30 blur-sm mix-blend-screen"
+            style={{ left: '20%', top: '63%', animationDelay: '1.8s' }}
+          />
+
+          {/* Drifting Twilight Valley Mist */}
+          <div
+            className="realm-mist-drift absolute bottom-[12%] left-[-12%] h-12 w-[124%] opacity-45"
+            style={{
+              background:
+                'radial-gradient(ellipse 35% 60% at 32% 60%, rgba(165,180,252,0.34), transparent 72%), radial-gradient(ellipse 40% 65% at 72% 55%, rgba(125,211,252,0.32), transparent 70%)',
+            }}
+          />
+
+          {/* Floating Arcane Fireflies */}
+          {[
+            { left: '26%', top: '58%', delay: '0s', dur: '5.5s' },
+            { left: '54%', top: '68%', delay: '1.6s', dur: '6.2s' },
+            { left: '68%', top: '48%', delay: '0.8s', dur: '4.9s' },
+            { left: '84%', top: '64%', delay: '2.5s', dur: '5.8s' },
+          ].map((f, i) => (
+            <span
+              key={i}
+              className="realm-mote-rise absolute h-1 w-1 rounded-full bg-cyan-200 shadow-[0_0_6px_2px_rgba(125,211,252,0.9)]"
+              style={{
+                left: f.left,
+                top: f.top,
+                animationDelay: f.delay,
+                animationDuration: f.dur,
+              }}
+            />
+          ))}
+        </div>
+      )}
+
+      {isActive && isSyntaxValley && !isPurified && tier === 'intermediate' && (
+        /* 2. DREAD REALM (Intermediate · Cursed): Storm Lightning Flash, Magma Spire Pulse, Rising Embers */
+        <div className="pointer-events-none absolute inset-0">
+          {/* Periodic Storm Lightning Sky Flash */}
+          <div
+            className="realm-lightning-flash absolute inset-0 mix-blend-screen"
+            style={{
+              background:
+                'radial-gradient(ellipse 48% 55% at 33% 20%, rgba(255,228,230,0.68), transparent 70%), radial-gradient(ellipse 42% 55% at 62% 18%, rgba(254,205,211,0.62), transparent 70%)',
+            }}
+          />
+
+          {/* Pulsing Magma Core on Obsidian Spire & Ground Fissures */}
+          <div
+            className="realm-crystal-pulse absolute h-20 w-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-rose-500/35 blur-md mix-blend-screen"
+            style={{ left: '72%', top: '44%', animationDuration: '2.6s' }}
+          />
+          <div
+            className="realm-aura-pulse absolute bottom-0 left-0 right-0 h-12 mix-blend-screen"
+            style={{
+              background:
+                'radial-gradient(ellipse 35% 70% at 48% 92%, rgba(244,63,94,0.4), transparent 72%), radial-gradient(ellipse 28% 70% at 80% 88%, rgba(251,113,133,0.38), transparent 72%)',
+              animationDuration: '3.2s',
+            }}
+          />
+
+          {/* Rolling Crimson Ash Fog */}
+          <div
+            className="realm-mist-drift absolute bottom-[18%] left-[-15%] h-12 w-[130%] opacity-50"
+            style={{
+              background:
+                'radial-gradient(ellipse 40% 60% at 40% 55%, rgba(254,205,211,0.22), transparent 72%), radial-gradient(ellipse 38% 60% at 75% 60%, rgba(244,63,94,0.22), transparent 72%)',
+            }}
+          />
+
+          {/* Rising Glowing Embers */}
+          {[
+            { left: '18%', top: '84%', delay: '0s', dur: '3.8s' },
+            { left: '38%', top: '90%', delay: '0.9s', dur: '4.4s' },
+            { left: '56%', top: '86%', delay: '1.8s', dur: '3.6s' },
+            { left: '74%', top: '76%', delay: '0.4s', dur: '4.1s' },
+            { left: '86%', top: '88%', delay: '2.3s', dur: '3.9s' },
+            { left: '46%', top: '72%', delay: '1.4s', dur: '4.6s' },
+          ].map((e, i) => (
+            <span
+              key={i}
+              className="realm-ember-rise absolute h-1 w-1 rounded-full bg-orange-300 shadow-[0_0_5px_1.5px_rgba(244,63,94,0.95)]"
+              style={{
+                left: e.left,
+                top: e.top,
+                animationDelay: e.delay,
+                animationDuration: e.dur,
+              }}
+            />
+          ))}
+        </div>
+      )}
+
+      {isActive && isSyntaxValley && !isPurified && tier === 'advanced' && (
+        /* 3. BLIGHT REALM (Advanced · Cursed): Void Amethyst Monolith Pulse, Swirling Miasma, Arcane Spores */
+        <div className="pointer-events-none absolute inset-0">
+          {/* Brooding Magenta-Violet Sky Pulse */}
+          <div
+            className="realm-aura-pulse absolute inset-x-0 top-0 h-20 mix-blend-screen"
+            style={{
+              background:
+                'radial-gradient(ellipse 55% 85% at 52% 28%, rgba(192,38,211,0.28), transparent 72%)',
+              animationDuration: '4.6s',
+            }}
+          />
+
+          {/* Pulsing Amethyst Monolith & Foreground Void Crystal */}
+          <div
+            className="realm-crystal-pulse absolute h-24 w-16 -translate-x-1/2 -translate-y-1/2 rounded-full bg-fuchsia-500/38 blur-md mix-blend-screen"
+            style={{ left: '72%', top: '38%', animationDuration: '2.9s' }}
+          />
+          <div
+            className="realm-crystal-pulse absolute h-12 w-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-purple-500/40 blur-md mix-blend-screen"
+            style={{ left: '80%', top: '82%', animationDelay: '1.1s', animationDuration: '3.1s' }}
+          />
+
+          {/* Swirling Purple Miasma Mist */}
+          <div
+            className="realm-mist-drift absolute bottom-[8%] left-[-15%] h-14 w-[130%] opacity-55"
+            style={{
+              background:
+                'radial-gradient(ellipse 36% 62% at 30% 60%, rgba(168,85,247,0.34), transparent 72%), radial-gradient(ellipse 42% 65% at 68% 58%, rgba(217,70,239,0.3), transparent 72%)',
+            }}
+          />
+
+          {/* Floating Void Spores */}
+          {[
+            { left: '22%', top: '72%', delay: '0.2s', dur: '5.2s' },
+            { left: '44%', top: '78%', delay: '1.4s', dur: '6.0s' },
+            { left: '66%', top: '54%', delay: '0.7s', dur: '4.6s' },
+            { left: '76%', top: '42%', delay: '2.1s', dur: '5.4s' },
+            { left: '88%', top: '70%', delay: '1.0s', dur: '4.9s' },
+          ].map((m, i) => (
+            <span
+              key={i}
+              className="realm-mote-rise absolute h-1.5 w-1.5 rounded-full bg-fuchsia-300 shadow-[0_0_6px_2px_rgba(192,38,211,0.9)]"
+              style={{
+                left: m.left,
+                top: m.top,
+                animationDelay: m.delay,
+                animationDuration: m.dur,
+              }}
+            />
+          ))}
+        </div>
+      )}
+
+      {isActive && isSyntaxValley && isPurified && tier === 'easy' && (
+        /* 4. DAWN REALM (Easy · Purified): Golden Sunrise Rays, Twin Waterfalls, Amber Crystal Glints */
+        <div className="pointer-events-none absolute inset-0">
+          {/* Warm Sunrise Glow Breathing Behind Mountains */}
+          <div
+            className="realm-crystal-pulse absolute left-1/2 top-[34%] h-36 w-52 rounded-full mix-blend-screen"
+            style={{
+              background:
+                'radial-gradient(circle, rgba(254,240,138,0.52) 0%, rgba(251,191,36,0.22) 45%, transparent 72%)',
+              animationDuration: '5.5s',
+            }}
+          />
+
+          {/* Animated Right Cliff Waterfall Flow & Splash Mist */}
+          <div
+            className="realm-waterfall-flow absolute w-[22px] h-[54px] -translate-x-1/2 opacity-55 mix-blend-screen"
+            style={{
+              left: '78.5%',
+              top: '42%',
+              backgroundImage:
+                'repeating-linear-gradient(180deg, rgba(255,255,255,0.65) 0px, rgba(255,255,255,0.65) 3px, transparent 3px, transparent 10px)',
+              backgroundSize: '100% 20px',
+            }}
+          />
+          <div
+            className="realm-crystal-pulse absolute h-5 w-12 -translate-x-1/2 rounded-full bg-white/45 blur-sm mix-blend-screen"
+            style={{ left: '78%', top: '70%', animationDuration: '2.4s' }}
+          />
+          {/* Left Ruin Arch Waterfall Shimmer */}
+          <div
+            className="realm-waterfall-flow absolute w-[14px] h-[40px] -translate-x-1/2 opacity-45 mix-blend-screen"
+            style={{
+              left: '19.5%',
+              top: '36%',
+              backgroundImage:
+                'repeating-linear-gradient(180deg, rgba(255,255,255,0.6) 0px, rgba(255,255,255,0.6) 2px, transparent 2px, transparent 9px)',
+              backgroundSize: '100% 18px',
+            }}
+          />
+
+          {/* Warm Amber Crystal Glints */}
+          <div
+            className="realm-crystal-pulse absolute h-14 w-9 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-300/40 blur-md mix-blend-screen"
+            style={{ left: '72%', top: '28%' }}
+          />
+          <div
+            className="realm-crystal-pulse absolute h-12 w-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-yellow-300/40 blur-md mix-blend-screen"
+            style={{ left: '80%', top: '83%', animationDelay: '1.1s' }}
+          />
+          <div
+            className="realm-crystal-pulse absolute h-10 w-8 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-300/35 blur-sm mix-blend-screen"
+            style={{ left: '34%', top: '75%', animationDelay: '0.6s' }}
+          />
+
+          {/* Floating Golden Sun-Motes */}
+          {[
+            { left: '32%', top: '56%', delay: '0s', dur: '5.8s' },
+            { left: '52%', top: '48%', delay: '1.3s', dur: '6.4s' },
+            { left: '66%', top: '62%', delay: '2.2s', dur: '5.2s' },
+          ].map((m, i) => (
+            <span
+              key={i}
+              className="realm-mote-rise absolute h-1 w-1 rounded-full bg-yellow-100 shadow-[0_0_6px_2px_rgba(253,224,71,0.9)]"
+              style={{
+                left: m.left,
+                top: m.top,
+                animationDelay: m.delay,
+                animationDuration: m.dur,
+              }}
+            />
+          ))}
+        </div>
+      )}
+
+      {isActive && isSyntaxValley && isPurified && tier === 'intermediate' && (
+        /* 5. BLOOM REALM (Intermediate · Purified): Floating Emerald Halo, Sakura Petals, Twin Waterfalls */
+        <div className="pointer-events-none absolute inset-0">
+          {/* Radiant Halo Behind Floating Center Emerald Crystal */}
+          <div
+            className="realm-crystal-pulse absolute h-16 w-14 -translate-x-1/2 -translate-y-1/2 rounded-full bg-emerald-300/45 blur-md mix-blend-screen"
+            style={{ left: '50%', top: '21%', animationDuration: '2.6s' }}
+          />
+          <div
+            className="realm-crystal-pulse absolute h-12 w-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-emerald-400/35 blur-md mix-blend-screen"
+            style={{ left: '80%', top: '82%', animationDelay: '0.9s' }}
+          />
+          <div
+            className="realm-crystal-pulse absolute h-9 w-8 -translate-x-1/2 -translate-y-1/2 rounded-full bg-emerald-300/35 blur-sm mix-blend-screen"
+            style={{ left: '34%', top: '76%', animationDelay: '1.5s' }}
+          />
+
+          {/* Animated Twin Waterfalls */}
+          <div
+            className="realm-waterfall-flow absolute w-[22px] h-[54px] -translate-x-1/2 opacity-55 mix-blend-screen"
+            style={{
+              left: '78.5%',
+              top: '42%',
+              backgroundImage:
+                'repeating-linear-gradient(180deg, rgba(255,255,255,0.65) 0px, rgba(255,255,255,0.65) 3px, transparent 3px, transparent 10px)',
+              backgroundSize: '100% 20px',
+            }}
+          />
+          <div
+            className="realm-waterfall-flow absolute w-[14px] h-[40px] -translate-x-1/2 opacity-45 mix-blend-screen"
+            style={{
+              left: '19.5%',
+              top: '36%',
+              backgroundImage:
+                'repeating-linear-gradient(180deg, rgba(255,255,255,0.6) 0px, rgba(255,255,255,0.6) 2px, transparent 2px, transparent 9px)',
+              backgroundSize: '100% 18px',
+            }}
+          />
+
+          {/* Fluttering Cherry-Blossom (Sakura) Petals */}
+          {[
+            { left: '8%', top: '18%', delay: '0s', dur: '6.2s' },
+            { left: '22%', top: '10%', delay: '1.8s', dur: '7.0s' },
+            { left: '58%', top: '14%', delay: '0.9s', dur: '6.5s' },
+            { left: '78%', top: '12%', delay: '2.6s', dur: '5.8s' },
+            { left: '40%', top: '6%', delay: '3.4s', dur: '6.8s' },
+            { left: '90%', top: '26%', delay: '1.2s', dur: '5.6s' },
+          ].map((p, i) => (
+            <span
+              key={i}
+              className="realm-petal-drift absolute h-1.5 w-2 rounded-full bg-pink-200/90 shadow-[0_0_4px_rgba(244,114,182,0.75)]"
+              style={{
+                left: p.left,
+                top: p.top,
+                animationDelay: p.delay,
+                animationDuration: p.dur,
+              }}
+            />
+          ))}
+        </div>
+      )}
+
+      {isActive && isSyntaxValley && isPurified && tier === 'advanced' && (
+        /* 6. EDEN REALM (Advanced · Purified): Heavenly Sunbeams, Rainbow Shimmer, Diamond Spire & Stardust */
+        <div className="pointer-events-none absolute inset-0">
+          {/* Heavenly Golden-White Sunbeams from Top Center */}
+          <div
+            className="realm-sunbeam-breathe absolute inset-x-0 top-0 h-32 mix-blend-screen"
+            style={{
+              background:
+                'conic-gradient(from 152deg at 50% -10%, transparent 0deg, rgba(254,249,195,0.34) 12deg, transparent 24deg, rgba(224,242,254,0.32) 34deg, transparent 48deg, rgba(254,249,195,0.28) 58deg, transparent 72deg)',
+            }}
+          />
+
+          {/* Radiant Diamond Citadel Spire Pulse */}
+          <div
+            className="realm-crystal-pulse absolute h-24 w-16 -translate-x-1/2 -translate-y-1/2 rounded-full bg-sky-200/42 blur-md mix-blend-screen"
+            style={{ left: '50%', top: '34%', animationDuration: '3s' }}
+          />
+          <div
+            className="realm-crystal-pulse absolute h-12 w-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-cyan-300/40 blur-md mix-blend-screen"
+            style={{ left: '80%', top: '82%', animationDelay: '1.1s' }}
+          />
+          <div
+            className="realm-crystal-pulse absolute h-9 w-8 -translate-x-1/2 -translate-y-1/2 rounded-full bg-sky-300/38 blur-sm mix-blend-screen"
+            style={{ left: '34%', top: '76%', animationDelay: '0.6s' }}
+          />
+
+          {/* Animated Crystal Waterfalls */}
+          <div
+            className="realm-waterfall-flow absolute w-[22px] h-[54px] -translate-x-1/2 opacity-55 mix-blend-screen"
+            style={{
+              left: '78.5%',
+              top: '42%',
+              backgroundImage:
+                'repeating-linear-gradient(180deg, rgba(255,255,255,0.7) 0px, rgba(255,255,255,0.7) 3px, transparent 3px, transparent 10px)',
+              backgroundSize: '100% 20px',
+            }}
+          />
+          <div
+            className="realm-waterfall-flow absolute w-[14px] h-[40px] -translate-x-1/2 opacity-45 mix-blend-screen"
+            style={{
+              left: '19.5%',
+              top: '36%',
+              backgroundImage:
+                'repeating-linear-gradient(180deg, rgba(255,255,255,0.65) 0px, rgba(255,255,255,0.65) 2px, transparent 2px, transparent 9px)',
+              backgroundSize: '100% 18px',
+            }}
+          />
+
+          {/* Rising Celestial Stardust */}
+          {[
+            { left: '28%', top: '42%', delay: '0s', dur: '5.2s' },
+            { left: '46%', top: '52%', delay: '1.0s', dur: '5.8s' },
+            { left: '54%', top: '38%', delay: '2.0s', dur: '4.8s' },
+            { left: '68%', top: '44%', delay: '0.6s', dur: '5.5s' },
+            { left: '74%', top: '66%', delay: '1.7s', dur: '6.0s' },
+          ].map((s, i) => (
+            <span
+              key={i}
+              className="realm-mote-rise absolute h-1 w-1 rounded-full bg-white shadow-[0_0_6px_2px_rgba(186,230,253,0.95)]"
+              style={{
+                left: s.left,
+                top: s.top,
+                animationDelay: s.delay,
+                animationDuration: s.dur,
+              }}
+            />
+          ))}
+        </div>
+      )}
+
+      {/* Extra Subtle Golden Sanctuary Shimmer when All 3 Difficulties Are Mastered */}
+      {isSanctuary && (
+        <div
+          className="realm-sunbeam-breathe pointer-events-none absolute inset-0 mix-blend-screen"
+          style={{
+            background:
+              'linear-gradient(120deg, transparent 25%, rgba(253,224,71,0.18) 50%, transparent 75%)',
+          }}
+        />
+      )}
+
+      {/* Iron Chains Overlay when Locked */}
+      {isLocked && (
+        <svg
+          viewBox="0 0 320 176"
+          preserveAspectRatio="xMidYMid slice"
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 h-full w-full opacity-85"
+        >
+          {Array.from({ length: 12 }, (_, i) => {
+            const x1 = -6 + i * 30;
+            const y1 = -6 + i * 16.5;
+            const y2 = 178 - i * 16.5;
+            return (
+              <g key={i}>
+                <rect
+                  x={x1}
+                  y={y1}
+                  width="24"
+                  height="10"
+                  rx="5"
+                  fill="none"
+                  stroke="#94a3b8"
+                  strokeWidth="3.5"
+                  transform={`rotate(29 ${x1 + 12} ${y1 + 5})`}
+                />
+                <rect
+                  x={x1}
+                  y={y2}
+                  width="24"
+                  height="10"
+                  rx="5"
+                  fill="none"
+                  stroke="#64748b"
+                  strokeWidth="3.5"
+                  transform={`rotate(-29 ${x1 + 12} ${y2 + 5})`}
+                />
+              </g>
+            );
+          })}
+        </svg>
+      )}
+
+      {/* Subtle Bottom Vignette so Card Border & Tags Stay Crisp */}
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/20" />
+    </div>
+  );
+}

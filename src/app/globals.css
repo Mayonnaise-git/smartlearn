@@ -1755,3 +1755,112 @@ svg.w-5, svg.h-5 { width: 1.375rem; height: 1.375rem; }
 .wizard-hand-stamp-anim {
   animation: wizard-hand-stamp-motion 0.78s steps(7, end) forwards;
 }
+
+/* ── Living Realm Thumbnail Idle Animations ── */
+@keyframes realm-thumb-breathe {
+  0%, 100% { transform: scale(1.03) translate3d(0px, 0px, 0); }
+  50% { transform: scale(1.065) translate3d(-1.5px, -1px, 0); }
+}
+
+@keyframes realm-crystal-pulse {
+  0%, 100% { opacity: 0.35; transform: translate(-50%, -50%) scale(0.92); }
+  50% { opacity: 0.95; transform: translate(-50%, -50%) scale(1.16); }
+}
+
+@keyframes realm-aura-pulse {
+  0%, 100% { opacity: 0.4; }
+  50% { opacity: 0.95; }
+}
+
+@keyframes realm-star-twinkle {
+  0%, 100% { opacity: 0.25; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1.35); }
+}
+
+@keyframes realm-mist-drift {
+  0%, 100% { transform: translateX(-3%); opacity: 0.35; }
+  50% { transform: translateX(4%); opacity: 0.65; }
+}
+
+@keyframes realm-mote-rise {
+  0% { transform: translate3d(0px, 8px, 0) scale(0.7); opacity: 0; }
+  25% { opacity: 0.95; }
+  75% { opacity: 0.85; }
+  100% { transform: translate3d(8px, -28px, 0) scale(1.1); opacity: 0; }
+}
+
+@keyframes realm-ember-rise {
+  0% { transform: translate3d(0px, 6px, 0) scale(0.9); opacity: 0; }
+  18% { opacity: 1; }
+  80% { opacity: 0.85; }
+  100% { transform: translate3d(14px, -46px, 0) scale(0.45); opacity: 0; }
+}
+
+@keyframes realm-lightning-flash {
+  0%, 82%, 86%, 90%, 100% { opacity: 0; }
+  83.5% { opacity: 0.88; }
+  85% { opacity: 0.2; }
+  87.5% { opacity: 0.65; }
+}
+
+@keyframes realm-waterfall-flow {
+  0% { background-position: 0 0; }
+  100% { background-position: 0 20px; }
+}
+
+@keyframes realm-sunbeam-breathe {
+  0%, 100% { opacity: 0.52; transform: scale(1); }
+  50% { opacity: 0.92; transform: scale(1.06); }
+}
+
+@keyframes realm-petal-drift {
+  0% { transform: translate3d(0px, 0px, 0) rotate(0deg); opacity: 0; }
+  15% { opacity: 0.95; }
+  55% { transform: translate3d(24px, 32px, 0) rotate(140deg); opacity: 0.9; }
+  100% { transform: translate3d(48px, 68px, 0) rotate(290deg); opacity: 0; }
+}
+
+.realm-thumb-breathe {
+  animation: realm-thumb-breathe 11s ease-in-out infinite;
+  will-change: transform;
+}
+
+.realm-crystal-pulse {
+  animation: realm-crystal-pulse 3.4s ease-in-out infinite;
+}
+
+.realm-aura-pulse {
+  animation: realm-aura-pulse 3.6s ease-in-out infinite;
+}
+
+.realm-star-twinkle {
+  animation: realm-star-twinkle 2.8s ease-in-out infinite;
+}
+
+.realm-mist-drift {
+  animation: realm-mist-drift 9s ease-in-out infinite;
+}
+
+.realm-mote-rise {
+  animation: realm-mote-rise 5.4s ease-in-out infinite;
+}
+
+.realm-ember-rise {
+  animation: realm-ember-rise 4s ease-out infinite;
+}
+
+.realm-lightning-flash {
+  animation: realm-lightning-flash 5.4s linear infinite;
+}
+
+.realm-waterfall-flow {
+  animation: realm-waterfall-flow 0.65s linear infinite;
+}
+
+.realm-sunbeam-breathe {
+  animation: realm-sunbeam-breathe 5.5s ease-in-out infinite;
+}
+
+.realm-petal-drift {
+  animation: realm-petal-drift 6.4s ease-in-out infinite;
+}

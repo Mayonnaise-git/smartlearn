@@ -18,6 +18,10 @@ import {
 } from 'lucide-react';
 import { TopicDifficultyRating } from '@/types';
 import type { RealmAccessMode } from '@/lib/ai/syllabus';
+import {
+  AnimatedRealmThumbnail,
+  hasCustomRealmThumbnail,
+} from '@/components/game/AnimatedRealmThumbnail';
 
 interface RealmCardProps {
   scenario: GameScenario;
@@ -547,11 +551,20 @@ export function RealmCard({
     >
       {/* ── REALM ILLUSTRATION STAGE ── */}
       <div className="relative h-44 w-full overflow-hidden border-b-2 border-black/60">
-        <RealmLandmarkSvg
-          topicId={scenario.topicId}
-          tier={scenario.difficultyTier}
-          visualState={visualState}
-        />
+        {hasCustomRealmThumbnail(scenario.topicId) ? (
+          <AnimatedRealmThumbnail
+            topicId={scenario.topicId}
+            tier={scenario.difficultyTier}
+            visualState={visualState}
+            alt={`${scenario.realmName} (${scenario.difficultyTier})`}
+          />
+        ) : (
+          <RealmLandmarkSvg
+            topicId={scenario.topicId}
+            tier={scenario.difficultyTier}
+            visualState={visualState}
+          />
+        )}
 
         {/* Top-left Realm Slot Tag */}
         <div className="absolute left-3 top-2.5 z-10 flex items-center gap-1.5">
