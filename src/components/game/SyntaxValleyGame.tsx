@@ -126,6 +126,25 @@ const NPC_FAILED_REACTIONS: Record<
   ],
 };
 
+function splitStarterCode(raw: string): { commentTip: string; editableCode: string } {
+  const lines = String(raw || '').split('\n');
+  const tipLines: string[] = [];
+  const codeLines: string[] = [];
+  let collectingTips = true;
+  for (const line of lines) {
+    if (collectingTips && line.trim().startsWith('//')) {
+      tipLines.push(line.trim());
+    } else {
+      collectingTips = false;
+      codeLines.push(line);
+    }
+  }
+  return {
+    commentTip: tipLines.join('\n'),
+    editableCode: codeLines.join('\n').trimStart(),
+  };
+}
+
 function formatCountdown(seconds: number): string {
   const safe = Math.max(0, Math.floor(seconds));
   const mins = Math.floor(safe / 60);
@@ -216,7 +235,9 @@ export function SyntaxValleyGame({
   const [banditSwordDrawn, setBanditSwordDrawn] = useState(false);
   const [banditsSlain, setBanditsSlain] = useState(false);
   const [cratesLoaded, setCratesLoaded] = useState(false);
-  const [defeatCutscenePhase, setDefeatCutscenePhase] = useState<'none' | 'abomination_enter' | 'flee' | 'chomp'>('none');
+  const [defeatCutscenePhase, setDefeatCutscenePhase] = useState<
+    'none' | 'abomination_enter' | 'flee' | 'chomp' | 'eaten_overlay'
+  >('none');
   const [heroEaten, setHeroEaten] = useState(false);
   const [monsterEngaged, setMonsterEngaged] = useState(false); // Moves monster face-to-face with player on counterattack!
   const [monsterActionAnim, setMonsterActionAnim] = useState<
@@ -267,9 +288,16 @@ export function SyntaxValleyGame({
     return scenarios[npcOrder % scenarios.length];
   }, [encounters, currentIndex]);
 
+  const codingStarterParts = useMemo(() => {
+    if (currentEncounter?.mode !== 'coding') {
+      return { commentTip: '', editableCode: '' };
+    }
+    return splitStarterCode(currentEncounter.question.codingChallenge.starterCode);
+  }, [currentEncounter]);
+
   useEffect(() => {
     if (currentEncounter?.mode === 'coding') {
-      setStudentCode(currentEncounter.question.codingChallenge.starterCode);
+      setStudentCode(splitStarterCode(currentEncounter.question.codingChallenge.starterCode).editableCode);
     } else {
       setStudentCode('');
     }
@@ -388,8 +416,8 @@ export function SyntaxValleyGame({
     }, 1150);
   };
 
-  /** Short animated Defeat Cutscene: Giant Abomination bursts in, current Monster/NPC flees in terror, Hero gets eaten! */
-  const playDefeatCutscene = () => {
+  /** Dramatic 6-second Defeat Cutscene: Giant Abomination catches up, Monster/NPC flees in fear, Hero gets eaten -> dark-red in-stage Defeat screen! */
+  const playDefeatCutscene = (finalScore: number) => {
     clearScheduledTimers();
     setHeroEngaged(false);
     setMonsterEngaged(false);
@@ -402,12 +430,12 @@ export function SyntaxValleyGame({
     setHeroPose('shocked');
     setAttackMotion('shocked');
 
-    // Step 1: Monster or NPC spots the Giant Abomination and flees super fast with a fear expression!
+    // Beat 1 -> 2 (1.7s): Monster or Villager (+ bandits) sees the Abomination, turns terrified, and flees super fast!
     scheduleTimer(() => {
       setDefeatCutscenePhase('flee');
-    }, 350);
+    }, 1700);
 
-    // Step 2: Giant Shadow Abomination lunges forward and CHOMPS the hero!
+    // Beat 2 -> 3 (3.8s): Giant Shadow Abomination lunges forward and CHOMPS the hero!
     scheduleTimer(() => {
       setDefeatCutscenePhase('chomp');
       setHeroFloatingText({
@@ -415,21 +443,20 @@ export function SyntaxValleyGame({
         color: 'text-rose-400',
         id: Date.now(),
       });
-    }, 1300);
+    }, 3800);
 
     scheduleTimer(() => {
       setHeroEaten(true);
-    }, 1780);
+    }, 4450);
 
-    // Step 3: Finish cutscene -> show Defeated summary screen
+    // Beat 4 (6.0s): Stage turns dark blood-red and shows "Defeated in Syntax Valley!" directly on screen!
     scheduleTimer(() => {
+      setDefeatCutscenePhase('eaten_overlay');
       if (!endedRef.current) {
         endedRef.current = true;
-        setDefeatCutscenePhase('none');
-        setRunEnded('hearts');
-        void onFailed(score, encounters.length, 'hearts');
+        void onFailed(finalScore, encounters.length, 'hearts');
       }
-    }, 3150);
+    }, 6000);
   };
 
   const handleSubmitAnswer = () => {
@@ -667,13 +694,20 @@ export function SyntaxValleyGame({
       explanation: currentEncounter.question.explanation,
       sampleSolution,
     });
+
+    // If that mistake drained the final shield heart, launch the Giant Abomination Defeat Cutscene right away!
+    if (!isCorrect && nextHearts === 0) {
+      const delayMs = currentEncounter.kind === 'monster' ? 1250 : 850;
+      scheduleTimer(() => {
+        playDefeatCutscene(nextScore);
+      }, delayMs);
+    }
   };
 
   const handleNextEncounter = () => {
-    if (runEnded !== 'none' || scenePhase !== 'active') return;
+    if (runEnded !== 'none' || scenePhase !== 'active' || defeatCutscenePhase !== 'none') return;
     if (hearts === 0) {
-      // Play the dramatic Giant Abomination defeat cutscene first!
-      playDefeatCutscene();
+      playDefeatCutscene(score);
       return;
     }
     transitionToNextEncounter(score);
@@ -811,8 +845,8 @@ export function SyntaxValleyGame({
     );
   }
 
-  // ── FAILED RUN SCREEN ──────────────────────────────────────────────────────
-  if (runEnded === 'hearts' || runEnded === 'timeout' || runEnded === 'anticheat') {
+  // ── FAILED RUN SCREEN (Timeout / Anti-Cheat; Hearts defeat stays right inside the dark-red game stage!) ──
+  if (runEnded === 'timeout' || runEnded === 'anticheat') {
     const title =
       runEnded === 'timeout'
         ? 'Time Expired!'
@@ -949,10 +983,16 @@ export function SyntaxValleyGame({
 
       {/* ── 2D HORIZONTAL SIDE-VIEW ANIME PIXEL-ART BATTLEFIELD ── */}
       <div className={`overflow-hidden border-2 ${frameBorder} bg-[#09120e] shadow-xl`}>
-        <div className="relative h-64 w-full overflow-hidden border-b-2 border-black/70">
+        <div
+          className={`relative w-full overflow-hidden border-b-2 border-black/70 transition-all duration-500 ${
+            defeatCutscenePhase === 'eaten_overlay' ? 'min-h-[18.5rem]' : 'h-64'
+          }`}
+        >
           <PixelForestStageBackdrop
             tier={tier}
-            scrolling={heroPose === 'run' || scenePhase !== 'active'}
+            scrolling={
+              defeatCutscenePhase === 'none' && (heroPose === 'run' || scenePhase !== 'active')
+            }
           />
 
           {/* Smooth Cinematic Scene-Pass Transition Overlay */}
@@ -962,23 +1002,32 @@ export function SyntaxValleyGame({
             }`}
           />
 
+          {/* Crimson Danger Pulse during Defeat Cutscene */}
+          {defeatCutscenePhase !== 'none' && defeatCutscenePhase !== 'eaten_overlay' && (
+            <div className="pointer-events-none absolute inset-0 z-30 bg-rose-950/35 animate-pulse" />
+          )}
+
           {/* Defeat Cutscene Banner & Skip */}
-          {defeatCutscenePhase !== 'none' && (
+          {defeatCutscenePhase !== 'none' && defeatCutscenePhase !== 'eaten_overlay' && (
             <div className="absolute inset-x-0 top-2 z-50 flex items-center justify-between px-4">
               <span
                 className="border border-rose-500 bg-rose-950/95 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-rose-200 shadow"
                 style={{ fontFamily: "'Press Start 2P', monospace" }}
               >
-                THE ABOMINATION CAUGHT UP!
+                {defeatCutscenePhase === 'abomination_enter'
+                  ? 'THE SHADOW ABOMINATION CAUGHT UP!'
+                  : defeatCutscenePhase === 'flee'
+                    ? 'EVERYONE FLEES IN TERROR!'
+                    : 'YOU WERE DEVOURED!!'}
               </span>
               <button
                 type="button"
                 onClick={() => {
                   clearScheduledTimers();
+                  setHeroEaten(true);
+                  setDefeatCutscenePhase('eaten_overlay');
                   if (!endedRef.current) {
                     endedRef.current = true;
-                    setDefeatCutscenePhase('none');
-                    setRunEnded('hearts');
                     void onFailed(score, encounters.length, 'hearts');
                   }
                 }}
@@ -986,6 +1035,42 @@ export function SyntaxValleyGame({
               >
                 Skip
               </button>
+            </div>
+          )}
+
+          {/* IN-STAGE DARK RED DEFEAT OVERLAY (Replaces jumping to a separate window!) */}
+          {defeatCutscenePhase === 'eaten_overlay' && (
+            <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-[#180408]/95 px-6 py-6 text-center space-y-3 border-2 border-rose-700/80">
+              <ShieldAlert size={40} className="text-rose-400" />
+              <h2 className="text-lg sm:text-xl font-black text-rose-200">
+                Defeated in Syntax Valley!
+              </h2>
+              <p className="mx-auto max-w-lg text-xs leading-5 text-stone-300">
+                You ran out of shield hearts and the Shadow Abomination caught you
+                {currentEncounter.kind === 'monster'
+                  ? ` after facing the ${monsterMeta.name}.`
+                  : ` while ${currentEncounter.npcName || 'the villager'} fled in terror.`}{' '}
+                Your prior personal best remains preserved.
+              </p>
+              <p className="text-xs font-mono font-bold text-amber-300">
+                Encounters Cleared: {score} / {encounters.length}
+              </p>
+              <div className="flex flex-wrap justify-center gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={handleRestart}
+                  className="inline-flex items-center gap-2 border-2 border-amber-400 bg-amber-400 px-5 py-2 text-xs font-black uppercase text-amber-950 hover:bg-amber-300"
+                >
+                  <RotateCcw size={14} /> Retry (New Random Run)
+                </button>
+                <button
+                  type="button"
+                  onClick={onExit}
+                  className="inline-flex items-center gap-2 border border-stone-600 bg-stone-900 px-5 py-2 text-xs font-bold uppercase text-stone-200 hover:border-stone-400"
+                >
+                  <LogOut size={14} /> Exit to Realms
+                </button>
+              </div>
             </div>
           )}
 
@@ -1101,7 +1186,7 @@ export function SyntaxValleyGame({
               {/* Panic Speech Bubble when fleeing from the Giant Abomination! */}
               {(defeatCutscenePhase === 'flee' || defeatCutscenePhase === 'chomp') && (
                 <div className="mb-1 border-2 border-rose-600 bg-rose-100 px-2.5 py-0.5 text-[9px] font-black uppercase text-rose-950 shadow">
-                  &ldquo;AAAH!! RUN!!&rdquo;
+                  &ldquo;AAAH!! RUN FOR YOUR LIFE!!&rdquo;
                 </div>
               )}
 
@@ -1277,15 +1362,25 @@ export function SyntaxValleyGame({
                 </span>
                 <span className="text-stone-400">End statements with `;`</span>
               </div>
-              <textarea
-                rows={4}
-                spellCheck={false}
-                disabled={Boolean(feedback)}
-                value={studentCode}
-                onChange={(e) => setStudentCode(e.target.value)}
-                placeholder="// Write your C++ statement here..."
-                className="w-full border-2 border-fuchsia-700/70 bg-[#050c0a] p-3 font-mono text-xs text-lime-200 placeholder:text-stone-600 focus:border-amber-400 focus:outline-none disabled:opacity-70"
-              />
+              <div className="overflow-hidden border-2 border-fuchsia-700/70 bg-[#050c0a] focus-within:border-amber-400">
+                {codingStarterParts.commentTip && (
+                  <div
+                    aria-label="Read-only C++ tip"
+                    className="select-none border-b border-fuchsia-900/60 bg-[#081511] px-3 py-2 font-mono text-[11px] text-emerald-400/80"
+                  >
+                    {codingStarterParts.commentTip}
+                  </div>
+                )}
+                <textarea
+                  rows={3}
+                  spellCheck={false}
+                  disabled={Boolean(feedback)}
+                  value={studentCode}
+                  onChange={(e) => setStudentCode(e.target.value)}
+                  placeholder="Type your C++ code here..."
+                  className="w-full bg-transparent p-3 font-mono text-xs text-lime-200 placeholder:text-stone-600 focus:outline-none disabled:opacity-70"
+                />
+              </div>
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -1366,6 +1461,13 @@ export function SyntaxValleyGame({
                       ? 'Finishing Syntax Valley...'
                       : 'Moving on to the next encounter...'}
                   </p>
+                ) : hearts === 0 ? (
+                  <p className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-rose-300">
+                    <ShieldAlert size={13} />
+                    {defeatCutscenePhase === 'eaten_overlay'
+                      ? 'Review your mistake above, then Retry or Exit on the stage.'
+                      : 'No shields left — the Shadow Abomination is closing in...'}
+                  </p>
                 ) : (
                   <button
                     type="button"
@@ -1373,11 +1475,9 @@ export function SyntaxValleyGame({
                     disabled={heroPose === 'run'}
                     className="inline-flex items-center gap-2 border-2 border-amber-400 bg-amber-400 px-5 py-2 text-xs font-black uppercase text-amber-950 hover:bg-amber-300 disabled:opacity-60"
                   >
-                    {hearts === 0
-                      ? 'View Run Summary'
-                      : currentIndex + 1 >= encounters.length
-                        ? 'Finish Syntax Valley'
-                        : 'I Understand — Continue'}{' '}
+                    {currentIndex + 1 >= encounters.length
+                      ? 'Finish Syntax Valley'
+                      : 'I Understand — Continue'}{' '}
                     <ArrowRight size={14} />
                   </button>
                 )}
