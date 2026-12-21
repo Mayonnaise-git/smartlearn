@@ -380,8 +380,70 @@ export function AnimePixelSprite({
 }
 
 /**
- * Environment-Adaptive Layered Pixel-Art Forest Backdrop:
- * Preserves readable contrast behind characters with directional rim-lighting.
+ * Giant Shadow Abomination (Cutscene Pursuer):
+ * A massive, multi-eyed horned pixel-art horror chasing the unarmed adventurer
+ * through Syntax Valley in Cutscene Scene 1.
+ */
+export function GiantAbominationSprite() {
+  return (
+    <svg
+      viewBox="0 0 56 48"
+      shapeRendering="crispEdges"
+      className="h-44 w-52 drop-shadow-[0_0_20px_rgba(244,63,94,0.55)] pixel-stalk-lunge"
+      style={{ imageRendering: 'pixelated' }}
+      aria-hidden="true"
+    >
+      {/* Massive Ground Shadow */}
+      <rect x="4" y="44" width="44" height="4" fill="#090208" opacity="0.8" />
+      {/* Towering Jagged Dorsal Spines & Antler Horns */}
+      <rect x="10" y="2" width="3" height="8" fill="#1e0614" />
+      <rect x="18" y="1" width="4" height="9" fill="#3b0722" />
+      <rect x="28" y="3" width="3" height="8" fill="#1e0614" />
+      <rect x="35" y="5" width="3" height="7" fill="#4c0519" />
+      {/* Hulking Hunched Beast Mass */}
+      <rect x="4" y="10" width="34" height="24" fill="#09040c" />
+      <rect x="6" y="12" width="30" height="20" fill="#1b0718" />
+      <rect x="10" y="14" width="18" height="14" fill="#2c0a24" />
+      {/* Snarling Forward-Lunging Skull Maw */}
+      <rect x="26" y="11" width="18" height="14" fill="#09040c" />
+      <rect x="28" y="13" width="14" height="10" fill="#22081a" />
+      {/* Cluster of 5 Glowing Crimson Predator Eyes */}
+      <rect x="31" y="14" width="3" height="2" fill="#f43f5e" />
+      <rect x="32" y="14" width="1" height="1" fill="#ffffff" />
+      <rect x="36" y="13" width="3" height="2" fill="#fb7185" />
+      <rect x="37" y="13" width="1" height="1" fill="#ffffff" />
+      <rect x="39" y="16" width="2" height="2" fill="#f43f5e" />
+      <rect x="33" y="17" width="2" height="1" fill="#fda4af" />
+      <rect x="28" y="16" width="2" height="2" fill="#f43f5e" />
+      {/* Gaping Jagged Fanged Jaw */}
+      <rect x="30" y="20" width="14" height="4" fill="#050206" />
+      <rect x="31" y="20" width="2" height="2" fill="#f1f5f9" />
+      <rect x="35" y="20" width="2" height="3" fill="#f1f5f9" />
+      <rect x="39" y="20" width="2" height="2" fill="#f1f5f9" />
+      <rect x="33" y="22" width="2" height="2" fill="#cbd5e1" />
+      <rect x="37" y="22" width="2" height="2" fill="#cbd5e1" />
+      {/* Reaching Massive Clawed Forearm */}
+      <rect x="34" y="26" width="14" height="6" fill="#09040c" />
+      <rect x="36" y="27" width="11" height="4" fill="#2c0a24" />
+      <rect x="47" y="25" width="6" height="2" fill="#f43f5e" />
+      <rect x="48" y="28" width="7" height="2" fill="#fb7185" />
+      <rect x="47" y="31" width="5" height="2" fill="#f43f5e" />
+      {/* Heavy Stomping Shadow Legs & Tendrils */}
+      <rect x="8" y="34" width="8" height="10" fill="#09040c" />
+      <rect x="20" y="34" width="9" height="10" fill="#1b0718" />
+      <rect x="30" y="34" width="6" height="8" fill="#09040c" />
+      <rect x="2" y="26" width="4" height="10" fill="#3b0722" />
+    </svg>
+  );
+}
+
+/**
+ * Environment-Adaptive Layered Pixel-Art Syntax Valley Backdrop:
+ * Synced directly to Syntax Valley's iconic Realm Card landmark:
+ * - Twin carved rune obelisks with vertical glowing rune slits
+ * - Floating arcane crystal hovering over the valley
+ * - Carved mossy stone flagstone road & low stone parapet bridge posts
+ * - Difficulty-adaptive sky, moon/eclipse, and lighting
  */
 export function PixelForestStageBackdrop({
   tier,
@@ -396,47 +458,50 @@ export function PixelForestStageBackdrop({
           sky1: '#16040b',
           sky2: '#250915',
           sky3: '#360e1f',
-          rimGlow: '#f43f5e',
+          runeGlow: '#f43f5e',
           moon: '#f43f5e',
           moonHole: '#16040b',
           treeFar: '#1b0814',
           treeMid: '#290d1f',
-          trunk: '#170a0f',
-          grassHi: '#5b132b',
-          grass: '#3b0c1c',
-          dirt: '#1a090f',
-          stone: '#4b1a2a',
+          obelisk: '#2b1420',
+          obeliskShade: '#170911',
+          roadEdge: '#5b1f33',
+          roadMain: '#2a131d',
+          roadTile: '#421d2c',
+          moss: '#4c1d2c',
         }
       : tier === 'intermediate'
         ? {
             sky1: '#0b1324',
             sky2: '#13213c',
             sky3: '#1e3152',
-            rimGlow: '#a855f7',
+            runeGlow: '#c084fc',
             moon: '#c084fc',
             moonHole: '#0b1324',
             treeFar: '#102436',
             treeMid: '#153642',
-            trunk: '#291c14',
-            grassHi: '#2a6f59',
-            grass: '#1c4f41',
-            dirt: '#211812',
-            stone: '#3a4b5c',
+            obelisk: '#2a2442',
+            obeliskShade: '#161326',
+            roadEdge: '#475569',
+            roadMain: '#1e2636',
+            roadTile: '#334155',
+            moss: '#1f5c4e',
           }
         : {
             sky1: '#0b241f',
             sky2: '#12392d',
             sky3: '#1b523e',
-            rimGlow: '#4ade80',
+            runeGlow: '#38bdf8',
             moon: '#fef08a',
             moonHole: '#0b241f',
             treeFar: '#0f3d28',
             treeMid: '#185c3a',
-            trunk: '#422612',
-            grassHi: '#34a85a',
-            grass: '#227c44',
-            dirt: '#382313',
-            stone: '#587862',
+            obelisk: '#2c4740',
+            obeliskShade: '#192b27',
+            roadEdge: '#64748b',
+            roadMain: '#33414a',
+            roadTile: '#4b5e68',
+            moss: '#228048',
           };
 
   return (
@@ -465,39 +530,71 @@ export function PixelForestStageBackdrop({
       {tier === 'advanced' && <rect x="294" y="12" width="14" height="14" fill={palette.moonHole} />}
       {tier === 'easy' && <rect x="299" y="10" width="11" height="14" fill={palette.moonHole} />}
 
-      {/* Far Pine Layer */}
-      {[12, 68, 126, 184, 244, 304].map((x) => (
+      {/* Far Valley Pine Ridges */}
+      {[8, 60, 118, 224, 286, 330].map((x) => (
         <g key={`far-${x}`}>
-          <rect x={x + 10} y="38" width="4" height="6" fill={palette.treeFar} />
-          <rect x={x + 6} y="44" width="12" height="12" fill={palette.treeFar} />
-          <rect x={x + 2} y="56" width="20" height="16" fill={palette.treeFar} />
-          <rect x={x - 2} y="72" width="28" height="34" fill={palette.treeFar} />
+          <rect x={x + 10} y="44" width="4" height="6" fill={palette.treeFar} />
+          <rect x={x + 6} y="50" width="12" height="12" fill={palette.treeFar} />
+          <rect x={x + 2} y="62" width="20" height="16" fill={palette.treeFar} />
+          <rect x={x - 2} y="78" width="28" height="30" fill={palette.treeFar} />
         </g>
       ))}
 
-      {/* Mid Pine Layer (scrolls smoothly when running) */}
+      {/* ── SYNTAX VALLEY ICONIC LANDMARK: TWIN CARVED RUNE OBELISKS + FLOATING CRYSTAL ── */}
+      {/* Left Obelisk */}
+      <rect x="128" y="36" width="16" height="72" fill={palette.obeliskShade} />
+      <rect x="130" y="32" width="12" height="76" fill={palette.obelisk} />
+      <rect x="134" y="28" width="4" height="4" fill={palette.obelisk} />
+      <rect x="135" y="44" width="2" height="28" fill={palette.runeGlow} className="realm-curse-glow" />
+      {/* Right Obelisk */}
+      <rect x="216" y="36" width="16" height="72" fill={palette.obeliskShade} />
+      <rect x="218" y="32" width="12" height="76" fill={palette.obelisk} />
+      <rect x="222" y="28" width="4" height="4" fill={palette.obelisk} />
+      <rect x="223" y="44" width="2" height="28" fill={palette.runeGlow} className="realm-curse-glow" />
+      {/* Center Floating Valley Crystal */}
+      <g className="pixel-idle-float">
+        <rect x="178" y="40" width="4" height="18" fill={palette.runeGlow} />
+        <rect x="176" y="44" width="8" height="10" fill={palette.runeGlow} />
+        <rect x="178" y="45" width="3" height="6" fill="#ffffff" opacity="0.65" />
+      </g>
+
+      {/* Mid Pine Layer Framing the Valley Bridge */}
       <g className={scrolling ? 'pixel-ground-scroll' : undefined}>
-        {[-6, 48, 106, 168, 226, 286, 344, 398].map((x) => (
+        {[-6, 44, 88, 256, 306, 354].map((x) => (
           <g key={`mid-${x}`}>
-            <rect x={x + 11} y="48" width="4" height="6" fill={palette.treeMid} />
-            <rect x={x + 7} y="54" width="12" height="12" fill={palette.treeMid} />
-            <rect x={x + 3} y="66" width="20" height="14" fill={palette.treeMid} />
-            <rect x={x - 1} y="80" width="28" height="20" fill={palette.treeMid} />
-            <rect x={x + 10} y="100" width="6" height="10" fill={palette.trunk} />
+            <rect x={x + 11} y="52" width="4" height="6" fill={palette.treeMid} />
+            <rect x={x + 7} y="58" width="12" height="12" fill={palette.treeMid} />
+            <rect x={x + 3} y="70" width="20" height="14" fill={palette.treeMid} />
+            <rect x={x - 1} y="84" width="28" height="22" fill={palette.treeMid} />
           </g>
         ))}
       </g>
 
-      {/* Subtle horizon rim glow for crisp sprite separation */}
-      <rect x="0" y="104" width="360" height="3" fill={palette.rimGlow} opacity="0.22" />
+      {/* Subtle horizon rune glow */}
+      <rect x="0" y="103" width="360" height="3" fill={palette.runeGlow} opacity="0.24" />
 
-      {/* Pixel Grass Ledge + Cobblestone Battlefield Ground */}
-      <rect x="0" y="107" width="360" height="3" fill={palette.grassHi} />
-      <rect x="0" y="110" width="360" height="5" fill={palette.grass} />
-      <rect x="0" y="115" width="360" height="25" fill={palette.dirt} />
+      {/* ── SYNTAX VALLEY CARVED STONE BRIDGE & MOSSY FLAGSTONE ROAD ── */}
+      {/* Low Stone Bridge Parapet Rim & Mossy Posts */}
+      <rect x="0" y="106" width="360" height="4" fill={palette.roadEdge} />
       <g className={scrolling ? 'pixel-ground-scroll' : undefined}>
-        {[14, 54, 96, 142, 186, 232, 276, 322, 364, 404].map((x) => (
-          <rect key={`cob-${x}`} x={x} y="122" width="16" height="4" fill={palette.stone} opacity="0.65" />
+        {[18, 82, 146, 210, 274, 338, 402].map((x) => (
+          <g key={`post-${x}`}>
+            <rect x={x} y="98" width="8" height="10" fill={palette.obelisk} />
+            <rect x={x + 2} y="100" width="4" height="3" fill={palette.runeGlow} opacity="0.85" />
+          </g>
+        ))}
+      </g>
+
+      {/* Flagstone Bridge Road Deck */}
+      <rect x="0" y="110" width="360" height="30" fill={palette.roadMain} />
+      <rect x="0" y="110" width="360" height="2" fill={palette.moss} />
+      <g className={scrolling ? 'pixel-ground-scroll' : undefined}>
+        {[8, 44, 80, 116, 152, 188, 224, 260, 296, 332, 368, 404].map((x, idx) => (
+          <g key={`flag-${x}`}>
+            <rect x={x} y="115" width="30" height="8" fill={palette.roadTile} opacity="0.72" />
+            <rect x={x + 14} y="126" width="26" height="8" fill={palette.roadTile} opacity="0.58" />
+            {idx % 2 === 0 && <rect x={x + 2} y="114" width="6" height="2" fill={palette.moss} opacity="0.8" />}
+          </g>
         ))}
       </g>
     </svg>

@@ -33,6 +33,7 @@ import {
 } from '@/components/game/BattlePixelHero';
 import {
   AnimePixelSprite,
+  GiantAbominationSprite,
   PixelArcaneBlade,
   PixelForestStageBackdrop,
   PixelSlashVfx,
@@ -359,17 +360,17 @@ export function SyntaxValleyGame({
       {
         chapter: 'SCENE 1 / 3 · THE CHASE',
         speaker: 'NARRATOR',
-        text: `Branches snap behind you! A ${monsterMeta.name} stalks through the pines as you sprint down the Syntax Valley trail...`,
+        text: 'The valley bridge trembles! A giant Shadow Abomination bursts from the dark pines behind you—unarmed, you sprint across Syntax Valley!',
       },
       {
         chapter: 'SCENE 2 / 3 · THE SYNTAX BLADE',
         speaker: 'DISCOVERY',
-        text: 'You skid to a halt before a mossy rune stone—the Arcane Syntax Blade gleams inside! You pull it free in a burst of cyan light!',
+        text: 'Between the Twin Rune Obelisks, the Arcane Syntax Blade gleams in an ancient pedestal! You reach out and pull it free!',
       },
       {
         chapter: 'SCENE 3 / 3 · STAND YOUR GROUND',
         speaker: 'SYNTAX VALLEY',
-        text: `Monsters challenge you to LIVE C++ CODING duels; villagers ask MULTIPLE-CHOICE help. Survive ${monsterMeta.encounterCount} random encounters!`,
+        text: `Blade in hand, you face ${monsterMeta.encounterCount} random C++ encounters—battling ${monsterMeta.name}s with live C++ code and aiding villagers!`,
       },
     ];
     const scene = scenes[cutsceneStep];
@@ -396,21 +397,23 @@ export function SyntaxValleyGame({
           <PixelForestStageBackdrop tier={tier} scrolling={cutsceneStep === 0} />
 
           {cutsceneStep === 0 && (
-            <div className="relative z-10 flex h-full w-full items-end justify-between px-10 sm:px-24 pb-4">
-              <div className="pixel-stalk-lunge opacity-95">
-                <AnimePixelSprite kind="monster" tier={tier} hitFlash={false} />
-              </div>
+            <div className="relative z-10 flex h-full w-full items-end justify-between px-6 sm:px-20 pb-3">
+              <GiantAbominationSprite />
               <div className="relative flex items-end">
                 <span className="pixel-dust absolute -left-3 bottom-3 h-2.5 w-2.5 bg-amber-200/75" />
                 <span className="pixel-dust absolute -left-7 bottom-2 h-2 w-2 bg-stone-300/65" style={{ animationDelay: '0.25s' }} />
-                {characterReady && <BattlePixelHero config={characterConfig} pose="run" scale={2.2} />}
+                {characterReady && (
+                  <BattlePixelHero config={characterConfig} pose="run" hasSword={false} scale={2.2} />
+                )}
               </div>
             </div>
           )}
 
           {cutsceneStep === 1 && (
             <div className="relative z-10 flex h-full w-full items-end justify-center gap-4 pb-4">
-              {characterReady && <BattlePixelHero config={characterConfig} pose="idle" scale={2.3} />}
+              {characterReady && (
+                <BattlePixelHero config={characterConfig} pose="idle" hasSword={false} scale={2.3} />
+              )}
               <div className="flex flex-col items-center mb-1">
                 <PixelArcaneBlade className="h-14 w-14 pixel-sword-draw" />
                 <div className="mt-1 h-5 w-14 border-2 border-stone-500 bg-stone-700 shadow-inner" />
@@ -420,7 +423,9 @@ export function SyntaxValleyGame({
 
           {cutsceneStep === 2 && (
             <div className="relative z-10 flex h-full w-full items-end justify-between px-10 sm:px-24 pb-4">
-              {characterReady && <BattlePixelHero config={characterConfig} pose="idle" scale={2.3} />}
+              {characterReady && (
+                <BattlePixelHero config={characterConfig} pose="idle" hasSword={true} scale={2.3} />
+              )}
               <AnimePixelSprite kind="monster" tier={tier} hitFlash={false} />
             </div>
           )}

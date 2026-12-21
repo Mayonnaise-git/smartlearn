@@ -182,7 +182,8 @@ function drawAnimeCombatHero(
   ctx: CanvasRenderingContext2D,
   config: CharacterConfig,
   pose: BattleHeroPose,
-  frame: number
+  frame: number,
+  hasSword: boolean
 ) {
   ctx.clearRect(0, 0, CW, CH);
 
@@ -337,8 +338,19 @@ function drawAnimeCombatHero(
     buf.line(hx + 7, hy + 2, hx + 11, hy + 5, hr.highlight, 1);
   }
 
-  // ── 7. FRONT SWORD ARM + SLEEK ANIME BLADE LITERALLY IN HAND ───────────────
-  if (pose === 'swing') {
+  // ── 7. FRONT ARM (+ SLEEK ANIME BLADE WHEN EQUIPPED) ───────────────────────
+  if (!hasSword) {
+    // Unarmed pose (used in Cutscene Scenes 1 & 2 before drawing the Syntax Blade)
+    if (pose === 'run') {
+      const armSwing = frame % 2 === 0 ? 4 : -2;
+      buf.line(cx + 2, cy + 3, cx + 6 + armSwing, cy + 7, shirtHi, 2);
+      buf.rect(cx + 6 + armSwing, cy + 7, 2, 2, sk.base);
+    } else {
+      // Reaching forward toward the glowing blade in the stone!
+      buf.line(cx + 2, cy + 3, cx + 10, cy + 4, shirtHi, 2);
+      buf.rect(cx + 10, cy + 4, 2, 2, sk.base);
+    }
+  } else if (pose === 'swing') {
     const swingAngle = frame % 2 === 0 ? 'up' : 'down';
     const handX = swingAngle === 'up' ? cx + 6 : cx + 9;
     const handY = swingAngle === 'up' ? cy - 2 : cy + 7;
@@ -378,8 +390,8 @@ function drawAnimeCombatHero(
   // Render pixel-art hero with razor-sharp 1px dark outline
   buf.renderTo(ctx, '#0E0A14');
 
-  // Subtle floating anime combat aura sparkles (like the reference!)
-  if (pose === 'idle' || pose === 'swing' || pose === 'jump_attack' || pose === 'quick_slice') {
+  // Subtle floating anime combat aura sparkles (when armed & ready)
+  if (hasSword && (pose === 'idle' || pose === 'swing' || pose === 'jump_attack' || pose === 'quick_slice')) {
     const sp = frame % 2 === 0 ? 0 : -2;
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(cx - 12, cy - 6 + sp, 1, 3);
@@ -395,11 +407,13 @@ function drawAnimeCombatHero(
 export function BattlePixelHero({
   config,
   pose = 'idle',
+  hasSword = true,
   scale = 2.5,
   className = '',
 }: {
   config: CharacterConfig;
   pose?: BattleHeroPose;
+  hasSword?: boolean;
   scale?: number;
   className?: string;
 }) {
@@ -413,7 +427,7 @@ export function BattlePixelHero({
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
       ctx.imageSmoothingEnabled = false;
-      drawAnimeCombatHero(ctx, config, pose, frame);
+      drawAnimeCombatHero(ctx, config, pose, frame, hasSword);
     };
 
     draw();
@@ -424,7 +438,7 @@ export function BattlePixelHero({
     }, speedMs);
 
     return () => window.clearInterval(timer);
-  }, [config, pose]);
+  }, [config, pose, hasSword]);
 
   return (
     <canvas
