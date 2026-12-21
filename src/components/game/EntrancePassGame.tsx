@@ -562,7 +562,7 @@ export function EntrancePassGame({
         {!isWizardRealm && wizardPose === 'stamping' && (
           <div
             className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-1/2"
-            style={{ left: '63.2%', top: '49.2%' }}
+            style={{ left: '69%', top: '61.5%' }}
           >
             <div
               className={`h-20 w-20 animate-ping rounded-full border-4 ${
@@ -619,12 +619,12 @@ export function EntrancePassGame({
           </div>
         )}
 
-        {/* LITERAL ROUND ROYAL CITCS INK SEAL (Zero Box! Blended like real wet ink right where the brass stamp pressed!) */}
+        {/* LITERAL ROUND ROYAL CITCS INK SEAL (Zero Box! Blended like real wet ink on the top-right parchment!) */}
         {sealRevealed && (
           <div
             key={`round-seal-${currentIndex}`}
             className="pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-1/2"
-            style={{ left: '63.2%', top: '49.2%' }}
+            style={{ left: '69%', top: '61.5%' }}
           >
             <img
               src={
@@ -638,14 +638,14 @@ export function EntrancePassGame({
           </div>
         )}
 
-        {/* LIVE INTERACTIVE PARCHMENT OVERLAY seated precisely inside the blank torn parchment region */}
+        {/* LIVE INTERACTIVE PARCHMENT OVERLAY seated precisely inside the unified 1016x620 Judge-scale parchment region */}
         <div
-          className="absolute z-20 flex flex-col justify-between overflow-y-auto px-3 py-2 sm:px-5 sm:py-3 text-[#2a190c]"
+          className="absolute z-20 flex flex-col justify-between overflow-y-auto px-3 py-2 sm:px-5 sm:py-2.5 text-[#2a190c]"
           style={{
-            left: '20.8%',
-            right: '20.8%',
-            top: '42.4%',
-            bottom: '1.2%',
+            left: '20.4%',
+            right: '20.4%',
+            top: '54.4%',
+            bottom: '1.0%',
           }}
         >
           {/* PARCHMENT HEADER: Registered Student Name (Top-Left; Top-Right intentionally blank so Wizard's stamp is a surprise!) */}
