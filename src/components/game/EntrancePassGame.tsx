@@ -155,9 +155,10 @@ export function EntrancePassGame({
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
   const [stampResult, setStampResult] = useState<'idle' | 'correct' | 'wrong'>('idle');
-  const [stampHandActive, setStampHandActive] = useState(false);
+  const [wizardPose, setWizardPose] = useState<
+    'idle' | 'stamping' | 'happy' | 'drowsy' | 'looking' | 'casting'
+  >('idle');
   const [sealRevealed, setSealRevealed] = useState(false);
-  const [idleMagic, setIdleMagic] = useState<'none' | 'runes' | 'spell_orb' | 'shimmer'>('none');
   const [wizardLine, setWizardLine] = useState(
     'Welcome, candidate! Answer these 30 C++ scrolls honestly so the AI may gauge thy true capability.'
   );
@@ -175,17 +176,24 @@ export function EntrancePassGame({
     };
   }, []);
 
-  // Unpredictable ambient Wizard idle spells, floating arcane runes & enchantment sparkles
+  // Living Wizard Professor: randomly acts drowsy, looks away, casts desk spells, or chuckles warmly while waiting!
   useEffect(() => {
-    if (finalResult || stampHandActive) return;
+    if (finalResult || stampResult !== 'idle') return;
     const interval = window.setInterval(() => {
-      const effects: Array<'runes' | 'spell_orb' | 'shimmer'> = ['runes', 'spell_orb', 'shimmer'];
-      const picked = effects[Math.floor(Math.random() * effects.length)];
-      setIdleMagic(picked);
-      window.setTimeout(() => setIdleMagic('none'), 2400);
-    }, 5200);
+      const idleBehaviors: Array<'drowsy' | 'looking' | 'casting' | 'happy'> = [
+        'drowsy',
+        'looking',
+        'casting',
+        'happy',
+      ];
+      const picked = idleBehaviors[Math.floor(Math.random() * idleBehaviors.length)];
+      setWizardPose(picked);
+      window.setTimeout(() => {
+        setWizardPose((curr) => (curr === picked ? 'idle' : curr));
+      }, 2600);
+    }, 4600);
     return () => window.clearInterval(interval);
-  }, [finalResult, stampHandActive]);
+  }, [finalResult, stampResult]);
 
   const currentQuestion = questions[currentIndex] || null;
   const correctSoFar = useMemo(
@@ -257,7 +265,7 @@ export function EntrancePassGame({
       setCurrentIndex(nextIdx);
       setSelectedOptionId(null);
       setStampResult('idle');
-      setStampHandActive(false);
+      setWizardPose('idle');
       setSealRevealed(false);
       setWizardLine(
         `Scroll ${nextIdx + 1} of ${questions.length} — read the parchment carefully and mark thy answer.`
@@ -273,8 +281,7 @@ export function EntrancePassGame({
     setSelectedOptionId(optionId);
     const isCorrect = chosen.isCorrect;
     setStampResult(isCorrect ? 'correct' : 'wrong');
-    setIdleMagic('none');
-    setStampHandActive(true);
+    setWizardPose('stamping');
     setSealRevealed(false);
 
     // Wizard's OWN left hand presses the brass stamp down onto the still parchment -> crisp stamp SFX!
@@ -288,9 +295,9 @@ export function EntrancePassGame({
       }
     }, 120);
 
-    // Wizard's OWN hand lifts back up to the desk -> revealing the round CORRECT / WRONG seal right where he stamped!
+    // Wizard lifts hand back -> smiles happily on correct or stays warm/intrigued on wrong, revealing the round royal ink seal!
     window.setTimeout(() => {
-      setStampHandActive(false);
+      setWizardPose(isCorrect ? 'happy' : 'idle');
       setSealRevealed(true);
     }, 520);
 
@@ -446,7 +453,7 @@ export function EntrancePassGame({
 
       {/* ── EXACT PIXEL-ART MEDIEVAL EXAM HALL (100% STILL PARCHMENT + LIVING WIZARD IDLE MAGIC + SURPRISE ROUND STAMP!) ── */}
       <div className="relative mx-auto w-full overflow-hidden border-2 border-[#5c3918] bg-[#2a170b] shadow-2xl">
-        {/* Frame 1 (Idle): Exact Pixel-Art Scene (Parchment & Desk 100% rock-solid still!) */}
+        {/* Frame 1 (Base Idle): Exact Pixel-Art Scene (Parchment & Desk 100% rock-solid still!) */}
         <img
           src="/images/entrance-exam-exact-scene.jpg"
           alt="Medieval Wizard Academy Examination Hall"
@@ -454,46 +461,51 @@ export function EntrancePassGame({
           style={{ imageRendering: 'pixelated' }}
         />
 
-        {/* Frame 2 (Stamping): Pixel-locked companion frame — ONLY the Wizard's left arm & brass stamp move! */}
-        <img
-          src="/images/entrance-exam-stamping-frame.jpg"
-          alt=""
-          aria-hidden="true"
-          className={`absolute inset-0 z-10 h-full w-full select-none pointer-events-none ${
-            stampHandActive ? 'opacity-100' : 'opacity-0'
-          }`}
-          style={{ imageRendering: 'pixelated' }}
-        />
+        {/* Living Pixel-Locked Wizard Frames (Zero Cracking — Background, Desk & Parchment NEVER shift!) */}
+        {(
+          [
+            { pose: 'stamping', src: '/images/entrance-exam-stamping-frame.jpg' },
+            { pose: 'happy', src: '/images/entrance-exam-wizard-happy.jpg' },
+            { pose: 'drowsy', src: '/images/entrance-exam-wizard-drowsy.jpg' },
+            { pose: 'looking', src: '/images/entrance-exam-wizard-looking.jpg' },
+            { pose: 'casting', src: '/images/entrance-exam-wizard-casting.jpg' },
+          ] as const
+        ).map((frame) => (
+          <img
+            key={frame.pose}
+            src={frame.src}
+            alt=""
+            aria-hidden="true"
+            className={`absolute inset-0 z-10 h-full w-full select-none pointer-events-none ${
+              wizardPose === frame.pose ? 'opacity-100' : 'opacity-0'
+            }`}
+            style={{ imageRendering: 'pixelated' }}
+          />
+        ))}
 
-        {/* Subtle Ambient Flickering Torch Glows & Random Wizard Idle Spells / Arcane Runes */}
+        {/* Subtle Ambient Flickering Torch Glows + Living Wizard Idle Accents */}
         <span className="realm-curse-glow pointer-events-none absolute left-[12.5%] top-[16%] z-10 h-8 w-8 rounded-full bg-amber-400/20 blur-md" />
         <span className="realm-curse-glow pointer-events-none absolute right-[12.5%] top-[16%] z-10 h-8 w-8 rounded-full bg-amber-400/20 blur-md" />
 
-        {idleMagic === 'runes' && !stampHandActive && (
-          <div className="pointer-events-none absolute left-[40%] top-[10%] z-20 flex gap-3">
+        {wizardPose === 'drowsy' && (
+          <div className="pointer-events-none absolute left-[56%] top-[11%] z-20 flex gap-1">
+            <span className="realm-firefly text-[10px] font-black text-sky-200 drop-shadow-[0_1px_2px_#000]">Z</span>
+            <span className="realm-firefly text-xs font-black text-sky-300 drop-shadow-[0_1px_2px_#000]" style={{ animationDelay: '0.3s' }}>z</span>
+            <span className="realm-firefly text-[9px] font-black text-indigo-200 drop-shadow-[0_1px_2px_#000]" style={{ animationDelay: '0.6s' }}>z</span>
+          </div>
+        )}
+
+        {wizardPose === 'casting' && (
+          <div className="pointer-events-none absolute left-[38%] top-[18%] z-20 flex gap-2">
             {ARCANE_IDLE_RUNES.slice(0, 4).map((glyph, i) => (
               <span
                 key={glyph}
-                className="realm-firefly text-xs sm:text-sm font-black text-purple-300 drop-shadow-[0_0_6px_rgba(192,132,252,0.95)]"
-                style={{ animationDelay: `${i * 0.25}s` }}
+                className="realm-firefly text-xs font-black text-cyan-300 drop-shadow-[0_0_6px_rgba(56,189,248,0.95)]"
+                style={{ animationDelay: `${i * 0.22}s` }}
               >
                 {glyph}
               </span>
             ))}
-          </div>
-        )}
-
-        {idleMagic === 'spell_orb' && !stampHandActive && (
-          <div className="pointer-events-none absolute left-[38%] top-[24%] z-20 flex items-center gap-1">
-            <span className="h-5 w-5 animate-ping rounded-full border-2 border-cyan-300/80 bg-purple-500/30" />
-            <span className="text-[10px] font-black text-cyan-200 drop-shadow-[0_0_6px_#38bdf8]">✦</span>
-          </div>
-        )}
-
-        {idleMagic === 'shimmer' && !stampHandActive && (
-          <div className="pointer-events-none absolute left-[57%] top-[22%] z-20 flex gap-2">
-            <span className="realm-firefly text-xs font-black text-amber-300 drop-shadow-[0_0_6px_#fde047]">✧</span>
-            <span className="realm-firefly text-xs font-black text-sky-300 drop-shadow-[0_0_6px_#38bdf8]" style={{ animationDelay: '0.3s' }}>ᛟ</span>
           </div>
         )}
 
@@ -512,34 +524,22 @@ export function EntrancePassGame({
           </div>
         )}
 
-        {/* ROUND MEDIEVAL WAX/INK STAMP — Positioned DEAD-CENTER where the Wizard's Brass Stamp touched the parchment! */}
+        {/* LITERAL ROUND ROYAL CITCS INK SEAL (Zero Box! Blended like real wet ink right where the brass stamp pressed!) */}
         {sealRevealed && (
           <div
             key={`round-seal-${currentIndex}`}
             className="pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-1/2"
-            style={{ left: '63.2%', top: '48.7%' }}
+            style={{ left: '63.2%', top: '49.2%' }}
           >
-            {stampResult === 'correct' ? (
-              <div
-                className="stamp-slam-anim relative flex h-14 w-14 sm:h-16 sm:w-16 flex-col items-center justify-center rounded-full border-4 border-emerald-800 bg-emerald-100/90 text-emerald-900 shadow-[0_3px_0_rgba(6,78,59,0.45),inset_0_0_0_2px_rgba(6,95,70,0.45)]"
-                style={{ fontFamily: "'Press Start 2P', monospace" }}
-              >
-                <CheckCircle2 size={13} className="text-emerald-700" />
-                <span className="mt-0.5 text-[6px] sm:text-[7px] font-black uppercase tracking-tight">
-                  CORRECT
-                </span>
-              </div>
-            ) : (
-              <div
-                className="stamp-slam-anim relative flex h-14 w-14 sm:h-16 sm:w-16 flex-col items-center justify-center rounded-full border-4 border-rose-800 bg-rose-100/90 text-rose-900 shadow-[0_3px_0_rgba(136,19,55,0.45),inset_0_0_0_2px_rgba(159,18,57,0.45)]"
-                style={{ fontFamily: "'Press Start 2P', monospace" }}
-              >
-                <XCircle size={13} className="text-rose-700" />
-                <span className="mt-0.5 text-[6px] sm:text-[7px] font-black uppercase tracking-tight">
-                  WRONG
-                </span>
-              </div>
-            )}
+            <img
+              src={
+                stampResult === 'correct'
+                  ? '/images/stamp-correct-seal.png'
+                  : '/images/stamp-wrong-seal.png'
+              }
+              alt={stampResult === 'correct' ? 'Correct — Royal Seal of Approval' : 'Wrong — Professor Evaluation'}
+              className="stamp-slam-anim h-16 w-16 sm:h-20 sm:w-20 md:h-24 md:w-24 object-contain mix-blend-multiply opacity-95 select-none"
+            />
           </div>
         )}
 
