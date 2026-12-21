@@ -976,9 +976,9 @@ export default function GameRealmPage() {
                           REALM 00 · ENTRANCE PASS
                         </span>
                         <img
-                          src="/images/wizard-professor-head.png"
+                          src="/images/wizard-professor-full.png"
                           alt="Archmage Professor"
-                          className={`relative z-10 h-24 w-24 object-contain drop-shadow-[0_6px_14px_rgba(168,85,247,0.65)] ${
+                          className={`relative z-10 h-32 w-32 object-contain drop-shadow-[0_6px_14px_rgba(168,85,247,0.65)] ${
                             entrancePassAccessMode === 'locked' || entrancePassAccessMode === 'closed'
                               ? 'grayscale opacity-55'
                               : 'pixel-idle-breathe'

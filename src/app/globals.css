@@ -1711,3 +1711,15 @@ svg.w-5, svg.h-5 { width: 1.375rem; height: 1.375rem; }
 .wizard-cast-anim {
   animation: wizard-staff-cast 0.48s ease-out;
 }
+
+@keyframes pov-quill-scribble {
+  0% { transform: translate(0px, 0px) rotate(0deg); }
+  25% { transform: translate(-22px, -16px) rotate(-10deg); }
+  50% { transform: translate(-14px, -12px) rotate(-4deg); }
+  75% { transform: translate(-24px, -18px) rotate(-12deg); }
+  100% { transform: translate(0px, 0px) rotate(0deg); }
+}
+
+.pov-quill-write {
+  animation: pov-quill-scribble 0.42s ease-in-out;
+}

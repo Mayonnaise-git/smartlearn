@@ -46,27 +46,21 @@ const WIZARD_WRONG_LINES = [
 ];
 
 /**
- * Animated Pixel-Art Wizard Professor built around the exact uploaded Wizard Head
- * (/images/wizard-professor-head.png), complete with Royal Violet Robe, Gold Rune Trim,
- * Glowing Arcane Crystal Staff, Stamping Hand, & Floating Candlelight Particles!
+ * Full-Body Animated Pixel-Art Wizard Professor (/images/wizard-professor-full.png)
+ * Matching the exact wizard head, royal violet robes, oak crystal staff (right hand),
+ * and medieval wax/ink stamp (left hand) — with dynamic arcane orb glow & stamp motion!
  */
 function AnimatedWizardProfessor({
   stampState,
 }: {
   stampState: 'idle' | 'correct' | 'wrong';
 }) {
-  const orbColor =
+  const orbGlow =
     stampState === 'correct'
-      ? '#34d399'
+      ? 'drop-shadow-[0_0_18px_rgba(52,211,153,0.9)]'
       : stampState === 'wrong'
-        ? '#f43f5e'
-        : '#a855f7';
-  const orbCore =
-    stampState === 'correct'
-      ? '#d1fae5'
-      : stampState === 'wrong'
-        ? '#fecdd3'
-        : '#f5d0fe';
+        ? 'drop-shadow-[0_0_18px_rgba(244,63,94,0.9)]'
+        : 'drop-shadow-[0_6px_16px_rgba(139,92,246,0.55)]';
 
   return (
     <div
@@ -74,132 +68,24 @@ function AnimatedWizardProfessor({
         stampState !== 'idle' ? 'wizard-cast-anim' : 'pixel-idle-breathe'
       }`}
     >
-      {/* Floating Arcane Sparkles around the Wizard */}
-      <span className="realm-firefly pointer-events-none absolute -left-6 top-4 h-2 w-2 bg-purple-300 shadow-[0_0_8px_#c084fc]" />
+      {/* Floating Arcane Sparkles around the Wizard & Staff Orb */}
+      <span className="realm-firefly pointer-events-none absolute left-2 top-3 h-2 w-2 bg-purple-300 shadow-[0_0_10px_#c084fc]" />
       <span
-        className="realm-firefly pointer-events-none absolute -right-6 top-8 h-2 w-2 bg-amber-300 shadow-[0_0_8px_#fde047]"
+        className="realm-firefly pointer-events-none absolute right-2 top-8 h-2 w-2 bg-amber-300 shadow-[0_0_10px_#fde047]"
         style={{ animationDelay: '0.8s' }}
       />
       <span
-        className="realm-firefly pointer-events-none absolute left-2 -top-2 h-1.5 w-1.5 bg-sky-300"
+        className="realm-firefly pointer-events-none absolute left-8 top-0 h-1.5 w-1.5 bg-sky-300"
         style={{ animationDelay: '1.4s' }}
       />
 
-      {/* Composite Wizard Sprite: Exact Uploaded Pixel Wizard Head + Custom Pixel Robe & Arcane Staff */}
-      <div className="relative flex items-end justify-center">
-        {/* Left Side: Gnarled Oak Arcane Staff with Glowing Pulsing Crystal Orb */}
-        <svg
-          viewBox="0 0 24 68"
-          shapeRendering="crispEdges"
-          className="h-36 w-12 -mr-4 z-20"
-          style={{ imageRendering: 'pixelated' }}
-          aria-hidden="true"
-        >
-          {/* Orb Glow Halo */}
-          <rect x="4" y="2" width="16" height="16" fill={orbColor} opacity="0.25" className="realm-curse-glow" />
-          {/* Staff Cradle Prongs */}
-          <rect x="6" y="10" width="2" height="8" fill="#451a03" />
-          <rect x="16" y="10" width="2" height="8" fill="#451a03" />
-          <rect x="8" y="16" width="8" height="3" fill="#78350f" />
-          {/* Glowing Arcane Crystal Orb */}
-          <rect x="8" y="5" width="8" height="10" fill="#0f0a19" />
-          <rect x="9" y="6" width="6" height="8" fill={orbColor} />
-          <rect x="10" y="7" width="3" height="4" fill={orbCore} />
-          <rect x="10" y="7" width="1" height="2" fill="#ffffff" />
-          {/* Gold Staff Collar */}
-          <rect x="9" y="19" width="6" height="3" fill="#fbbf24" />
-          <rect x="10" y="19" width="2" height="2" fill="#fef08a" />
-          {/* Carved Dark Oak Staff Shaft */}
-          <rect x="10" y="22" width="4" height="44" fill="#1c0d04" />
-          <rect x="11" y="22" width="2" height="44" fill="#78350f" />
-          <rect x="11" y="24" width="1" height="40" fill="#b45309" />
-          {/* Glowing Runes etched along the Staff */}
-          <rect x="11" y="30" width="2" height="2" fill={orbColor} />
-          <rect x="11" y="42" width="2" height="2" fill={orbColor} />
-          <rect x="11" y="54" width="2" height="2" fill={orbColor} />
-        </svg>
-
-        {/* Center: Uploaded Pixel Wizard Head seamlessly seated onto Royal Purple Arcane Robe */}
-        <div className="relative flex flex-col items-center">
-          {/* Exact User-Provided Pixel-Art Wizard Head */}
-          <img
-            src="/images/wizard-professor-head.png"
-            alt="Professor Wizard"
-            className="relative z-20 h-24 w-24 object-contain -mb-5 drop-shadow-[0_4px_10px_rgba(0,0,0,0.75)]"
-            style={{ imageRendering: 'pixelated' }}
-          />
-
-          {/* Matching Pixel-Art Royal Violet Robe, Gold Rune Stole, Sleeves & Wax Stamp Hand */}
-          <svg
-            viewBox="0 0 56 46"
-            shapeRendering="crispEdges"
-            className="relative z-10 h-24 w-32"
-            style={{ imageRendering: 'pixelated' }}
-            aria-hidden="true"
-          >
-            {/* Dark Pixel Outline Silhouette */}
-            <rect x="10" y="2" width="36" height="10" fill="#12081f" />
-            <rect x="6" y="10" width="44" height="34" fill="#12081f" />
-            {/* Flowing Shoulder Mantle (Matches Wizard Hat Purple #7e57c2 / #4c1d95) */}
-            <rect x="12" y="4" width="32" height="9" fill="#5b21b6" />
-            <rect x="14" y="4" width="12" height="5" fill="#7c3aed" />
-            <rect x="16" y="5" width="5" height="2" fill="#a78bfa" />
-            {/* Gold Mantle Clasp */}
-            <rect x="25" y="10" width="6" height="4" fill="#fbbf24" />
-            <rect x="26" y="11" width="3" height="2" fill="#fef08a" />
-            {/* Main Royal Indigo/Purple Wizard Robe Body */}
-            <rect x="10" y="13" width="36" height="30" fill="#3b0764" />
-            <rect x="12" y="14" width="14" height="28" fill="#581c87" />
-            <rect x="34" y="14" width="10" height="28" fill="#2e1065" />
-            {/* Gold Academic Rune Stole Down the Center */}
-            <rect x="24" y="14" width="8" height="29" fill="#b45309" />
-            <rect x="25" y="14" width="6" height="29" fill="#f59e0b" />
-            <rect x="26" y="16" width="4" height="2" fill="#fef08a" />
-            <rect x="27" y="21" width="2" height="2" fill="#4c1d95" />
-            <rect x="27" y="27" width="2" height="2" fill="#4c1d95" />
-            <rect x="27" y="33" width="2" height="2" fill="#4c1d95" />
-            {/* Starry Pixel Shimmers on Robe */}
-            <rect x="15" y="22" width="2" height="2" fill="#c084fc" />
-            <rect x="18" y="32" width="2" height="2" fill="#fde047" />
-            <rect x="39" y="24" width="2" height="2" fill="#c084fc" />
-            <rect x="37" y="35" width="2" height="2" fill="#fde047" />
-            {/* Left Sleeve holding Staff */}
-            <rect x="4" y="14" width="8" height="14" fill="#4c1d95" />
-            <rect x="5" y="25" width="6" height="3" fill="#fbbf24" />
-            <rect x="5" y="28" width="4" height="4" fill="#e59866" />
-            {/* Right Sleeve holding the Professor's Wax/Ink Stamp! */}
-            <rect
-              x="44"
-              y={stampState !== 'idle' ? '18' : '14'}
-              width="9"
-              height="13"
-              fill="#581c87"
-            />
-            <rect
-              x="45"
-              y={stampState !== 'idle' ? '28' : '24'}
-              width="7"
-              height="3"
-              fill="#fbbf24"
-            />
-            {/* Hand & Medieval Wooden Stamp */}
-            <rect
-              x="46"
-              y={stampState !== 'idle' ? '31' : '27'}
-              width="5"
-              height="4"
-              fill="#e59866"
-            />
-            <rect
-              x="45"
-              y={stampState !== 'idle' ? '35' : '31'}
-              width="7"
-              height="5"
-              fill={stampState === 'correct' ? '#10b981' : stampState === 'wrong' ? '#e11d48' : '#78350f'}
-            />
-          </svg>
-        </div>
-      </div>
+      {/* Full-Body High-Craft Pixel-Art Wizard Professor (Staff in Right Hand, Stamp in Left Hand!) */}
+      <img
+        src="/images/wizard-professor-full.png"
+        alt="Archmage Wizard Professor holding Arcane Staff and Examination Stamp"
+        className={`relative z-10 h-44 w-44 sm:h-48 sm:w-48 object-contain ${orbGlow}`}
+        style={{ imageRendering: 'pixelated' }}
+      />
     </div>
   );
 }
@@ -527,29 +413,50 @@ export function EntrancePassGame({
         </div>
       </div>
 
-      {/* ── MEDIEVAL EXAM HALL STAGE: PIXEL WIZARD PROFESSOR IN FRONT OF STUDENT ── */}
+      {/* ── FIRST-PERSON STUDENT POV: WIZARD PROFESSOR IN FRONT + EXAM PARCHMENT & QUILL HANDS ── */}
       <div className="overflow-hidden border-2 border-purple-500/80 bg-[#120b1d] shadow-2xl">
-        <div className="relative flex h-56 w-full flex-col items-center justify-end overflow-hidden border-b-4 border-[#5c3210] pb-2">
+        {/* Upper Half of FOV: Looking across the exam desk at the Full-Body Archmage Professor */}
+        <div className="relative flex h-60 sm:h-64 w-full flex-col items-center justify-end overflow-hidden border-b-4 border-[#5c3210] pb-0">
           <MedievalExamHallBackdrop />
 
           {/* Wizard Professor Speech Bubble */}
-          <div className="relative z-20 mb-1 max-w-md border-2 border-[#3b2511] bg-[#f7eccd] px-3.5 py-1.5 text-center text-[11px] font-bold text-[#241508] shadow-[0_3px_0_rgba(0,0,0,0.65)]">
+          <div className="relative z-20 mb-1 max-w-lg border-2 border-[#3b2511] bg-[#f7eccd] px-3.5 py-1.5 text-center text-[11px] font-bold text-[#241508] shadow-[0_3px_0_rgba(0,0,0,0.65)]">
             <span className="mr-1.5 text-[9px] font-black uppercase text-purple-900">
               ARCHMAGE PROFESSOR:
             </span>
             &ldquo;{wizardLine}&rdquo;
           </div>
 
-          {/* Animated Pixel Wizard Professor behind the Exam Podium */}
-          <div className="relative z-10">
+          {/* Full-Body Pixel Wizard Professor (Staff in Right Hand, Stamp in Left Hand!) */}
+          <div className="relative z-10 -mb-2">
             <AnimatedWizardProfessor stampState={stampResult} />
           </div>
         </div>
 
-        {/* ── MEDIEVAL PARCHMENT EXAM PAPER DESK ── */}
-        <div className="bg-[#2a170b] p-4 sm:p-6">
-          {/* Parchment Sheet */}
-          <div className="relative mx-auto max-w-3xl border-4 border-[#7c5628] bg-[#f4e6c6] p-5 sm:p-7 text-[#26160a] shadow-[0_8px_0_#140a04,inset_0_0_28px_rgba(124,86,40,0.28)]">
+        {/* Lower Half of FOV: Student's Wooden Exam Desk, Medieval Parchment, & First-Person POV Hands with Quill! */}
+        <div className="relative overflow-hidden bg-gradient-to-b from-[#331c0d] via-[#261409] to-[#1a0d05] px-4 pt-5 pb-10 sm:px-10 sm:pt-6 sm:pb-12">
+          {/* FIRST-PERSON POV LEFT HAND (Steadying the left edge of the medieval parchment) */}
+          <img
+            src="/images/student-pov-left-hand.png"
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none select-none hidden md:block absolute -bottom-2 -left-3 z-30 h-44 lg:h-52 w-auto object-contain drop-shadow-[0_8px_14px_rgba(0,0,0,0.75)] pixel-idle-breathe"
+            style={{ imageRendering: 'pixelated' }}
+          />
+
+          {/* FIRST-PERSON POV RIGHT HAND HOLDING MEDIEVAL FEATHER QUILL (Writes when answering!) */}
+          <img
+            src="/images/student-pov-right-hand.png"
+            alt=""
+            aria-hidden="true"
+            className={`pointer-events-none select-none hidden md:block absolute -bottom-2 -right-3 z-30 h-48 lg:h-56 w-auto object-contain drop-shadow-[0_8px_14px_rgba(0,0,0,0.75)] ${
+              stampResult !== 'idle' ? 'pov-quill-write' : 'pixel-idle-breathe'
+            }`}
+            style={{ imageRendering: 'pixelated' }}
+          />
+
+          {/* Parchment Sheet centered directly in the student's POV between both hands */}
+          <div className="relative z-20 mx-auto max-w-2xl border-4 border-[#7c5628] bg-[#f4e6c6] p-5 sm:p-7 text-[#26160a] shadow-[0_8px_0_#140a04,inset_0_0_28px_rgba(124,86,40,0.28)]">
             {/* Corner Medieval Ink Brackets */}
             <span className="pointer-events-none absolute left-2 top-2 h-3 w-3 border-l-2 border-t-2 border-[#7c5628]" />
             <span className="pointer-events-none absolute right-2 top-2 h-3 w-3 border-r-2 border-t-2 border-[#7c5628]" />
