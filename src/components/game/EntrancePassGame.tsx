@@ -263,9 +263,8 @@ export function EntrancePassGame({
     setStampHandActive(true);
     setSealRevealed(false);
 
-    // Wizard's arm physically slams the brass stamp onto the parchment at ~340ms -> reveal ink/wax seal + desk thud!
+    // Wizard's OWN left hand presses the brass stamp down onto the parchment -> thud SFX + desk shake!
     window.setTimeout(() => {
-      setSealRevealed(true);
       setDeskShake(true);
       if (isCorrect) {
         pixelSfx.playStampCorrect();
@@ -274,12 +273,14 @@ export function EntrancePassGame({
         pixelSfx.playStampWrong();
         setWizardLine(WIZARD_WRONG_LINES[currentIndex % WIZARD_WRONG_LINES.length]);
       }
-      window.setTimeout(() => setDeskShake(false), 320);
-    }, 340);
+      window.setTimeout(() => setDeskShake(false), 260);
+    }, 120);
 
+    // Wizard's OWN hand lifts back up to the desk -> revealing the freshly stamped CORRECT / WRONG seal!
     window.setTimeout(() => {
       setStampHandActive(false);
-    }, 820);
+      setSealRevealed(true);
+    }, 520);
 
     const updatedMap = {
       ...answersRecord,
@@ -437,13 +438,38 @@ export function EntrancePassGame({
           deskShake ? 'stage-crit-shake' : ''
         }`}
       >
-        {/* Exact Pixel-Art Full-Scene Artwork (Wizard Professor, Hall, Desk, Torn Parchment Frame, & Sleeveless Bare Hands!) */}
+        {/* Frame 1 (Idle): Exact Pixel-Art Scene (Wizard's own hand resting on desk holding brass stamp) */}
         <img
           src="/images/entrance-exam-exact-scene.jpg"
           alt="Medieval Wizard Academy Examination Hall"
           className="block w-full h-auto select-none pointer-events-none"
           style={{ imageRendering: 'pixelated' }}
         />
+
+        {/* Frame 2 (Stamping): Exact Companion Pixel-Art Frame where the Wizard's OWN left hand stamps the parchment! */}
+        <img
+          src="/images/entrance-exam-stamping-frame.jpg"
+          alt=""
+          aria-hidden="true"
+          className={`absolute inset-0 z-10 h-full w-full select-none pointer-events-none ${
+            stampHandActive ? 'opacity-100' : 'opacity-0'
+          }`}
+          style={{ imageRendering: 'pixelated' }}
+        />
+
+        {/* Clipped Top-Layer Slice of Wizard's Stamping Hand so it presses literally ON TOP of the parchment paper! */}
+        {stampHandActive && (
+          <img
+            src="/images/entrance-exam-stamping-frame.jpg"
+            alt=""
+            aria-hidden="true"
+            className="absolute inset-0 z-30 h-full w-full select-none pointer-events-none"
+            style={{
+              imageRendering: 'pixelated',
+              clipPath: 'inset(32% 28% 45% 56%)',
+            }}
+          />
+        )}
 
         {/* LIVE INTERACTIVE PARCHMENT OVERLAY seated precisely inside the blank torn parchment region */}
         <div
@@ -476,20 +502,8 @@ export function EntrancePassGame({
               </div>
             </div>
 
-            {/* Top-Right: Wizard Professor's Live Wax/Ink Stamp Area + Physical Reaching Wizard Hand Animation! */}
+            {/* Top-Right: Wizard Professor's Live Wax/Ink Stamp Area (Revealed as Wizard's own hand lifts back!) */}
             <div className="relative flex h-12 w-28 sm:h-14 sm:w-32 shrink-0 items-center justify-center border-2 border-dashed border-[#a6834e] bg-[#e9d7b0]/75">
-              {/* Wizard's actual purple-sleeved arm + brass stamp reaching down & physically stamping the parchment! */}
-              {stampHandActive && (
-                <img
-                  key={`wiz-hand-${currentIndex}`}
-                  src="/images/wizard-stamp-arm.png"
-                  alt=""
-                  aria-hidden="true"
-                  className="wizard-hand-stamp-anim pointer-events-none absolute -top-24 -left-24 z-50 h-44 w-44 max-w-none object-contain drop-shadow-[0_10px_16px_rgba(0,0,0,0.75)]"
-                  style={{ imageRendering: 'pixelated' }}
-                />
-              )}
-
               {!sealRevealed ? (
                 <span className="text-center text-[7px] sm:text-[8px] font-black uppercase tracking-wider text-[#8c6b3b]">
                   PROFESSOR&apos;S
