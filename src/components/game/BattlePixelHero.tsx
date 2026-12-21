@@ -8,313 +8,394 @@ import type {
   SkinTone,
 } from '@/components/character/PixelCharacter';
 
-export type BattleHeroPose = 'idle' | 'run' | 'swing' | 'jump_attack' | 'quick_slice' | 'hurt' | 'cheer';
+export type BattleHeroPose =
+  | 'idle'
+  | 'run'
+  | 'swing'
+  | 'jump_attack'
+  | 'quick_slice'
+  | 'hurt'
+  | 'cheer';
 
 const SKIN: Record<SkinTone, { base: string; shadow: string; highlight: string }> = {
-  light:        { base: '#FDDBB4', shadow: '#DCA87A', highlight: '#FEE9CC' },
-  medium_light: { base: '#F1C27D', shadow: '#C4895A', highlight: '#F7D49A' },
-  medium:       { base: '#C68642', shadow: '#9A5E2A', highlight: '#D8A060' },
-  tan:          { base: '#A0522D', shadow: '#7A3818', highlight: '#BC6C40' },
-  dark:         { base: '#6B3A2A', shadow: '#4A2212', highlight: '#824A36' },
+  light:        { base: '#FDDBB4', shadow: '#DCA87A', highlight: '#FFF0DA' },
+  medium_light: { base: '#F1C27D', shadow: '#C4895A', highlight: '#FADCA8' },
+  medium:       { base: '#C68642', shadow: '#945724', highlight: '#DDA362' },
+  tan:          { base: '#A0522D', shadow: '#723314', highlight: '#BF6F46' },
+  dark:         { base: '#6B3A2A', shadow: '#452012', highlight: '#874D39' },
 };
 
 const HAIR: Record<HairColor, { base: string; shadow: string; highlight: string }> = {
-  black:      { base: '#241C24', shadow: '#120D14', highlight: '#423646' },
-  brown:      { base: '#7A4A2A', shadow: '#4E2C0E', highlight: '#A86842' },
-  dark_brown: { base: '#3D2010', shadow: '#241208', highlight: '#5C321C' },
-  auburn:     { base: '#9A2E10', shadow: '#6B1A06', highlight: '#C84418' },
-  blonde:     { base: '#E2B426', shadow: '#A87C14', highlight: '#F9DC60' },
-  gray:       { base: '#9498A0', shadow: '#5C6068', highlight: '#C2C6CE' },
+  black:      { base: '#24202C', shadow: '#131018', highlight: '#453E54' },
+  brown:      { base: '#7B4B2A', shadow: '#4A2910', highlight: '#A86B43' },
+  dark_brown: { base: '#3F2212', shadow: '#241108', highlight: '#633820' },
+  auburn:     { base: '#9E3012', shadow: '#681906', highlight: '#CE4A22' },
+  blonde:     { base: '#E8C55A', shadow: '#B58D2A', highlight: '#FDF0A6' },
+  gray:       { base: '#9CA3AF', shadow: '#646B76', highlight: '#D1D5DB' },
 };
 
 const EYES: Record<EyeColor, { iris: string; shine: string }> = {
-  dark:    { iris: '#16121A', shine: '#FFFFFF' },
-  brown:   { iris: '#7A4A2A', shine: '#FDF6E2' },
-  blue:    { iris: '#2575FC', shine: '#E1F5FE' },
-  emerald: { iris: '#22C55E', shine: '#DCFCE7' },
-  amber:   { iris: '#F59E0B', shine: '#FEF9C3' },
-  violet:  { iris: '#A855F7', shine: '#F3E8FF' },
+  dark:    { iris: '#1E1B24', shine: '#FFFFFF' },
+  brown:   { iris: '#7A4A2A', shine: '#FEF3C7' },
+  blue:    { iris: '#38BDF8', shine: '#FFFFFF' },
+  emerald: { iris: '#34D399', shine: '#FFFFFF' },
+  amber:   { iris: '#FBBF24', shine: '#FFFFFF' },
+  violet:  { iris: '#C084FC', shine: '#FFFFFF' },
 };
 
-const U = {
-  outline:      '#110D14',
-  white_shirt:  '#F4F4F6',
-  shirt_shadow: '#C8CCD4',
-  olive:        '#7B7E3A',
-  olive_hi:     '#9EA24E',
-  olive_shade:  '#525424',
-  belt:         '#3A3218',
-  buckle:       '#EAB308',
-  shoe:         '#18181B',
-  shoe_hi:      '#3F3F46',
-  lanyard:      '#16A34A',
-  id_card:      '#FDE047',
-  blade_dark:   '#0F172A',
-  blade_mid:    '#CBD5E1',
-  blade_hi:     '#F8FAFC',
-  blade_rune:   '#38BDF8',
-  hilt:         '#78350F',
-  guard:        '#FBBF24',
-};
+const CW = 58;
+const CH = 50;
 
-const CW = 56;
-const CH = 52;
-
-type Ctx = CanvasRenderingContext2D;
-function F(ctx: Ctx, x: number, y: number, w: number, h: number, c: string) {
-  ctx.fillStyle = c;
-  ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
-}
-
-function drawSwordInHand(
-  ctx: Ctx,
-  hx: number,
-  hy: number,
-  angle: 'ready' | 'up' | 'forward' | 'down' | 'back'
-) {
-  // Hand gripping hilt
-  if (angle === 'ready') {
-    // Diagonal battle-ready blade held up-right from right hand
-    F(ctx, hx - 2, hy + 1, 2, 2, U.hilt);
-    F(ctx, hx - 1, hy - 1, 4, 2, U.guard);
-    for (let i = 0; i < 14; i++) {
-      const bx = hx + 2 + i;
-      const by = hy - 2 - i;
-      F(ctx, bx - 1, by - 1, 4, 4, U.blade_dark);
-      F(ctx, bx, by, 2, 2, i % 3 === 0 ? U.blade_rune : U.blade_hi);
-      F(ctx, bx + 1, by + 1, 1, 1, U.blade_mid);
+class PixelBuffer {
+  grid: (string | null)[][];
+  constructor(public w: number, public h: number) {
+    this.grid = Array.from({ length: h }, () => Array<string | null>(w).fill(null));
+  }
+  set(x: number, y: number, color: string) {
+    const ix = Math.round(x);
+    const iy = Math.round(y);
+    if (ix >= 0 && ix < this.w && iy >= 0 && iy < this.h) {
+      this.grid[iy][ix] = color;
     }
-  } else if (angle === 'up') {
-    // Raised overhead for heavy swing / jump attack
-    F(ctx, hx, hy + 1, 2, 3, U.hilt);
-    F(ctx, hx - 2, hy - 1, 6, 2, U.guard);
-    for (let i = 0; i < 15; i++) {
-      const bx = hx - 1 - Math.floor(i * 0.35);
-      const by = hy - 3 - i;
-      F(ctx, bx - 1, by - 1, 5, 3, U.blade_dark);
-      F(ctx, bx, by, 3, 2, i % 2 === 0 ? U.blade_hi : U.blade_rune);
+  }
+  rect(x: number, y: number, w: number, h: number, color: string) {
+    for (let dy = 0; dy < h; dy++) {
+      for (let dx = 0; dx < w; dx++) {
+        this.set(x + dx, y + dy, color);
+      }
     }
-  } else if (angle === 'forward') {
-    // Horizontal lunging quick-slice thrust
-    F(ctx, hx - 3, hy, 3, 2, U.hilt);
-    F(ctx, hx, hy - 2, 2, 6, U.guard);
-    for (let i = 0; i < 16; i++) {
-      const bx = hx + 2 + i;
-      const by = hy - 1;
-      F(ctx, bx, by - 1, 2, 5, U.blade_dark);
-      F(ctx, bx, by, 2, 2, U.blade_hi);
-      F(ctx, bx, by + 2, 2, 1, U.blade_rune);
+  }
+  /** Draws a clean pixel line (for diagonal anime limbs, hair spikes, and sleek sword blades) */
+  line(x0: number, y0: number, x1: number, y1: number, color: string, thickness = 1) {
+    let dx = Math.abs(x1 - x0);
+    let dy = Math.abs(y1 - y0);
+    const sx = x0 < x1 ? 1 : -1;
+    const sy = y0 < y1 ? 1 : -1;
+    let err = dx - dy;
+    let cx = Math.round(x0);
+    let cy = Math.round(y0);
+    const ex = Math.round(x1);
+    const ey = Math.round(y1);
+    while (true) {
+      this.rect(cx, cy, thickness, thickness, color);
+      if (cx === ex && cy === ey) break;
+      const e2 = 2 * err;
+      if (e2 > -dy) {
+        err -= dy;
+        cx += sx;
+      }
+      if (e2 < dx) {
+        err += dx;
+        cy += sy;
+      }
     }
-  } else if (angle === 'down') {
-    // Cleaving downward follow-through
-    F(ctx, hx - 2, hy - 2, 2, 2, U.hilt);
-    F(ctx, hx - 1, hy, 4, 2, U.guard);
-    for (let i = 0; i < 14; i++) {
-      const bx = hx + 2 + i;
-      const by = hy + 1 + Math.floor(i * 0.7);
-      F(ctx, bx - 1, by - 1, 4, 4, U.blade_dark);
-      F(ctx, bx, by, 2, 2, i % 2 === 0 ? U.blade_rune : U.blade_hi);
+  }
+  /** Renders the pixel buffer with an automatic crisp 1-pixel dark anime outline */
+  renderTo(ctx: CanvasRenderingContext2D, outlineColor = '#0E0A14') {
+    // 1) Crisp 1px 4-neighbor outline pass
+    ctx.fillStyle = outlineColor;
+    for (let y = 0; y < this.h; y++) {
+      for (let x = 0; x < this.w; x++) {
+        if (this.grid[y][x] !== null) continue;
+        const touches =
+          (y > 0 && this.grid[y - 1][x] !== null) ||
+          (y < this.h - 1 && this.grid[y + 1][x] !== null) ||
+          (x > 0 && this.grid[y][x - 1] !== null) ||
+          (x < this.w - 1 && this.grid[y][x + 1] !== null);
+        if (touches) {
+          ctx.fillRect(x, y, 1, 1);
+        }
+      }
     }
-  } else {
-    // Trailing behind while sprinting
-    F(ctx, hx, hy, 2, 2, U.hilt);
-    F(ctx, hx - 2, hy - 1, 3, 3, U.guard);
-    for (let i = 0; i < 12; i++) {
-      const bx = hx - 3 - i;
-      const by = hy - 1 - Math.floor(i * 0.45);
-      F(ctx, bx - 1, by - 1, 3, 3, U.blade_dark);
-      F(ctx, bx, by, 2, 2, i % 3 === 0 ? U.blade_rune : U.blade_mid);
+    // 2) Colored pixel clusters on top
+    for (let y = 0; y < this.h; y++) {
+      for (let x = 0; x < this.w; x++) {
+        const c = this.grid[y][x];
+        if (c) {
+          ctx.fillStyle = c;
+          ctx.fillRect(x, y, 1, 1);
+        }
+      }
     }
   }
 }
 
-function drawCombatHero(
-  ctx: Ctx,
+function drawSleekAnimeSword(
+  buf: PixelBuffer,
+  hx: number,
+  hy: number,
+  angle: 'ready' | 'up' | 'forward' | 'down' | 'back'
+) {
+  const hilt = '#78350F';
+  const guard = '#FBBF24';
+  const guardHi = '#FEF08A';
+  const steelHi = '#F8FAFC';
+  const steelMid = '#CBD5E1';
+  const steelShade = '#64748B';
+  const runeCyan = '#38BDF8';
+
+  if (angle === 'ready') {
+    // Sleek anime katana/longsword held diagonally forward-up from right fist
+    buf.line(hx - 2, hy + 2, hx, hy, hilt, 1);
+    buf.line(hx - 1, hy - 2, hx + 2, hy + 1, guard, 1);
+    buf.set(hx, hy - 1, guardHi);
+    // Razor-sharp gleaming 2px blade with cyan edge glow
+    buf.line(hx + 2, hy - 1, hx + 16, hy - 15, steelShade, 1);
+    buf.line(hx + 1, hy - 2, hx + 15, hy - 16, steelHi, 1);
+    buf.line(hx + 2, hy - 2, hx + 14, hy - 14, steelMid, 1);
+    // Arcane cyan rune gleam along blade spine
+    buf.set(hx + 5, hy - 5, runeCyan);
+    buf.set(hx + 9, hy - 9, runeCyan);
+    buf.set(hx + 13, hy - 13, runeCyan);
+    buf.set(hx + 16, hy - 16, '#FFFFFF');
+  } else if (angle === 'up') {
+    // Raised high overhead for Heavy Swing / Jump Attack
+    buf.line(hx, hy + 2, hx, hy, hilt, 1);
+    buf.line(hx - 2, hy - 1, hx + 2, hy - 1, guard, 1);
+    buf.line(hx, hy - 2, hx - 5, hy - 18, steelShade, 1);
+    buf.line(hx - 1, hy - 2, hx - 6, hy - 18, steelHi, 1);
+    buf.set(hx - 2, hy - 7, runeCyan);
+    buf.set(hx - 4, hy - 13, runeCyan);
+  } else if (angle === 'forward') {
+    // Horizontal high-speed Quick Slice thrust
+    buf.line(hx - 3, hy, hx - 1, hy, hilt, 1);
+    buf.line(hx, hy - 2, hx, hy + 2, guard, 1);
+    buf.line(hx + 1, hy, hx + 18, hy, steelHi, 1);
+    buf.line(hx + 1, hy + 1, hx + 17, hy + 1, runeCyan, 1);
+    buf.set(hx + 18, hy, '#FFFFFF');
+  } else if (angle === 'down') {
+    // Cleaving downward arc follow-through
+    buf.line(hx - 2, hy - 2, hx, hy, hilt, 1);
+    buf.line(hx + 1, hy - 2, hx - 2, hy + 1, guard, 1);
+    buf.line(hx + 1, hy + 1, hx + 15, hy + 13, steelHi, 1);
+    buf.line(hx, hy + 2, hx + 14, hy + 14, runeCyan, 1);
+  } else {
+    // Trailing behind while sprinting
+    buf.line(hx + 1, hy + 1, hx - 1, hy, hilt, 1);
+    buf.line(hx - 2, hy - 1, hx - 1, hy + 2, guard, 1);
+    buf.line(hx - 3, hy - 1, hx - 15, hy - 8, steelHi, 1);
+    buf.line(hx - 3, hy, hx - 14, hy - 7, runeCyan, 1);
+  }
+}
+
+function drawAnimeCombatHero(
+  ctx: CanvasRenderingContext2D,
   config: CharacterConfig,
   pose: BattleHeroPose,
   frame: number
 ) {
   ctx.clearRect(0, 0, CW, CH);
+
   const sk = SKIN[config.skinTone] || SKIN.light;
-  const hr = HAIR[config.hairColor] || HAIR.black;
-  const eye = EYES[config.eyeColor || 'dark'] || EYES.dark;
+  const hr = HAIR[config.hairColor] || HAIR.blonde;
+  const eye = EYES[config.eyeColor || 'blue'] || EYES.blue;
   const isFemale = config.gender === 'female';
 
-  // Subtle combat breathing bob (1px on frame 1)
-  const bob = pose === 'idle' ? (frame % 2 === 0 ? 0 : 1) : pose === 'run' ? (frame % 2 === 0 ? -1 : 1) : 0;
-  const leanX = pose === 'run' || pose === 'quick_slice' ? 3 : pose === 'hurt' ? -3 : pose === 'swing' ? 2 : 0;
-  const ox = 15 + leanX; // torso origin x (facing right!)
-  const oy = 16 + bob;   // torso origin y
+  // Official PLMun uniform colors with crisp 3-tone anime shading
+  const shirtHi = '#FFFFFF';
+  const shirtMid = '#E8ECF2';
+  const shirtShade = '#BCC4D0';
+  const oliveHi = '#9DA152';
+  const oliveMid = '#777B38';
+  const oliveShade = '#4D5022';
+  const lanyardGreen = '#16A34A';
+  const idGold = '#FACC15';
+  const beltDark = '#2E2616';
+  const shoeMain = '#1C1B22';
+  const shoeHi = '#484654';
 
-  // ── GROUND SHADOW ──────────────────────────────────────────────────────────
+  // Smooth combat breathing bob
+  const bob = pose === 'idle' ? (frame % 2 === 0 ? 0 : 1) : 0;
+  const leanX = pose === 'run' || pose === 'quick_slice' ? 2 : pose === 'hurt' ? -2 : 0;
+  const cx = 21 + leanX; // center torso X
+  const cy = 22 + bob;   // shoulder Y
+
+  // Ground shadow directly beneath feet
   if (pose !== 'jump_attack') {
-    F(ctx, 10, 48, 22, 3, 'rgba(0,0,0,0.45)');
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+    ctx.fillRect(10, 45, 25, 3);
+    ctx.fillRect(12, 44, 21, 1);
   }
 
-  // ── FLOWING BACK HAIR (for long/ponytail/braids/wavy styles) ───────────────
-  const hairWave = frame % 2 === 0 ? 0 : 1;
+  const buf = new PixelBuffer(CW, CH);
+
+  // ── 1. FLOWING BACK HAIR (Swept anime silhouette behind head/shoulders) ────
+  const sway = frame % 2 === 0 ? 0 : 1;
   if (config.hairStyle === 'long' || config.hairStyle === 'ponytail' || config.hairStyle === 'braids' || config.hairStyle === 'wavy') {
-    F(ctx, ox - 7 - hairWave, oy - 6, 7, 16, U.outline);
-    F(ctx, ox - 6 - hairWave, oy - 5, 5, 14, hr.shadow);
-    F(ctx, ox - 5 - hairWave, oy - 4, 3, 10, hr.base);
+    buf.line(cx - 5, cy - 8, cx - 12 - sway, cy + 5, hr.shadow, 3);
+    buf.line(cx - 4, cy - 7, cx - 10 - sway, cy + 3, hr.base, 2);
+    buf.line(cx - 5, cy - 4, cx - 9 - sway, cy + 1, hr.highlight, 1);
   }
 
-  // ── BACK ARM (Left Guard Arm, facing forward-right) ────────────────────────
-  const backArmY = pose === 'swing' || pose === 'jump_attack' ? oy + 3 : oy + 6;
-  F(ctx, ox + 7, backArmY, 7, 5, U.outline);
-  F(ctx, ox + 8, backArmY + 1, 5, 3, U.shirt_shadow);
-  F(ctx, ox + 12, backArmY + 1, 3, 3, sk.shadow); // clenched guard fist
-
-  // ── LEGS IN DYNAMIC SIDE-VIEW COMBAT STANCE (Knees bent, wide fighter base) ─
+  // ── 2. WIDE DIAGONAL ANIME FIGHTER LEGS (A-Stance just like the reference!) ─
   if (pose === 'run') {
-    const stride = frame % 2 === 0 ? 4 : -4;
+    const stride = frame % 2 === 0 ? 5 : -5;
     // Back leg
-    F(ctx, ox - 2 - stride, oy + 18, 6, 11, U.outline);
-    F(ctx, ox - 1 - stride, oy + 19, 4, 8, U.olive_shade);
-    F(ctx, ox - 1 - stride, oy + 26, 6, 3, U.shoe);
+    buf.line(cx - 2, cy + 11, cx - 6 - stride, cy + 20, oliveShade, 3);
+    buf.rect(cx - 7 - stride, cy + 21, 5, 2, shoeMain);
     // Front leg
-    F(ctx, ox + 5 + stride, oy + 18, 6, 11, U.outline);
-    F(ctx, ox + 6 + stride, oy + 19, 4, 8, U.olive);
-    F(ctx, ox + 6 + stride, oy + 26, 6, 3, U.shoe);
+    buf.line(cx + 2, cy + 11, cx + 6 + stride, cy + 20, oliveMid, 3);
+    buf.rect(cx + 6 + stride, cy + 21, 5, 2, shoeMain);
   } else if (pose === 'jump_attack') {
-    // Mid-air tucked combat knees
-    F(ctx, ox - 1, oy + 17, 6, 9, U.outline);
-    F(ctx, ox, oy + 18, 4, 6, U.olive_shade);
-    F(ctx, ox, oy + 23, 5, 3, U.shoe);
-    F(ctx, ox + 6, oy + 15, 6, 9, U.outline);
-    F(ctx, ox + 7, oy + 16, 4, 6, U.olive);
-    F(ctx, ox + 8, oy + 21, 5, 3, U.shoe);
+    // Mid-air tucked anime jump knees
+    buf.line(cx - 2, cy + 10, cx - 6, cy + 17, oliveShade, 3);
+    buf.rect(cx - 7, cy + 17, 4, 2, shoeMain);
+    buf.line(cx + 3, cy + 10, cx + 8, cy + 15, oliveMid, 3);
+    buf.rect(cx + 8, cy + 15, 5, 2, shoeMain);
   } else {
-    // Wide athletic combat stance (back leg planted left, front knee bent forward-right)
-    // Back leg
-    F(ctx, ox - 3, oy + 18, 6, 13, U.outline);
-    F(ctx, ox - 2, oy + 19, 4, 9, isFemale ? sk.shadow : U.olive_shade);
-    F(ctx, ox - 2, oy + 28, 7, 3, U.shoe);
-    F(ctx, ox - 1, oy + 28, 3, 1, U.shoe_hi);
-    // Front bent leg
-    F(ctx, ox + 6, oy + 18, 7, 13, U.outline);
-    F(ctx, ox + 7, oy + 19, 5, 9, isFemale ? sk.base : U.olive);
-    F(ctx, ox + 7, oy + 19, 2, 7, isFemale ? sk.highlight : U.olive_hi);
-    F(ctx, ox + 7, oy + 28, 8, 3, U.shoe);
-    F(ctx, ox + 9, oy + 28, 3, 1, U.shoe_hi);
+    // Wide athletic diagonal fighter stance!
+    // Back-left planted leg (angled cleanly back-left)
+    buf.line(cx - 2, cy + 11, cx - 8, cy + 20, isFemale ? sk.shadow : oliveShade, 3);
+    buf.line(cx - 1, cy + 11, cx - 6, cy + 19, isFemale ? sk.base : oliveMid, 1);
+    buf.rect(cx - 10, cy + 21, 6, 2, shoeMain);
+    buf.rect(cx - 9, cy + 21, 2, 1, shoeHi);
+
+    // Front-right bent knee leg (angled forward-right)
+    buf.line(cx + 2, cy + 11, cx + 7, cy + 16, isFemale ? sk.base : oliveMid, 3);
+    buf.line(cx + 7, cy + 16, cx + 9, cy + 21, isFemale ? sk.base : oliveMid, 3);
+    buf.line(cx + 3, cy + 11, cx + 8, cy + 16, isFemale ? sk.highlight : oliveHi, 1);
+    buf.rect(cx + 9, cy + 21, 6, 2, shoeMain);
+    buf.rect(cx + 11, cy + 21, 2, 1, shoeHi);
   }
 
-  // ── TORSO (PLMun White Collared Uniform + Olive Skirt/Pants + Green Lanyard) ─
-  F(ctx, ox - 2, oy + 3, 14, 17, U.outline);
-  // White PLMun shirt with 3-tone shading
-  F(ctx, ox - 1, oy + 4, 12, 11, U.white_shirt);
-  F(ctx, ox - 1, oy + 4, 4, 11, U.shirt_shadow);
-  // Green PLMun ID lanyard + golden badge
-  F(ctx, ox + 4, oy + 5, 2, 6, U.lanyard);
-  F(ctx, ox + 4, oy + 11, 3, 3, U.id_card);
-  // Belt + Waist / Skirt
-  F(ctx, ox - 1, oy + 15, 12, 2, U.belt);
-  F(ctx, ox + 5, oy + 15, 3, 2, U.buckle);
+  // ── 3. BACK ARM (Left arm in guard/balance pose) ───────────────────────────
+  if (pose === 'idle' || pose === 'cheer') {
+    buf.line(cx - 4, cy + 2, cx - 7, cy + 8, shirtShade, 2);
+    buf.rect(cx - 8, cy + 8, 2, 2, sk.shadow);
+  }
+
+  // ── 4. SLIM ATHLETIC ANIME TORSO (PLMun White Uniform + Lanyard + Skirt/Belt)
+  // Tailored white shirt with clean 3-tone shading & jacket-like drape
+  buf.rect(cx - 4, cy, 10, 11, shirtMid);
+  buf.rect(cx - 4, cy, 3, 11, shirtShade);
+  buf.rect(cx + 1, cy + 1, 4, 9, shirtHi);
+  // Crisp collar + V-neck
+  buf.rect(cx - 1, cy - 1, 5, 2, shirtHi);
+  buf.set(cx + 2, cy, sk.shadow);
+  // PLMun Green Lanyard & Golden ID
+  buf.line(cx, cy + 1, cx + 2, cy + 6, lanyardGreen, 1);
+  buf.rect(cx + 1, cy + 6, 3, 3, idGold);
+  // Belt + Buckle
+  buf.rect(cx - 4, cy + 10, 10, 2, beltDark);
+  buf.rect(cx + 2, cy + 10, 2, 2, idGold);
+  // Pleated Olive Skirt (female) or Waist Flare (male)
   if (isFemale) {
-    F(ctx, ox - 3, oy + 17, 16, 6, U.outline);
-    F(ctx, ox - 2, oy + 17, 14, 5, U.olive);
-    F(ctx, ox - 2, oy + 17, 4, 5, U.olive_shade);
-    F(ctx, ox + 6, oy + 17, 4, 4, U.olive_hi);
+    buf.rect(cx - 5, cy + 12, 12, 4, oliveMid);
+    buf.rect(cx - 5, cy + 12, 4, 4, oliveShade);
+    buf.rect(cx + 2, cy + 12, 4, 3, oliveHi);
   } else {
-    F(ctx, ox - 1, oy + 17, 12, 4, U.olive);
-    F(ctx, ox - 1, oy + 17, 4, 4, U.olive_shade);
+    buf.rect(cx - 4, cy + 12, 10, 2, oliveMid);
+    buf.rect(cx - 4, cy + 12, 3, 2, oliveShade);
   }
 
-  // ── HEAD (Anime 3/4 Side-Facing Profile with Sharp Expressive Eyes) ────────
-  const hx = ox - 1;
-  const hy = oy - 12;
-  // Dark pixel outline around head
-  F(ctx, hx - 1, hy - 1, 15, 16, U.outline);
-  // Face base & directional highlight/shadow
-  F(ctx, hx, hy + 2, 13, 12, sk.base);
-  F(ctx, hx, hy + 2, 3, 12, sk.shadow);
-  F(ctx, hx + 9, hy + 4, 3, 7, sk.highlight);
+  // ── 5. ANIME 3/4 SIDE-PROFILE HEAD (Sculpted Jaw, Chin, Sharp Eye!) ────────
+  const hx = cx - 4;
+  const hy = cy - 13;
+  // Neck
+  buf.rect(cx - 1, cy - 2, 4, 3, sk.shadow);
+  // Sculpted 3/4 anime face (tapered chin on the right!)
+  buf.rect(hx + 1, hy + 3, 10, 8, sk.base);
+  buf.rect(hx + 2, hy + 11, 8, 2, sk.base); // jaw taper
+  buf.rect(hx + 5, hy + 12, 4, 1, sk.highlight); // pointed anime chin
+  buf.rect(hx + 1, hy + 4, 3, 8, sk.shadow); // back-left face shadow
+  buf.rect(hx + 8, hy + 5, 3, 6, sk.highlight); // bright anime cheek/nose highlight
+  // Ear
+  buf.rect(hx, hy + 7, 2, 3, sk.shadow);
+  buf.set(hx + 1, hy + 8, sk.base);
 
-  // Expressive side-facing anime eyes (looking right at enemy!)
-  // Back eye (left)
-  F(ctx, hx + 4, hy + 6, 3, 4, U.outline);
-  F(ctx, hx + 5, hy + 7, 2, 3, eye.iris);
-  F(ctx, hx + 5, hy + 7, 1, 1, eye.shine);
-  // Front eye (right)
-  F(ctx, hx + 9, hy + 6, 3, 4, U.outline);
-  F(ctx, hx + 10, hy + 7, 2, 3, eye.iris);
-  F(ctx, hx + 10, hy + 7, 1, 1, eye.shine);
-
-  // Determined anime brow & mouth
-  F(ctx, hx + 4, hy + 5, 3, 1, hr.shadow);
-  F(ctx, hx + 9, hy + 5, 3, 1, hr.shadow);
+  // Fierce Anime 3/4 Profile Eye (facing right at the enemy, just like the reference!)
+  buf.rect(hx + 7, hy + 6, 4, 1, '#110D14'); // sharp angled upper brow/lash
+  buf.rect(hx + 8, hy + 7, 3, 2, '#FFFFFF'); // sclera
+  buf.rect(hx + 9, hy + 7, 2, 2, eye.iris);  // glowing colored anime iris
+  buf.set(hx + 9, hy + 7, eye.shine);        // bright anime eye glint
+  // Subtle mouth (determined smirk or battle shout)
   if (pose === 'swing' || pose === 'jump_attack' || pose === 'quick_slice') {
-    F(ctx, hx + 8, hy + 11, 3, 2, '#991b1b'); // battle shout!
-  } else if (pose === 'hurt') {
-    F(ctx, hx + 8, hy + 11, 3, 1, '#991b1b');
+    buf.rect(hx + 8, hy + 11, 2, 1, '#991B1B');
   } else {
-    F(ctx, hx + 8, hy + 11, 3, 1, '#7c2d12'); // determined smirk
+    buf.set(hx + 9, hy + 11, '#8A4A30');
   }
 
-  // ── HAIR CROWN & ANIME BANGS (Preserves Student's Hair Color & Style) ──────
-  F(ctx, hx - 2, hy - 3, 16, 6, U.outline);
-  F(ctx, hx - 1, hy - 2, 14, 5, hr.base);
-  F(ctx, hx - 1, hy - 2, 5, 5, hr.shadow);
-  F(ctx, hx + 5, hy - 2, 5, 2, hr.highlight);
-  // Spiky/swept anime front bangs framing eyes
+  // ── 6. SWEPT-BACK LAYERED ANIME HAIR (Dynamic spikes matching reference!) ──
+  // Main crown volume
+  buf.rect(hx, hy + 1, 11, 4, hr.base);
+  buf.rect(hx + 2, hy, 8, 2, hr.highlight);
+  // Swept-back anime hair spikes fanning to the left (cool fighter silhouette!)
+  buf.line(hx + 1, hy + 1, hx - 5 - sway, hy - 1, hr.highlight, 2);
+  buf.line(hx, hy + 3, hx - 6 - sway, hy + 3, hr.base, 2);
+  buf.line(hx, hy + 6, hx - 5 - sway, hy + 7, hr.shadow, 2);
+  buf.line(hx + 1, hy + 8, hx - 3, hy + 10, hr.shadow, 2);
+  // Sideburn framing cheek
+  buf.line(hx + 3, hy + 4, hx + 2, hy + 10, hr.base, 2);
+  buf.set(hx + 2, hy + 6, hr.shadow);
+  // Front sweeping anime bangs
   if (config.hairStyle === 'spiky' || config.hairStyle === 'curly') {
-    F(ctx, hx + 1, hy - 5, 3, 3, hr.base);
-    F(ctx, hx + 5, hy - 6, 4, 4, hr.highlight);
-    F(ctx, hx + 10, hy - 4, 3, 3, hr.base);
+    buf.line(hx + 5, hy, hx + 9, hy - 3, hr.highlight, 2);
+    buf.line(hx + 8, hy + 1, hx + 12, hy + 3, hr.base, 2);
+    buf.line(hx + 6, hy + 3, hx + 11, hy + 5, hr.highlight, 1);
   } else {
-    F(ctx, hx + 2, hy + 2, 3, 3, hr.base);
-    F(ctx, hx + 7, hy + 2, 4, 2, hr.highlight);
+    buf.line(hx + 6, hy + 1, hx + 12, hy + 4, hr.base, 2);
+    buf.line(hx + 7, hy + 2, hx + 11, hy + 5, hr.highlight, 1);
   }
-  // Sideburn / temple strand
-  F(ctx, hx - 1, hy + 3, 3, 8, hr.shadow);
-  F(ctx, hx, hy + 3, 2, 6, hr.base);
 
-  // ── FRONT SWORD ARM + LITERALLY GRIPPING THE ARCANE SYNTAX BLADE ───────────
+  // ── 7. FRONT SWORD ARM + SLEEK ANIME BLADE LITERALLY IN HAND ───────────────
   if (pose === 'swing') {
     const swingAngle = frame % 2 === 0 ? 'up' : 'down';
-    const armX = ox + 4;
-    const armY = swingAngle === 'up' ? oy + 1 : oy + 7;
-    F(ctx, armX - 1, armY - 1, 7, 6, U.outline);
-    F(ctx, armX, armY, 5, 4, U.white_shirt);
-    F(ctx, armX + 4, armY, 3, 3, sk.base); // sword hand
-    drawSwordInHand(ctx, armX + 5, armY, swingAngle);
+    const handX = swingAngle === 'up' ? cx + 6 : cx + 9;
+    const handY = swingAngle === 'up' ? cy - 2 : cy + 7;
+    buf.line(cx + 3, cy + 2, handX, handY, shirtHi, 2);
+    buf.rect(handX, handY, 2, 2, sk.base);
+    drawSleekAnimeSword(buf, handX + 1, handY, swingAngle);
   } else if (pose === 'jump_attack') {
-    const armX = ox + 5;
-    const armY = oy + 1;
-    F(ctx, armX - 1, armY - 1, 7, 5, U.outline);
-    F(ctx, armX, armY, 5, 3, U.white_shirt);
-    F(ctx, armX + 4, armY, 3, 3, sk.base);
-    drawSwordInHand(ctx, armX + 5, armY, 'up');
+    const handX = cx + 6;
+    const handY = cy - 3;
+    buf.line(cx + 3, cy + 2, handX, handY, shirtHi, 2);
+    buf.rect(handX, handY, 2, 2, sk.base);
+    drawSleekAnimeSword(buf, handX + 1, handY, 'up');
   } else if (pose === 'quick_slice') {
-    const armX = ox + 6;
-    const armY = oy + 6;
-    F(ctx, armX - 1, armY - 1, 8, 5, U.outline);
-    F(ctx, armX, armY, 6, 3, U.white_shirt);
-    F(ctx, armX + 5, armY, 3, 3, sk.base);
-    drawSwordInHand(ctx, armX + 7, armY, 'forward');
+    const handX = cx + 10;
+    const handY = cy + 4;
+    buf.line(cx + 3, cy + 3, handX, handY, shirtHi, 2);
+    buf.rect(handX, handY, 2, 2, sk.base);
+    drawSleekAnimeSword(buf, handX + 1, handY, 'forward');
   } else if (pose === 'run') {
-    const armX = ox - 2;
-    const armY = oy + 7;
-    F(ctx, armX - 1, armY - 1, 6, 5, U.outline);
-    F(ctx, armX, armY, 4, 3, U.white_shirt);
-    F(ctx, armX - 1, armY + 1, 3, 3, sk.base);
-    drawSwordInHand(ctx, armX - 1, armY + 1, 'back');
+    const handX = cx - 4;
+    const handY = cy + 6;
+    buf.line(cx + 1, cy + 3, handX, handY, shirtMid, 2);
+    buf.rect(handX, handY, 2, 2, sk.base);
+    drawSleekAnimeSword(buf, handX, handY, 'back');
   } else {
-    // Combat Ready Idle: right arm bent forward-right, gripping Syntax Blade at ready angle!
-    const armX = ox + 2;
-    const armY = oy + 7 + (frame % 2 === 0 ? 0 : 1);
-    F(ctx, armX - 1, armY - 1, 8, 6, U.outline);
-    F(ctx, armX, armY, 6, 4, U.white_shirt);
-    F(ctx, armX, armY + 2, 5, 2, U.shirt_shadow);
-    F(ctx, armX + 5, armY, 3, 3, sk.base); // right hand wrapped on hilt
-    drawSwordInHand(ctx, armX + 6, armY, 'ready');
+    // Combat-Ready Idle Stance: front arm bent at elbow, fist raised forward holding gleaming sword!
+    const elbowX = cx + 5;
+    const elbowY = cy + 7;
+    const handX = cx + 9;
+    const handY = cy + 5 + (frame % 2 === 0 ? 0 : 1);
+    buf.line(cx + 2, cy + 3, elbowX, elbowY, shirtMid, 2);
+    buf.line(elbowX, elbowY, handX, handY, shirtHi, 2);
+    buf.rect(handX, handY, 2, 2, sk.base);
+    drawSleekAnimeSword(buf, handX + 1, handY, 'ready');
+  }
+
+  // Render pixel-art hero with razor-sharp 1px dark outline
+  buf.renderTo(ctx, '#0E0A14');
+
+  // Subtle floating anime combat aura sparkles (like the reference!)
+  if (pose === 'idle' || pose === 'swing' || pose === 'jump_attack' || pose === 'quick_slice') {
+    const sp = frame % 2 === 0 ? 0 : -2;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(cx - 12, cy - 6 + sp, 1, 3);
+    ctx.fillRect(cx - 13, cy - 5 + sp, 3, 1);
+    ctx.fillStyle = '#38BDF8';
+    ctx.fillRect(cx + 14, cy - 10 - sp, 1, 3);
+    ctx.fillRect(cx + 13, cy - 9 - sp, 3, 1);
+    ctx.fillStyle = '#FEF08A';
+    ctx.fillRect(cx - 10, cy + 12 - sp, 2, 2);
   }
 }
 
 export function BattlePixelHero({
   config,
   pose = 'idle',
-  scale = 2.6,
+  scale = 2.5,
   className = '',
 }: {
   config: CharacterConfig;
@@ -332,11 +413,11 @@ export function BattlePixelHero({
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
       ctx.imageSmoothingEnabled = false;
-      drawCombatHero(ctx, config, pose, frame);
+      drawAnimeCombatHero(ctx, config, pose, frame);
     };
 
     draw();
-    const speedMs = pose === 'run' ? 160 : pose === 'swing' ? 190 : 480;
+    const speedMs = pose === 'run' ? 150 : pose === 'swing' ? 180 : 440;
     const timer = window.setInterval(() => {
       frame = (frame + 1) % 2;
       draw();
