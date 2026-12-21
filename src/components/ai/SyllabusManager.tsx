@@ -14,6 +14,12 @@ import {
   Unlock,
   Clock,
   XCircle,
+  Sparkles,
+  Scale,
+  Hourglass,
+  Hammer,
+  Star,
+  ScrollText,
 } from 'lucide-react';
 import { CANONICAL_TOPICS, PILOT_SUBJECTS } from '@/lib/constants';
 import {
@@ -34,12 +40,67 @@ import {
   updateSyllabusTopicAlignment,
 } from '@/lib/ai/syllabus-service';
 import {
+  Cp1TopicId,
   EntrancePassResult,
+  REALM_PROFESSORS,
   getEntrancePassAccessMode,
   loadAllEntrancePassResults,
   resetStudentEntrancePass,
   saveEntrancePassAccessMode,
 } from '@/lib/game-engine/entrance-pass-bank';
+
+const PROFESSOR_BADGE_STYLES: Record<
+  Cp1TopicId,
+  {
+    border: string;
+    leftBar: string;
+    pill: string;
+    iconBg: string;
+    glow: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }
+> = {
+  cp1_variables: {
+    border: 'border-purple-400/80',
+    leftBar: 'border-l-4 border-l-purple-400',
+    pill: 'border-purple-400/70 bg-purple-950/80 text-purple-200',
+    iconBg: 'bg-purple-500 text-purple-950',
+    glow: 'shadow-[0_0_14px_rgba(168,85,247,0.4)]',
+    icon: Sparkles,
+  },
+  cp1_conditionals: {
+    border: 'border-rose-400/80',
+    leftBar: 'border-l-4 border-l-rose-400',
+    pill: 'border-rose-400/70 bg-rose-950/80 text-rose-200',
+    iconBg: 'bg-rose-500 text-rose-950',
+    glow: 'shadow-[0_0_14px_rgba(244,63,94,0.4)]',
+    icon: Scale,
+  },
+  cp1_loops: {
+    border: 'border-sky-400/80',
+    leftBar: 'border-l-4 border-l-sky-400',
+    pill: 'border-sky-400/70 bg-sky-950/80 text-sky-200',
+    iconBg: 'bg-sky-400 text-sky-950',
+    glow: 'shadow-[0_0_14px_rgba(56,189,248,0.4)]',
+    icon: Hourglass,
+  },
+  cp1_functions: {
+    border: 'border-amber-400/80',
+    leftBar: 'border-l-4 border-l-amber-400',
+    pill: 'border-amber-400/70 bg-amber-950/80 text-amber-200',
+    iconBg: 'bg-amber-400 text-amber-950',
+    glow: 'shadow-[0_0_14px_rgba(251,191,36,0.4)]',
+    icon: Hammer,
+  },
+  cp1_arrays: {
+    border: 'border-indigo-400/80',
+    leftBar: 'border-l-4 border-l-indigo-400',
+    pill: 'border-indigo-400/70 bg-indigo-950/80 text-indigo-200',
+    iconBg: 'bg-indigo-400 text-indigo-950',
+    glow: 'shadow-[0_0_14px_rgba(129,140,248,0.4)]',
+    icon: Star,
+  },
+};
 
 export function SyllabusManager() {
   const [windowConfig, setWindowConfig] = useState<ActiveSyllabusWindow>({
@@ -58,6 +119,8 @@ export function SyllabusManager() {
   const [entranceAccessMode, setEntranceAccessMode] = useState<RealmAccessMode>('auto');
   const [savingEntranceMode, setSavingEntranceMode] = useState(false);
   const [entranceResults, setEntranceResults] = useState<EntrancePassResult[]>([]);
+  const [showEntrancePassPanel, setShowEntrancePassPanel] = useState(false);
+  const [entranceRealmFilter, setEntranceRealmFilter] = useState<'all' | Cp1TopicId>('all');
 
   useEffect(() => {
     let active = true;
@@ -286,119 +349,6 @@ export function SyllabusManager() {
         </p>
       </form>
 
-      {/* CP1 Entrance Pass (30-Question Pre-Test) Syllabus Sync & AI Capability Alerts */}
-      <section className="border-2 border-purple-500/70 bg-[#140d21] p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <img
-              src="/images/wizard-professor-head.png"
-              alt="Wizard Professor"
-              className="h-11 w-11 border border-purple-500/70 bg-purple-950/80 p-0.5 object-contain"
-              style={{ imageRendering: 'pixelated' }}
-            />
-            <div>
-              <h2 className="text-xs font-black uppercase tracking-widest text-amber-300">
-                CP1 Entrance Pass (30-Question Pre-Test) · Syllabus Control &amp; AI Alerts
-              </h2>
-              <p className="text-[11px] text-purple-200/75">
-                Sync Entrance Pass availability (Auto / Open / Locked / Closed). Completed students automatically unlock realm difficulty bypasses and disappear from retake.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(['auto', 'open', 'locked', 'closed'] as RealmAccessMode[]).map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                disabled={savingEntranceMode}
-                onClick={() => handleEntranceModeChange(mode)}
-                className={`border px-3 py-1.5 text-[10px] font-black uppercase transition ${
-                  entranceAccessMode === mode
-                    ? mode === 'open'
-                      ? 'border-emerald-400 bg-emerald-500 text-emerald-950'
-                      : mode === 'locked'
-                        ? 'border-amber-400 bg-amber-400 text-amber-950'
-                        : mode === 'closed'
-                          ? 'border-rose-400 bg-rose-500 text-rose-950'
-                          : 'border-sky-400 bg-sky-400 text-sky-950'
-                    : 'border-purple-800 bg-purple-950/60 text-purple-200 hover:border-amber-400'
-                }`}
-              >
-                {mode}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* AI Student Capability Notifications + Export CSV & Allow Retake */}
-        <div className="border border-purple-800/80 bg-[#0c0716] p-3.5 space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-[10px] font-black uppercase tracking-wider text-sky-300">
-              AI Student Capability Alerts ({entranceResults.length} completed)
-            </p>
-            {entranceResults.length > 0 && (
-              <button
-                type="button"
-                onClick={handleExportEntranceCsv}
-                className="border border-emerald-500/70 bg-emerald-950/80 px-2.5 py-1 text-[9px] font-black uppercase text-emerald-200 hover:border-amber-400 hover:text-amber-200"
-              >
-                Export AI Report (CSV)
-              </button>
-            )}
-          </div>
-          {entranceResults.length === 0 ? (
-            <p className="text-xs text-purple-200/60">
-              No students have completed the 30-question CP1 Entrance Pass yet. Once completed, their High / Medium / Low capability marks will appear here automatically.
-            </p>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-              {entranceResults.slice(0, 12).map((res) => (
-                <div
-                  key={`${res.studentId}-${res.topicId}`}
-                  className="border border-purple-800/70 bg-[#150e24] p-3 text-xs space-y-1.5"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-black text-amber-100">{res.studentName}</span>
-                      <span className="border border-purple-600/80 bg-purple-950 px-1.5 py-0.5 text-[9px] font-bold uppercase text-purple-200">
-                        {res.realmTitle} · {res.cloCode}
-                      </span>
-                    </div>
-                    <span
-                      className={`border px-2 py-0.5 text-[9px] font-black uppercase ${
-                        res.capabilityBand === 'high'
-                          ? 'border-emerald-400 bg-emerald-950 text-emerald-300'
-                          : res.capabilityBand === 'medium'
-                            ? 'border-amber-400 bg-amber-950 text-amber-300'
-                            : 'border-rose-400 bg-rose-950 text-rose-300'
-                      }`}
-                    >
-                      {res.capabilityBand} ({res.score}/{res.total} · {res.percentage}%)
-                    </span>
-                  </div>
-                  <p className="text-[11px] leading-4 text-purple-100/80">{res.aiSummary}</p>
-                  <div className="flex items-center justify-between pt-1">
-                    <span className="text-[9px] font-mono text-stone-400">
-                      {res.tabSwitches ? `${res.tabSwitches} tab switch(es)` : 'Verified (0 tab switches)'}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleAllowEntranceRetake(res.studentId, res.topicId, res.studentName, res.realmTitle)
-                      }
-                      className="border border-amber-500/70 bg-amber-950/60 px-2 py-0.5 text-[9px] font-bold uppercase text-amber-200 hover:bg-amber-400 hover:text-amber-950"
-                    >
-                      Allow Retake
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </section>
-
       {/* Mastery Rules Reference Card */}
       <section className="border border-emerald-800 bg-[#0b1d15] p-5 space-y-3">
         <div className="flex items-center gap-2 text-emerald-300">
@@ -458,14 +408,17 @@ export function SyllabusManager() {
               Subject Syllabus &amp; CLO Mapping
             </h2>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {PILOT_SUBJECTS.map((subj) => (
               <button
                 key={subj.code}
                 type="button"
-                onClick={() => setSelectedSubject(subj.code as 'CP1' | 'DS' | 'DBM')}
+                onClick={() => {
+                  setSelectedSubject(subj.code as 'CP1' | 'DS' | 'DBM');
+                  setShowEntrancePassPanel(false);
+                }}
                 className={`border px-3 py-1.5 text-xs font-bold ${
-                  selectedSubject === subj.code
+                  selectedSubject === subj.code && !showEntrancePassPanel
                     ? 'border-amber-400 bg-amber-400 text-amber-950'
                     : 'border-emerald-800 bg-[#07150f] text-emerald-200 hover:border-emerald-500'
                 }`}
@@ -473,10 +426,203 @@ export function SyllabusManager() {
                 {subj.code} · {subj.name}
               </button>
             ))}
+
+            {/* Integrated Entrance Pass Button (Inside Subject Syllabus & CLO Mapping — No Separate Tab!) */}
+            <button
+              type="button"
+              onClick={() => setShowEntrancePassPanel((prev) => !prev)}
+              className={`inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-black uppercase tracking-wider transition ${
+                showEntrancePassPanel
+                  ? 'border-purple-300 bg-purple-500 text-white shadow-[0_0_14px_rgba(168,85,247,0.5)]'
+                  : 'border-purple-500/80 bg-purple-950/80 text-purple-200 hover:border-amber-400 hover:text-amber-200'
+              }`}
+            >
+              <ScrollText className="w-3.5 h-3.5" />
+              <span>Entrance Pass</span>
+              <span className="border border-current/40 bg-black/30 px-1.5 py-0.5 text-[9px]">
+                {entranceAccessMode.toUpperCase()} · {entranceResults.length}
+              </span>
+            </button>
           </div>
         </div>
 
-        {loading ? (
+        {showEntrancePassPanel ? (
+          <div className="border border-purple-500/60 bg-[#120b1e] p-4 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-purple-800/70 pb-3">
+              <div>
+                <h3 className="text-xs font-black uppercase tracking-widest text-amber-300">
+                  CP1 Entrance Pass (30-Item Pre-Test per Realm) · Access Control &amp; AI Alerts
+                </h3>
+                <p className="text-[11px] text-purple-200/75 mt-0.5">
+                  Toggle global Entrance Pass availability (Auto / Open / Locked / Closed) or inspect each Realm Professor&apos;s examinees.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(['auto', 'open', 'locked', 'closed'] as RealmAccessMode[]).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    disabled={savingEntranceMode}
+                    onClick={() => handleEntranceModeChange(mode)}
+                    className={`border px-3 py-1.5 text-[10px] font-black uppercase transition ${
+                      entranceAccessMode === mode
+                        ? mode === 'open'
+                          ? 'border-emerald-400 bg-emerald-500 text-emerald-950'
+                          : mode === 'locked'
+                            ? 'border-amber-400 bg-amber-400 text-amber-950'
+                            : mode === 'closed'
+                              ? 'border-rose-400 bg-rose-500 text-rose-950'
+                              : 'border-sky-400 bg-sky-400 text-sky-950'
+                        : 'border-purple-800 bg-purple-950/60 text-purple-200 hover:border-amber-400'
+                    }`}
+                  >
+                    {mode}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Color-Coded Realm Examiner Filter Pills */}
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setEntranceRealmFilter('all')}
+                className={`border px-2.5 py-1.5 text-[10px] font-black uppercase transition ${
+                  entranceRealmFilter === 'all'
+                    ? 'border-amber-400 bg-amber-400 text-amber-950'
+                    : 'border-purple-800 bg-[#0b0714] text-purple-200 hover:border-amber-400'
+                }`}
+              >
+                All Examiners ({entranceResults.length})
+              </button>
+              {(Object.keys(REALM_PROFESSORS) as Cp1TopicId[]).map((tid) => {
+                const prof = REALM_PROFESSORS[tid];
+                const style = PROFESSOR_BADGE_STYLES[tid];
+                const ProfIcon = style.icon;
+                const count = entranceResults.filter((r) => r.topicId === tid).length;
+                const active = entranceRealmFilter === tid;
+                return (
+                  <button
+                    key={tid}
+                    type="button"
+                    onClick={() => setEntranceRealmFilter(tid)}
+                    className={`inline-flex items-center gap-2 border px-2.5 py-1 text-[10px] font-bold transition ${
+                      active
+                        ? `${style.border} ${style.pill} ${style.glow}`
+                        : 'border-purple-900 bg-[#0b0714] text-purple-200/80 hover:border-purple-500'
+                    }`}
+                  >
+                    <img
+                      src={prof.cardImage}
+                      alt={prof.name}
+                      className={`h-6 w-5 object-cover object-top border ${style.border}`}
+                      style={{ imageRendering: 'pixelated' }}
+                    />
+                    <ProfIcon className="w-3 h-3" />
+                    <span>{prof.name}</span>
+                    <span className="font-mono text-[9px] opacity-80">({count})</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* AI Student Capability Notifications + Export CSV & Allow Retake */}
+            <div className="border border-purple-800/80 bg-[#0c0716] p-3.5 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[10px] font-black uppercase tracking-wider text-sky-300">
+                  AI Student Capability Alerts (
+                  {
+                    entranceResults.filter(
+                      (r) => entranceRealmFilter === 'all' || r.topicId === entranceRealmFilter
+                    ).length
+                  }{' '}
+                  completed)
+                </p>
+                {entranceResults.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleExportEntranceCsv}
+                    className="border border-emerald-500/70 bg-emerald-950/80 px-2.5 py-1 text-[9px] font-black uppercase text-emerald-200 hover:border-amber-400 hover:text-amber-200"
+                  >
+                    Export AI Report (CSV)
+                  </button>
+                )}
+              </div>
+              {entranceResults.filter(
+                (r) => entranceRealmFilter === 'all' || r.topicId === entranceRealmFilter
+              ).length === 0 ? (
+                <p className="text-xs text-purple-200/60">
+                  No students have completed this Entrance Pass yet. Once completed, their High / Medium / Low capability marks will appear here automatically.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                  {entranceResults
+                    .filter((r) => entranceRealmFilter === 'all' || r.topicId === entranceRealmFilter)
+                    .slice(0, 16)
+                    .map((res) => {
+                      const prof = REALM_PROFESSORS[res.topicId as Cp1TopicId];
+                      const style = PROFESSOR_BADGE_STYLES[res.topicId as Cp1TopicId];
+                      const ProfIcon = style?.icon || Sparkles;
+                      return (
+                        <div
+                          key={`${res.studentId}-${res.topicId}`}
+                          className={`border border-purple-800/70 bg-[#150e24] p-3 text-xs space-y-1.5 ${style?.leftBar || ''}`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                              {prof && (
+                                <img
+                                  src={prof.cardImage}
+                                  alt={prof.name}
+                                  className={`h-8 w-6 shrink-0 object-cover object-top border ${style.border}`}
+                                  style={{ imageRendering: 'pixelated' }}
+                                />
+                              )}
+                              <div className="min-w-0">
+                                <span className="font-black text-amber-100 block truncate">
+                                  {res.studentName}
+                                </span>
+                                <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase text-purple-200/90">
+                                  <ProfIcon className="w-3 h-3" />
+                                  {res.realmTitle} · {prof?.name || res.cloCode}
+                                </span>
+                              </div>
+                            </div>
+                            <span
+                              className={`shrink-0 border px-2 py-0.5 text-[9px] font-black uppercase ${
+                                res.capabilityBand === 'high'
+                                  ? 'border-emerald-400 bg-emerald-950 text-emerald-300'
+                                  : res.capabilityBand === 'medium'
+                                    ? 'border-amber-400 bg-amber-950 text-amber-300'
+                                    : 'border-rose-400 bg-rose-950 text-rose-300'
+                              }`}
+                            >
+                              {res.capabilityBand} ({res.score}/{res.total} · {res.percentage}%)
+                            </span>
+                          </div>
+                          <p className="text-[11px] leading-4 text-purple-100/80">{res.aiSummary}</p>
+                          <div className="flex items-center justify-between pt-1">
+                            <span className="text-[9px] font-mono text-stone-400">
+                              {res.tabSwitches ? `${res.tabSwitches} tab switch(es)` : 'Verified (0 tab switches)'}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleAllowEntranceRetake(res.studentId, res.topicId, res.studentName, res.realmTitle)
+                              }
+                              className="border border-amber-500/70 bg-amber-950/60 px-2 py-0.5 text-[9px] font-bold uppercase text-amber-200 hover:bg-amber-400 hover:text-amber-950"
+                            >
+                              Allow Retake
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                </div>
+              )}
+            </div>
+          </div>
+        ) : loading ? (
           <div className="py-8 text-center text-xs text-emerald-200/70">Loading syllabus mappings...</div>
         ) : (
           <div className="space-y-3">
@@ -484,48 +630,92 @@ export function SyllabusManager() {
               const topic = CANONICAL_TOPICS.find((t) => t.id === alignment.topicId);
               const access = evaluateRealmAccess(alignment, windowConfig);
               const currentMode: RealmAccessMode = alignment.accessMode || 'auto';
+              const prof = REALM_PROFESSORS[alignment.topicId as Cp1TopicId];
+              const profStyle = PROFESSOR_BADGE_STYLES[alignment.topicId as Cp1TopicId];
+              const ProfIcon = profStyle?.icon || Sparkles;
+              const realmPassCount = entranceResults.filter((r) => r.topicId === alignment.topicId).length;
               return (
                 <div
                   key={alignment.topicId}
-                  className={`border p-4 flex flex-col gap-3 ${
+                  className={`border p-4 flex flex-col gap-3 ${profStyle?.leftBar || ''} ${
                     access.isOpen
                       ? 'border-emerald-800 bg-[#07150f]'
                       : 'border-amber-900/80 bg-[#14100b]'
                   }`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-[10px] font-black text-sky-300">{alignment.cloCode}</span>
-                        {alignment.competencyIds.map((cid) => (
+                    <div className="flex items-start gap-3">
+                      {/* Color-Silhouetted Realm Professor Portrait & Icon Badge */}
+                      {prof && profStyle && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEntranceRealmFilter(alignment.topicId as Cp1TopicId);
+                            setShowEntrancePassPanel(true);
+                          }}
+                          title={`Entrance Examiner: ${prof.name} (${prof.stampStyleLabel}) — Click to view Entrance Pass results`}
+                          className={`group relative h-16 w-12 shrink-0 overflow-hidden border-2 ${profStyle.border} ${profStyle.glow} bg-[#141e26] transition hover:scale-105`}
+                        >
+                          <img
+                            src={prof.cardImage}
+                            alt={prof.name}
+                            className="h-full w-full object-cover object-top"
+                            style={{ imageRendering: 'pixelated' }}
+                          />
                           <span
-                            key={cid}
-                            className="text-[9px] font-bold px-1.5 py-0.5 border border-emerald-700 bg-emerald-950 text-emerald-200"
+                            className={`absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center border border-black ${profStyle.iconBg}`}
                           >
-                            {cid}
+                            <ProfIcon className="w-3 h-3" />
                           </span>
-                        ))}
-                        {access.isOpen ? (
-                          <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase px-2 py-0.5 border border-emerald-500/70 bg-emerald-950/80 text-emerald-300">
-                            <Unlock className="w-3 h-3" /> Open to Students
-                          </span>
-                        ) : currentMode === 'closed' ? (
-                          <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase px-2 py-0.5 border border-stone-500/70 bg-stone-900 text-stone-200">
-                            <XCircle className="w-3 h-3 text-emerald-400" /> Closed (Ruined)
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase px-2 py-0.5 border border-amber-500/70 bg-amber-950/80 text-amber-200">
-                            <Lock className="w-3 h-3" /> Locked (Not Opened)
-                          </span>
+                        </button>
+                      )}
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-[10px] font-black text-sky-300">{alignment.cloCode}</span>
+                          {alignment.competencyIds.map((cid) => (
+                            <span
+                              key={cid}
+                              className="text-[9px] font-bold px-1.5 py-0.5 border border-emerald-700 bg-emerald-950 text-emerald-200"
+                            >
+                              {cid}
+                            </span>
+                          ))}
+                          {prof && profStyle && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEntranceRealmFilter(alignment.topicId as Cp1TopicId);
+                                setShowEntrancePassPanel(true);
+                              }}
+                              className={`inline-flex items-center gap-1 text-[9px] font-black uppercase px-2 py-0.5 border transition hover:brightness-125 ${profStyle.pill}`}
+                            >
+                              <ProfIcon className="w-3 h-3" />
+                              <span>{prof.name}</span>
+                              <span className="opacity-75">· {realmPassCount} passed</span>
+                            </button>
+                          )}
+                          {access.isOpen ? (
+                            <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase px-2 py-0.5 border border-emerald-500/70 bg-emerald-950/80 text-emerald-300">
+                              <Unlock className="w-3 h-3" /> Open to Students
+                            </span>
+                          ) : currentMode === 'closed' ? (
+                            <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase px-2 py-0.5 border border-stone-500/70 bg-stone-900 text-stone-200">
+                              <XCircle className="w-3 h-3 text-emerald-400" /> Closed (Ruined)
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase px-2 py-0.5 border border-amber-500/70 bg-amber-950/80 text-amber-200">
+                              <Lock className="w-3 h-3" /> Locked (Not Opened)
+                            </span>
+                          )}
+                        </div>
+                        <h3 className="text-sm font-bold text-emerald-50 mt-1">
+                          {topic?.name || alignment.topicId} ({topic?.realm_title})
+                        </h3>
+                        <p className="text-xs text-emerald-100/70 mt-0.5">{alignment.cloStatement}</p>
+                        {!access.isOpen && access.lockReason && (
+                          <p className="text-[11px] text-rose-300/85 mt-1">{access.lockReason}</p>
                         )}
                       </div>
-                      <h3 className="text-sm font-bold text-emerald-50 mt-1">
-                        {topic?.name || alignment.topicId} ({topic?.realm_title})
-                      </h3>
-                      <p className="text-xs text-emerald-100/70 mt-0.5">{alignment.cloStatement}</p>
-                      {!access.isOpen && access.lockReason && (
-                        <p className="text-[11px] text-rose-300/85 mt-1">{access.lockReason}</p>
-                      )}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
