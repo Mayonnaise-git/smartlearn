@@ -1067,7 +1067,7 @@ export default function GameRealmPage() {
             </p>
           </section>
         </>
-      ) : activeScenario.topicId === 'cp1_variables' && !runState.isFinished ? (
+      ) : activeScenario.topicId === 'cp1_variables' ? (
         /* ─────────────────────────────────────────────────────────────────── */
         /* VIEW B-1: REALM 01 — SYNTAX VALLEY CUSTOM FOREST RPG EXPERIENCE     */
         /* ─────────────────────────────────────────────────────────────────── */
@@ -1076,6 +1076,14 @@ export default function GameRealmPage() {
           tier={activeScenario.difficultyTier}
           characterConfig={characterConfig}
           characterReady={characterReady}
+          isAlreadyPurified={Boolean(
+            realmProgress[
+              getDifficultyProgressKey(
+                activeScenario.id,
+                ratingForDifficultyTier(activeScenario.difficultyTier)
+              )
+            ]?.completed
+          )}
           timerSeconds={resolveRealmTimerSeconds(
             topicEvaluationMap.get('cp1_variables')?.alignment,
             activeScenario.difficultyTier

@@ -6,7 +6,6 @@ import {
   Clock,
   ShieldAlert,
   Sword,
-  MessageSquare,
   Code2,
   CheckCircle2,
   XCircle,
@@ -16,6 +15,11 @@ import {
   FastForward,
   Sparkles,
   AlertTriangle,
+  Volume2,
+  VolumeX,
+  Flame,
+  ScrollText,
+  Trophy,
 } from 'lucide-react';
 import type { GameDifficultyTier } from '@/lib/game-engine/types';
 import {
@@ -24,6 +28,7 @@ import {
   evaluateSyntaxCodingAnswer,
   generateSyntaxValleyRun,
 } from '@/lib/game-engine/syntax-valley-bank';
+import { pixelSfx } from '@/lib/game-engine/pixel-sfx';
 import {
   CharacterConfig,
 } from '@/components/character/PixelCharacter';
@@ -38,17 +43,20 @@ import {
   PixelAbominationGrabClaw,
   PixelArcaneBlade,
   PixelBanditSprite,
+  PixelBossCrown,
   PixelCarriageAndCrates,
   PixelChompVfx,
   PixelForestStageBackdrop,
   PixelNeedBadge,
   PixelSlashVfx,
+  PixelSyntaxRelic,
 } from './PixelBattleSprites';
 
 interface SyntaxValleyGameProps {
   tier: GameDifficultyTier;
   characterConfig: CharacterConfig;
   characterReady: boolean;
+  isAlreadyPurified?: boolean;
   timerSeconds: number | null;
   onComplete: (correctCount: number, totalEncounters: number) => Promise<void> | void;
   onFailed: (
@@ -201,13 +209,14 @@ export function SyntaxValleyGame({
   tier,
   characterConfig,
   characterReady,
+  isAlreadyPurified = false,
   timerSeconds,
   onComplete,
   onFailed,
   onExit,
 }: SyntaxValleyGameProps) {
   const monsterMeta = SYNTAX_VALLEY_MONSTERS[tier];
-  const monsterMaxHp = tier === 'easy' ? 100 : tier === 'intermediate' ? 250 : 500;
+  const baseMonsterHp = tier === 'easy' ? 100 : tier === 'intermediate' ? 250 : 500;
   const monsterLv = tier === 'easy' ? 'LV.2' : tier === 'intermediate' ? 'LV.6' : 'BOSS LV.10';
 
   const [encounters, setEncounters] = useState<GeneratedSyntaxEncounter[]>(() =>
@@ -217,6 +226,20 @@ export function SyntaxValleyGame({
   const [currentIndex, setCurrentIndex] = useState(0);
   const [hearts, setHearts] = useState(3);
   const [score, setScore] = useState(0);
+  const [streak, setStreak] = useState(0);
+  const [maxStreak, setMaxStreak] = useState(0);
+  const [sfxMuted, setSfxMuted] = useState(false);
+  const [hintsLeft, setHintsLeft] = useState(2);
+  const [activeHintText, setActiveHintText] = useState<string | null>(null);
+  const [eliminatedOptionId, setEliminatedOptionId] = useState<string | null>(null);
+  const [bossWarningVisible, setBossWarningVisible] = useState(false);
+  const [critShake, setCritShake] = useState(false);
+  const [missedItems, setMissedItems] = useState<
+    Array<{ concept: string; cloCode: string; explanation: string; sampleSolution?: string }>
+  >([]);
+  const [victoryCutscenePhase, setVictoryCutscenePhase] = useState<
+    'none' | 'wave' | 'purified' | 'victory_overlay'
+  >('none');
   const [remainingSeconds, setRemainingSeconds] = useState<number | null>(timerSeconds);
 
   const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
@@ -279,6 +302,13 @@ export function SyntaxValleyGame({
   const endedRef = useRef(false);
 
   const currentEncounter = encounters[currentIndex] || null;
+  const monsterMaxHp = currentEncounter?.isBoss ? baseMonsterHp * 2 : baseMonsterHp;
+  const activeMonsterName = currentEncounter?.isBoss ? monsterMeta.bossName : monsterMeta.name;
+  const isMapPurified =
+    isAlreadyPurified ||
+    victoryCutscenePhase === 'purified' ||
+    victoryCutscenePhase === 'victory_overlay';
+
   const currentNpcScenario: NpcScenario = useMemo(() => {
     const scenarios: NpcScenario[] = ['crates', 'supply', 'bandits'];
     // Count how many NPC encounters appeared up to currentIndex so all 3 rotate evenly!
@@ -319,8 +349,18 @@ export function SyntaxValleyGame({
     setNpcMood('neutral');
     setNpcBubbleText(null);
     setAttackMotion('none');
+    setActiveHintText(null);
+    setEliminatedOptionId(null);
     setHeroPose(currentEncounter?.kind === 'npc' ? 'casual' : 'idle');
-  }, [currentIndex, currentEncounter]);
+
+    // Trigger Boss Warning banner & siren when reaching the Final Stage Boss!
+    if (cutsceneStep >= 3 && currentEncounter?.isBoss) {
+      setBossWarningVisible(true);
+      pixelSfx.playBossWarning();
+      const id = window.setTimeout(() => setBossWarningVisible(false), 2300);
+      return () => window.clearTimeout(id);
+    }
+  }, [currentIndex, currentEncounter, cutsceneStep]);
 
   // Cutscene smooth auto-advance
   useEffect(() => {
@@ -333,7 +373,15 @@ export function SyntaxValleyGame({
 
   // Whole-Realm Countdown Timer
   useEffect(() => {
-    if (cutsceneStep < 3 || runEnded !== 'none' || remainingSeconds === null) return;
+    if (
+      cutsceneStep < 3 ||
+      runEnded !== 'none' ||
+      defeatCutscenePhase !== 'none' ||
+      victoryCutscenePhase !== 'none' ||
+      remainingSeconds === null
+    ) {
+      return;
+    }
     if (remainingSeconds <= 0) {
       if (!endedRef.current) {
         endedRef.current = true;
@@ -386,15 +434,40 @@ export function SyntaxValleyGame({
     return 'border-emerald-600/80';
   }, [tier]);
 
+  /** Purification Victory Cutscene: Shockwave purifies the cursed valley into sunlit nature + Relic descends + Victory & Mistake Recap overlay! */
+  const playVictoryPurificationCutscene = (finalScore: number) => {
+    clearScheduledTimers();
+    setHeroEngaged(false);
+    setHeroWalkingOff(false);
+    setHeroJumpArc(false);
+    setAttackMotion('none');
+    setVfxType('none');
+    setFloatingText(null);
+    setHeroFloatingText(null);
+    setHeroPose('cheer');
+    setVictoryCutscenePhase('wave');
+    pixelSfx.playPurifyVictory();
+
+    // Beat 1 -> 2 (1.6s): Cursed valley visibly transforms into the sunlit Purified Valley with cheering villagers & Syntax Relic!
+    scheduleTimer(() => {
+      setVictoryCutscenePhase('purified');
+    }, 1600);
+
+    // Beat 2 -> 3 (4.2s): Show in-stage Victory & Mistake Recap overlay and persist completion!
+    scheduleTimer(() => {
+      setVictoryCutscenePhase('victory_overlay');
+      if (!endedRef.current) {
+        endedRef.current = true;
+        void onComplete(finalScore, encounters.length);
+      }
+    }, 4200);
+  };
+
   /** Smooth road transition: hero sprints off-screen right, old encounter slides away left, then new scene enters cleanly! */
   const transitionToNextEncounter = (nextScoreValue: number) => {
     const nextIdx = currentIndex + 1;
     if (nextIdx >= encounters.length) {
-      if (!endedRef.current) {
-        endedRef.current = true;
-        setRunEnded('completed');
-        void onComplete(nextScoreValue, encounters.length);
-      }
+      playVictoryPurificationCutscene(nextScoreValue);
       return;
     }
 
@@ -449,6 +522,7 @@ export function SyntaxValleyGame({
     // Beat 3 -> 4 (4.5s): CRUNCH! Abomination BITES the hero with crimson fangs + pixelated blood splatter!
     scheduleTimer(() => {
       setDefeatCutscenePhase('bite');
+      pixelSfx.playAbominationChomp();
       setHeroFloatingText({
         text: 'CRUNCH!!',
         color: 'text-rose-400',
@@ -460,6 +534,7 @@ export function SyntaxValleyGame({
     scheduleTimer(() => {
       setHeroEaten(true);
       setDefeatCutscenePhase('swallow');
+      pixelSfx.playAbominationGulp();
       setHeroFloatingText({
         text: '*GULP*',
         color: 'text-rose-300',
@@ -475,6 +550,32 @@ export function SyntaxValleyGame({
         void onFailed(finalScore, encounters.length, 'hearts');
       }
     }, 7000);
+  };
+
+  const handleToggleSfx = () => {
+    const next = !sfxMuted;
+    pixelSfx.muted = next;
+    setSfxMuted(next);
+  };
+
+  const handleUseHintScroll = () => {
+    if (!currentEncounter || feedback || hintsLeft <= 0 || activeHintText) return;
+    setHintsLeft((prev) => Math.max(0, prev - 1));
+    pixelSfx.playHintScroll();
+
+    if (currentEncounter.mode === 'multiple_choice') {
+      const wrongOption = currentEncounter.shuffledOptions.find((o) => !o.isCorrect);
+      if (wrongOption) setEliminatedOptionId(wrongOption.id);
+      setActiveHintText(
+        `Hint Scroll (${currentEncounter.question.concept}): One wrong choice has been crossed out! Focus on how C++ evaluates ${currentEncounter.question.concept.toLowerCase()}.`
+      );
+    } else {
+      const sample = currentEncounter.question.codingChallenge.sampleSolution.trim();
+      const firstWords = sample.split(/\s+/).slice(0, 2).join(' ');
+      setActiveHintText(
+        `Hint Scroll (${currentEncounter.question.concept}): Try starting with \`${firstWords} ...;\` and remember the semicolon!`
+      );
+    }
   };
 
   const handleSubmitAnswer = () => {
@@ -510,9 +611,25 @@ export function SyntaxValleyGame({
 
     const nextScore = isCorrect ? score + 1 : score;
     const nextHearts = isCorrect ? hearts : Math.max(0, hearts - 1);
+    const nextStreak = isCorrect ? streak + 1 : 0;
+    const isCritical = isCorrect && nextStreak >= 3;
 
     setScore(nextScore);
     setHearts(nextHearts);
+    setStreak(nextStreak);
+    if (nextStreak > maxStreak) setMaxStreak(nextStreak);
+
+    if (!isCorrect) {
+      setMissedItems((prev) => [
+        ...prev,
+        {
+          concept: currentEncounter.question.concept,
+          cloCode: currentEncounter.question.cloCode,
+          explanation: currentEncounter.question.explanation,
+          sampleSolution,
+        },
+      ]);
+    }
 
     if (isCorrect) {
       if (currentEncounter.kind === 'monster') {
@@ -521,9 +638,9 @@ export function SyntaxValleyGame({
           pose: 'swing' | 'jump_attack' | 'quick_slice';
           label: string;
         }> = [
-          { pose: 'swing', label: `HEAVY SWING! -${monsterMaxHp}` },
-          { pose: 'jump_attack', label: `JUMP SLASH! -${monsterMaxHp}` },
-          { pose: 'quick_slice', label: `QUICK SLICE x3! -${monsterMaxHp}` },
+          { pose: 'swing', label: isCritical ? `CRIT SWING ${nextStreak}x! -${monsterMaxHp}` : `HEAVY SWING! -${monsterMaxHp}` },
+          { pose: 'jump_attack', label: isCritical ? `CRIT JUMP ${nextStreak}x! -${monsterMaxHp}` : `JUMP SLASH! -${monsterMaxHp}` },
+          { pose: 'quick_slice', label: isCritical ? `CRIT BLITZ ${nextStreak}x! -${monsterMaxHp}` : `QUICK SLICE x3! -${monsterMaxHp}` },
         ];
         const chosenAttack = attackStyles[attackCycleRef.current % attackStyles.length];
         attackCycleRef.current += 1;
@@ -539,9 +656,16 @@ export function SyntaxValleyGame({
             setAttackMotion('jump_attack');
             setVfxType('attack');
             setHitFlash(true);
+            if (isCritical) {
+              pixelSfx.playCriticalSlash();
+              setCritShake(true);
+              scheduleTimer(() => setCritShake(false), 380);
+            } else {
+              pixelSfx.playSwordSlash();
+            }
             setFloatingText({
               text: chosenAttack.label,
-              color: 'text-amber-300',
+              color: isCritical ? 'text-yellow-300' : 'text-amber-300',
               id: Date.now(),
             });
           }, 220);
@@ -558,9 +682,16 @@ export function SyntaxValleyGame({
             setAttackMotion(chosenAttack.pose);
             setVfxType('attack');
             setHitFlash(true);
+            if (isCritical) {
+              pixelSfx.playCriticalSlash();
+              setCritShake(true);
+              scheduleTimer(() => setCritShake(false), 380);
+            } else {
+              pixelSfx.playSwordSlash();
+            }
             setFloatingText({
               text: chosenAttack.label,
-              color: 'text-amber-300',
+              color: isCritical ? 'text-yellow-300' : 'text-amber-300',
               id: Date.now(),
             });
           }, 220);
@@ -586,6 +717,7 @@ export function SyntaxValleyGame({
           setBanditsSlain(true);
           setHitFlash(true);
           setNpcMood('happy');
+          pixelSfx.playBanditBlitz();
           if (chosenNpcHelpedLine) setNpcBubbleText(chosenNpcHelpedLine);
           setFloatingText({
             text: '3 BANDITS SLAIN!',
@@ -612,6 +744,7 @@ export function SyntaxValleyGame({
           if (currentNpcScenario === 'crates') setCratesLoaded(true);
           setHitFlash(true);
           setNpcMood('happy');
+          pixelSfx.playNpcHelp();
           if (chosenNpcHelpedLine) setNpcBubbleText(chosenNpcHelpedLine);
           setFloatingText({
             text: currentNpcScenario === 'crates' ? '+LOADED CARRIAGE!' : '+GAVE POTION!',
@@ -631,6 +764,7 @@ export function SyntaxValleyGame({
         // EASY — Forest Slime: 3 cute bouncy small hops toward the player!
         setMonsterActionAnim('slime_hops');
         setMonsterEngaged(true);
+        pixelSfx.playSlimeHop();
 
         scheduleTimer(() => {
           setHeroPose('hurt');
@@ -654,6 +788,7 @@ export function SyntaxValleyGame({
         // INTERMEDIATE — Horned River Troll: Goofy, frantic crazy waddle-sprint toward the player!
         setMonsterActionAnim('troll_crazy');
         setMonsterEngaged(true);
+        pixelSfx.playTrollRun();
 
         scheduleTimer(() => {
           setHeroPose('hurt');
@@ -676,6 +811,7 @@ export function SyntaxValleyGame({
       } else {
         // ADVANCED — Mist-Wraith Stalker: Turns INVISIBLE, teleports right in front of the hero & JUMPSCARES them!
         setMonsterActionAnim('wraith_vanish');
+        pixelSfx.playWraithScare();
 
         scheduleTimer(() => {
           setMonsterEngaged(true);
@@ -707,6 +843,7 @@ export function SyntaxValleyGame({
       }
     } else {
       // Failed to help NPC: Villager cries for help or gets mad/disappointed/sad!
+      pixelSfx.playNpcFail();
       if (chosenNpcReaction) {
         setNpcMood(chosenNpcReaction.mood);
         setNpcBubbleText(chosenNpcReaction.line);
@@ -760,6 +897,14 @@ export function SyntaxValleyGame({
     setCurrentIndex(0);
     setHearts(3);
     setScore(0);
+    setStreak(0);
+    setMaxStreak(0);
+    setHintsLeft(2);
+    setActiveHintText(null);
+    setEliminatedOptionId(null);
+    setBossWarningVisible(false);
+    setMissedItems([]);
+    setVictoryCutscenePhase('none');
     setRemainingSeconds(timerSeconds);
     setTabSwitches(0);
     setAntiCheatWarning(null);
@@ -823,7 +968,7 @@ export function SyntaxValleyGame({
         </div>
 
         <div className="relative h-60 w-full overflow-hidden">
-          <PixelForestStageBackdrop tier={tier} scrolling={cutsceneStep === 0} />
+          <PixelForestStageBackdrop tier={tier} purified={isAlreadyPurified} scrolling={cutsceneStep === 0} />
 
           {cutsceneStep === 0 && (
             <div className="relative z-10 flex h-full w-full items-end justify-between px-6 sm:px-20 pb-3">
@@ -959,9 +1104,38 @@ export function SyntaxValleyGame({
             Stage {currentIndex + 1}/{encounters.length}
           </span>
           <span className="text-xs font-mono text-lime-300">Score: {score}</span>
+          {streak >= 2 && (
+            <span
+              className={`inline-flex items-center gap-1 border px-2 py-0.5 text-[9px] font-black uppercase ${
+                streak >= 3
+                  ? 'animate-pulse border-yellow-400 bg-amber-950/90 text-yellow-300'
+                  : 'border-amber-600/70 bg-amber-950/60 text-amber-200'
+              }`}
+            >
+              <Flame size={11} /> {streak}x Streak
+            </span>
+          )}
+          <span
+            className={`border px-2 py-0.5 text-[9px] font-black uppercase ${
+              isMapPurified
+                ? 'border-emerald-400/80 bg-emerald-950/80 text-emerald-200'
+                : 'border-purple-500/70 bg-purple-950/80 text-purple-200'
+            }`}
+          >
+            {isMapPurified ? 'Purified Realm' : 'Cursed Realm'}
+          </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={handleToggleSfx}
+            title={sfxMuted ? 'Unmute 8-bit SFX' : 'Mute 8-bit SFX'}
+            className="inline-flex items-center gap-1 border border-emerald-700 bg-emerald-950/70 px-2 py-1 text-[9px] font-bold uppercase text-emerald-200 hover:border-amber-400"
+          >
+            {sfxMuted ? <VolumeX size={12} /> : <Volume2 size={12} />}
+            <span>{sfxMuted ? 'Muted' : 'SFX'}</span>
+          </button>
           <div className="flex items-center gap-1" aria-label={`${hearts} hearts remaining`}>
             {[1, 2, 3].map((h) => (
               <Heart
@@ -1020,18 +1194,112 @@ export function SyntaxValleyGame({
       )}
 
       {/* ── 2D HORIZONTAL SIDE-VIEW ANIME PIXEL-ART BATTLEFIELD ── */}
-      <div className={`overflow-hidden border-2 ${frameBorder} bg-[#09120e] shadow-xl`}>
+      <div className={`overflow-hidden border-2 ${frameBorder} bg-[#09120e] shadow-xl ${critShake ? 'stage-crit-shake' : ''}`}>
         <div
           className={`relative w-full overflow-hidden border-b-2 border-black/70 transition-all duration-500 ${
-            defeatCutscenePhase === 'eaten_overlay' ? 'min-h-[18.5rem]' : 'h-64'
+            defeatCutscenePhase === 'eaten_overlay' || victoryCutscenePhase === 'victory_overlay'
+              ? 'min-h-[21rem]'
+              : 'h-64'
           }`}
         >
           <PixelForestStageBackdrop
             tier={tier}
+            purified={isMapPurified}
+            progressRatio={encounters.length > 1 ? currentIndex / (encounters.length - 1) : 0}
             scrolling={
-              defeatCutscenePhase === 'none' && (heroPose === 'run' || scenePhase !== 'active')
+              defeatCutscenePhase === 'none' &&
+              victoryCutscenePhase === 'none' &&
+              (heroPose === 'run' || scenePhase !== 'active')
             }
           />
+
+          {/* FINAL BOSS WARNING BANNER */}
+          {bossWarningVisible && defeatCutscenePhase === 'none' && victoryCutscenePhase === 'none' && (
+            <div className="pointer-events-none absolute inset-x-0 top-3 z-50 flex justify-center">
+              <div
+                className="animate-pulse border-2 border-rose-500 bg-rose-950/95 px-4 py-1.5 text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-amber-300 shadow-[0_4px_0_#000]"
+                style={{ fontFamily: "'Press Start 2P', monospace" }}
+              >
+                WARNING: FINAL BOSS — {monsterMeta.bossName.toUpperCase()}!
+              </div>
+            </div>
+          )}
+
+          {/* PURIFICATION SHOCKWAVE & VICTORY CUTSCENE */}
+          {victoryCutscenePhase === 'wave' && (
+            <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center">
+              <div className="purify-wave-anim h-32 w-32 rounded-full border-4 border-amber-300 bg-emerald-400/35 shadow-[0_0_50px_rgba(52,211,153,0.95)]" />
+              <span
+                className="absolute top-4 border-2 border-amber-300 bg-emerald-950/95 px-3 py-1 text-[9px] font-black uppercase text-amber-200"
+                style={{ fontFamily: "'Press Start 2P', monospace" }}
+              >
+                PURIFYING SYNTAX VALLEY...
+              </span>
+            </div>
+          )}
+
+          {victoryCutscenePhase === 'purified' && (
+            <div className="pointer-events-none absolute inset-0 z-40 flex flex-col items-center justify-center gap-2">
+              <span
+                className="border-2 border-amber-300 bg-emerald-950/95 px-3 py-1 text-[9px] font-black uppercase text-amber-200 shadow"
+                style={{ fontFamily: "'Press Start 2P', monospace" }}
+              >
+                THE CURSE IS BROKEN! VALLEY PURIFIED!
+              </span>
+              <PixelSyntaxRelic />
+            </div>
+          )}
+
+          {/* IN-STAGE VICTORY & MISTAKE RECAP OVERLAY */}
+          {victoryCutscenePhase === 'victory_overlay' && (
+            <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-[#061c14]/92 px-5 py-5 text-center space-y-3 border-2 border-emerald-400/80 overflow-y-auto">
+              <div className="flex items-center gap-2 text-amber-300">
+                <Trophy size={28} />
+                <h2 className="text-lg sm:text-xl font-black uppercase tracking-wide text-emerald-100">
+                  Syntax Valley Purified!
+                </h2>
+              </div>
+              <p className="text-xs font-mono text-amber-200">
+                Score: {score}/{encounters.length} · Best Streak: {maxStreak}x · Realm Permanently Purified!
+              </p>
+
+              {/* Mistake Recap Card */}
+              <div className="w-full max-w-lg border border-emerald-700/70 bg-black/55 p-3 text-left space-y-1.5">
+                <p className="text-[10px] font-black uppercase tracking-wider text-emerald-300">
+                  {missedItems.length === 0
+                    ? 'Flawless Run — Zero Mistakes!'
+                    : `Concepts to Review (${missedItems.length} missed):`}
+                </p>
+                {missedItems.length > 0 && (
+                  <ul className="max-h-24 overflow-y-auto space-y-1 text-[11px] text-stone-200">
+                    {missedItems.slice(0, 4).map((m, idx) => (
+                      <li key={`${m.concept}-${idx}`} className="border-l-2 border-amber-400 pl-2">
+                        <span className="font-bold text-amber-200">{m.concept}:</span>{' '}
+                        <span className="text-stone-300">{m.explanation}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              <div className="flex flex-wrap justify-center gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={handleRestart}
+                  className="inline-flex items-center gap-2 border-2 border-amber-400 bg-amber-400 px-4 py-2 text-xs font-black uppercase text-amber-950 hover:bg-amber-300"
+                >
+                  <RotateCcw size={14} /> Replay Purified Realm
+                </button>
+                <button
+                  type="button"
+                  onClick={onExit}
+                  className="inline-flex items-center gap-2 border border-emerald-500 bg-emerald-950 px-4 py-2 text-xs font-bold uppercase text-emerald-100 hover:border-amber-400"
+                >
+                  <LogOut size={14} /> Return to Realms
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Smooth Cinematic Scene-Pass Transition Overlay */}
           <div
@@ -1095,8 +1363,23 @@ export function SyntaxValleyGame({
                 Your prior personal best remains preserved.
               </p>
               <p className="text-xs font-mono font-bold text-amber-300">
-                Encounters Cleared: {score} / {encounters.length}
+                Encounters Cleared: {score} / {encounters.length} · Best Streak: {maxStreak}x
               </p>
+              {missedItems.length > 0 && (
+                <div className="w-full max-w-lg border border-rose-800/70 bg-black/55 p-2.5 text-left space-y-1">
+                  <p className="text-[10px] font-black uppercase tracking-wider text-rose-300">
+                    Concepts to Review ({missedItems.length}):
+                  </p>
+                  <ul className="max-h-20 overflow-y-auto space-y-1 text-[10px] text-stone-200">
+                    {missedItems.slice(0, 3).map((m, idx) => (
+                      <li key={`${m.concept}-${idx}`} className="border-l-2 border-rose-400 pl-2">
+                        <span className="font-bold text-amber-200">{m.concept}:</span>{' '}
+                        <span className="text-stone-300">{m.explanation}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               <div className="flex flex-wrap justify-center gap-3 pt-1">
                 <button
                   type="button"
@@ -1236,12 +1519,14 @@ export function SyntaxValleyGame({
                   </>
                 )}
                 {characterReady && (
-                  <BattlePixelHero
-                    config={characterConfig}
-                    pose={heroPose}
-                    hasSword={currentEncounter.kind === 'monster' || banditSwordDrawn}
-                    scale={2.35}
-                  />
+                  <div className={streak >= 3 ? 'drop-shadow-[0_0_12px_rgba(250,204,21,0.85)]' : ''}>
+                    <BattlePixelHero
+                      config={characterConfig}
+                      pose={heroPose}
+                      hasSword={currentEncounter.kind === 'monster' || banditSwordDrawn}
+                      scale={2.35}
+                    />
+                  </div>
                 )}
                 {(vfxType === 'hurt' || vfxType === 'monster_claw' || vfxType === 'monster_slam' || vfxType === 'monster_blitz') && (
                   <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center">
@@ -1324,14 +1609,18 @@ export function SyntaxValleyGame({
               )}
 
               {defeatCutscenePhase === 'none' &&
+                victoryCutscenePhase === 'none' &&
                 (currentEncounter.kind === 'monster' ? (
-                  <FloatingHeadHpBar
-                    label={monsterMeta.name}
-                    current={enemyHpCurrent}
-                    max={monsterMaxHp}
-                    color="rose"
-                    badge={monsterLv}
-                  />
+                  <>
+                    {currentEncounter.isBoss && <PixelBossCrown />}
+                    <FloatingHeadHpBar
+                      label={activeMonsterName}
+                      current={enemyHpCurrent}
+                      max={monsterMaxHp}
+                      color="rose"
+                      badge={currentEncounter.isBoss ? 'FINAL BOSS' : monsterLv}
+                    />
+                  </>
                 ) : (
                   <FloatingHeadHpBar
                     label={currentEncounter.npcName || 'Villager'}
@@ -1371,13 +1660,15 @@ export function SyntaxValleyGame({
                   </div>
                 )}
 
-                <AnimePixelSprite
-                  kind={currentEncounter.kind}
-                  tier={tier}
-                  hitFlash={hitFlash}
-                  npcMood={npcMood}
-                  scared={defeatCutscenePhase !== 'none'}
-                />
+                <div className={currentEncounter.isBoss ? 'scale-115 drop-shadow-[0_0_16px_rgba(244,63,94,0.65)]' : ''}>
+                  <AnimePixelSprite
+                    kind={currentEncounter.kind}
+                    tier={tier}
+                    hitFlash={hitFlash}
+                    npcMood={npcMood}
+                    scared={defeatCutscenePhase !== 'none'}
+                  />
+                </div>
 
                 {/* BANDIT AMBUSH SCENARIO: 3rd Bandit cornering civilian from behind! */}
                 {currentEncounter.kind === 'npc' && currentNpcScenario === 'bandits' && (
@@ -1481,23 +1772,26 @@ export function SyntaxValleyGame({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               {currentEncounter.shuffledOptions.map((option, optIdx) => {
                 const isSelected = selectedOptionId === option.id;
+                const isEliminated = eliminatedOptionId === option.id;
                 const letter = ['A', 'B', 'C'][optIdx];
                 return (
                   <button
                     key={option.id}
                     type="button"
-                    disabled={Boolean(feedback)}
+                    disabled={Boolean(feedback) || isEliminated}
                     onClick={() => setSelectedOptionId(option.id)}
                     className={`border-2 p-3 text-left font-mono text-xs transition ${
-                      feedback
-                        ? option.isCorrect
-                          ? 'border-emerald-400 bg-emerald-950/80 text-emerald-100'
+                      isEliminated && !feedback
+                        ? 'border-stone-800 bg-stone-950/60 text-stone-600 line-through opacity-50 cursor-not-allowed'
+                        : feedback
+                          ? option.isCorrect
+                            ? 'border-emerald-400 bg-emerald-950/80 text-emerald-100'
+                            : isSelected
+                              ? 'border-rose-500 bg-rose-950/70 text-rose-100'
+                              : 'border-stone-800 bg-[#0a120e] text-stone-500'
                           : isSelected
-                            ? 'border-rose-500 bg-rose-950/70 text-rose-100'
-                            : 'border-stone-800 bg-[#0a120e] text-stone-500'
-                        : isSelected
-                          ? 'border-amber-400 bg-amber-950/80 text-amber-100'
-                          : 'border-emerald-800 bg-[#0a1912] text-emerald-100 hover:border-amber-500/70'
+                            ? 'border-amber-400 bg-amber-950/80 text-amber-100'
+                            : 'border-emerald-800 bg-[#0a1912] text-emerald-100 hover:border-amber-500/70'
                     }`}
                   >
                     <span className="mr-2 inline-block border border-amber-500/50 px-1.5 py-0.5 text-[10px] font-black text-amber-300">
@@ -1510,22 +1804,45 @@ export function SyntaxValleyGame({
             </div>
           )}
 
+          {activeHintText && !feedback && (
+            <div className="flex items-start gap-2 border-2 border-amber-500/70 bg-amber-950/40 px-3.5 py-2.5 text-xs text-amber-100">
+              <ScrollText size={15} className="mt-0.5 shrink-0 text-amber-300" />
+              <span>{activeHintText}</span>
+            </div>
+          )}
+
           {!feedback ? (
-            <button
-              type="button"
-              onClick={handleSubmitAnswer}
-              disabled={
-                currentEncounter.mode === 'multiple_choice'
-                  ? !selectedOptionId
-                  : !studentCode.trim()
-              }
-              className="inline-flex w-full sm:w-auto items-center justify-center gap-2 border-2 border-amber-400 bg-amber-400 px-6 py-2.5 text-xs font-black uppercase tracking-wider text-amber-950 hover:bg-amber-300 disabled:opacity-50"
-            >
-              {currentEncounter.kind === 'monster' ? <Sword size={15} /> : <Sparkles size={15} />}
-              <span>
-                {currentEncounter.kind === 'monster' ? 'Run C++ & Strike' : 'Answer Villager'}
-              </span>
-            </button>
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={handleSubmitAnswer}
+                disabled={
+                  currentEncounter.mode === 'multiple_choice'
+                    ? !selectedOptionId
+                    : !studentCode.trim()
+                }
+                className="inline-flex w-full sm:w-auto items-center justify-center gap-2 border-2 border-amber-400 bg-amber-400 px-6 py-2.5 text-xs font-black uppercase tracking-wider text-amber-950 hover:bg-amber-300 disabled:opacity-50"
+              >
+                {currentEncounter.kind === 'monster' ? <Sword size={15} /> : <Sparkles size={15} />}
+                <span>
+                  {currentEncounter.kind === 'monster'
+                    ? currentEncounter.isBoss
+                      ? `Strike ${activeMonsterName}`
+                      : 'Run C++ & Strike'
+                    : 'Answer Villager'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleUseHintScroll}
+                disabled={hintsLeft <= 0 || Boolean(activeHintText)}
+                className="inline-flex items-center gap-1.5 border border-amber-500/60 bg-amber-950/50 px-3.5 py-2.5 text-[11px] font-bold uppercase text-amber-200 hover:border-amber-300 disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <ScrollText size={14} />
+                <span>Hint Scroll ({hintsLeft} left)</span>
+              </button>
+            </div>
           ) : (
             <div
               className={`border-2 p-4 space-y-2 ${

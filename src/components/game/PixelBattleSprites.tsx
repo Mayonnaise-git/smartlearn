@@ -725,61 +725,83 @@ export function GiantAbominationSprite() {
 export function PixelForestStageBackdrop({
   tier,
   scrolling = false,
+  purified = false,
+  progressRatio = 0,
 }: {
   tier: GameDifficultyTier;
   scrolling?: boolean;
+  purified?: boolean;
+  progressRatio?: number;
 }) {
-  const palette =
-    tier === 'advanced'
+  const palette = purified
+    ? {
+        sky1: '#0e4f6e',
+        sky2: '#1d7894',
+        sky3: '#3ba39c',
+        runeGlow: '#fde047',
+        moon: '#fef08a',
+        moonHole: '#fef08a',
+        treeFar: '#166534',
+        treeMid: '#15803d',
+        obelisk: '#475569',
+        obeliskShade: '#334155',
+        roadEdge: '#94a3b8',
+        roadMain: '#3f525a',
+        roadTile: '#5a737d',
+        moss: '#4ade80',
+      }
+    : tier === 'advanced'
       ? {
-          sky1: '#16040b',
-          sky2: '#250915',
-          sky3: '#360e1f',
+          sky1: '#140309',
+          sky2: '#240713',
+          sky3: '#380b1d',
           runeGlow: '#f43f5e',
           moon: '#f43f5e',
-          moonHole: '#16040b',
-          treeFar: '#1b0814',
-          treeMid: '#290d1f',
-          obelisk: '#2b1420',
-          obeliskShade: '#170911',
+          moonHole: '#140309',
+          treeFar: '#170610',
+          treeMid: '#260a1b',
+          obelisk: '#26101c',
+          obeliskShade: '#12060d',
           roadEdge: '#5b1f33',
-          roadMain: '#2a131d',
-          roadTile: '#421d2c',
-          moss: '#4c1d2c',
+          roadMain: '#240f18',
+          roadTile: '#3b1826',
+          moss: '#7f1d1d',
         }
       : tier === 'intermediate'
         ? {
-            sky1: '#0b1324',
-            sky2: '#13213c',
-            sky3: '#1e3152',
+            sky1: '#0e071f',
+            sky2: '#1b0f36',
+            sky3: '#2a164d',
             runeGlow: '#c084fc',
             moon: '#c084fc',
-            moonHole: '#0b1324',
-            treeFar: '#102436',
-            treeMid: '#153642',
-            obelisk: '#2a2442',
-            obeliskShade: '#161326',
-            roadEdge: '#475569',
-            roadMain: '#1e2636',
-            roadTile: '#334155',
-            moss: '#1f5c4e',
+            moonHole: '#0e071f',
+            treeFar: '#150d2b',
+            treeMid: '#1f153b',
+            obelisk: '#271c40',
+            obeliskShade: '#140d24',
+            roadEdge: '#4c3a6e',
+            roadMain: '#1b152b',
+            roadTile: '#2d2345',
+            moss: '#6b21a8',
           }
         : {
-            sky1: '#0b241f',
-            sky2: '#12392d',
-            sky3: '#1b523e',
-            runeGlow: '#38bdf8',
-            moon: '#fef08a',
-            moonHole: '#0b241f',
-            treeFar: '#0f3d28',
-            treeMid: '#185c3a',
-            obelisk: '#2c4740',
-            obeliskShade: '#192b27',
-            roadEdge: '#64748b',
-            roadMain: '#33414a',
-            roadTile: '#4b5e68',
-            moss: '#228048',
+            sky1: '#0c0f1d',
+            sky2: '#15192e',
+            sky3: '#21223d',
+            runeGlow: '#a855f7',
+            moon: '#e9d5ff',
+            moonHole: '#0c0f1d',
+            treeFar: '#121c24',
+            treeMid: '#192a2e',
+            obelisk: '#262438',
+            obeliskShade: '#141221',
+            roadEdge: '#4c4663',
+            roadMain: '#232030',
+            roadTile: '#36324a',
+            moss: '#581c87',
           };
+
+  const deepProgress = Math.min(1, Math.max(0, progressRatio));
 
   return (
     <svg
@@ -800,12 +822,27 @@ export function PixelForestStageBackdrop({
         <rect key={x} x={x} y={10 + (i % 3) * 11} width="2" height="2" fill="#ffffff" opacity="0.55" />
       ))}
 
-      {/* Pixel Moon / Eclipse */}
+      {/* Pixel Moon / Eclipse (or Radiant Golden Sun when Purified!) */}
       <rect x="292" y="10" width="18" height="18" fill={palette.moon} />
       <rect x="290" y="12" width="22" height="14" fill={palette.moon} />
       <rect x="294" y="8" width="14" height="22" fill={palette.moon} />
-      {tier === 'advanced' && <rect x="294" y="12" width="14" height="14" fill={palette.moonHole} />}
-      {tier === 'easy' && <rect x="299" y="10" width="11" height="14" fill={palette.moonHole} />}
+      {purified ? (
+        <>
+          {/* Sunbeams & Soft White Pixel Clouds */}
+          <rect x="286" y="18" width="4" height="2" fill="#fde047" opacity="0.7" />
+          <rect x="314" y="18" width="4" height="2" fill="#fde047" opacity="0.7" />
+          <rect x="300" y="3" width="2" height="4" fill="#fde047" opacity="0.7" />
+          <rect x="44" y="16" width="24" height="6" fill="#ffffff" opacity="0.5" />
+          <rect x="48" y="13" width="14" height="4" fill="#ffffff" opacity="0.6" />
+          <rect x="190" y="12" width="28" height="6" fill="#ffffff" opacity="0.45" />
+          <rect x="196" y="9" width="16" height="4" fill="#ffffff" opacity="0.55" />
+        </>
+      ) : (
+        <>
+          {tier === 'advanced' && <rect x="294" y="12" width="14" height="14" fill={palette.moonHole} />}
+          {tier !== 'advanced' && <rect x="299" y="10" width="11" height="14" fill={palette.moonHole} />}
+        </>
+      )}
 
       {/* Far Valley Pine Ridges */}
       {[8, 60, 118, 224, 286, 330].map((x) => (
@@ -828,6 +865,44 @@ export function PixelForestStageBackdrop({
       <rect x="218" y="32" width="12" height="76" fill={palette.obelisk} />
       <rect x="222" y="28" width="4" height="4" fill={palette.obelisk} />
       <rect x="223" y="44" width="2" height="28" fill={palette.runeGlow} className="realm-curse-glow" />
+
+      {/* CURSED REALM OVERLAY: Creeping Black-Purple Thorny Vines & Corrupted Spores on Unfinished Realms! */}
+      {!purified && (
+        <g>
+          {/* Thorny dark curse vines coiling around both obelisks */}
+          <rect x="127" y="54" width="18" height="2" fill="#09040e" />
+          <rect x="129" y="52" width="4" height="2" fill="#7e22ce" />
+          <rect x="126" y="76" width="19" height="2" fill="#09040e" />
+          <rect x="139" y="74" width="4" height="2" fill="#a855f7" />
+          <rect x="215" y="60" width="18" height="2" fill="#09040e" />
+          <rect x="217" y="58" width="4" height="2" fill="#a855f7" />
+          <rect x="214" y="82" width="19" height="2" fill="#09040e" />
+          {/* Cursed Floating Shadow Wisps (intensify as you progress deeper!) */}
+          <rect x="42" y="64" width="3" height="3" fill={palette.runeGlow} className="realm-firefly" opacity={0.55 + deepProgress * 0.4} />
+          <rect x="108" y="52" width="2" height="4" fill="#c084fc" className="realm-firefly" style={{ animationDelay: '0.7s' }} />
+          <rect x="268" y="58" width="3" height="3" fill={palette.runeGlow} className="realm-firefly" style={{ animationDelay: '1.4s' }} />
+          {deepProgress >= 0.45 && (
+            <>
+              <rect x="78" y="44" width="2" height="5" fill="#f43f5e" className="realm-firefly" style={{ animationDelay: '0.3s' }} />
+              <rect x="196" y="48" width="3" height="3" fill="#f43f5e" className="realm-firefly" style={{ animationDelay: '1.1s' }} />
+              <rect x="320" y="52" width="2" height="4" fill="#c084fc" className="realm-firefly" style={{ animationDelay: '1.8s' }} />
+            </>
+          )}
+        </g>
+      )}
+
+      {/* PURIFIED REALM OVERLAY: Blooming Vines, Golden Petals & Sunlit Sparkles! */}
+      {purified && (
+        <g>
+          <rect x="128" y="62" width="16" height="2" fill="#22c55e" />
+          <rect x="131" y="60" width="3" height="2" fill="#f472b6" />
+          <rect x="216" y="66" width="16" height="2" fill="#22c55e" />
+          <rect x="225" y="64" width="3" height="2" fill="#fde047" />
+          <rect x="52" y="66" width="3" height="2" fill="#fde047" className="realm-firefly" />
+          <rect x="164" y="56" width="3" height="2" fill="#f9a8d4" className="realm-firefly" style={{ animationDelay: '0.8s' }} />
+          <rect x="276" y="62" width="3" height="2" fill="#86efac" className="realm-firefly" style={{ animationDelay: '1.5s' }} />
+        </g>
+      )}
       {/* Center Floating Valley Crystal + Distant Valley Waterfall */}
       <rect x="174" y="62" width="12" height="44" fill={palette.runeGlow} opacity="0.16" />
       <rect x="177" y="64" width="4" height="42" fill="#ffffff" opacity="0.14" />
@@ -896,14 +971,15 @@ export function PixelForestStageBackdrop({
             <rect x={x} y="115" width="30" height="8" fill={palette.roadTile} opacity="0.72" />
             <rect x={x + 14} y="126" width="26" height="8" fill={palette.roadTile} opacity="0.58" />
             {idx % 2 === 0 && <rect x={x + 2} y="114" width="6" height="2" fill={palette.moss} opacity="0.85" />}
-            {tier === 'easy' && idx % 3 === 0 && (
+            {purified && (
               <>
-                <rect x={x + 4} y="108" width="2" height="2" fill="#fde047" />
-                <rect x={x + 8} y="109" width="2" height="2" fill="#f472b6" />
+                <rect x={x + 4} y="107" width="3" height="3" fill="#fde047" />
+                <rect x={x + 12} y="108" width="3" height="2" fill="#f472b6" />
+                <rect x={x + 20} y="108" width="2" height="2" fill="#38bdf8" />
               </>
             )}
-            {tier === 'advanced' && idx % 3 === 1 && (
-              <rect x={x + 6} y="118" width="8" height="1" fill="#f43f5e" opacity="0.7" />
+            {!purified && idx % 2 === 1 && (
+              <rect x={x + 6} y="118" width="10" height="1" fill={palette.runeGlow} opacity="0.7" />
             )}
           </g>
         ))}
@@ -1198,6 +1274,52 @@ export function PixelAbominationGrabClaw() {
       <rect x="36" y="8" width="5" height="3" fill="#f43f5e" />
       <rect x="26" y="13" width="8" height="3" fill="#581c87" />
       <rect x="34" y="15" width="6" height="3" fill="#f43f5e" />
+    </svg>
+  );
+}
+
+/** Golden Boss Crown hovered above the Final Stage Boss */
+export function PixelBossCrown() {
+  return (
+    <svg
+      viewBox="0 0 20 12"
+      shapeRendering="crispEdges"
+      className="h-5 w-8 pixel-idle-float"
+      style={{ imageRendering: 'pixelated' }}
+      aria-hidden="true"
+    >
+      <rect x="1" y="2" width="18" height="9" fill="#0f0c18" />
+      <rect x="2" y="3" width="3" height="6" fill="#fbbf24" />
+      <rect x="8" y="1" width="4" height="8" fill="#fde047" />
+      <rect x="15" y="3" width="3" height="6" fill="#fbbf24" />
+      <rect x="2" y="7" width="16" height="3" fill="#f59e0b" />
+      <rect x="9" y="7" width="2" height="2" fill="#ef4444" />
+      <rect x="4" y="8" width="2" height="1" fill="#38bdf8" />
+      <rect x="14" y="8" width="2" height="1" fill="#38bdf8" />
+    </svg>
+  );
+}
+
+/** Radiant Syntax Valley Crystal Relic descending during the Purification Victory Cutscene */
+export function PixelSyntaxRelic() {
+  return (
+    <svg
+      viewBox="0 0 24 28"
+      shapeRendering="crispEdges"
+      className="h-16 w-14 pixel-idle-float drop-shadow-[0_0_16px_rgba(250,204,21,0.85)]"
+      style={{ imageRendering: 'pixelated' }}
+      aria-hidden="true"
+    >
+      <rect x="9" y="1" width="6" height="4" fill="#fde047" />
+      <rect x="6" y="5" width="12" height="16" fill="#0f172a" />
+      <rect x="7" y="6" width="10" height="14" fill="#10b981" />
+      <rect x="9" y="8" width="6" height="10" fill="#6ee7b7" />
+      <rect x="10" y="9" width="3" height="6" fill="#ffffff" />
+      <rect x="9" y="21" width="6" height="4" fill="#f59e0b" />
+      {/* Sparkles */}
+      <rect x="2" y="8" width="2" height="2" fill="#fde047" />
+      <rect x="20" y="12" width="2" height="2" fill="#fde047" />
+      <rect x="4" y="20" width="2" height="2" fill="#38bdf8" />
     </svg>
   );
 }

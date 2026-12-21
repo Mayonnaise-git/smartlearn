@@ -36,6 +36,7 @@ export interface GeneratedSyntaxEncounter {
   question: SyntaxValleyQuestion;
   kind: SyntaxEncounterKind;
   mode: SyntaxChallengeMode;
+  isBoss?: boolean;
   npcName?: string;
   npcRole?: string;
   shuffledOptions: Array<{
@@ -55,10 +56,18 @@ export const SYNTAX_VALLEY_NPCS = [
 
 export const SYNTAX_VALLEY_MONSTERS: Record<
   GameDifficultyTier,
-  { name: string; title: string; encounterCount: number; defaultTimerSeconds: number; codingProbability: number }
+  {
+    name: string;
+    bossName: string;
+    title: string;
+    encounterCount: number;
+    defaultTimerSeconds: number;
+    codingProbability: number;
+  }
 > = {
   easy: {
     name: 'Forest Slime',
+    bossName: 'Elder Slime King',
     title: 'Gelatinous Syntax Ooze',
     encounterCount: 10,
     defaultTimerSeconds: 8 * 60, // 8 minutes
@@ -66,6 +75,7 @@ export const SYNTAX_VALLEY_MONSTERS: Record<
   },
   intermediate: {
     name: 'Horned River Troll',
+    bossName: 'River Troll Chieftain',
     title: 'Brute of the Mist Ford',
     encounterCount: 15,
     defaultTimerSeconds: 12 * 60, // 12 minutes
@@ -73,6 +83,7 @@ export const SYNTAX_VALLEY_MONSTERS: Record<
   },
   advanced: {
     name: 'Mist-Wraith Stalker',
+    bossName: 'Eclipse Wraith Lord',
     title: 'Dread Phantom of the Eclipse',
     encounterCount: 20,
     defaultTimerSeconds: 15 * 60, // 15 minutes
@@ -537,9 +548,10 @@ export function generateSyntaxValleyRun(tier: GameDifficultyTier): GeneratedSynt
   const selectedQuestions = shuffleArray(SYNTAX_VALLEY_QUESTION_BANK).slice(0, config.encounterCount);
 
   return selectedQuestions.map((question, idx) => {
-    // Monster probability scales with difficulty (Easy 50%, Intermediate 60%, Advanced 70%)
+    const isFinalBoss = idx === selectedQuestions.length - 1;
+    // Monster probability scales with difficulty (Easy 50%, Intermediate 60%, Advanced 70%); Final Stage is ALWAYS a Boss!
     const monsterProb = tier === 'easy' ? 0.5 : tier === 'intermediate' ? 0.6 : 0.7;
-    const isMonster = Math.random() < monsterProb;
+    const isMonster = isFinalBoss ? true : Math.random() < monsterProb;
     const npc = !isMonster
       ? SYNTAX_VALLEY_NPCS[Math.floor(Math.random() * SYNTAX_VALLEY_NPCS.length)]
       : undefined;
@@ -555,6 +567,7 @@ export function generateSyntaxValleyRun(tier: GameDifficultyTier): GeneratedSynt
       question,
       kind: isMonster ? 'monster' : 'npc',
       mode: isMonster ? 'coding' : 'multiple_choice',
+      isBoss: isFinalBoss,
       npcName: npc?.name,
       npcRole: npc?.role,
       shuffledOptions: shuffleArray(rawOptions),
