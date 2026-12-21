@@ -68,6 +68,18 @@ export const REALM_THUMBNAIL_ASSETS: Partial<Record<string, RealmThumbnailSet>> 
       advanced: '/images/realms/function-forge-advanced-purified.png',
     },
   },
+  cp1_arrays: {
+    cursed: {
+      easy: '/images/realms/array-catacombs-easy-cursed.png',
+      intermediate: '/images/realms/array-catacombs-intermediate-cursed.png',
+      advanced: '/images/realms/array-catacombs-advanced-cursed.png',
+    },
+    purified: {
+      easy: '/images/realms/array-catacombs-easy-purified.png',
+      intermediate: '/images/realms/array-catacombs-intermediate-purified.png',
+      advanced: '/images/realms/array-catacombs-advanced-purified.png',
+    },
+  },
 };
 
 export function hasCustomRealmThumbnail(topicId: string): boolean {
@@ -114,6 +126,7 @@ export function AnimatedRealmThumbnail({
   const isLogicGate = topicId === 'cp1_conditionals';
   const isLoopingLabyrinth = topicId === 'cp1_loops';
   const isFunctionForge = topicId === 'cp1_functions';
+  const isArrayCatacombs = topicId === 'cp1_arrays';
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-[#0a0b12]">
@@ -1612,6 +1625,416 @@ export function AnimatedRealmThumbnail({
             <span
               key={i}
               className="realm-mote-rise absolute h-1 w-1 rounded-full bg-yellow-50 shadow-[0_0_6px_2px_rgba(253,224,71,0.95)]"
+              style={{
+                left: s.left,
+                top: s.top,
+                animationDelay: s.delay,
+                animationDuration: s.dur,
+              }}
+            />
+          ))}
+        </div>
+      )}
+
+      {/* ── ARRAY CATACOMBS LIVING IDLE EFFECTS ── */}
+      {isActive && isArrayCatacombs && !isPurified && tier === 'easy' && (
+        /* 1. DUSK CATACOMBS (Easy · Cursed): Violet Wall Torches, Ghostly Cyan Wisps & Catacomb Mist */
+        <div className="pointer-events-none absolute inset-0">
+          {/* Twin Flickering Violet Sconces */}
+          <div
+            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-violet-400/52 blur-md mix-blend-screen"
+            style={{ left: '6.5%', top: '46%' }}
+          />
+          <div
+            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-violet-400/52 blur-md mix-blend-screen"
+            style={{ left: '93.5%', top: '46%', animationDelay: '0.55s' }}
+          />
+
+          {/* Pulsing Spectral Cyan Memory Wisps */}
+          {[
+            { left: '11.5%', top: '67%', delay: '0s' },
+            { left: '27%', top: '89%', delay: '0.9s' },
+            { left: '36%', top: '43%', delay: '1.7s' },
+          ].map((w, i) => (
+            <div
+              key={i}
+              className="realm-crystal-pulse absolute h-7 w-7 rounded-full bg-cyan-300/48 blur-sm mix-blend-screen"
+              style={{ left: w.left, top: w.top, animationDelay: w.delay, animationDuration: '3.2s' }}
+            />
+          ))}
+
+          {/* Drifting Crypt Floor Mist */}
+          <div
+            className="realm-mist-drift absolute bottom-[6%] left-[-12%] h-12 w-[124%] opacity-45"
+            style={{
+              background:
+                'radial-gradient(ellipse 34% 60% at 30% 62%, rgba(125,211,252,0.28), transparent 72%), radial-gradient(ellipse 36% 60% at 72% 62%, rgba(167,139,250,0.3), transparent 72%)',
+            }}
+          />
+
+          {/* Floating Soul-Motes */}
+          {[
+            { left: '20%', top: '52%', delay: '0s', dur: '5.5s' },
+            { left: '54%', top: '58%', delay: '1.4s', dur: '6.0s' },
+            { left: '72%', top: '50%', delay: '2.2s', dur: '5.2s' },
+          ].map((m, i) => (
+            <span
+              key={i}
+              className="realm-mote-rise absolute h-1 w-1 rounded-full bg-cyan-200 shadow-[0_0_6px_2px_rgba(103,232,249,0.9)]"
+              style={{
+                left: m.left,
+                top: m.top,
+                animationDelay: m.delay,
+                animationDuration: m.dur,
+              }}
+            />
+          ))}
+        </div>
+      )}
+
+      {isActive && isArrayCatacombs && !isPurified && tier === 'intermediate' && (
+        /* 2. DREAD CATACOMBS (Intermediate · Cursed): Blazing [0][1][2] Vaults, Overhead Runes, Lava Pit & Embers */
+        <div className="pointer-events-none absolute inset-0">
+          {/* Twin Flickering Wall Torches */}
+          <div
+            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-orange-500/55 blur-md mix-blend-screen"
+            style={{ left: '6.5%', top: '46%' }}
+          />
+          <div
+            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-orange-500/55 blur-md mix-blend-screen"
+            style={{ left: '93.5%', top: '46%', animationDelay: '0.5s' }}
+          />
+
+          {/* Pulsing Fiery [0] [1] [2] Vault Doors & Overhead Sigils */}
+          {[
+            { left: '55%', top: '52%', delay: '0s' },
+            { left: '69%', top: '52%', delay: '0.45s' },
+            { left: '86%', top: '52%', delay: '0.9s' },
+          ].map((v, i) => (
+            <div
+              key={i}
+              className="realm-torch-flicker absolute h-14 w-10 rounded-full bg-orange-500/48 blur-md mix-blend-screen"
+              style={{ left: v.left, top: v.top, animationDelay: v.delay }}
+            />
+          ))}
+          {[
+            { left: '54.5%', top: '25%', delay: '0.2s' },
+            { left: '68.5%', top: '22%', delay: '0.8s' },
+            { left: '85.5%', top: '19%', delay: '1.4s' },
+          ].map((r, i) => (
+            <div
+              key={i}
+              className="realm-crystal-pulse absolute h-8 w-8 rounded-full bg-rose-500/42 blur-sm mix-blend-screen"
+              style={{ left: r.left, top: r.top, animationDelay: r.delay, animationDuration: '2.6s' }}
+            />
+          ))}
+
+          {/* Molten Underground Pit & Cracks */}
+          <div
+            className="realm-aura-pulse absolute bottom-0 left-0 right-0 h-14 mix-blend-screen"
+            style={{
+              background:
+                'radial-gradient(ellipse 30% 72% at 48% 92%, rgba(249,115,22,0.48), transparent 72%), radial-gradient(ellipse 26% 70% at 88% 88%, rgba(244,63,94,0.46), transparent 72%)',
+              animationDuration: '2.6s',
+            }}
+          />
+
+          {/* Rising Fiery Embers */}
+          {[
+            { left: '22%', top: '82%', delay: '0s', dur: '3.8s' },
+            { left: '48%', top: '90%', delay: '0.9s', dur: '4.2s' },
+            { left: '58%', top: '64%', delay: '1.6s', dur: '3.6s' },
+            { left: '72%', top: '62%', delay: '0.4s', dur: '4.0s' },
+            { left: '86%', top: '66%', delay: '2.1s', dur: '3.7s' },
+          ].map((e, i) => (
+            <span
+              key={i}
+              className="realm-ember-rise absolute h-1 w-1 rounded-full bg-amber-300 shadow-[0_0_5px_1.5px_rgba(249,115,22,0.95)]"
+              style={{
+                left: e.left,
+                top: e.top,
+                animationDelay: e.delay,
+                animationDuration: e.dur,
+              }}
+            />
+          ))}
+        </div>
+      )}
+
+      {isActive && isArrayCatacombs && !isPurified && tier === 'advanced' && (
+        /* 3. BLIGHT CATACOMBS (Advanced · Cursed): Void Rift [0][1][2] Portals, Amethyst Torches, Miasma & Spores */
+        <div className="pointer-events-none absolute inset-0">
+          {/* Twin Flickering Amethyst Wall Torches */}
+          <div
+            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-fuchsia-400/52 blur-md mix-blend-screen"
+            style={{ left: '6.5%', top: '46%' }}
+          />
+          <div
+            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-fuchsia-400/52 blur-md mix-blend-screen"
+            style={{ left: '93.5%', top: '46%', animationDelay: '0.6s' }}
+          />
+
+          {/* Pulsing Void Rift Vaults [0] [1] [2] */}
+          {[
+            { left: '55%', top: '52%', delay: '0s' },
+            { left: '69%', top: '52%', delay: '0.6s' },
+            { left: '86%', top: '52%', delay: '1.2s' },
+          ].map((v, i) => (
+            <div
+              key={i}
+              className="realm-crystal-pulse absolute h-14 w-10 rounded-full bg-fuchsia-500/48 blur-md mix-blend-screen"
+              style={{ left: v.left, top: v.top, animationDelay: v.delay, animationDuration: '2.7s' }}
+            />
+          ))}
+
+          {/* Swirling Violet Catacomb Miasma */}
+          <div
+            className="realm-mist-drift absolute bottom-[6%] left-[-14%] h-14 w-[128%] opacity-55"
+            style={{
+              background:
+                'radial-gradient(ellipse 36% 62% at 24% 62%, rgba(168,85,247,0.38), transparent 72%), radial-gradient(ellipse 36% 62% at 78% 62%, rgba(217,70,239,0.36), transparent 72%)',
+            }}
+          />
+
+          {/* Rising Void Spores */}
+          {[
+            { left: '24%', top: '72%', delay: '0.2s', dur: '4.9s' },
+            { left: '54%', top: '60%', delay: '1.2s', dur: '5.4s' },
+            { left: '70%', top: '58%', delay: '0.7s', dur: '4.6s' },
+            { left: '86%', top: '62%', delay: '1.9s', dur: '5.1s' },
+          ].map((m, i) => (
+            <span
+              key={i}
+              className="realm-mote-rise absolute h-1.5 w-1.5 rounded-full bg-fuchsia-300 shadow-[0_0_6px_2px_rgba(192,38,211,0.9)]"
+              style={{
+                left: m.left,
+                top: m.top,
+                animationDelay: m.delay,
+                animationDuration: m.dur,
+              }}
+            />
+          ))}
+        </div>
+      )}
+
+      {isActive && isArrayCatacombs && isPurified && tier === 'easy' && (
+        /* 4. DAWN CATACOMBS (Easy · Purified): Skylight Sunbeams, Warm Braziers, Golden [0][1][2] Vaults */
+        <div className="pointer-events-none absolute inset-0">
+          {/* Diagonal Morning Skylight Beams */}
+          <div
+            className="realm-sunbeam-breathe absolute inset-0 mix-blend-screen"
+            style={{
+              background:
+                'linear-gradient(132deg, rgba(254,249,195,0.4) 0%, rgba(253,224,71,0.18) 28%, transparent 56%)',
+            }}
+          />
+
+          {/* Twin Warm Wall Torches */}
+          <div
+            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-amber-300/48 blur-md mix-blend-screen"
+            style={{ left: '6.5%', top: '46%' }}
+          />
+          <div
+            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-amber-300/48 blur-md mix-blend-screen"
+            style={{ left: '93.5%', top: '46%', animationDelay: '0.55s' }}
+          />
+
+          {/* Warm Glowing [0] [1] [2] Vault Thresholds */}
+          {[
+            { left: '55%', top: '54%', delay: '0s' },
+            { left: '69%', top: '54%', delay: '0.6s' },
+            { left: '86%', top: '54%', delay: '1.2s' },
+          ].map((v, i) => (
+            <div
+              key={i}
+              className="realm-crystal-pulse absolute h-12 w-9 rounded-full bg-amber-200/38 blur-md mix-blend-screen"
+              style={{ left: v.left, top: v.top, animationDelay: v.delay, animationDuration: '3.4s' }}
+            />
+          ))}
+
+          {/* Floating Sun-Motes */}
+          {[
+            { left: '26%', top: '40%', delay: '0s', dur: '5.6s' },
+            { left: '46%', top: '52%', delay: '1.3s', dur: '6.2s' },
+            { left: '68%', top: '46%', delay: '2.2s', dur: '5.4s' },
+          ].map((m, i) => (
+            <span
+              key={i}
+              className="realm-mote-rise absolute h-1 w-1 rounded-full bg-yellow-100 shadow-[0_0_6px_2px_rgba(253,224,71,0.9)]"
+              style={{
+                left: m.left,
+                top: m.top,
+                animationDelay: m.delay,
+                animationDuration: m.dur,
+              }}
+            />
+          ))}
+        </div>
+      )}
+
+      {isActive && isArrayCatacombs && isPurified && tier === 'intermediate' && (
+        /* 5. BLOOM CATACOMBS (Intermediate · Purified): Aqua Skylight, Glowing Cyan [0][1][2] Vaults, Runes & Canal Waterfalls */
+        <div className="pointer-events-none absolute inset-0">
+          {/* Cool Turquoise Skylight Glow */}
+          <div
+            className="realm-sunbeam-breathe absolute inset-x-0 top-0 h-28 mix-blend-screen"
+            style={{
+              background:
+                'radial-gradient(ellipse 38% 85% at 32% 8%, rgba(165,243,252,0.44), transparent 72%)',
+            }}
+          />
+
+          {/* Twin Cyan Lantern Sconces */}
+          <div
+            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-cyan-300/50 blur-md mix-blend-screen"
+            style={{ left: '6.5%', top: '46%' }}
+          />
+          <div
+            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-cyan-300/50 blur-md mix-blend-screen"
+            style={{ left: '93.5%', top: '46%', animationDelay: '0.5s' }}
+          />
+
+          {/* Pulsing Cyan [0] [1] [2] Vault Portals & Overhead Glyphs */}
+          {[
+            { left: '55%', top: '52%', delay: '0s' },
+            { left: '69%', top: '52%', delay: '0.5s' },
+            { left: '86%', top: '52%', delay: '1.0s' },
+          ].map((v, i) => (
+            <div
+              key={i}
+              className="realm-crystal-pulse absolute h-14 w-10 rounded-full bg-cyan-300/45 blur-md mix-blend-screen"
+              style={{ left: v.left, top: v.top, animationDelay: v.delay, animationDuration: '3.0s' }}
+            />
+          ))}
+          {[
+            { left: '54.5%', top: '25%', delay: '0.3s' },
+            { left: '68.5%', top: '22%', delay: '0.9s' },
+            { left: '85.5%', top: '19%', delay: '1.5s' },
+          ].map((r, i) => (
+            <div
+              key={i}
+              className="realm-crystal-pulse absolute h-8 w-8 rounded-full bg-teal-300/45 blur-sm mix-blend-screen"
+              style={{ left: r.left, top: r.top, animationDelay: r.delay, animationDuration: '2.8s' }}
+            />
+          ))}
+
+          {/* Flowing Underground Canal Waterfalls */}
+          {[
+            { left: '12.5%', top: '63%', w: '14px', h: '22px' },
+            { left: '33%', top: '83%', w: '18px', h: '28px' },
+          ].map((wf, i) => (
+            <div
+              key={i}
+              className="realm-waterfall-flow absolute -translate-x-1/2 opacity-60 mix-blend-screen"
+              style={{
+                left: wf.left,
+                top: wf.top,
+                width: wf.w,
+                height: wf.h,
+                backgroundImage:
+                  'repeating-linear-gradient(180deg, rgba(255,255,255,0.72) 0px, rgba(255,255,255,0.72) 3px, transparent 3px, transparent 10px)',
+                backgroundSize: '100% 20px',
+              }}
+            />
+          ))}
+
+          {/* Floating Aqua Mana Spores */}
+          {[
+            { left: '24%', top: '42%', delay: '0s', dur: '5.4s' },
+            { left: '44%', top: '48%', delay: '1.2s', dur: '6.0s' },
+            { left: '64%', top: '38%', delay: '2.0s', dur: '5.0s' },
+          ].map((m, i) => (
+            <span
+              key={i}
+              className="realm-mote-rise absolute h-1 w-1 rounded-full bg-cyan-100 shadow-[0_0_6px_2px_rgba(34,211,238,0.9)]"
+              style={{
+                left: m.left,
+                top: m.top,
+                animationDelay: m.delay,
+                animationDuration: m.dur,
+              }}
+            />
+          ))}
+        </div>
+      )}
+
+      {isActive && isArrayCatacombs && isPurified && tier === 'advanced' && (
+        /* 6. EDEN CATACOMBS (Advanced · Purified): Heavenly Sunbeams, Hologram Memory Cubes, Golden Canal & Braziers */
+        <div className="pointer-events-none absolute inset-0">
+          {/* Heavenly Skylight Sunbeams */}
+          <div
+            className="realm-sunbeam-breathe absolute inset-0 mix-blend-screen"
+            style={{
+              background:
+                'linear-gradient(132deg, rgba(254,249,195,0.44) 0%, rgba(253,224,71,0.2) 30%, transparent 58%)',
+            }}
+          />
+
+          {/* Pulsing Floating Holographic Memory Cubes & Vault Portals */}
+          {[
+            { left: '24%', top: '41%', delay: '0s', size: 'h-10 w-10' },
+            { left: '54.5%', top: '26%', delay: '0.5s', size: 'h-9 w-9' },
+            { left: '68.5%', top: '22%', delay: '1.0s', size: 'h-9 w-9' },
+            { left: '85.5%', top: '19%', delay: '1.5s', size: 'h-9 w-9' },
+          ].map((c, i) => (
+            <div
+              key={i}
+              className={`realm-crystal-pulse absolute ${c.size} rounded-full bg-sky-300/48 blur-md mix-blend-screen`}
+              style={{ left: c.left, top: c.top, animationDelay: c.delay, animationDuration: '2.8s' }}
+            />
+          ))}
+          {[
+            { left: '55%', top: '52%', delay: '0.2s' },
+            { left: '69%', top: '52%', delay: '0.7s' },
+            { left: '86%', top: '52%', delay: '1.2s' },
+          ].map((v, i) => (
+            <div
+              key={i}
+              className="realm-crystal-pulse absolute h-14 w-10 rounded-full bg-cyan-200/42 blur-md mix-blend-screen"
+              style={{ left: v.left, top: v.top, animationDelay: v.delay, animationDuration: '3.1s' }}
+            />
+          ))}
+
+          {/* Flowing Golden Liquid-Light Canal Falls */}
+          {[
+            { left: '12.5%', top: '63%', w: '14px', h: '22px' },
+            { left: '33%', top: '83%', w: '18px', h: '28px' },
+          ].map((wf, i) => (
+            <div
+              key={i}
+              className="realm-waterfall-flow absolute -translate-x-1/2 opacity-55 mix-blend-screen"
+              style={{
+                left: wf.left,
+                top: wf.top,
+                width: wf.w,
+                height: wf.h,
+                backgroundImage:
+                  'repeating-linear-gradient(180deg, rgba(254,249,195,0.78) 0px, rgba(254,249,195,0.78) 3px, transparent 3px, transparent 10px)',
+                backgroundSize: '100% 20px',
+              }}
+            />
+          ))}
+
+          {/* Twin Foreground Golden Braziers */}
+          <div
+            className="realm-torch-flicker absolute h-12 w-12 rounded-full bg-amber-300/52 blur-md mix-blend-screen"
+            style={{ left: '8%', top: '83%' }}
+          />
+          <div
+            className="realm-torch-flicker absolute h-12 w-12 rounded-full bg-amber-300/52 blur-md mix-blend-screen"
+            style={{ left: '92%', top: '83%', animationDelay: '0.5s' }}
+          />
+
+          {/* Rising Celestial Stardust */}
+          {[
+            { left: '26%', top: '36%', delay: '0s', dur: '5.0s' },
+            { left: '48%', top: '44%', delay: '1.0s', dur: '5.6s' },
+            { left: '66%', top: '34%', delay: '1.9s', dur: '4.8s' },
+            { left: '82%', top: '36%', delay: '0.6s', dur: '5.4s' },
+          ].map((s, i) => (
+            <span
+              key={i}
+              className="realm-mote-rise absolute h-1 w-1 rounded-full bg-white shadow-[0_0_6px_2px_rgba(253,224,71,0.95)]"
               style={{
                 left: s.left,
                 top: s.top,
