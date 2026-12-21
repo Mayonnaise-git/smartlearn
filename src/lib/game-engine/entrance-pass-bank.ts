@@ -11,6 +11,7 @@ import { createClient } from '@/lib/supabase/client';
 import { broadcastRealtimeEvent } from '@/lib/realtime';
 import type { RealmAccessMode } from '@/lib/ai/syllabus';
 import type { GameDifficultyTier } from './types';
+import { EXTRA_ENTRANCE_PASS_QUESTIONS } from './entrance-pass-extra-questions';
 
 export type EntranceCapabilityBand = 'high' | 'medium' | 'low';
 export type Cp1TopicId =
@@ -19,6 +20,126 @@ export type Cp1TopicId =
   | 'cp1_loops'
   | 'cp1_functions'
   | 'cp1_arrays';
+
+export interface RealmProfessorProfile {
+  name: string;
+  title: string;
+  cardImage: string;
+  hallImage: string;
+  stampStyleLabel: string;
+  accentColor: 'purple' | 'rose' | 'sky' | 'amber' | 'indigo';
+  idleGlyphs: string[];
+  correctLines: string[];
+  wrongLines: string[];
+}
+
+export const REALM_PROFESSORS: Record<Cp1TopicId, RealmProfessorProfile> = {
+  cp1_variables: {
+    name: 'Archmage Wizard',
+    title: 'Syntax Valley Examiner',
+    cardImage: '/images/entrance-exam-exact-scene.jpg',
+    hallImage: '/images/entrance-exam-exact-scene.jpg',
+    stampStyleLabel: 'Brass Wax Seal',
+    accentColor: 'purple',
+    idleGlyphs: ['᚛', '✦', 'ᛟ', '◈'],
+    correctLines: [
+      'Splendid! Thy C++ knowledge shines true — stamped CORRECT!',
+      'Wise answer, young scholar! Thou knowest thy craft well!',
+      'Magnificent logic! Few apprentices grasp that so swiftly!',
+      'Indeed! Thou hast earned the emerald archmage seal!',
+    ],
+    wrongLines: [
+      'Ooh! Caught off guard by that one? No worries—this is just a pre-test to map thy journey!',
+      'Aha! A surprise twist! We shall master that exact concept together in Syntax Valley!',
+      'Ho-ho! Didn’t expect that yet? Every mage begins by discovering what to learn!',
+      'Interesting choice! No harm done—now thou knowest a new C++ secret!',
+    ],
+  },
+  cp1_conditionals: {
+    name: 'Grand Citadel Judge',
+    title: 'Logic Gate Keep Arbiter',
+    cardImage: '/images/prof-judge-card.jpg',
+    hallImage: '/images/entrance-exam-judge.jpg',
+    stampStyleLabel: 'Iron Gavel Seal',
+    accentColor: 'rose',
+    idleGlyphs: ['⚖', '✦', '❖', '⚔'],
+    correctLines: [
+      'Order in the court! Thy boolean logic stands unchallenged — APPROVED!',
+      'By royal decree, that branch evaluates TRUE! Well judged!',
+      'A decisive verdict, scholar! The Citadel gates recognize thy wisdom!',
+      'Sustained! Clean conditional reasoning!',
+    ],
+    wrongLines: [
+      'Aha! A tricky branch caught thee off guard—no penalty, this trial simply maps thy path!',
+      'Objection overruled with kindness! We shall sharpen that conditional logic inside the Keep!',
+      'An unexpected twist in the court! Take note of the verdict and march onward!',
+      'Not to worry, candidate—even seasoned knights review their `if/else` paths!',
+    ],
+  },
+  cp1_loops: {
+    name: 'Master Chronomancer',
+    title: 'Looping Labyrinth Timekeeper',
+    cardImage: '/images/prof-chrono-card.jpg',
+    hallImage: '/images/entrance-exam-chrono.jpg',
+    stampStyleLabel: 'Brass Sundial Seal',
+    accentColor: 'sky',
+    idleGlyphs: ['⏳', '⚙', '✦', '✺'],
+    correctLines: [
+      'Tick-tock, right on the beat! Thy loop terminates with perfect precision!',
+      'Marvelous rhythm, scholar! Not a single off-by-one slip in time!',
+      'The gears align! Thou hast mastered this cycle!',
+      'Timeless logic! Marked with the Chronomancer’s approval!',
+    ],
+    wrongLines: [
+      'Ooh, a tiny ripple in the timeline! No worries—the Labyrinth will help thee master every cycle!',
+      'Time loops can be sneaky on a first glance! Remember this tick for the realm ahead!',
+      'Aha! Caught between iterations? That’s why we test the clockwork first!',
+      'No harm in a brief time-slip—now thou seest how the loop truly turns!',
+    ],
+  },
+  cp1_functions: {
+    name: 'Master Runesmith',
+    title: 'Function Forge Master',
+    cardImage: '/images/prof-smith-card.jpg',
+    hallImage: '/images/entrance-exam-smith.jpg',
+    stampStyleLabel: 'Runic Branding Seal',
+    accentColor: 'amber',
+    idleGlyphs: ['⚒', '✦', '🔥', 'ᛉ'],
+    correctLines: [
+      'CLANG! Forged clean and true! That function returns pure gold!',
+      'Hah! Solid steel modular thinking, apprentice!',
+      'Clean parameters, zero slag—branded with the Forge’s approval!',
+      'By my anvil, thou hast the makings of a master smith!',
+    ],
+    wrongLines: [
+      'Whoa, a few sparks flew wide! Don’t sweat it—we’ll temper that skill at the anvil!',
+      'Hah! Tricky parameter craft, eh? Good thing this pre-test spots it early!',
+      'Almost had the heat right! Keep that note handy when we step into Function Forge!',
+      'Every blade needs a few hammer strikes—onward to the next scroll!',
+    ],
+  },
+  cp1_arrays: {
+    name: 'Grand Astral Archivist',
+    title: 'Array Catacombs Oracle',
+    cardImage: '/images/prof-archivist-card.jpg',
+    hallImage: '/images/entrance-exam-archivist.jpg',
+    stampStyleLabel: 'Obsidian Crystal Seal',
+    accentColor: 'indigo',
+    idleGlyphs: ['✧', '★', '◈', '☾'],
+    correctLines: [
+      'Exquisite indexing! Every constellation in the array aligns!',
+      'The astral archives confirm thy answer—zero-indexed perfection!',
+      'Wonderful precision, young scholar! Not a single bound crossed!',
+      'Illuminated! Thy grasp of structured memory shines bright!',
+    ],
+    wrongLines: [
+      'Oh! A sneaky index slipped past? Worry not—this diagnostic merely lights our study map!',
+      'Arrays hold many hidden stars—we shall explore that exact concept in the Catacombs!',
+      'A curious guess! Take this little archive note with thee to the next scroll!',
+      'No discouragement here, dear scholar—discovering gaps is how mastery begins!',
+    ],
+  },
+};
 
 export interface EntrancePassQuestion {
   id: string;
@@ -659,9 +780,10 @@ function shuffle<T>(arr: T[]): T[] {
   return copy;
 }
 
-/** Generates the 10 randomized multiple-choice Entrance Pass questions strictly for the given CP1 realm! */
+/** Generates ALL 30 randomized multiple-choice Entrance Pass questions strictly for the given CP1 realm! */
 export function generateEntrancePassExam(topicId: Cp1TopicId): GeneratedEntranceQuestion[] {
-  const matching = ENTRANCE_PASS_QUESTIONS.filter((q) => q.topicId === topicId);
+  const fullPool = [...ENTRANCE_PASS_QUESTIONS, ...EXTRA_ENTRANCE_PASS_QUESTIONS];
+  const matching = fullPool.filter((q) => q.topicId === topicId);
   const randomized = shuffle(matching);
   return randomized.map((question, idx) => ({
     questionNumber: idx + 1,

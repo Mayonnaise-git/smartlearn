@@ -20,6 +20,7 @@ import {
   EntrancePassResult,
   EntrancePassTopicBreakdown,
   GeneratedEntranceQuestion,
+  REALM_PROFESSORS,
   evaluateEntrancePassCapability,
   generateEntrancePassExam,
   saveEntrancePassResultAndNotify,
@@ -159,6 +160,9 @@ export function EntrancePassGame({
   onComplete,
   onExit,
 }: EntrancePassGameProps) {
+  const professor = REALM_PROFESSORS[topicId] || REALM_PROFESSORS.cp1_variables;
+  const isWizardRealm = topicId === 'cp1_variables';
+
   const [questions] = useState<GeneratedEntranceQuestion[]>(() => generateEntrancePassExam(topicId));
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
@@ -168,7 +172,7 @@ export function EntrancePassGame({
   >('idle');
   const [sealRevealed, setSealRevealed] = useState(false);
   const [wizardLine, setWizardLine] = useState(
-    `Welcome, candidate! Answer these ${realmTitle} (${cloCode}) scrolls honestly so the AI may determine thy eligibility.`
+    `Welcome, candidate! Answer these 30 ${realmTitle} (${cloCode}) scrolls honestly so the AI may determine thy eligibility.`
   );
   const [answersRecord, setAnswersRecord] = useState<
     Record<string, { topicId: string; cloCode: string; topicLabel: string; isCorrect: boolean }>
@@ -331,14 +335,14 @@ export function EntrancePassGame({
     setWizardPose('stamping');
     setSealRevealed(false);
 
-    // Wizard's OWN left hand presses the brass stamp down onto the still parchment -> crisp stamp SFX!
+    // Professor's hand presses their themed stamp down onto the still parchment -> crisp stamp SFX!
     window.setTimeout(() => {
       if (isCorrect) {
         pixelSfx.playStampCorrect();
-        setWizardLine(WIZARD_CORRECT_LINES[currentIndex % WIZARD_CORRECT_LINES.length]);
+        setWizardLine(professor.correctLines[currentIndex % professor.correctLines.length]);
       } else {
         pixelSfx.playStampWrong();
-        setWizardLine(WIZARD_WRONG_LINES[currentIndex % WIZARD_WRONG_LINES.length]);
+        setWizardLine(professor.wrongLines[currentIndex % professor.wrongLines.length]);
       }
     }, 120);
 
@@ -521,43 +525,64 @@ export function EntrancePassGame({
         </div>
       </div>
 
-      {/* ── EXACT PIXEL-ART MEDIEVAL EXAM HALL (100% STILL PARCHMENT + LIVING WIZARD IDLE MAGIC + SURPRISE ROUND STAMP!) ── */}
+      {/* ── EXACT PIXEL-ART MEDIEVAL EXAM HALL (100% STILL PARCHMENT + REALM PROFESSOR + SURPRISE ROUND STAMP!) ── */}
       <div className="relative mx-auto w-full overflow-hidden border-2 border-[#5c3918] bg-[#2a170b] shadow-2xl">
-        {/* Frame 1 (Base Idle): Exact Pixel-Art Scene (Parchment & Desk 100% rock-solid still!) */}
+        {/* Frame 1 (Base Idle): Exact Pixel-Art Scene for this Realm's Professor! */}
         <img
-          src="/images/entrance-exam-exact-scene.jpg"
-          alt="Medieval Wizard Academy Examination Hall"
+          src={professor.hallImage}
+          alt={`${professor.name} — ${realmTitle} Examination Hall`}
           className="block w-full h-auto select-none pointer-events-none"
           style={{ imageRendering: 'pixelated' }}
         />
 
-        {/* Living Pixel-Locked Wizard Frames (Zero Cracking — Background, Desk & Parchment NEVER shift!) */}
-        {(
-          [
-            { pose: 'stamping', src: '/images/entrance-exam-stamping-frame.jpg' },
-            { pose: 'happy', src: '/images/entrance-exam-wizard-happy.jpg' },
-            { pose: 'drowsy', src: '/images/entrance-exam-wizard-drowsy.jpg' },
-            { pose: 'looking', src: '/images/entrance-exam-wizard-looking.jpg' },
-            { pose: 'casting', src: '/images/entrance-exam-wizard-casting.jpg' },
-          ] as const
-        ).map((frame) => (
-          <img
-            key={frame.pose}
-            src={frame.src}
-            alt=""
-            aria-hidden="true"
-            className={`absolute inset-0 z-10 h-full w-full select-none pointer-events-none ${
-              wizardPose === frame.pose ? 'opacity-100' : 'opacity-0'
-            }`}
-            style={{ imageRendering: 'pixelated' }}
-          />
-        ))}
+        {/* Living Pixel-Locked Wizard Frames for Realm 1 (Zero Cracking — Background, Desk & Parchment NEVER shift!) */}
+        {isWizardRealm &&
+          (
+            [
+              { pose: 'stamping', src: '/images/entrance-exam-stamping-frame.jpg' },
+              { pose: 'happy', src: '/images/entrance-exam-wizard-happy.jpg' },
+              { pose: 'drowsy', src: '/images/entrance-exam-wizard-drowsy.jpg' },
+              { pose: 'looking', src: '/images/entrance-exam-wizard-looking.jpg' },
+              { pose: 'casting', src: '/images/entrance-exam-wizard-casting.jpg' },
+            ] as const
+          ).map((frame) => (
+            <img
+              key={frame.pose}
+              src={frame.src}
+              alt=""
+              aria-hidden="true"
+              className={`absolute inset-0 z-10 h-full w-full select-none pointer-events-none ${
+                wizardPose === frame.pose ? 'opacity-100' : 'opacity-0'
+              }`}
+              style={{ imageRendering: 'pixelated' }}
+            />
+          ))}
 
-        {/* Subtle Ambient Flickering Torch Glows + Living Wizard Idle Accents */}
+        {/* Themed Stamp Impact Aura for Realms 2-5 (Gavel Ring / Clockwork Burst / Forge Sparks / Crystal Flash) */}
+        {!isWizardRealm && wizardPose === 'stamping' && (
+          <div
+            className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-1/2"
+            style={{ left: '63.2%', top: '49.2%' }}
+          >
+            <div
+              className={`h-20 w-20 animate-ping rounded-full border-4 ${
+                topicId === 'cp1_conditionals'
+                  ? 'border-rose-400 bg-amber-400/25'
+                  : topicId === 'cp1_loops'
+                    ? 'border-sky-300 bg-cyan-400/25'
+                    : topicId === 'cp1_functions'
+                      ? 'border-orange-400 bg-amber-500/35'
+                      : 'border-indigo-300 bg-purple-500/30'
+              }`}
+            />
+          </div>
+        )}
+
+        {/* Subtle Ambient Flickering Torch Glows + Living Professor Idle Accents */}
         <span className="realm-curse-glow pointer-events-none absolute left-[12.5%] top-[16%] z-10 h-8 w-8 rounded-full bg-amber-400/20 blur-md" />
         <span className="realm-curse-glow pointer-events-none absolute right-[12.5%] top-[16%] z-10 h-8 w-8 rounded-full bg-amber-400/20 blur-md" />
 
-        {wizardPose === 'drowsy' && (
+        {wizardPose === 'drowsy' && isWizardRealm && (
           <div className="pointer-events-none absolute left-[56%] top-[11%] z-20 flex gap-1">
             <span className="realm-firefly text-[10px] font-black text-sky-200 drop-shadow-[0_1px_2px_#000]">Z</span>
             <span className="realm-firefly text-xs font-black text-sky-300 drop-shadow-[0_1px_2px_#000]" style={{ animationDelay: '0.3s' }}>z</span>
@@ -567,10 +592,10 @@ export function EntrancePassGame({
 
         {wizardPose === 'casting' && (
           <div className="pointer-events-none absolute left-[38%] top-[18%] z-20 flex gap-2">
-            {ARCANE_IDLE_RUNES.slice(0, 4).map((glyph, i) => (
+            {professor.idleGlyphs.map((glyph, i) => (
               <span
-                key={glyph}
-                className="realm-firefly text-xs font-black text-cyan-300 drop-shadow-[0_0_6px_rgba(56,189,248,0.95)]"
+                key={`${glyph}-${i}`}
+                className="realm-firefly text-xs font-black text-amber-200 drop-shadow-[0_0_6px_rgba(251,191,36,0.9)]"
                 style={{ animationDelay: `${i * 0.22}s` }}
               >
                 {glyph}
