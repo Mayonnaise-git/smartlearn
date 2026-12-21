@@ -1,10 +1,10 @@
 /**
- * CP1 Entrance Pass (30-Question C++ Syllabus Diagnostic Pre-Test)
+ * Per-Realm CP1 Entrance Pass (10-Question Syllabus Diagnostic Pre-Test per Realm)
  * - Multiple-choice ONLY (no live coding)
- * - 6 questions per CP1 syllabus topic (30 total across CP1-CLO1 to CP1-CLO5)
- * - Determines AI Capability Band (High / Medium / Low)
- * - Unlocks realm difficulty bypasses across all CP1 realms
- * - Notifies Professors & Admins of each student's initial skill capabilities
+ * - 50 unique C++ questions total (10 per CP1 realm: CP1-CLO1 through CP1-CLO5)
+ * - Each realm has its OWN Entrance Pass so students only get tested on the topic they're entering (e.g., Week 1 students only take Syntax Valley's pre-test, never Week 18 Arrays!)
+ * - Determines AI Capability Band (High / Medium / Low) for that specific realm
+ * - Unlocks realm difficulty tiers for that realm & notifies Professors/Admins
  */
 
 import { createClient } from '@/lib/supabase/client';
@@ -13,10 +13,16 @@ import type { RealmAccessMode } from '@/lib/ai/syllabus';
 import type { GameDifficultyTier } from './types';
 
 export type EntranceCapabilityBand = 'high' | 'medium' | 'low';
+export type Cp1TopicId =
+  | 'cp1_variables'
+  | 'cp1_conditionals'
+  | 'cp1_loops'
+  | 'cp1_functions'
+  | 'cp1_arrays';
 
 export interface EntrancePassQuestion {
   id: string;
-  topicId: 'cp1_variables' | 'cp1_conditionals' | 'cp1_loops' | 'cp1_functions' | 'cp1_arrays';
+  topicId: Cp1TopicId;
   cloCode: 'CP1-CLO1' | 'CP1-CLO2' | 'CP1-CLO3' | 'CP1-CLO4' | 'CP1-CLO5';
   topicLabel: string;
   prompt: string;
@@ -49,12 +55,14 @@ export interface EntrancePassResult {
   id?: string;
   studentId: string;
   studentName: string;
+  topicId: Cp1TopicId;
+  realmTitle: string;
+  cloCode: string;
   score: number;
   total: number;
   percentage: number;
   capabilityBand: EntranceCapabilityBand;
   unlockedTiers: GameDifficultyTier[];
-  unlockedTiersByTopic?: Record<string, GameDifficultyTier[]>;
   topicBreakdown: EntrancePassTopicBreakdown[];
   tabSwitches?: number;
   aiSummary: string;
@@ -62,9 +70,9 @@ export interface EntrancePassResult {
 }
 
 export const ENTRANCE_PASS_QUESTIONS: EntrancePassQuestion[] = [
-  // ── CP1-CLO1: Variables, Data Types & Expressions (6 Questions) ────────────
+  // ── CP1-CLO1: Syntax Valley — Variables, Data Types & Expressions (10 Questions) ──
   {
-    id: 'ep_01',
+    id: 'ep_v01',
     topicId: 'cp1_variables',
     cloCode: 'CP1-CLO1',
     topicLabel: 'Variables & Types',
@@ -75,7 +83,7 @@ export const ENTRANCE_PASS_QUESTIONS: EntrancePassQuestion[] = [
     explanation: 'Dividing two integers in C++ performs integer division, truncating the decimal to 5.',
   },
   {
-    id: 'ep_02',
+    id: 'ep_v02',
     topicId: 'cp1_variables',
     cloCode: 'CP1-CLO1',
     topicLabel: 'Variables & Types',
@@ -85,7 +93,7 @@ export const ENTRANCE_PASS_QUESTIONS: EntrancePassQuestion[] = [
     explanation: 'The `char` type stores a single ASCII character enclosed in single quotes.',
   },
   {
-    id: 'ep_03',
+    id: 'ep_v03',
     topicId: 'cp1_variables',
     cloCode: 'CP1-CLO1',
     topicLabel: 'Variables & Types',
@@ -95,7 +103,7 @@ export const ENTRANCE_PASS_QUESTIONS: EntrancePassQuestion[] = [
     explanation: 'The modulo operator `%` returns the remainder of integer division: 17 = 5*3 + 2.',
   },
   {
-    id: 'ep_04',
+    id: 'ep_v04',
     topicId: 'cp1_variables',
     cloCode: 'CP1-CLO1',
     topicLabel: 'Variables & Types',
@@ -105,7 +113,7 @@ export const ENTRANCE_PASS_QUESTIONS: EntrancePassQuestion[] = [
     explanation: '`const` declares a read-only constant whose value cannot be reassigned.',
   },
   {
-    id: 'ep_05',
+    id: 'ep_v05',
     topicId: 'cp1_variables',
     cloCode: 'CP1-CLO1',
     topicLabel: 'Variables & Types',
@@ -115,7 +123,7 @@ export const ENTRANCE_PASS_QUESTIONS: EntrancePassQuestion[] = [
     explanation: 'Multiplication has higher operator precedence than addition: 3 * 4 = 12, then 2 + 12 = 14.',
   },
   {
-    id: 'ep_06',
+    id: 'ep_v06',
     topicId: 'cp1_variables',
     cloCode: 'CP1-CLO1',
     topicLabel: 'Variables & Types',
@@ -124,10 +132,52 @@ export const ENTRANCE_PASS_QUESTIONS: EntrancePassQuestion[] = [
     correctIndex: 0,
     explanation: 'Identifiers cannot start with a digit, contain hyphens, or be reserved keywords like `int`.',
   },
-
-  // ── CP1-CLO2: Control Structures & Branching (6 Questions) ─────────────────
   {
-    id: 'ep_07',
+    id: 'ep_v07',
+    topicId: 'cp1_variables',
+    cloCode: 'CP1-CLO1',
+    topicLabel: 'Variables & Types',
+    prompt: 'Which C++ data type stores `true` or `false` values?',
+    options: ['bool', 'bit', 'flag', 'char'],
+    correctIndex: 0,
+    explanation: '`bool` is the built-in boolean type holding `true` or `false`.',
+  },
+  {
+    id: 'ep_v08',
+    topicId: 'cp1_variables',
+    cloCode: 'CP1-CLO1',
+    topicLabel: 'Variables & Types',
+    prompt: 'What value does `y` hold after running this C++ snippet?',
+    code: 'int y = 9.95;',
+    options: ['9', '10', '9.95', '0'],
+    correctIndex: 0,
+    explanation: 'Assigning a decimal to an `int` truncates the fractional part without rounding, storing `9`.',
+  },
+  {
+    id: 'ep_v09',
+    topicId: 'cp1_variables',
+    cloCode: 'CP1-CLO1',
+    topicLabel: 'Variables & Types',
+    prompt: 'What is the value of `n` after these two C++ statements?',
+    code: 'int n = 4;\nn += 6;',
+    options: ['10', '6', '24', '4'],
+    correctIndex: 0,
+    explanation: '`n += 6;` is shorthand for `n = n + 6;`, updating `n` from 4 to 10.',
+  },
+  {
+    id: 'ep_v10',
+    topicId: 'cp1_variables',
+    cloCode: 'CP1-CLO1',
+    topicLabel: 'Variables & Types',
+    prompt: 'Which expression produces `3.5` instead of `3` in C++?',
+    options: ['7.0 / 2', '7 / 2', '7 % 2', '(int)7 / 2'],
+    correctIndex: 0,
+    explanation: 'Making at least one operand floating-point (`7.0 / 2`) performs decimal division.',
+  },
+
+  // ── CP1-CLO2: Logic Gate Keep — Control Structures & Branching (10 Questions) ──
+  {
+    id: 'ep_c01',
     topicId: 'cp1_conditionals',
     cloCode: 'CP1-CLO2',
     topicLabel: 'Control Structures',
@@ -137,7 +187,7 @@ export const ENTRANCE_PASS_QUESTIONS: EntrancePassQuestion[] = [
     explanation: '`==` compares equality, whereas `=` performs assignment.',
   },
   {
-    id: 'ep_08',
+    id: 'ep_c02',
     topicId: 'cp1_conditionals',
     cloCode: 'CP1-CLO2',
     topicLabel: 'Control Structures',
@@ -148,7 +198,7 @@ export const ENTRANCE_PASS_QUESTIONS: EntrancePassQuestion[] = [
     explanation: '78 is not >= 90, so it checks `score >= 75` which is true and outputs "B".',
   },
   {
-    id: 'ep_09',
+    id: 'ep_c03',
     topicId: 'cp1_conditionals',
     cloCode: 'CP1-CLO2',
     topicLabel: 'Control Structures',
@@ -163,7 +213,7 @@ export const ENTRANCE_PASS_QUESTIONS: EntrancePassQuestion[] = [
     explanation: 'Without `break;`, C++ continues executing subsequent cases (fall-through behavior).',
   },
   {
-    id: 'ep_10',
+    id: 'ep_c04',
     topicId: 'cp1_conditionals',
     cloCode: 'CP1-CLO2',
     topicLabel: 'Control Structures',
@@ -178,7 +228,7 @@ export const ENTRANCE_PASS_QUESTIONS: EntrancePassQuestion[] = [
     explanation: 'Logical AND (`&&`) requires both operands to evaluate to true.',
   },
   {
-    id: 'ep_11',
+    id: 'ep_c05',
     topicId: 'cp1_conditionals',
     cloCode: 'CP1-CLO2',
     topicLabel: 'Control Structures',
@@ -188,7 +238,7 @@ export const ENTRANCE_PASS_QUESTIONS: EntrancePassQuestion[] = [
     explanation: '`5 == 5` is `true`, and logical NOT (`!`) negates it to `false`.',
   },
   {
-    id: 'ep_12',
+    id: 'ep_c06',
     topicId: 'cp1_conditionals',
     cloCode: 'CP1-CLO2',
     topicLabel: 'Control Structures',
@@ -198,10 +248,51 @@ export const ENTRANCE_PASS_QUESTIONS: EntrancePassQuestion[] = [
     correctIndex: 0,
     explanation: '4 % 2 == 0 is true, so the ternary operator selects the first branch ("Even").',
   },
-
-  // ── CP1-CLO3: Iteration & Loops (6 Questions) ──────────────────────────────
   {
-    id: 'ep_13',
+    id: 'ep_c07',
+    topicId: 'cp1_conditionals',
+    cloCode: 'CP1-CLO2',
+    topicLabel: 'Control Structures',
+    prompt: 'Which operator represents logical OR in C++?',
+    options: ['||', '&&', '!=', 'OR'],
+    correctIndex: 0,
+    explanation: '`||` evaluates to true if at least one of its two conditions is true.',
+  },
+  {
+    id: 'ep_c08',
+    topicId: 'cp1_conditionals',
+    cloCode: 'CP1-CLO2',
+    topicLabel: 'Control Structures',
+    prompt: 'Which branch runs in a `switch` statement when NO `case` matches the expression?',
+    options: ['default:', 'else:', 'fallback:', 'catch:'],
+    correctIndex: 0,
+    explanation: 'The `default:` label handles any value that does not match an explicit `case`.',
+  },
+  {
+    id: 'ep_c09',
+    topicId: 'cp1_conditionals',
+    cloCode: 'CP1-CLO2',
+    topicLabel: 'Control Structures',
+    prompt: 'What does `10 != 10` evaluate to in C++?',
+    options: ['false', 'true', '10', '0.0'],
+    correctIndex: 0,
+    explanation: '`!=` checks inequality; since 10 equals 10, `10 != 10` is `false`.',
+  },
+  {
+    id: 'ep_c10',
+    topicId: 'cp1_conditionals',
+    cloCode: 'CP1-CLO2',
+    topicLabel: 'Control Structures',
+    prompt: 'What is printed by this nested conditional?',
+    code: 'int a = 8, b = 3;\nif (a > 5) {\n  if (b > 5) cout << "X";\n  else cout << "Y";\n}',
+    options: ['Y', 'X', 'XY', 'Nothing'],
+    correctIndex: 0,
+    explanation: '`a > 5` is true, then `b > 5` (3 > 5) is false, so the inner `else` prints "Y".',
+  },
+
+  // ── CP1-CLO3: Looping Labyrinth — Iteration & Loops (10 Questions) ─────────
+  {
+    id: 'ep_l01',
     topicId: 'cp1_loops',
     cloCode: 'CP1-CLO3',
     topicLabel: 'Iteration & Loops',
@@ -212,7 +303,7 @@ export const ENTRANCE_PASS_QUESTIONS: EntrancePassQuestion[] = [
     explanation: '`i` runs for 0, 1, 2, 3, and 4 — a total of 5 iterations.',
   },
   {
-    id: 'ep_14',
+    id: 'ep_l02',
     topicId: 'cp1_loops',
     cloCode: 'CP1-CLO3',
     topicLabel: 'Iteration & Loops',
@@ -222,7 +313,7 @@ export const ENTRANCE_PASS_QUESTIONS: EntrancePassQuestion[] = [
     explanation: 'A `do-while` loop tests its condition after executing the loop body.',
   },
   {
-    id: 'ep_15',
+    id: 'ep_l03',
     topicId: 'cp1_loops',
     cloCode: 'CP1-CLO3',
     topicLabel: 'Iteration & Loops',
@@ -237,7 +328,7 @@ export const ENTRANCE_PASS_QUESTIONS: EntrancePassQuestion[] = [
     explanation: '`continue` jumps directly to the next loop iteration without terminating the loop.',
   },
   {
-    id: 'ep_16',
+    id: 'ep_l04',
     topicId: 'cp1_loops',
     cloCode: 'CP1-CLO3',
     topicLabel: 'Iteration & Loops',
@@ -248,7 +339,7 @@ export const ENTRANCE_PASS_QUESTIONS: EntrancePassQuestion[] = [
     explanation: 'sum accumulates 1 + 2 + 3 + 4 = 10.',
   },
   {
-    id: 'ep_17',
+    id: 'ep_l05',
     topicId: 'cp1_loops',
     cloCode: 'CP1-CLO3',
     topicLabel: 'Iteration & Loops',
@@ -263,7 +354,7 @@ export const ENTRANCE_PASS_QUESTIONS: EntrancePassQuestion[] = [
     explanation: 'If the controlling condition always remains true, the `while` loop never terminates.',
   },
   {
-    id: 'ep_18',
+    id: 'ep_l06',
     topicId: 'cp1_loops',
     cloCode: 'CP1-CLO3',
     topicLabel: 'Iteration & Loops',
@@ -273,10 +364,57 @@ export const ENTRANCE_PASS_QUESTIONS: EntrancePassQuestion[] = [
     correctIndex: 0,
     explanation: 'The outer loop runs 3 times and the inner loop runs 4 times each: 3 × 4 = 12.',
   },
-
-  // ── CP1-CLO4: Functions, Parameters & Scope (6 Questions) ──────────────────
   {
-    id: 'ep_19',
+    id: 'ep_l07',
+    topicId: 'cp1_loops',
+    cloCode: 'CP1-CLO3',
+    topicLabel: 'Iteration & Loops',
+    prompt: 'What does the `break;` statement do inside a `while` or `for` loop?',
+    options: [
+      'Immediately exits the innermost loop',
+      'Skips one iteration only',
+      'Resets the loop counter to 0',
+      'Pauses for user input',
+    ],
+    correctIndex: 0,
+    explanation: '`break;` terminates the enclosing loop right away.',
+  },
+  {
+    id: 'ep_l08',
+    topicId: 'cp1_loops',
+    cloCode: 'CP1-CLO3',
+    topicLabel: 'Iteration & Loops',
+    prompt: 'What numbers are printed by this loop?',
+    code: 'for (int i = 2; i <= 6; i += 2) cout << i << " ";',
+    options: ['2 4 6', '2 3 4 5 6', '0 2 4 6', '2 4'],
+    correctIndex: 0,
+    explanation: 'Starting at 2 and incrementing by 2 up to 6 prints `2 4 6`.',
+  },
+  {
+    id: 'ep_l09',
+    topicId: 'cp1_loops',
+    cloCode: 'CP1-CLO3',
+    topicLabel: 'Iteration & Loops',
+    prompt: 'How many times does this `while` loop run?',
+    code: 'int k = 10;\nwhile (k < 5) { cout << k; k++; }',
+    options: ['0 times', '5 times', '1 time', 'Infinite times'],
+    correctIndex: 0,
+    explanation: '`k < 5` is immediately false (10 < 5 is false), so a `while` loop executes 0 times.',
+  },
+  {
+    id: 'ep_l10',
+    topicId: 'cp1_loops',
+    cloCode: 'CP1-CLO3',
+    topicLabel: 'Iteration & Loops',
+    prompt: 'Which part of `for (init; condition; update)` runs BEFORE every iteration check?',
+    options: ['condition (evaluated before each iteration)', 'init (runs every iteration)', 'update (runs before first iteration)', 'None of them'],
+    correctIndex: 0,
+    explanation: '`init` runs once at the start, `condition` is checked before every iteration, and `update` runs after each body.',
+  },
+
+  // ── CP1-CLO4: Function Forge — Functions, Parameters & Scope (10 Questions) ──
+  {
+    id: 'ep_f01',
     topicId: 'cp1_functions',
     cloCode: 'CP1-CLO4',
     topicLabel: 'Functions & Scope',
@@ -286,7 +424,7 @@ export const ENTRANCE_PASS_QUESTIONS: EntrancePassQuestion[] = [
     explanation: '`void` specifies that a function performs an action without returning a value.',
   },
   {
-    id: 'ep_20',
+    id: 'ep_f02',
     topicId: 'cp1_functions',
     cloCode: 'CP1-CLO4',
     topicLabel: 'Functions & Scope',
@@ -296,7 +434,7 @@ export const ENTRANCE_PASS_QUESTIONS: EntrancePassQuestion[] = [
     explanation: 'Using `&` (e.g., `int& x`) passes the original variable by reference so changes persist.',
   },
   {
-    id: 'ep_21',
+    id: 'ep_f03',
     topicId: 'cp1_functions',
     cloCode: 'CP1-CLO4',
     topicLabel: 'Functions & Scope',
@@ -307,7 +445,7 @@ export const ENTRANCE_PASS_QUESTIONS: EntrancePassQuestion[] = [
     explanation: 'The function adds parameters `a` (3) and `b` (4) and returns 7.',
   },
   {
-    id: 'ep_22',
+    id: 'ep_f04',
     topicId: 'cp1_functions',
     cloCode: 'CP1-CLO4',
     topicLabel: 'Functions & Scope',
@@ -322,7 +460,7 @@ export const ENTRANCE_PASS_QUESTIONS: EntrancePassQuestion[] = [
     explanation: 'Local variables exist only within the function or block where they are declared.',
   },
   {
-    id: 'ep_23',
+    id: 'ep_f05',
     topicId: 'cp1_functions',
     cloCode: 'CP1-CLO4',
     topicLabel: 'Functions & Scope',
@@ -337,7 +475,7 @@ export const ENTRANCE_PASS_QUESTIONS: EntrancePassQuestion[] = [
     explanation: 'A prototype informs the compiler of a function’s name, return type, and parameters before it is called.',
   },
   {
-    id: 'ep_24',
+    id: 'ep_f06',
     topicId: 'cp1_functions',
     cloCode: 'CP1-CLO4',
     topicLabel: 'Functions & Scope',
@@ -346,10 +484,61 @@ export const ENTRANCE_PASS_QUESTIONS: EntrancePassQuestion[] = [
     correctIndex: 0,
     explanation: 'Pass-by-value sends a copy, so the original variable in `main()` remains 10.',
   },
-
-  // ── CP1-CLO5: Arrays & Strings (6 Questions) ───────────────────────────────
   {
-    id: 'ep_25',
+    id: 'ep_f07',
+    topicId: 'cp1_functions',
+    cloCode: 'CP1-CLO4',
+    topicLabel: 'Functions & Scope',
+    prompt: 'What happens immediately when a `return` statement executes inside a function?',
+    options: [
+      'The function ends and hands control (and any value) back to the caller',
+      'The function loops back to its first line',
+      'All global variables are erased',
+      'The program prints the return value automatically',
+    ],
+    correctIndex: 0,
+    explanation: '`return` exits the function immediately and passes the result back to where it was called.',
+  },
+  {
+    id: 'ep_f08',
+    topicId: 'cp1_functions',
+    cloCode: 'CP1-CLO4',
+    topicLabel: 'Functions & Scope',
+    prompt: 'What is function overloading in C++?',
+    options: [
+      'Defining multiple functions with the same name but different parameter lists',
+      'Calling a function more than 100 times',
+      'Putting too many lines inside `main()`',
+      'Returning two values at once',
+    ],
+    correctIndex: 0,
+    explanation: 'C++ allows functions to share a name as long as their parameter types or counts differ.',
+  },
+  {
+    id: 'ep_f09',
+    topicId: 'cp1_functions',
+    cloCode: 'CP1-CLO4',
+    topicLabel: 'Functions & Scope',
+    prompt: 'What does `square(5)` return?',
+    code: 'int square(int n) { return n * n; }',
+    options: ['25', '10', '5', '55'],
+    correctIndex: 0,
+    explanation: '5 * 5 evaluates to 25.',
+  },
+  {
+    id: 'ep_f10',
+    topicId: 'cp1_functions',
+    cloCode: 'CP1-CLO4',
+    topicLabel: 'Functions & Scope',
+    prompt: 'Which value is used if a caller omits a parameter that has a default value (`int tax = 10`)?',
+    options: ['10', '0', 'Compilation error', 'Random memory value'],
+    correctIndex: 0,
+    explanation: 'Default arguments supply the specified fallback value (`10`) when omitted by the caller.',
+  },
+
+  // ── CP1-CLO5: Array Catacombs — Arrays & Strings (10 Questions) ────────────
+  {
+    id: 'ep_a01',
     topicId: 'cp1_arrays',
     cloCode: 'CP1-CLO5',
     topicLabel: 'Arrays & Strings',
@@ -359,7 +548,7 @@ export const ENTRANCE_PASS_QUESTIONS: EntrancePassQuestion[] = [
     explanation: 'C++ arrays are zero-indexed, so the first element is always at index `0`.',
   },
   {
-    id: 'ep_26',
+    id: 'ep_a02',
     topicId: 'cp1_arrays',
     cloCode: 'CP1-CLO5',
     topicLabel: 'Arrays & Strings',
@@ -370,7 +559,7 @@ export const ENTRANCE_PASS_QUESTIONS: EntrancePassQuestion[] = [
     explanation: 'Index 0 is 10, index 1 is 20, and index 2 is 30.',
   },
   {
-    id: 'ep_27',
+    id: 'ep_a03',
     topicId: 'cp1_arrays',
     cloCode: 'CP1-CLO5',
     topicLabel: 'Arrays & Strings',
@@ -380,7 +569,7 @@ export const ENTRANCE_PASS_QUESTIONS: EntrancePassQuestion[] = [
     explanation: 'An array of size `N` has valid indices `0` through `N - 1` (0 to 7).',
   },
   {
-    id: 'ep_28',
+    id: 'ep_a04',
     topicId: 'cp1_arrays',
     cloCode: 'CP1-CLO5',
     topicLabel: 'Arrays & Strings',
@@ -390,7 +579,7 @@ export const ENTRANCE_PASS_QUESTIONS: EntrancePassQuestion[] = [
     explanation: 'Both `s.length()` and `s.size()` return the character count of a `std::string`.',
   },
   {
-    id: 'ep_29',
+    id: 'ep_a05',
     topicId: 'cp1_arrays',
     cloCode: 'CP1-CLO5',
     topicLabel: 'Arrays & Strings',
@@ -405,7 +594,7 @@ export const ENTRANCE_PASS_QUESTIONS: EntrancePassQuestion[] = [
     explanation: 'Valid indices are 0–4; accessing index 5 reads past the allocated array memory.',
   },
   {
-    id: 'ep_30',
+    id: 'ep_a06',
     topicId: 'cp1_arrays',
     cloCode: 'CP1-CLO5',
     topicLabel: 'Arrays & Strings',
@@ -413,6 +602,51 @@ export const ENTRANCE_PASS_QUESTIONS: EntrancePassQuestion[] = [
     options: ['grid[1][2]', 'grid[1, 2]', 'grid(1)(2)', 'grid[2][1]'],
     correctIndex: 0,
     explanation: 'C++ 2D arrays use two bracket pairs: `array[row][col]`.',
+  },
+  {
+    id: 'ep_a07',
+    topicId: 'cp1_arrays',
+    cloCode: 'CP1-CLO5',
+    topicLabel: 'Arrays & Strings',
+    prompt: 'What does `word[0]` return for `string word = "PLMun";`?',
+    options: ["'P'", "'L'", '"PLMun"', '5'],
+    correctIndex: 0,
+    explanation: 'Indexing a `std::string` at `0` returns its first character (`\'P\'`).',
+  },
+  {
+    id: 'ep_a08',
+    topicId: 'cp1_arrays',
+    cloCode: 'CP1-CLO5',
+    topicLabel: 'Arrays & Strings',
+    prompt: 'How many total integers can `int matrix[2][5];` store?',
+    options: ['10', '7', '5', '25'],
+    correctIndex: 0,
+    explanation: 'A 2×5 matrix stores 2 rows × 5 columns = 10 integers.',
+  },
+  {
+    id: 'ep_a09',
+    topicId: 'cp1_arrays',
+    cloCode: 'CP1-CLO5',
+    topicLabel: 'Arrays & Strings',
+    prompt: 'Which operator concatenates (joins) two `std::string` objects in C++?',
+    options: ['+', '&', '.', '*'],
+    correctIndex: 0,
+    explanation: '`std::string` overloads `+` to join strings (e.g., `"Smart" + "Learn"`).',
+  },
+  {
+    id: 'ep_a10',
+    topicId: 'cp1_arrays',
+    cloCode: 'CP1-CLO5',
+    topicLabel: 'Arrays & Strings',
+    prompt: 'Can a single standard C++ array store both `int` and `string` elements at the same time?',
+    options: [
+      'No — all elements in an array must share the same data type',
+      'Yes — arrays accept mixed types automatically',
+      'Only if the array size is even',
+      'Only in `main()`',
+    ],
+    correctIndex: 0,
+    explanation: 'C++ arrays are homogeneous: every element must have the same declared type.',
   },
 ];
 
@@ -425,8 +659,10 @@ function shuffle<T>(arr: T[]): T[] {
   return copy;
 }
 
-export function generateEntrancePassExam(): GeneratedEntranceQuestion[] {
-  const randomized = shuffle(ENTRANCE_PASS_QUESTIONS);
+/** Generates the 10 randomized multiple-choice Entrance Pass questions strictly for the given CP1 realm! */
+export function generateEntrancePassExam(topicId: Cp1TopicId): GeneratedEntranceQuestion[] {
+  const matching = ENTRANCE_PASS_QUESTIONS.filter((q) => q.topicId === topicId);
+  const randomized = shuffle(matching);
   return randomized.map((question, idx) => ({
     questionNumber: idx + 1,
     question,
@@ -442,7 +678,8 @@ export function generateEntrancePassExam(): GeneratedEntranceQuestion[] {
 
 export function evaluateEntrancePassCapability(
   score: number,
-  total: number
+  total: number,
+  realmTitle: string
 ): {
   percentage: number;
   capabilityBand: EntranceCapabilityBand;
@@ -457,7 +694,7 @@ export function evaluateEntrancePassCapability(
       capabilityBand: 'high',
       unlockedTiers: ['easy', 'intermediate', 'advanced'],
       badgeLabel: 'HIGH CAPABILITY · ARCHMAGE PLACEMENT',
-      aiSummary: `Scored ${score}/${total} (${percentage}%). Strong C++ foundation across CP1 CLOs — AI unlocked Easy, Intermediate, and Advanced tiers across all realms.`,
+      aiSummary: `Scored ${score}/${total} (${percentage}%) on ${realmTitle} Entrance Pass. Strong mastery — AI unlocked Easy, Intermediate, and Advanced tiers for ${realmTitle}.`,
     };
   }
   if (percentage >= 50) {
@@ -466,7 +703,7 @@ export function evaluateEntrancePassCapability(
       capabilityBand: 'medium',
       unlockedTiers: ['easy', 'intermediate'],
       badgeLabel: 'MEDIUM CAPABILITY · ADEPT PLACEMENT',
-      aiSummary: `Scored ${score}/${total} (${percentage}%). Solid core understanding with targeted gaps — AI unlocked Easy and Intermediate tiers across all realms.`,
+      aiSummary: `Scored ${score}/${total} (${percentage}%) on ${realmTitle} Entrance Pass. Solid grasp — AI unlocked Easy and Intermediate tiers for ${realmTitle}.`,
     };
   }
   return {
@@ -474,13 +711,13 @@ export function evaluateEntrancePassCapability(
     capabilityBand: 'low',
     unlockedTiers: ['easy'],
     badgeLabel: 'LOW CAPABILITY · FOUNDATIONAL TRACK',
-    aiSummary: `Scored ${score}/${total} (${percentage}%). Needs structured C++ fundamentals support — AI placed student on Foundational (Easy) track and alerted faculty.`,
+    aiSummary: `Scored ${score}/${total} (${percentage}%) on ${realmTitle} Entrance Pass. Needs foundational support — AI placed student on Easy tier for ${realmTitle} and alerted faculty.`,
   };
 }
 
-// ── Persistence & Syllabus Access Sync (Supabase + localStorage fallback) ────
-const LOCAL_RESULT_PREFIX = 'smartlearn_entrance_pass_v1_';
-const LOCAL_ALL_RESULTS_KEY = 'smartlearn_entrance_pass_all_v1';
+// ── Persistence & Syllabus Access Sync (Per-Realm: Supabase + localStorage fallback) ──
+const LOCAL_RESULT_MAP_PREFIX = 'smartlearn_entrance_pass_by_topic_v2_';
+const LOCAL_ALL_RESULTS_KEY = 'smartlearn_entrance_pass_all_v2';
 const LOCAL_ACCESS_MODE_KEY = 'smartlearn_entrance_pass_access_mode_v1';
 
 export async function getEntrancePassAccessMode(): Promise<RealmAccessMode> {
@@ -496,7 +733,7 @@ export async function getEntrancePassAccessMode(): Promise<RealmAccessMode> {
       return dbMode;
     }
   } catch {
-    // Graceful fallback to localStorage if column not yet migrated
+    // Graceful fallback to localStorage
   }
   if (typeof window !== 'undefined') {
     const saved = window.localStorage.getItem(LOCAL_ACCESS_MODE_KEY);
@@ -526,87 +763,55 @@ export async function saveEntrancePassAccessMode(mode: RealmAccessMode): Promise
   broadcastRealtimeEvent('SYLLABUS_UPDATED', { entrancePassAccessMode: mode });
 }
 
-export function computePerTopicUnlockedTiers(
-  topicBreakdown: EntrancePassTopicBreakdown[]
-): Record<string, GameDifficultyTier[]> {
-  const map: Record<string, GameDifficultyTier[]> = {};
-  topicBreakdown.forEach((tb) => {
-    if (tb.percentage >= 80) {
-      map[tb.topicId] = ['easy', 'intermediate', 'advanced'];
-    } else if (tb.percentage >= 50) {
-      map[tb.topicId] = ['easy', 'intermediate'];
-    } else {
-      map[tb.topicId] = ['easy'];
-    }
-  });
-  return map;
-}
+export async function loadStudentEntrancePassesByTopic(
+  studentId: string
+): Promise<Record<string, EntrancePassResult>> {
+  const resultMap: Record<string, EntrancePassResult> = {};
 
-export async function resetStudentEntrancePass(studentId: string): Promise<void> {
   if (typeof window !== 'undefined') {
-    window.localStorage.removeItem(`${LOCAL_RESULT_PREFIX}${studentId}`);
-    try {
-      const raw = window.localStorage.getItem(LOCAL_ALL_RESULTS_KEY);
-      if (raw) {
-        const list: EntrancePassResult[] = JSON.parse(raw);
-        window.localStorage.setItem(
-          LOCAL_ALL_RESULTS_KEY,
-          JSON.stringify(list.filter((r) => r.studentId !== studentId))
-        );
+    const raw = window.localStorage.getItem(`${LOCAL_RESULT_MAP_PREFIX}${studentId}`);
+    if (raw) {
+      try {
+        Object.assign(resultMap, JSON.parse(raw) as Record<string, EntrancePassResult>);
+      } catch {
+        // ignore parse error
       }
-    } catch {
-      // ignore storage error
     }
   }
-  try {
-    const supabase = createClient();
-    await supabase.from('entrance_pass_results').delete().eq('student_id', studentId);
-  } catch {
-    // Graceful fallback if table/policy not migrated
-  }
-  broadcastRealtimeEvent('ENTRANCE_PASS_COMPLETED', { studentId, reset: true });
-}
 
-export async function loadStudentEntrancePassResult(studentId: string): Promise<EntrancePassResult | null> {
   try {
     const supabase = createClient();
     const { data, error } = await supabase
       .from('entrance_pass_results')
       .select('*')
-      .eq('student_id', studentId)
-      .maybeSingle();
+      .eq('student_id', studentId);
     if (!error && data) {
-      const breakdown = (data.topic_breakdown || []) as EntrancePassTopicBreakdown[];
-      return {
-        id: data.id,
-        studentId: data.student_id,
-        studentName: data.student_name || 'Student',
-        score: data.score,
-        total: data.total,
-        percentage: data.percentage,
-        capabilityBand: data.capability_band as EntranceCapabilityBand,
-        unlockedTiers: (data.unlocked_tiers || ['easy']) as GameDifficultyTier[],
-        unlockedTiersByTopic: computePerTopicUnlockedTiers(breakdown),
-        topicBreakdown: breakdown,
-        aiSummary: data.ai_summary || '',
-        completedAt: data.completed_at,
-      };
+      data.forEach((row) => {
+        const tId = (row.topic_id || 'cp1_variables') as Cp1TopicId;
+        resultMap[tId] = {
+          id: row.id,
+          studentId: row.student_id,
+          studentName: row.student_name || 'Student',
+          topicId: tId,
+          realmTitle: row.realm_title || tId,
+          cloCode: row.clo_code || 'CP1',
+          score: row.score,
+          total: row.total,
+          percentage: row.percentage,
+          capabilityBand: row.capability_band as EntranceCapabilityBand,
+          unlockedTiers: (row.unlocked_tiers || ['easy']) as GameDifficultyTier[],
+          topicBreakdown: (row.topic_breakdown || []) as EntrancePassTopicBreakdown[],
+          tabSwitches: row.tab_switches ?? 0,
+          aiSummary: row.ai_summary || '',
+          completedAt: row.completed_at,
+        };
+      });
     }
   } catch {
-    // Fallback to localStorage below
+    // Graceful fallback to localStorage map
   }
 
-  if (typeof window !== 'undefined') {
-    const raw = window.localStorage.getItem(`${LOCAL_RESULT_PREFIX}${studentId}`);
-    if (raw) {
-      try {
-        return JSON.parse(raw) as EntrancePassResult;
-      } catch {
-        return null;
-      }
-    }
-  }
-  return null;
+  return resultMap;
 }
 
 export async function loadAllEntrancePassResults(): Promise<EntrancePassResult[]> {
@@ -616,25 +821,25 @@ export async function loadAllEntrancePassResults(): Promise<EntrancePassResult[]
       .from('entrance_pass_results')
       .select('*')
       .order('completed_at', { ascending: false })
-      .limit(50);
+      .limit(100);
     if (!error && data && data.length > 0) {
-      return data.map((row) => {
-        const breakdown = (row.topic_breakdown || []) as EntrancePassTopicBreakdown[];
-        return {
-          id: row.id,
-          studentId: row.student_id,
-          studentName: row.student_name || 'Student',
-          score: row.score,
-          total: row.total,
-          percentage: row.percentage,
-          capabilityBand: row.capability_band as EntranceCapabilityBand,
-          unlockedTiers: (row.unlocked_tiers || ['easy']) as GameDifficultyTier[],
-          unlockedTiersByTopic: computePerTopicUnlockedTiers(breakdown),
-          topicBreakdown: breakdown,
-          aiSummary: row.ai_summary || '',
-          completedAt: row.completed_at,
-        };
-      });
+      return data.map((row) => ({
+        id: row.id,
+        studentId: row.student_id,
+        studentName: row.student_name || 'Student',
+        topicId: (row.topic_id || 'cp1_variables') as Cp1TopicId,
+        realmTitle: row.realm_title || row.topic_id || 'Syntax Valley',
+        cloCode: row.clo_code || 'CP1',
+        score: row.score,
+        total: row.total,
+        percentage: row.percentage,
+        capabilityBand: row.capability_band as EntranceCapabilityBand,
+        unlockedTiers: (row.unlocked_tiers || ['easy']) as GameDifficultyTier[],
+        topicBreakdown: (row.topic_breakdown || []) as EntrancePassTopicBreakdown[],
+        tabSwitches: row.tab_switches ?? 0,
+        aiSummary: row.ai_summary || '',
+        completedAt: row.completed_at,
+      }));
     }
   } catch {
     // Fallback to localStorage below
@@ -653,13 +858,53 @@ export async function loadAllEntrancePassResults(): Promise<EntrancePassResult[]
   return [];
 }
 
+export async function resetStudentEntrancePass(studentId: string, topicId: string): Promise<void> {
+  if (typeof window !== 'undefined') {
+    try {
+      const rawMap = window.localStorage.getItem(`${LOCAL_RESULT_MAP_PREFIX}${studentId}`);
+      if (rawMap) {
+        const parsed = JSON.parse(rawMap) as Record<string, EntrancePassResult>;
+        delete parsed[topicId];
+        window.localStorage.setItem(`${LOCAL_RESULT_MAP_PREFIX}${studentId}`, JSON.stringify(parsed));
+      }
+      const rawAll = window.localStorage.getItem(LOCAL_ALL_RESULTS_KEY);
+      if (rawAll) {
+        const list: EntrancePassResult[] = JSON.parse(rawAll);
+        window.localStorage.setItem(
+          LOCAL_ALL_RESULTS_KEY,
+          JSON.stringify(list.filter((r) => !(r.studentId === studentId && r.topicId === topicId)))
+        );
+      }
+    } catch {
+      // ignore storage error
+    }
+  }
+  try {
+    const supabase = createClient();
+    await supabase
+      .from('entrance_pass_results')
+      .delete()
+      .eq('student_id', studentId)
+      .eq('topic_id', topicId);
+  } catch {
+    // Graceful fallback if table/policy not migrated
+  }
+  broadcastRealtimeEvent('ENTRANCE_PASS_COMPLETED', { studentId, topicId, reset: true });
+}
+
 export async function saveEntrancePassResultAndNotify(result: EntrancePassResult): Promise<void> {
   if (typeof window !== 'undefined') {
-    window.localStorage.setItem(`${LOCAL_RESULT_PREFIX}${result.studentId}`, JSON.stringify(result));
     try {
-      const existingRaw = window.localStorage.getItem(LOCAL_ALL_RESULTS_KEY);
-      const existing: EntrancePassResult[] = existingRaw ? JSON.parse(existingRaw) : [];
-      const filtered = existing.filter((r) => r.studentId !== result.studentId);
+      const rawMap = window.localStorage.getItem(`${LOCAL_RESULT_MAP_PREFIX}${result.studentId}`);
+      const parsed: Record<string, EntrancePassResult> = rawMap ? JSON.parse(rawMap) : {};
+      parsed[result.topicId] = result;
+      window.localStorage.setItem(`${LOCAL_RESULT_MAP_PREFIX}${result.studentId}`, JSON.stringify(parsed));
+
+      const rawAll = window.localStorage.getItem(LOCAL_ALL_RESULTS_KEY);
+      const allList: EntrancePassResult[] = rawAll ? JSON.parse(rawAll) : [];
+      const filtered = allList.filter(
+        (r) => !(r.studentId === result.studentId && r.topicId === result.topicId)
+      );
       window.localStorage.setItem(LOCAL_ALL_RESULTS_KEY, JSON.stringify([result, ...filtered]));
     } catch {
       // ignore storage error
@@ -672,34 +917,33 @@ export async function saveEntrancePassResultAndNotify(result: EntrancePassResult
       {
         student_id: result.studentId,
         student_name: result.studentName,
+        topic_id: result.topicId,
+        realm_title: result.realmTitle,
+        clo_code: result.cloCode,
         score: result.score,
         total: result.total,
         percentage: result.percentage,
         capability_band: result.capabilityBand,
         unlocked_tiers: result.unlockedTiers,
         topic_breakdown: result.topicBreakdown,
+        tab_switches: result.tabSwitches ?? 0,
         ai_summary: result.aiSummary,
         completed_at: result.completedAt,
       },
-      { onConflict: 'student_id' }
+      { onConflict: 'student_id,topic_id' }
     );
 
-    // Notify all professors & admins in Supabase notifications table (if present)
+    // Notify Professors & Admins of this student's per-realm capability
     const { data: faculty } = await supabase
       .from('profiles')
       .select('id')
       .in('role', ['professor', 'admin']);
 
     if (faculty && faculty.length > 0) {
-      const bandLabel =
-        result.capabilityBand === 'high'
-          ? 'HIGH'
-          : result.capabilityBand === 'medium'
-            ? 'MEDIUM'
-            : 'LOW';
+      const bandLabel = result.capabilityBand.toUpperCase();
       const notifRows = faculty.map((f: { id: string }) => ({
         user_id: f.id,
-        title: `Entrance Pass (${bandLabel}): ${result.studentName}`,
+        title: `${result.realmTitle} Entrance Pass (${bandLabel}): ${result.studentName}`,
         message: `${result.studentName} scored ${result.score}/${result.total} (${result.percentage}%). ${result.aiSummary}`,
         type: 'ai_diagnostic',
         read: false,
@@ -713,6 +957,8 @@ export async function saveEntrancePassResultAndNotify(result: EntrancePassResult
   broadcastRealtimeEvent('ENTRANCE_PASS_COMPLETED', {
     studentId: result.studentId,
     studentName: result.studentName,
+    topicId: result.topicId,
+    realmTitle: result.realmTitle,
     capabilityBand: result.capabilityBand,
     percentage: result.percentage,
   });

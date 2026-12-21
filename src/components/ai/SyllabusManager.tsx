@@ -90,16 +90,25 @@ export function SyllabusManager() {
     setSavingEntranceMode(false);
   };
 
-  const handleAllowEntranceRetake = async (studentId: string, studentName: string) => {
-    await resetStudentEntrancePass(studentId);
-    setEntranceResults((prev) => prev.filter((r) => r.studentId !== studentId));
-    setStatusMessage(`Entrance Pass reset for ${studentName} — they can now retake the pre-test.`);
+  const handleAllowEntranceRetake = async (
+    studentId: string,
+    topicId: string,
+    studentName: string,
+    realmTitle: string
+  ) => {
+    await resetStudentEntrancePass(studentId, topicId);
+    setEntranceResults((prev) =>
+      prev.filter((r) => !(r.studentId === studentId && r.topicId === topicId))
+    );
+    setStatusMessage(`${realmTitle} Entrance Pass reset for ${studentName} — they can now retake it.`);
   };
 
   const handleExportEntranceCsv = () => {
     if (entranceResults.length === 0) return;
     const headers = [
       'Student Name',
+      'Realm',
+      'CLO',
       'Score',
       'Total',
       'Percentage',
@@ -111,6 +120,8 @@ export function SyllabusManager() {
     ];
     const rows = entranceResults.map((r) => [
       `"${(r.studentName || '').replace(/"/g, '""')}"`,
+      `"${(r.realmTitle || r.topicId).replace(/"/g, '""')}"`,
+      r.cloCode || 'CP1',
       r.score,
       r.total,
       `${r.percentage}%`,
@@ -342,13 +353,18 @@ export function SyllabusManager() {
             </p>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-              {entranceResults.slice(0, 10).map((res) => (
+              {entranceResults.slice(0, 12).map((res) => (
                 <div
-                  key={res.studentId}
+                  key={`${res.studentId}-${res.topicId}`}
                   className="border border-purple-800/70 bg-[#150e24] p-3 text-xs space-y-1.5"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-black text-amber-100">{res.studentName}</span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-black text-amber-100">{res.studentName}</span>
+                      <span className="border border-purple-600/80 bg-purple-950 px-1.5 py-0.5 text-[9px] font-bold uppercase text-purple-200">
+                        {res.realmTitle} · {res.cloCode}
+                      </span>
+                    </div>
                     <span
                       className={`border px-2 py-0.5 text-[9px] font-black uppercase ${
                         res.capabilityBand === 'high'
@@ -362,25 +378,15 @@ export function SyllabusManager() {
                     </span>
                   </div>
                   <p className="text-[11px] leading-4 text-purple-100/80">{res.aiSummary}</p>
-                  {res.topicBreakdown && res.topicBreakdown.length > 0 && (
-                    <div className="flex flex-wrap gap-1 pt-0.5">
-                      {res.topicBreakdown.map((tb) => (
-                        <span
-                          key={tb.topicId}
-                          className="border border-purple-700/70 bg-purple-950/70 px-1.5 py-0.5 text-[9px] font-mono text-purple-200"
-                        >
-                          {tb.cloCode}: {tb.percentage}%
-                        </span>
-                      ))}
-                    </div>
-                  )}
                   <div className="flex items-center justify-between pt-1">
                     <span className="text-[9px] font-mono text-stone-400">
                       {res.tabSwitches ? `${res.tabSwitches} tab switch(es)` : 'Verified (0 tab switches)'}
                     </span>
                     <button
                       type="button"
-                      onClick={() => handleAllowEntranceRetake(res.studentId, res.studentName)}
+                      onClick={() =>
+                        handleAllowEntranceRetake(res.studentId, res.topicId, res.studentName, res.realmTitle)
+                      }
                       className="border border-amber-500/70 bg-amber-950/60 px-2 py-0.5 text-[9px] font-bold uppercase text-amber-200 hover:bg-amber-400 hover:text-amber-950"
                     >
                       Allow Retake

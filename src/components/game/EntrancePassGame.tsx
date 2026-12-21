@@ -16,10 +16,10 @@ import {
   XCircle,
 } from 'lucide-react';
 import {
+  Cp1TopicId,
   EntrancePassResult,
   EntrancePassTopicBreakdown,
   GeneratedEntranceQuestion,
-  computePerTopicUnlockedTiers,
   evaluateEntrancePassCapability,
   generateEntrancePassExam,
   saveEntrancePassResultAndNotify,
@@ -29,6 +29,9 @@ import { pixelSfx } from '@/lib/game-engine/pixel-sfx';
 interface EntrancePassGameProps {
   studentId: string;
   studentName: string;
+  topicId: Cp1TopicId;
+  realmTitle: string;
+  cloCode: string;
   onComplete: (result: EntrancePassResult) => void;
   onExit: () => void;
 }
@@ -150,10 +153,13 @@ function MedievalExamHallBackdrop() {
 export function EntrancePassGame({
   studentId,
   studentName,
+  topicId,
+  realmTitle,
+  cloCode,
   onComplete,
   onExit,
 }: EntrancePassGameProps) {
-  const [questions] = useState<GeneratedEntranceQuestion[]>(() => generateEntrancePassExam());
+  const [questions] = useState<GeneratedEntranceQuestion[]>(() => generateEntrancePassExam(topicId));
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
   const [stampResult, setStampResult] = useState<'idle' | 'correct' | 'wrong'>('idle');
@@ -162,7 +168,7 @@ export function EntrancePassGame({
   >('idle');
   const [sealRevealed, setSealRevealed] = useState(false);
   const [wizardLine, setWizardLine] = useState(
-    'Welcome, candidate! Answer these 30 C++ scrolls honestly so the AI may gauge thy true capability.'
+    `Welcome, candidate! Answer these ${realmTitle} (${cloCode}) scrolls honestly so the AI may determine thy eligibility.`
   );
   const [answersRecord, setAnswersRecord] = useState<
     Record<string, { topicId: string; cloCode: string; topicLabel: string; isCorrect: boolean }>
@@ -242,9 +248,9 @@ export function EntrancePassGame({
     setSaving(true);
     const total = questions.length;
     const score = Object.values(finalMap).filter((a) => a.isCorrect).length;
-    const evalRes = evaluateEntrancePassCapability(score, total);
+    const evalRes = evaluateEntrancePassCapability(score, total, realmTitle);
 
-    // Build per-topic breakdown
+    // Build topic breakdown
     const topicGroups = new Map<string, EntrancePassTopicBreakdown>();
     Object.values(finalMap).forEach((entry) => {
       const existing = topicGroups.get(entry.topicId) || {
@@ -262,7 +268,6 @@ export function EntrancePassGame({
     });
 
     const breakdownList = Array.from(topicGroups.values());
-    const perTopicTiers = computePerTopicUnlockedTiers(breakdownList);
     const integrityNote =
       tabSwitches === 0
         ? 'Integrity: Verified (0 tab switches).'
@@ -271,12 +276,14 @@ export function EntrancePassGame({
     const result: EntrancePassResult = {
       studentId,
       studentName,
+      topicId,
+      realmTitle,
+      cloCode,
       score,
       total,
       percentage: evalRes.percentage,
       capabilityBand: evalRes.capabilityBand,
       unlockedTiers: evalRes.unlockedTiers,
-      unlockedTiersByTopic: perTopicTiers,
       topicBreakdown: breakdownList,
       tabSwitches,
       aiSummary: `${evalRes.aiSummary} ${integrityNote}`,
@@ -381,7 +388,7 @@ export function EntrancePassGame({
               {finalResult.capabilityBand.toUpperCase()} CAPABILITY PLACEMENT
             </span>
             <h2 className="mt-1 text-xl font-black text-amber-100">
-              Royal Entrance Pass Sealed — {finalResult.score} / {finalResult.total} ({finalResult.percentage}%)
+              {realmTitle} Entrance Pass Sealed — {finalResult.score} / {finalResult.total} ({finalResult.percentage}%)
             </h2>
           </div>
         </div>
@@ -445,7 +452,7 @@ export function EntrancePassGame({
               onClick={() => onComplete(finalResult)}
               className="inline-flex items-center gap-2 border-2 border-[#241307] bg-amber-500 px-5 py-2.5 text-xs font-black uppercase text-[#1e1005] shadow-[0_3px_0_#241307] hover:bg-amber-400"
             >
-              <Award size={15} /> Enter Realms with Unlocked Tiers <ArrowRight size={14} />
+              <Award size={15} /> Enter {realmTitle} <ArrowRight size={14} />
             </button>
           </div>
         </div>
@@ -464,7 +471,7 @@ export function EntrancePassGame({
             className="border border-amber-400/80 bg-purple-950 px-2 py-0.5 text-[8px] font-black uppercase text-amber-300"
             style={{ fontFamily: "'Press Start 2P', monospace" }}
           >
-            CP1 ENTRANCE PASS
+            {realmTitle.toUpperCase()} · ENTRANCE PASS
           </span>
           <span className="text-xs font-mono font-bold text-amber-200">
             Question {currentIndex + 1} / {questions.length}
