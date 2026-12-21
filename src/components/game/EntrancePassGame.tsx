@@ -431,209 +431,168 @@ export function EntrancePassGame({
         </div>
       </div>
 
-      {/* ── SINGLE-VIEWPORT MEDIEVAL EXAM HALL: WIZARD AT DESK + DECKLED PARCHMENT + POV HANDS ── */}
+      {/* ── EXACT MEDIEVAL EXAM HALL SCENE + LIVE INTERACTIVE PARCHMENT + PHYSICAL WIZARD STAMP ANIMATION ── */}
       <div
-        className={`relative overflow-hidden border-2 border-[#5c3918] shadow-2xl ${
+        className={`relative mx-auto w-full overflow-hidden border-2 border-[#5c3918] bg-[#2a170b] shadow-2xl ${
           deskShake ? 'stage-crit-shake' : ''
         }`}
-        style={{
-          backgroundImage: "url('/images/medieval-exam-hall-bg.jpg')",
-          backgroundSize: 'cover',
-          backgroundPosition: 'center top',
-          imageRendering: 'pixelated',
-        }}
       >
-        {/* UPPER HALL BAND: Grand Stained Glass, Owl, Torches + Archmage Wizard seated squarely at the Desk Edge */}
-        <div className="relative z-10 flex h-44 sm:h-48 w-full items-end justify-center overflow-visible">
-          {/* Wizard Professor leaning right onto the wooden desk edge (no blocking speech bubble!) */}
-          <div className="relative z-20 translate-y-4">
-            <img
-              src="/images/wizard-professor-full.png"
-              alt="Archmage Wizard Professor"
-              className={`h-44 w-44 sm:h-48 sm:w-48 object-contain select-none ${
-                stampResult !== 'idle' ? 'wizard-cast-anim' : 'pixel-idle-breathe'
-              } ${
-                stampResult === 'correct'
-                  ? 'drop-shadow-[0_0_16px_rgba(52,211,153,0.85)]'
-                  : stampResult === 'wrong'
-                    ? 'drop-shadow-[0_0_16px_rgba(244,63,94,0.85)]'
-                    : 'drop-shadow-[0_6px_14px_rgba(0,0,0,0.7)]'
-              }`}
-              style={{ imageRendering: 'pixelated' }}
-            />
-          </div>
-        </div>
+        {/* Exact Full-Scene Artwork (Wizard Professor, Hall, Desk, Torn Parchment Frame, & Sleeveless Bare Hands!) */}
+        <img
+          src="/images/entrance-exam-exact-scene.jpg"
+          alt="Medieval Wizard Academy Examination Hall"
+          className="block w-full h-auto select-none pointer-events-none"
+        />
 
-        {/* LOWER WOODEN DESK BAND: Aged Deckled Medieval Parchment + Bottom-Corner POV Hands */}
-        <div className="relative z-20 px-4 pt-2 pb-7 sm:px-14 sm:pt-2 sm:pb-8">
-          {/* COMPACT FIRST-PERSON POV LEFT HAND resting on the wooden desk beside the parchment */}
-          <img
-            src="/images/student-pov-left-hand.png"
-            alt=""
-            aria-hidden="true"
-            className="pointer-events-none select-none hidden sm:block absolute -bottom-3 left-2 lg:left-6 z-30 h-28 lg:h-32 w-auto object-contain drop-shadow-[0_6px_10px_rgba(0,0,0,0.65)] pixel-idle-breathe"
-            style={{ imageRendering: 'pixelated' }}
-          />
-
-          {/* COMPACT FIRST-PERSON POV RIGHT HAND WITH QUILL resting on the wooden desk */}
-          <img
-            src="/images/student-pov-right-hand.png"
-            alt=""
-            aria-hidden="true"
-            className={`pointer-events-none select-none hidden sm:block absolute -bottom-3 right-2 lg:right-6 z-30 h-32 lg:h-36 w-auto object-contain drop-shadow-[0_6px_10px_rgba(0,0,0,0.65)] ${
-              stampResult !== 'idle' ? 'pov-quill-write' : 'pixel-idle-breathe'
-            }`}
-            style={{ imageRendering: 'pixelated' }}
-          />
-
-          {/* Aged Medieval Parchment Sheet (deckled paper feel, flush on the wooden planks!) */}
-          <div
-            className="relative z-20 mx-auto max-w-2xl bg-[#efe1be] px-6 py-5 sm:px-8 sm:py-6 text-[#2a190c] shadow-[0_10px_28px_rgba(0,0,0,0.72),inset_0_0_32px_rgba(139,94,43,0.34)] border border-[#b9965d]"
-            style={{
-              backgroundImage:
-                'radial-gradient(circle at 20% 20%, rgba(255,248,225,0.65), transparent 55%), radial-gradient(circle at 85% 80%, rgba(168,125,65,0.22), transparent 50%)',
-            }}
-          >
-            {/* PARCHMENT HEADER: Registered Student Name (LEFT) + Wizard Stamp Zone (RIGHT) */}
-            <div className="flex flex-wrap items-start justify-between gap-4 pb-3.5">
-              {/* Top-Left: Registered Student Name & Scroll Info */}
-              <div className="space-y-1">
-                <div className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-[#7c4d1a]">
-                  <Feather size={11} />
-                  <span>PLMUN CITCS · ROYAL ENTRANCE EXAMINATION</span>
-                </div>
-                <p className="text-lg sm:text-xl font-black text-[#1d1005]">
-                  Name: {studentName}
-                </p>
-                <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold text-[#5c3914]">
-                  <span className="border border-[#c09f68] bg-[#e5d2a7] px-2 py-0.5">
-                    {currentQuestion.question.cloCode} · {currentQuestion.question.topicLabel}
-                  </span>
-                  <span>
-                    Question {currentIndex + 1} of {questions.length}
-                  </span>
-                </div>
+        {/* LIVE INTERACTIVE PARCHMENT OVERLAY seated precisely inside the blank torn parchment region */}
+        <div
+          className="absolute z-20 flex flex-col justify-between overflow-y-auto px-3 py-2 sm:px-5 sm:py-3 text-[#2a190c]"
+          style={{
+            left: '20.8%',
+            right: '20.8%',
+            top: '42.4%',
+            bottom: '1.2%',
+          }}
+        >
+          {/* PARCHMENT HEADER: Registered Student Name (LEFT) + Wizard Stamp Zone (RIGHT) */}
+          <div className="flex items-start justify-between gap-2 pb-1.5">
+            {/* Top-Left: Registered Student Name & Scroll Info */}
+            <div className="space-y-0.5 min-w-0">
+              <div className="flex items-center gap-1 text-[8px] sm:text-[9px] font-black uppercase tracking-widest text-[#7c4d1a]">
+                <Feather size={10} className="shrink-0" />
+                <span className="truncate">PLMUN CITCS · ROYAL ENTRANCE EXAMINATION</span>
               </div>
-
-              {/* Top-Right: Wizard Professor's Live Wax/Ink Stamp Area + Physical Reaching Wizard Hand Animation! */}
-              <div className="relative flex h-16 w-36 shrink-0 items-center justify-center border-2 border-dashed border-[#a6834e] bg-[#e9d7b0]/75">
-                {/* Wizard's actual purple-sleeved arm + brass stamp reaching down & physically stamping the parchment! */}
-                {stampHandActive && (
-                  <img
-                    key={`wiz-hand-${currentIndex}`}
-                    src="/images/wizard-stamp-arm.png"
-                    alt=""
-                    aria-hidden="true"
-                    className="wizard-hand-stamp-anim pointer-events-none absolute -top-24 -left-24 z-50 h-44 w-44 max-w-none object-contain drop-shadow-[0_10px_16px_rgba(0,0,0,0.75)]"
-                    style={{ imageRendering: 'pixelated' }}
-                  />
-                )}
-
-                {!sealRevealed ? (
-                  <span className="text-center text-[8px] font-black uppercase tracking-wider text-[#8c6b3b]">
-                    PROFESSOR&apos;S
-                    <br />
-                    SEAL HERE
-                  </span>
-                ) : stampResult === 'correct' ? (
-                  <div
-                    key={`stamp-ok-${currentIndex}`}
-                    className="stamp-slam-anim flex flex-col items-center justify-center border-4 border-emerald-700 bg-emerald-100/95 px-3 py-1 text-emerald-800 shadow-md"
-                  >
-                    <span className="flex items-center gap-1 text-xs font-black uppercase tracking-wider">
-                      <CheckCircle2 size={14} /> CORRECT
-                    </span>
-                    <span className="text-[7px] font-black uppercase tracking-widest">
-                      ARCHMAGE SEAL
-                    </span>
-                  </div>
-                ) : (
-                  <div
-                    key={`stamp-no-${currentIndex}`}
-                    className="stamp-slam-anim flex flex-col items-center justify-center border-4 border-rose-700 bg-rose-100/95 px-3 py-1 text-rose-800 shadow-md"
-                  >
-                    <span className="flex items-center gap-1 text-xs font-black uppercase tracking-wider">
-                      <XCircle size={14} /> WRONG
-                    </span>
-                    <span className="text-[7px] font-black uppercase tracking-widest">
-                      RED WAX SEAL
-                    </span>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* PARCHMENT QUESTION BODY */}
-            <div className="mt-2 space-y-3 border-t border-[#cbb07d] pt-3.5">
-              <p className="text-sm sm:text-base font-black leading-6 text-[#1e1005]">
-                {currentIndex + 1}. {currentQuestion.question.prompt}
+              <p className="text-sm sm:text-base md:text-lg font-black leading-tight text-[#1d1005] truncate">
+                Name: {studentName}
               </p>
+              <div className="flex flex-wrap items-center gap-1.5 text-[9px] sm:text-[10px] font-bold text-[#5c3914]">
+                <span className="border border-[#c09f68] bg-[#e5d2a7] px-1.5 py-0.5">
+                  {currentQuestion.question.cloCode} · {currentQuestion.question.topicLabel}
+                </span>
+                <span>
+                  Question {currentIndex + 1} of {questions.length}
+                </span>
+              </div>
+            </div>
 
-              {currentQuestion.question.code && (
-                <pre className="overflow-x-auto bg-[#362c24] px-4 py-2.5 font-mono text-xs sm:text-sm text-[#f5ebd4] shadow-[inset_0_2px_6px_rgba(0,0,0,0.5)]">
-                  <code>{currentQuestion.question.code}</code>
-                </pre>
+            {/* Top-Right: Wizard Professor's Live Wax/Ink Stamp Area + Physical Reaching Wizard Hand Animation! */}
+            <div className="relative flex h-12 w-28 sm:h-14 sm:w-32 shrink-0 items-center justify-center border-2 border-dashed border-[#a6834e] bg-[#e9d7b0]/75">
+              {/* Wizard's actual purple-sleeved arm + brass stamp reaching down & physically stamping the parchment! */}
+              {stampHandActive && (
+                <img
+                  key={`wiz-hand-${currentIndex}`}
+                  src="/images/wizard-stamp-arm.png"
+                  alt=""
+                  aria-hidden="true"
+                  className="wizard-hand-stamp-anim pointer-events-none absolute -top-24 -left-24 z-50 h-44 w-44 max-w-none object-contain drop-shadow-[0_10px_16px_rgba(0,0,0,0.75)]"
+                  style={{ imageRendering: 'pixelated' }}
+                />
               )}
 
-              {/* 4 Multiple-Choice Parchment Ink Options (Matching Mockup's Aged Paper Cards!) */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                {currentQuestion.shuffledOptions.map((opt, idx) => {
-                  const letter = ['A', 'B', 'C', 'D'][idx];
-                  const isChosen = selectedOptionId === opt.id;
-                  const revealed = stampResult !== 'idle';
-
-                  let cardCls =
-                    'border-[#bfa06a] bg-[#e8d6ad] text-[#241307] hover:border-[#6d4518] hover:bg-[#dfc896]';
-                  if (revealed) {
-                    if (opt.isCorrect) {
-                      cardCls = 'border-emerald-700 bg-emerald-100 text-emerald-950 font-black';
-                    } else if (isChosen) {
-                      cardCls = 'border-rose-700 bg-rose-100 text-rose-950';
-                    } else {
-                      cardCls = 'border-[#ccb384] bg-[#e6d6b4] text-[#7c6240] opacity-70';
-                    }
-                  }
-
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      disabled={revealed || saving}
-                      onClick={() => handleSelectAndStamp(opt.id)}
-                      className={`flex items-center gap-3 border-2 px-3.5 py-2.5 text-left text-xs sm:text-sm font-bold transition shadow-[0_2px_0_rgba(80,50,20,0.28)] ${cardCls}`}
-                    >
-                      <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center border border-[#9e7c47] bg-[#f4e7c8] font-mono text-xs font-black text-[#4a2e10]">
-                        {letter}
-                      </span>
-                      <span className="font-mono leading-5">{opt.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Brief Wizard Note after Stamping + Optional Immediate Next Page Button */}
-              {stampResult !== 'idle' && (
+              {!sealRevealed ? (
+                <span className="text-center text-[7px] sm:text-[8px] font-black uppercase tracking-wider text-[#8c6b3b]">
+                  PROFESSOR&apos;S
+                  <br />
+                  SEAL HERE
+                </span>
+              ) : stampResult === 'correct' ? (
                 <div
-                  className={`mt-2 flex flex-wrap items-center justify-between gap-3 border-2 p-2.5 text-xs ${
-                    stampResult === 'correct'
-                      ? 'border-emerald-700 bg-emerald-50 text-emerald-950'
-                      : 'border-rose-700 bg-rose-50 text-rose-950'
-                  }`}
+                  key={`stamp-ok-${currentIndex}`}
+                  className="stamp-slam-anim flex flex-col items-center justify-center border-4 border-emerald-700 bg-emerald-100/95 px-2 py-0.5 text-emerald-800 shadow-md"
                 >
-                  <p className="flex-1 leading-5">
-                    <span className="font-black uppercase mr-1">Archmage Professor:</span>
-                    &ldquo;{wizardLine}&rdquo; — {currentQuestion.question.explanation}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => advanceToNextScroll(answersRecord)}
-                    className="shrink-0 inline-flex items-center gap-1 border-2 border-[#241307] bg-amber-400 px-3 py-1.5 text-[10px] font-black uppercase text-[#1e1005] hover:bg-amber-300"
-                  >
-                    {currentIndex + 1 >= questions.length ? 'Seal Exam' : 'Next Scroll'} <ArrowRight size={12} />
-                  </button>
+                  <span className="flex items-center gap-1 text-[10px] sm:text-xs font-black uppercase tracking-wider">
+                    <CheckCircle2 size={12} /> CORRECT
+                  </span>
+                  <span className="text-[6px] font-black uppercase tracking-widest">
+                    ARCHMAGE SEAL
+                  </span>
+                </div>
+              ) : (
+                <div
+                  key={`stamp-no-${currentIndex}`}
+                  className="stamp-slam-anim flex flex-col items-center justify-center border-4 border-rose-700 bg-rose-100/95 px-2 py-0.5 text-rose-800 shadow-md"
+                >
+                  <span className="flex items-center gap-1 text-[10px] sm:text-xs font-black uppercase tracking-wider">
+                    <XCircle size={12} /> WRONG
+                  </span>
+                  <span className="text-[6px] font-black uppercase tracking-widest">
+                    RED WAX SEAL
+                  </span>
                 </div>
               )}
             </div>
+          </div>
+
+          {/* PARCHMENT QUESTION BODY */}
+          <div className="space-y-2 border-t border-[#cbb07d]/70 pt-2">
+            <p className="text-xs sm:text-sm font-black leading-snug text-[#1e1005]">
+              {currentIndex + 1}. {currentQuestion.question.prompt}
+            </p>
+
+            {currentQuestion.question.code && (
+              <pre className="overflow-x-auto bg-[#362c24] px-3 py-1.5 font-mono text-[11px] sm:text-xs text-[#f5ebd4] shadow-[inset_0_2px_6px_rgba(0,0,0,0.5)]">
+                <code>{currentQuestion.question.code}</code>
+              </pre>
+            )}
+
+            {/* 4 Multiple-Choice Parchment Ink Options */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {currentQuestion.shuffledOptions.map((opt, idx) => {
+                const letter = ['A', 'B', 'C', 'D'][idx];
+                const isChosen = selectedOptionId === opt.id;
+                const revealed = stampResult !== 'idle';
+
+                let cardCls =
+                  'border-[#bfa06a] bg-[#e8d6ad] text-[#241307] hover:border-[#6d4518] hover:bg-[#dfc896]';
+                if (revealed) {
+                  if (opt.isCorrect) {
+                    cardCls = 'border-emerald-700 bg-emerald-100 text-emerald-950 font-black';
+                  } else if (isChosen) {
+                    cardCls = 'border-rose-700 bg-rose-100 text-rose-950';
+                  } else {
+                    cardCls = 'border-[#ccb384] bg-[#e6d6b4] text-[#7c6240] opacity-70';
+                  }
+                }
+
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    disabled={revealed || saving}
+                    onClick={() => handleSelectAndStamp(opt.id)}
+                    className={`flex items-center gap-2 border-2 px-2.5 py-1.5 sm:py-2 text-left text-[11px] sm:text-xs font-bold transition shadow-[0_1px_0_rgba(80,50,20,0.28)] ${cardCls}`}
+                  >
+                    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center border border-[#9e7c47] bg-[#f4e7c8] font-mono text-[10px] font-black text-[#4a2e10]">
+                      {letter}
+                    </span>
+                    <span className="font-mono leading-tight">{opt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Brief Wizard Note after Stamping + Optional Immediate Next Page Button */}
+            {stampResult !== 'idle' && (
+              <div
+                className={`flex flex-wrap items-center justify-between gap-2 border-2 px-2.5 py-1.5 text-[10px] sm:text-[11px] ${
+                  stampResult === 'correct'
+                    ? 'border-emerald-700 bg-emerald-50 text-emerald-950'
+                    : 'border-rose-700 bg-rose-50 text-rose-950'
+                }`}
+              >
+                <p className="flex-1 leading-4">
+                  <span className="font-black uppercase mr-1">Professor:</span>
+                  {currentQuestion.question.explanation}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => advanceToNextScroll(answersRecord)}
+                  className="shrink-0 inline-flex items-center gap-1 border-2 border-[#241307] bg-amber-400 px-2.5 py-1 text-[9px] font-black uppercase text-[#1e1005] hover:bg-amber-300"
+                >
+                  {currentIndex + 1 >= questions.length ? 'Seal Exam' : 'Next'} <ArrowRight size={11} />
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>
