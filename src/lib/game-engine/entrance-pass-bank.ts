@@ -26,6 +26,13 @@ export interface RealmProfessorProfile {
   title: string;
   cardImage: string;
   hallImage: string;
+  animationFrames?: {
+    stamping: string;
+    happy: string;
+    drowsy: string;
+    looking: string;
+    casting: string;
+  };
   stampStyleLabel: string;
   accentColor: 'purple' | 'rose' | 'sky' | 'amber' | 'indigo';
   idleGlyphs: string[];
@@ -39,6 +46,13 @@ export const REALM_PROFESSORS: Record<Cp1TopicId, RealmProfessorProfile> = {
     title: 'Syntax Valley Examiner',
     cardImage: '/images/prof-wizard-card.png',
     hallImage: '/images/entrance-exam-exact-scene.jpg',
+    animationFrames: {
+      stamping: '/images/entrance-exam-stamping-frame.jpg',
+      happy: '/images/entrance-exam-wizard-happy.jpg',
+      drowsy: '/images/entrance-exam-wizard-drowsy.jpg',
+      looking: '/images/entrance-exam-wizard-looking.jpg',
+      casting: '/images/entrance-exam-wizard-casting.jpg',
+    },
     stampStyleLabel: 'Brass Wax Seal',
     accentColor: 'purple',
     idleGlyphs: ['᚛', '✦', 'ᛟ', '◈'],
@@ -60,6 +74,13 @@ export const REALM_PROFESSORS: Record<Cp1TopicId, RealmProfessorProfile> = {
     title: 'Logic Gate Keep Arbiter',
     cardImage: '/images/prof-judge-card.png',
     hallImage: '/images/entrance-exam-judge.jpg',
+    animationFrames: {
+      stamping: '/images/entrance-exam-judge-stamping.jpg',
+      happy: '/images/entrance-exam-judge-happy.jpg',
+      drowsy: '/images/entrance-exam-judge-drowsy.jpg',
+      looking: '/images/entrance-exam-judge-looking.jpg',
+      casting: '/images/entrance-exam-judge-casting.jpg',
+    },
     stampStyleLabel: 'Iron Gavel Seal',
     accentColor: 'rose',
     idleGlyphs: ['⚖', '✦', '❖', '⚔'],

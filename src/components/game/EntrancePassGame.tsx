@@ -161,7 +161,7 @@ export function EntrancePassGame({
   onExit,
 }: EntrancePassGameProps) {
   const professor = REALM_PROFESSORS[topicId] || REALM_PROFESSORS.cp1_variables;
-  const isWizardRealm = topicId === 'cp1_variables';
+  const hasAnimatedFrames = Boolean(professor.animationFrames);
 
   const [questions] = useState<GeneratedEntranceQuestion[]>(() => generateEntrancePassExam(topicId));
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -535,15 +535,15 @@ export function EntrancePassGame({
           style={{ imageRendering: 'pixelated' }}
         />
 
-        {/* Living Pixel-Locked Wizard Frames for Realm 1 (Zero Cracking — Background, Desk & Parchment NEVER shift!) */}
-        {isWizardRealm &&
+        {/* Living Pixel-Locked Professor Frames (Zero Cracking — Background, Desk & Parchment NEVER shift!) */}
+        {professor.animationFrames &&
           (
             [
-              { pose: 'stamping', src: '/images/entrance-exam-stamping-frame.jpg' },
-              { pose: 'happy', src: '/images/entrance-exam-wizard-happy.jpg' },
-              { pose: 'drowsy', src: '/images/entrance-exam-wizard-drowsy.jpg' },
-              { pose: 'looking', src: '/images/entrance-exam-wizard-looking.jpg' },
-              { pose: 'casting', src: '/images/entrance-exam-wizard-casting.jpg' },
+              { pose: 'stamping', src: professor.animationFrames.stamping },
+              { pose: 'happy', src: professor.animationFrames.happy },
+              { pose: 'drowsy', src: professor.animationFrames.drowsy },
+              { pose: 'looking', src: professor.animationFrames.looking },
+              { pose: 'casting', src: professor.animationFrames.casting },
             ] as const
           ).map((frame) => (
             <img
@@ -558,8 +558,8 @@ export function EntrancePassGame({
             />
           ))}
 
-        {/* Themed Stamp Impact Aura for Realms 2-5 (Gavel Ring / Clockwork Burst / Forge Sparks / Crystal Flash) */}
-        {!isWizardRealm && wizardPose === 'stamping' && (
+        {/* Themed Stamp Impact Aura for Professors without custom stamp arm frames yet */}
+        {!hasAnimatedFrames && wizardPose === 'stamping' && (
           <div
             className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-1/2"
             style={{ left: '69%', top: '61.5%' }}
@@ -582,7 +582,7 @@ export function EntrancePassGame({
         <span className="realm-curse-glow pointer-events-none absolute left-[12.5%] top-[16%] z-10 h-8 w-8 rounded-full bg-amber-400/20 blur-md" />
         <span className="realm-curse-glow pointer-events-none absolute right-[12.5%] top-[16%] z-10 h-8 w-8 rounded-full bg-amber-400/20 blur-md" />
 
-        {wizardPose === 'drowsy' && isWizardRealm && (
+        {wizardPose === 'drowsy' && hasAnimatedFrames && (
           <div className="pointer-events-none absolute left-[56%] top-[11%] z-20 flex gap-1">
             <span className="realm-firefly text-[10px] font-black text-sky-200 drop-shadow-[0_1px_2px_#000]">Z</span>
             <span className="realm-firefly text-xs font-black text-sky-300 drop-shadow-[0_1px_2px_#000]" style={{ animationDelay: '0.3s' }}>z</span>
