@@ -44,6 +44,18 @@ export const REALM_THUMBNAIL_ASSETS: Partial<Record<string, RealmThumbnailSet>> 
       advanced: '/images/realms/logic-gate-advanced-purified.png',
     },
   },
+  cp1_loops: {
+    cursed: {
+      easy: '/images/realms/looping-labyrinth-easy-cursed.png',
+      intermediate: '/images/realms/looping-labyrinth-intermediate-cursed.png',
+      advanced: '/images/realms/looping-labyrinth-advanced-cursed.png',
+    },
+    purified: {
+      easy: '/images/realms/looping-labyrinth-easy-purified.png',
+      intermediate: '/images/realms/looping-labyrinth-intermediate-purified.png',
+      advanced: '/images/realms/looping-labyrinth-advanced-purified.png',
+    },
+  },
 };
 
 export function hasCustomRealmThumbnail(topicId: string): boolean {
@@ -88,6 +100,7 @@ export function AnimatedRealmThumbnail({
 
   const isSyntaxValley = topicId === 'cp1_variables';
   const isLogicGate = topicId === 'cp1_conditionals';
+  const isLoopingLabyrinth = topicId === 'cp1_loops';
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-[#0a0b12]">
@@ -841,6 +854,411 @@ export function AnimatedRealmThumbnail({
             { left: '44%', top: '48%', delay: '1.1s', dur: '5.8s' },
             { left: '56%', top: '34%', delay: '2.0s', dur: '4.8s' },
             { left: '72%', top: '42%', delay: '0.6s', dur: '5.5s' },
+          ].map((s, i) => (
+            <span
+              key={i}
+              className="realm-mote-rise absolute h-1 w-1 rounded-full bg-white shadow-[0_0_6px_2px_rgba(186,230,253,0.95)]"
+              style={{
+                left: s.left,
+                top: s.top,
+                animationDelay: s.delay,
+                animationDuration: s.dur,
+              }}
+            />
+          ))}
+        </div>
+      )}
+
+      {/* ── LOOPING LABYRINTH LIVING IDLE EFFECTS ── */}
+      {isActive && isLoopingLabyrinth && !isPurified && tier === 'easy' && (
+        /* 1. DUSK LABYRINTH (Easy · Cursed): Cosmic Spiral Vortex, Twin Violet Portals, Rune Gems & Stars */
+        <div className="pointer-events-none absolute inset-0">
+          {/* Twinkling Starfield */}
+          {[
+            { left: '30.5%', top: '8%', delay: '0s', size: 3 },
+            { left: '48%', top: '18%', delay: '1.1s', size: 2 },
+            { left: '24%', top: '11%', delay: '0.6s', size: 2 },
+            { left: '61%', top: '10%', delay: '1.7s', size: 2.5 },
+          ].map((s, i) => (
+            <span
+              key={i}
+              className="realm-star-twinkle absolute rounded-full bg-indigo-100 shadow-[0_0_6px_2px_rgba(199,210,254,0.9)]"
+              style={{
+                left: s.left,
+                top: s.top,
+                width: `${s.size}px`,
+                height: `${s.size}px`,
+                animationDelay: s.delay,
+              }}
+            />
+          ))}
+
+          {/* Swirling Cosmic Galaxy Core */}
+          <div
+            className="realm-vortex-spin absolute h-16 w-28 rounded-full blur-sm mix-blend-screen"
+            style={{
+              left: '73%',
+              top: '14%',
+              background:
+                'conic-gradient(from 0deg, transparent 0deg, rgba(196,181,253,0.5) 70deg, transparent 150deg, rgba(254,240,138,0.45) 240deg, transparent 330deg)',
+              animationDuration: '14s',
+            }}
+          />
+          <div
+            className="realm-crystal-pulse absolute h-10 w-16 rounded-full bg-violet-200/45 blur-md mix-blend-screen"
+            style={{ left: '73%', top: '14%', animationDuration: '3.6s' }}
+          />
+
+          {/* Twin Pulsing Violet Portals */}
+          <div
+            className="realm-crystal-pulse absolute h-14 w-11 rounded-full bg-violet-400/50 blur-md mix-blend-screen"
+            style={{ left: '16.5%', top: '19%', animationDuration: '2.8s' }}
+          />
+          <div
+            className="realm-crystal-pulse absolute h-18 w-14 rounded-full bg-fuchsia-400/48 blur-md mix-blend-screen"
+            style={{ left: '85.5%', top: '63%', animationDelay: '0.9s', animationDuration: '2.8s' }}
+          />
+
+          {/* Glowing Path Rune Gems */}
+          <div
+            className="realm-crystal-pulse absolute h-6 w-6 rounded-full bg-sky-300/50 blur-sm mix-blend-screen"
+            style={{ left: '18%', top: '64%', animationDelay: '0.4s' }}
+          />
+          <div
+            className="realm-crystal-pulse absolute h-6 w-6 rounded-full bg-pink-400/50 blur-sm mix-blend-screen"
+            style={{ left: '31.5%', top: '56%', animationDelay: '1.2s' }}
+          />
+          <div
+            className="realm-crystal-pulse absolute h-7 w-7 rounded-full bg-cyan-300/50 blur-sm mix-blend-screen"
+            style={{ left: '78.5%', top: '39%', animationDelay: '1.8s' }}
+          />
+
+          {/* Drifting Abyssal Mist */}
+          <div
+            className="realm-mist-drift absolute bottom-[4%] left-[-14%] h-12 w-[128%] opacity-45"
+            style={{
+              background:
+                'radial-gradient(ellipse 35% 60% at 28% 65%, rgba(167,139,250,0.34), transparent 72%), radial-gradient(ellipse 38% 60% at 76% 65%, rgba(192,132,252,0.34), transparent 72%)',
+            }}
+          />
+        </div>
+      )}
+
+      {isActive && isLoopingLabyrinth && !isPurified && tier === 'intermediate' && (
+        /* 2. DREAD LABYRINTH (Intermediate · Cursed): Fiery Sky Vortex, Lightning, Molten Portals & Embers */
+        <div className="pointer-events-none absolute inset-0">
+          {/* Storm Lightning Flash */}
+          <div
+            className="realm-lightning-flash absolute inset-0 mix-blend-screen"
+            style={{
+              background:
+                'radial-gradient(ellipse 40% 50% at 36% 14%, rgba(255,228,230,0.7), transparent 70%), radial-gradient(ellipse 40% 50% at 74% 18%, rgba(254,205,211,0.65), transparent 70%)',
+            }}
+          />
+
+          {/* Swirling Crimson Sky Vortex */}
+          <div
+            className="realm-vortex-spin absolute h-16 w-28 rounded-full blur-sm mix-blend-screen"
+            style={{
+              left: '73%',
+              top: '14%',
+              background:
+                'conic-gradient(from 0deg, transparent 0deg, rgba(251,146,60,0.55) 80deg, transparent 170deg, rgba(244,63,94,0.5) 260deg, transparent 340deg)',
+              animationDuration: '11s',
+            }}
+          />
+
+          {/* Twin Fiery Portals */}
+          <div
+            className="realm-torch-flicker absolute h-14 w-11 rounded-full bg-orange-500/55 blur-md mix-blend-screen"
+            style={{ left: '16.5%', top: '19%' }}
+          />
+          <div
+            className="realm-torch-flicker absolute h-20 w-15 rounded-full bg-orange-500/55 blur-md mix-blend-screen"
+            style={{ left: '85.5%', top: '63%', animationDelay: '0.5s' }}
+          />
+
+          {/* Molten Lava Cracks Glow */}
+          <div
+            className="realm-aura-pulse absolute bottom-0 left-0 right-0 h-14 mix-blend-screen"
+            style={{
+              background:
+                'radial-gradient(ellipse 35% 65% at 58% 88%, rgba(249,115,22,0.42), transparent 72%), radial-gradient(ellipse 25% 65% at 84% 84%, rgba(244,63,94,0.42), transparent 72%)',
+              animationDuration: '2.7s',
+            }}
+          />
+
+          {/* Rising Fiery Embers */}
+          {[
+            { left: '20%', top: '82%', delay: '0s', dur: '3.8s' },
+            { left: '46%', top: '88%', delay: '1.0s', dur: '4.2s' },
+            { left: '66%', top: '84%', delay: '0.4s', dur: '3.6s' },
+            { left: '84%', top: '76%', delay: '1.7s', dur: '4.0s' },
+            { left: '34%', top: '68%', delay: '2.2s', dur: '4.4s' },
+          ].map((e, i) => (
+            <span
+              key={i}
+              className="realm-ember-rise absolute h-1 w-1 rounded-full bg-amber-300 shadow-[0_0_5px_1.5px_rgba(249,115,22,0.95)]"
+              style={{
+                left: e.left,
+                top: e.top,
+                animationDelay: e.delay,
+                animationDuration: e.dur,
+              }}
+            />
+          ))}
+        </div>
+      )}
+
+      {isActive && isLoopingLabyrinth && !isPurified && tier === 'advanced' && (
+        /* 3. BLIGHT LABYRINTH (Advanced · Cursed): Void Vortex, Twin Amethyst Portals, Miasma & Spores */
+        <div className="pointer-events-none absolute inset-0">
+          {/* Swirling Dark-Violet Void Vortex */}
+          <div
+            className="realm-vortex-spin absolute h-18 w-30 rounded-full blur-sm mix-blend-screen"
+            style={{
+              left: '73%',
+              top: '14%',
+              background:
+                'conic-gradient(from 0deg, transparent 0deg, rgba(217,70,239,0.52) 75deg, transparent 165deg, rgba(168,85,247,0.5) 255deg, transparent 340deg)',
+              animationDuration: '10s',
+            }}
+          />
+
+          {/* Twin Void Portals */}
+          <div
+            className="realm-crystal-pulse absolute h-14 w-11 rounded-full bg-fuchsia-500/52 blur-md mix-blend-screen"
+            style={{ left: '16.5%', top: '19%', animationDuration: '2.5s' }}
+          />
+          <div
+            className="realm-crystal-pulse absolute h-20 w-15 rounded-full bg-purple-500/52 blur-md mix-blend-screen"
+            style={{ left: '85.5%', top: '63%', animationDelay: '0.8s', animationDuration: '2.6s' }}
+          />
+
+          {/* Pulsing Blight Rune Gems */}
+          <div
+            className="realm-crystal-pulse absolute h-6 w-6 rounded-full bg-fuchsia-400/50 blur-sm mix-blend-screen"
+            style={{ left: '31.5%', top: '56%', animationDelay: '0.5s' }}
+          />
+          <div
+            className="realm-crystal-pulse absolute h-7 w-7 rounded-full bg-violet-400/50 blur-sm mix-blend-screen"
+            style={{ left: '78.5%', top: '39%', animationDelay: '1.3s' }}
+          />
+
+          {/* Swirling Purple Blight Miasma */}
+          <div
+            className="realm-mist-drift absolute bottom-[4%] left-[-15%] h-14 w-[130%] opacity-55"
+            style={{
+              background:
+                'radial-gradient(ellipse 36% 62% at 24% 62%, rgba(168,85,247,0.38), transparent 72%), radial-gradient(ellipse 36% 62% at 78% 62%, rgba(217,70,239,0.36), transparent 72%)',
+            }}
+          />
+
+          {/* Rising Void Spores */}
+          {[
+            { left: '22%', top: '76%', delay: '0.2s', dur: '5.0s' },
+            { left: '44%', top: '68%', delay: '1.3s', dur: '4.8s' },
+            { left: '68%', top: '74%', delay: '0.7s', dur: '5.3s' },
+            { left: '84%', top: '56%', delay: '2.0s', dur: '4.6s' },
+          ].map((m, i) => (
+            <span
+              key={i}
+              className="realm-mote-rise absolute h-1.5 w-1.5 rounded-full bg-fuchsia-300 shadow-[0_0_6px_2px_rgba(192,38,211,0.9)]"
+              style={{
+                left: m.left,
+                top: m.top,
+                animationDelay: m.delay,
+                animationDuration: m.dur,
+              }}
+            />
+          ))}
+        </div>
+      )}
+
+      {isActive && isLoopingLabyrinth && isPurified && tier === 'easy' && (
+        /* 4. DAWN LABYRINTH (Easy · Purified): Golden Sunrise Rays, Amber Vortex, Twin Golden Portals */
+        <div className="pointer-events-none absolute inset-0">
+          {/* Warm Morning Sunbeams from Top-Left */}
+          <div
+            className="realm-sunbeam-breathe absolute inset-0 mix-blend-screen"
+            style={{
+              background:
+                'linear-gradient(128deg, rgba(254,249,195,0.4) 0%, rgba(253,224,71,0.18) 28%, transparent 56%)',
+            }}
+          />
+
+          {/* Gentle Golden Sky Vortex */}
+          <div
+            className="realm-vortex-spin absolute h-14 w-26 rounded-full blur-sm mix-blend-screen"
+            style={{
+              left: '73%',
+              top: '14%',
+              background:
+                'conic-gradient(from 0deg, transparent 0deg, rgba(254,240,138,0.45) 80deg, transparent 170deg, rgba(253,186,116,0.4) 260deg, transparent 340deg)',
+              animationDuration: '16s',
+            }}
+          />
+
+          {/* Twin Warm Golden Portals */}
+          <div
+            className="realm-crystal-pulse absolute h-14 w-11 rounded-full bg-amber-200/48 blur-md mix-blend-screen"
+            style={{ left: '16.5%', top: '19%', animationDuration: '3.2s' }}
+          />
+          <div
+            className="realm-crystal-pulse absolute h-18 w-14 rounded-full bg-amber-300/48 blur-md mix-blend-screen"
+            style={{ left: '85.5%', top: '63%', animationDelay: '1.0s', animationDuration: '3.2s' }}
+          />
+
+          {/* Floating Morning Sun-Motes */}
+          {[
+            { left: '28%', top: '48%', delay: '0s', dur: '5.8s' },
+            { left: '50%', top: '56%', delay: '1.4s', dur: '6.2s' },
+            { left: '72%', top: '44%', delay: '2.2s', dur: '5.4s' },
+          ].map((m, i) => (
+            <span
+              key={i}
+              className="realm-mote-rise absolute h-1 w-1 rounded-full bg-yellow-100 shadow-[0_0_6px_2px_rgba(253,224,71,0.9)]"
+              style={{
+                left: m.left,
+                top: m.top,
+                animationDelay: m.delay,
+                animationDuration: m.dur,
+              }}
+            />
+          ))}
+        </div>
+      )}
+
+      {isActive && isLoopingLabyrinth && isPurified && tier === 'intermediate' && (
+        /* 5. BLOOM LABYRINTH (Intermediate · Purified): Emerald Vortex, Twin Jade Portals, 4 Waterfalls & Petals */
+        <div className="pointer-events-none absolute inset-0">
+          {/* Swirling Emerald-Aqua Sky Vortex */}
+          <div
+            className="realm-vortex-spin absolute h-16 w-28 rounded-full blur-sm mix-blend-screen"
+            style={{
+              left: '73%',
+              top: '14%',
+              background:
+                'conic-gradient(from 0deg, transparent 0deg, rgba(110,231,183,0.48) 80deg, transparent 170deg, rgba(125,211,252,0.44) 260deg, transparent 340deg)',
+              animationDuration: '14s',
+            }}
+          />
+
+          {/* Twin Glowing Emerald Portals */}
+          <div
+            className="realm-crystal-pulse absolute h-14 w-11 rounded-full bg-emerald-300/48 blur-md mix-blend-screen"
+            style={{ left: '16.5%', top: '19%', animationDuration: '3.0s' }}
+          />
+          <div
+            className="realm-crystal-pulse absolute h-20 w-15 rounded-full bg-emerald-300/48 blur-md mix-blend-screen"
+            style={{ left: '85.5%', top: '63%', animationDelay: '0.9s', animationDuration: '3.0s' }}
+          />
+
+          {/* 4 Cascading Labyrinth Waterfalls */}
+          {[
+            { left: '18%', top: '29%', w: '14px', h: '26px' },
+            { left: '18%', top: '52%', w: '16px', h: '34px' },
+            { left: '55.5%', top: '70%', w: '14px', h: '32px' },
+            { left: '70.5%', top: '60%', w: '16px', h: '34px' },
+          ].map((wf, i) => (
+            <div
+              key={i}
+              className="realm-waterfall-flow absolute -translate-x-1/2 opacity-55 mix-blend-screen"
+              style={{
+                left: wf.left,
+                top: wf.top,
+                width: wf.w,
+                height: wf.h,
+                backgroundImage:
+                  'repeating-linear-gradient(180deg, rgba(255,255,255,0.68) 0px, rgba(255,255,255,0.68) 3px, transparent 3px, transparent 10px)',
+                backgroundSize: '100% 20px',
+              }}
+            />
+          ))}
+
+          {/* Drifting Blossom Petals */}
+          {[
+            { left: '10%', top: '24%', delay: '0s', dur: '6.2s' },
+            { left: '34%', top: '16%', delay: '1.6s', dur: '6.8s' },
+            { left: '62%', top: '22%', delay: '0.9s', dur: '6.0s' },
+            { left: '82%', top: '28%', delay: '2.4s', dur: '5.6s' },
+          ].map((p, i) => (
+            <span
+              key={i}
+              className="realm-petal-drift absolute h-1.5 w-2 rounded-full bg-pink-200/90 shadow-[0_0_4px_rgba(244,114,182,0.75)]"
+              style={{
+                left: p.left,
+                top: p.top,
+                animationDelay: p.delay,
+                animationDuration: p.dur,
+              }}
+            />
+          ))}
+        </div>
+      )}
+
+      {isActive && isLoopingLabyrinth && isPurified && tier === 'advanced' && (
+        /* 6. EDEN LABYRINTH (Advanced · Purified): Heavenly Sunbeams, Golden-Cyan Vortex, Twin Crystal Portals & Waterfalls */
+        <div className="pointer-events-none absolute inset-0">
+          {/* Heavenly Sunbeams from Top-Left */}
+          <div
+            className="realm-sunbeam-breathe absolute inset-0 mix-blend-screen"
+            style={{
+              background:
+                'linear-gradient(128deg, rgba(254,249,195,0.44) 0%, rgba(224,242,254,0.22) 28%, transparent 56%)',
+            }}
+          />
+
+          {/* Swirling Celestial Gold-White Vortex */}
+          <div
+            className="realm-vortex-spin absolute h-16 w-28 rounded-full blur-sm mix-blend-screen"
+            style={{
+              left: '73%',
+              top: '14%',
+              background:
+                'conic-gradient(from 0deg, transparent 0deg, rgba(254,240,138,0.52) 80deg, transparent 170deg, rgba(186,230,253,0.48) 260deg, transparent 340deg)',
+              animationDuration: '14s',
+            }}
+          />
+
+          {/* Twin Radiant Cyan-White Portals */}
+          <div
+            className="realm-crystal-pulse absolute h-14 w-11 rounded-full bg-sky-200/52 blur-md mix-blend-screen"
+            style={{ left: '16.5%', top: '19%', animationDuration: '2.9s' }}
+          />
+          <div
+            className="realm-crystal-pulse absolute h-20 w-15 rounded-full bg-cyan-200/52 blur-md mix-blend-screen"
+            style={{ left: '85.5%', top: '63%', animationDelay: '0.9s', animationDuration: '2.9s' }}
+          />
+
+          {/* 4 Flowing Crystal Waterfalls */}
+          {[
+            { left: '18%', top: '29%', w: '14px', h: '26px' },
+            { left: '18%', top: '52%', w: '16px', h: '34px' },
+            { left: '55.5%', top: '70%', w: '14px', h: '32px' },
+            { left: '70.5%', top: '60%', w: '16px', h: '34px' },
+          ].map((wf, i) => (
+            <div
+              key={i}
+              className="realm-waterfall-flow absolute -translate-x-1/2 opacity-55 mix-blend-screen"
+              style={{
+                left: wf.left,
+                top: wf.top,
+                width: wf.w,
+                height: wf.h,
+                backgroundImage:
+                  'repeating-linear-gradient(180deg, rgba(255,255,255,0.72) 0px, rgba(255,255,255,0.72) 3px, transparent 3px, transparent 10px)',
+                backgroundSize: '100% 20px',
+              }}
+            />
+          ))}
+
+          {/* Rising Celestial Stardust */}
+          {[
+            { left: '28%', top: '42%', delay: '0s', dur: '5.2s' },
+            { left: '48%', top: '50%', delay: '1.1s', dur: '5.8s' },
+            { left: '64%', top: '34%', delay: '2.0s', dur: '4.8s' },
+            { left: '78%', top: '46%', delay: '0.6s', dur: '5.4s' },
           ].map((s, i) => (
             <span
               key={i}

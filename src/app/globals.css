@@ -1828,6 +1828,12 @@ svg.w-5, svg.h-5 { width: 1.375rem; height: 1.375rem; }
   88% { opacity: 0.76; transform: translate(-50%, -50%) scale(1.0); }
 }
 
+@keyframes realm-vortex-spin {
+  0% { transform: translate(-50%, -50%) rotate(0deg) scale(0.96); opacity: 0.52; }
+  50% { transform: translate(-50%, -50%) rotate(180deg) scale(1.06); opacity: 0.88; }
+  100% { transform: translate(-50%, -50%) rotate(360deg) scale(0.96); opacity: 0.52; }
+}
+
 .realm-thumb-breathe {
   animation: realm-thumb-breathe 11s ease-in-out infinite;
   will-change: transform;
@@ -1875,4 +1881,8 @@ svg.w-5, svg.h-5 { width: 1.375rem; height: 1.375rem; }
 
 .realm-torch-flicker {
   animation: realm-torch-flicker 1.9s ease-in-out infinite;
+}
+
+.realm-vortex-spin {
+  animation: realm-vortex-spin 13s linear infinite;
 }
