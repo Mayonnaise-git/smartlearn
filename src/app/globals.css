@@ -1820,6 +1820,14 @@ svg.w-5, svg.h-5 { width: 1.375rem; height: 1.375rem; }
   100% { transform: translate3d(48px, 68px, 0) rotate(290deg); opacity: 0; }
 }
 
+@keyframes realm-torch-flicker {
+  0%, 100% { opacity: 0.62; transform: translate(-50%, -50%) scale(0.92); }
+  22% { opacity: 0.98; transform: translate(-50%, -50%) scale(1.14); }
+  45% { opacity: 0.72; transform: translate(-50%, -50%) scale(0.96); }
+  70% { opacity: 1; transform: translate(-50%, -50%) scale(1.18); }
+  88% { opacity: 0.76; transform: translate(-50%, -50%) scale(1.0); }
+}
+
 .realm-thumb-breathe {
   animation: realm-thumb-breathe 11s ease-in-out infinite;
   will-change: transform;
@@ -1863,4 +1871,8 @@ svg.w-5, svg.h-5 { width: 1.375rem; height: 1.375rem; }
 
 .realm-petal-drift {
   animation: realm-petal-drift 6.4s ease-in-out infinite;
+}
+
+.realm-torch-flicker {
+  animation: realm-torch-flicker 1.9s ease-in-out infinite;
 }
