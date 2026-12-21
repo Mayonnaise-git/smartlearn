@@ -457,20 +457,6 @@ export function EntrancePassGame({
           style={{ imageRendering: 'pixelated' }}
         />
 
-        {/* Clipped Top-Layer Slice of Wizard's Stamping Hand so it presses literally ON TOP of the parchment paper! */}
-        {stampHandActive && (
-          <img
-            src="/images/entrance-exam-stamping-frame.jpg"
-            alt=""
-            aria-hidden="true"
-            className="absolute inset-0 z-30 h-full w-full select-none pointer-events-none"
-            style={{
-              imageRendering: 'pixelated',
-              clipPath: 'inset(32% 28% 45% 56%)',
-            }}
-          />
-        )}
-
         {/* LIVE INTERACTIVE PARCHMENT OVERLAY seated precisely inside the blank torn parchment region */}
         <div
           className="absolute z-20 flex flex-col justify-between overflow-y-auto px-3 py-2 sm:px-5 sm:py-3 text-[#2a190c]"
