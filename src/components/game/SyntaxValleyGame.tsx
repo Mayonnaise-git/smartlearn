@@ -36,7 +36,11 @@ import {
   GiantAbominationSprite,
   NpcMood,
   PixelArcaneBlade,
+  PixelBanditSprite,
+  PixelCarriageAndCrates,
+  PixelChompVfx,
   PixelForestStageBackdrop,
+  PixelNeedBadge,
   PixelSlashVfx,
 } from './PixelBattleSprites';
 
@@ -54,48 +58,73 @@ interface SyntaxValleyGameProps {
   onExit: () => void;
 }
 
-const NPC_IDLE_LINES = [
-  'My supply crate spilled! Help me check this C++!',
-  'Ouch! I got scraped fleeing a beast—please help!',
-  'Our settlement ledger won’t compile… any ideas?',
-  'Traveler! Can you fix this C++ line for us?',
-  'I dropped my lantern notes on the bridge—help!',
-];
+type NpcScenario = 'crates' | 'supply' | 'bandits';
 
-const NPC_HELPED_LINES = [
-  'Oh thank goodness! That worked right away—safe travels, student!',
-  'You really know your C++! My ledger compiles cleanly now, thank you!',
-  'Phew, you’re a lifesaver! Our whole settlement owes you one!',
-  'Bless you, traveler! Everything is sorted—good luck ahead!',
-  'That fixed it completely! Take care out there in the valley!',
-];
+const NPC_SCENARIO_IDLE_LINES: Record<NpcScenario, string[]> = {
+  crates: [
+    'My carriage overturned! Help me load these crates by fixing this C++!',
+    'Too many heavy crates spilled on the bridge—solve this to help me load them!',
+  ],
+  supply: [
+    'Ouch! I got scraped fleeing a monster—do you have a potion? Check this C++!',
+    'My lantern potion ran dry on the road… help me with this C++ line!',
+  ],
+  bandits: [
+    'HELP!! Three bandits surrounded me! Answer right and save me!',
+    'Stay back, you thieves! Adventurer, please help me escape these bandits!',
+  ],
+};
 
-const NPC_FAILED_REACTIONS: Array<{ mood: Exclude<NpcMood, 'neutral' | 'happy'>; line: string }> = [
-  {
-    mood: 'mad',
-    line: 'Ugh! That broke my code even worse! Did you even review your notes?!',
-  },
-  {
-    mood: 'disappointed',
-    line: '*sigh*... I was really counting on a PLMun student to know that one.',
-  },
-  {
-    mood: 'sad',
-    line: 'Oh no... it still won’t compile. What am I going to do now...?',
-  },
-  {
-    mood: 'mad',
-    line: 'Hey! That’s completely wrong—now I have to redo the whole ledger!',
-  },
-  {
-    mood: 'disappointed',
-    line: 'Hmm... no, that’s not right at all. I guess I’ll fix it myself...',
-  },
-  {
-    mood: 'sad',
-    line: '*sniff* That didn’t help... I really thought you could save my stall...',
-  },
-];
+const NPC_SCENARIO_HELPED_LINES: Record<NpcScenario, string[]> = {
+  crates: [
+    'All the crates are loaded on the carriage! Thank you so much, student!',
+    'My wagon is ready to roll again! Safe travels down Syntax Valley!',
+  ],
+  supply: [
+    'That potion worked right away! You’re a lifesaver, adventurer!',
+    'Thank goodness for the supplies—I can make it back to town now!',
+  ],
+  bandits: [
+    'Whoa!! You cut down all three bandits in a blink! Thank you for saving my life!',
+    'You saved me without hesitation!! Our whole village will hear of this!',
+  ],
+};
+
+const NPC_FAILED_REACTIONS: Record<
+  NpcScenario,
+  Array<{ mood: Exclude<NpcMood, 'neutral' | 'happy' | 'scared'>; line: string }>
+> = {
+  crates: [
+    {
+      mood: 'mad',
+      line: 'Ugh! You dropped the crate even harder! Did you even read the syllabus?!',
+    },
+    {
+      mood: 'disappointed',
+      line: '*sigh*... I guess I’ll haul all these crates onto the carriage myself...',
+    },
+  ],
+  supply: [
+    {
+      mood: 'sad',
+      line: 'Oh no... that wasn’t the right potion at all. What am I going to do now...?',
+    },
+    {
+      mood: 'disappointed',
+      line: '*sigh*... I was really hoping a PLMun student could help me out...',
+    },
+  ],
+  bandits: [
+    {
+      mood: 'sad',
+      line: 'HELP!! SOMEBODY PLEASE—DON’T JUST STAND THERE!!',
+    },
+    {
+      mood: 'mad',
+      line: 'ARE YOU SERIOUS?! You’re just going to ignore me with these 3 bandits?!',
+    },
+  ],
+};
 
 function formatCountdown(seconds: number): string {
   const safe = Math.max(0, Math.floor(seconds));
@@ -183,6 +212,12 @@ export function SyntaxValleyGame({
   const [heroEngaged, setHeroEngaged] = useState(false); // Moves hero face-to-face right in front of monster / NPC!
   const [heroWalkingOff, setHeroWalkingOff] = useState(false); // Auto walk-away right after winning/helping!
   const [heroJumpArc, setHeroJumpArc] = useState(false);
+  const [scenePhase, setScenePhase] = useState<'entering' | 'active' | 'exiting'>('active');
+  const [banditSwordDrawn, setBanditSwordDrawn] = useState(false);
+  const [banditsSlain, setBanditsSlain] = useState(false);
+  const [cratesLoaded, setCratesLoaded] = useState(false);
+  const [defeatCutscenePhase, setDefeatCutscenePhase] = useState<'none' | 'abomination_enter' | 'flee' | 'chomp'>('none');
+  const [heroEaten, setHeroEaten] = useState(false);
   const [monsterEngaged, setMonsterEngaged] = useState(false); // Moves monster face-to-face with player on counterattack!
   const [monsterActionAnim, setMonsterActionAnim] = useState<
     'none' | 'slime_hops' | 'troll_crazy' | 'wraith_vanish' | 'wraith_scare'
@@ -222,6 +257,15 @@ export function SyntaxValleyGame({
   const endedRef = useRef(false);
 
   const currentEncounter = encounters[currentIndex] || null;
+  const currentNpcScenario: NpcScenario = useMemo(() => {
+    const scenarios: NpcScenario[] = ['crates', 'supply', 'bandits'];
+    // Count how many NPC encounters appeared up to currentIndex so all 3 rotate evenly!
+    let npcOrder = 0;
+    for (let i = 0; i < currentIndex; i++) {
+      if (encounters[i]?.kind === 'npc') npcOrder += 1;
+    }
+    return scenarios[npcOrder % scenarios.length];
+  }, [encounters, currentIndex]);
 
   useEffect(() => {
     if (currentEncounter?.mode === 'coding') {
@@ -238,6 +282,9 @@ export function SyntaxValleyGame({
     setHeroEngaged(false);
     setHeroWalkingOff(false);
     setHeroJumpArc(false);
+    setBanditSwordDrawn(false);
+    setBanditsSlain(false);
+    setCratesLoaded(false);
     setMonsterEngaged(false);
     setMonsterActionAnim('none');
     setNpcMood('neutral');
@@ -310,13 +357,88 @@ export function SyntaxValleyGame({
     return 'border-emerald-600/80';
   }, [tier]);
 
+  /** Smooth road transition: hero sprints off-screen right, old encounter slides away left, then new scene enters cleanly! */
+  const transitionToNextEncounter = (nextScoreValue: number) => {
+    const nextIdx = currentIndex + 1;
+    if (nextIdx >= encounters.length) {
+      if (!endedRef.current) {
+        endedRef.current = true;
+        setRunEnded('completed');
+        void onComplete(nextScoreValue, encounters.length);
+      }
+      return;
+    }
+
+    setScenePhase('exiting');
+    setHeroPose('run');
+    setHeroWalkingOff(true);
+
+    // Swap encounter once old scene has completely passed & faded out
+    scheduleTimer(() => {
+      setCurrentIndex(nextIdx);
+      setScenePhase('entering');
+      setHeroPose('run');
+    }, 680);
+
+    // Settle hero & new encounter cleanly into active scene
+    scheduleTimer(() => {
+      setScenePhase('active');
+      const nextEnc = encounters[nextIdx];
+      setHeroPose(nextEnc?.kind === 'npc' ? 'casual' : 'idle');
+    }, 1150);
+  };
+
+  /** Short animated Defeat Cutscene: Giant Abomination bursts in, current Monster/NPC flees in terror, Hero gets eaten! */
+  const playDefeatCutscene = () => {
+    clearScheduledTimers();
+    setHeroEngaged(false);
+    setMonsterEngaged(false);
+    setMonsterActionAnim('none');
+    setVfxType('none');
+    setFloatingText(null);
+    setHeroFloatingText(null);
+    setHeroEaten(false);
+    setDefeatCutscenePhase('abomination_enter');
+    setHeroPose('shocked');
+    setAttackMotion('shocked');
+
+    // Step 1: Monster or NPC spots the Giant Abomination and flees super fast with a fear expression!
+    scheduleTimer(() => {
+      setDefeatCutscenePhase('flee');
+    }, 350);
+
+    // Step 2: Giant Shadow Abomination lunges forward and CHOMPS the hero!
+    scheduleTimer(() => {
+      setDefeatCutscenePhase('chomp');
+      setHeroFloatingText({
+        text: 'CHOMP!!',
+        color: 'text-rose-400',
+        id: Date.now(),
+      });
+    }, 1300);
+
+    scheduleTimer(() => {
+      setHeroEaten(true);
+    }, 1780);
+
+    // Step 3: Finish cutscene -> show Defeated summary screen
+    scheduleTimer(() => {
+      if (!endedRef.current) {
+        endedRef.current = true;
+        setDefeatCutscenePhase('none');
+        setRunEnded('hearts');
+        void onFailed(score, encounters.length, 'hearts');
+      }
+    }, 3150);
+  };
+
   const handleSubmitAnswer = () => {
-    if (!currentEncounter || feedback || runEnded !== 'none') return;
+    if (!currentEncounter || feedback || runEnded !== 'none' || scenePhase !== 'active') return;
 
     let isCorrect = false;
     let message = '';
     let sampleSolution: string | undefined;
-    let chosenNpcReaction: { mood: Exclude<NpcMood, 'neutral' | 'happy'>; line: string } | null = null;
+    let chosenNpcReaction: { mood: Exclude<NpcMood, 'neutral' | 'happy' | 'scared'>; line: string } | null = null;
     let chosenNpcHelpedLine: string | null = null;
 
     if (currentEncounter.mode === 'coding') {
@@ -330,10 +452,12 @@ export function SyntaxValleyGame({
       if (!chosen) return;
       isCorrect = chosen.isCorrect;
       if (isCorrect) {
-        chosenNpcHelpedLine = NPC_HELPED_LINES[currentIndex % NPC_HELPED_LINES.length];
+        const pool = NPC_SCENARIO_HELPED_LINES[currentNpcScenario];
+        chosenNpcHelpedLine = pool[currentIndex % pool.length];
         message = `${currentEncounter.npcName}: "${chosenNpcHelpedLine}"`;
       } else {
-        chosenNpcReaction = NPC_FAILED_REACTIONS[npcFailCycleRef.current % NPC_FAILED_REACTIONS.length];
+        const pool = NPC_FAILED_REACTIONS[currentNpcScenario];
+        chosenNpcReaction = pool[npcFailCycleRef.current % pool.length];
         npcFailCycleRef.current += 1;
         message = `${currentEncounter.npcName}: "${chosenNpcReaction.line}" (-1 Shield)`;
       }
@@ -377,73 +501,65 @@ export function SyntaxValleyGame({
           });
         }, 220);
 
-        // Step 3: Automatically walk/run forward off-screen to the next encounter!
+        // Step 3: Smoothly transition off-screen to the next encounter!
         scheduleTimer(() => {
           setHeroJumpArc(false);
           setAttackMotion('none');
           setVfxType('none');
-          setHeroPose('run');
-          setHeroWalkingOff(true);
+          transitionToNextEncounter(nextScore);
         }, 1250);
+      } else if (currentNpcScenario === 'bandits') {
+        // BANDIT AMBUSH RESCUE: Draw Syntax Blade and swiftly slice through all 3 bandits without hesitation!
+        setBanditSwordDrawn(true);
+        setHeroPose('run');
+        setHeroEngaged(true);
 
         scheduleTimer(() => {
-          if (endedRef.current) return;
-          const nextIdx = currentIndex + 1;
-          if (nextIdx >= encounters.length) {
-            endedRef.current = true;
-            setRunEnded('completed');
-            void onComplete(nextScore, encounters.length);
-          } else {
-            setCurrentIndex(nextIdx);
-          }
-        }, 1950);
-      } else {
-        // Disarmed & friendly: walk up to the villager and perform 1 of 3 animated helper acts!
-        const npcActs: Array<{
-          vfx: 'heal' | 'give_item' | 'pick_up';
-          label: string;
-        }> = [
-          { vfx: 'heal', label: '+HEALED VILLAGER!' },
-          { vfx: 'give_item', label: '+GAVE SUPPLIES!' },
-          { vfx: 'pick_up', label: '+HELPED PICK UP!' },
-        ];
-        const chosenAct = npcActs[npcActCycleRef.current % npcActs.length];
-        npcActCycleRef.current += 1;
+          setHeroPose('quick_slice');
+          setAttackMotion('quick_slice');
+          setVfxType('attack');
+          setBanditsSlain(true);
+          setHitFlash(true);
+          setNpcMood('happy');
+          if (chosenNpcHelpedLine) setNpcBubbleText(chosenNpcHelpedLine);
+          setFloatingText({
+            text: '3 BANDITS SLAIN!',
+            color: 'text-amber-300',
+            id: Date.now(),
+          });
+        }, 240);
 
+        // Sheathe blade & smoothly walk on to next encounter!
+        scheduleTimer(() => {
+          setAttackMotion('none');
+          setVfxType('none');
+          setBanditSwordDrawn(false);
+          transitionToNextEncounter(nextScore);
+        }, 1550);
+      } else {
+        // Disarmed & friendly: load crates onto carriage OR hand over healing potion!
         setHeroPose('run');
         setHeroEngaged(true);
 
         scheduleTimer(() => {
           setHeroPose('cheer');
-          setVfxType(chosenAct.vfx);
+          setVfxType(currentNpcScenario === 'crates' ? 'pick_up' : 'heal');
+          if (currentNpcScenario === 'crates') setCratesLoaded(true);
           setHitFlash(true);
           setNpcMood('happy');
           if (chosenNpcHelpedLine) setNpcBubbleText(chosenNpcHelpedLine);
           setFloatingText({
-            text: chosenAct.label,
+            text: currentNpcScenario === 'crates' ? '+LOADED CARRIAGE!' : '+GAVE POTION!',
             color: 'text-emerald-300',
             id: Date.now(),
           });
         }, 240);
 
-        // Automatically walk away toward the next encounter after helping the villager!
+        // Smoothly walk away to next encounter!
         scheduleTimer(() => {
           setVfxType('none');
-          setHeroPose('run');
-          setHeroWalkingOff(true);
+          transitionToNextEncounter(nextScore);
         }, 1500);
-
-        scheduleTimer(() => {
-          if (endedRef.current) return;
-          const nextIdx = currentIndex + 1;
-          if (nextIdx >= encounters.length) {
-            endedRef.current = true;
-            setRunEnded('completed');
-            void onComplete(nextScore, encounters.length);
-          } else {
-            setCurrentIndex(nextIdx);
-          }
-        }, 2200);
       }
     } else if (currentEncounter.kind === 'monster') {
       if (tier === 'easy') {
@@ -525,7 +641,7 @@ export function SyntaxValleyGame({
         }, 1400);
       }
     } else {
-      // Failed to help NPC: Villager turns mad, disappointed, or sad with realistic dialogue!
+      // Failed to help NPC: Villager cries for help or gets mad/disappointed/sad!
       if (chosenNpcReaction) {
         setNpcMood(chosenNpcReaction.mood);
         setNpcBubbleText(chosenNpcReaction.line);
@@ -554,29 +670,13 @@ export function SyntaxValleyGame({
   };
 
   const handleNextEncounter = () => {
-    if (runEnded !== 'none') return;
+    if (runEnded !== 'none' || scenePhase !== 'active') return;
     if (hearts === 0) {
-      if (!endedRef.current) {
-        endedRef.current = true;
-        setRunEnded('hearts');
-        void onFailed(score, encounters.length, 'hearts');
-      }
+      // Play the dramatic Giant Abomination defeat cutscene first!
+      playDefeatCutscene();
       return;
     }
-    const nextIdx = currentIndex + 1;
-    if (nextIdx >= encounters.length) {
-      if (!endedRef.current) {
-        endedRef.current = true;
-        setRunEnded('completed');
-        void onComplete(score, encounters.length);
-      }
-    } else {
-      setHeroPose('run');
-      setHeroWalkingOff(true);
-      scheduleTimer(() => {
-        setCurrentIndex(nextIdx);
-      }, 560);
-    }
+    transitionToNextEncounter(score);
   };
 
   const handleRestart = () => {
@@ -593,9 +693,15 @@ export function SyntaxValleyGame({
     setAntiCheatWarning(null);
     setRunEnded('none');
     setFeedback(null);
+    setScenePhase('active');
     setHeroEngaged(false);
     setHeroWalkingOff(false);
     setHeroJumpArc(false);
+    setBanditSwordDrawn(false);
+    setBanditsSlain(false);
+    setCratesLoaded(false);
+    setDefeatCutscenePhase('none');
+    setHeroEaten(false);
     setMonsterEngaged(false);
     setMonsterActionAnim('none');
     setNpcMood('neutral');
@@ -844,100 +950,190 @@ export function SyntaxValleyGame({
       {/* ── 2D HORIZONTAL SIDE-VIEW ANIME PIXEL-ART BATTLEFIELD ── */}
       <div className={`overflow-hidden border-2 ${frameBorder} bg-[#09120e] shadow-xl`}>
         <div className="relative h-64 w-full overflow-hidden border-b-2 border-black/70">
-          <PixelForestStageBackdrop tier={tier} scrolling={heroPose === 'run'} />
+          <PixelForestStageBackdrop
+            tier={tier}
+            scrolling={heroPose === 'run' || scenePhase !== 'active'}
+          />
 
-          {/* Grounded Horizontal Side-View Combatants — Hero dashes into true melee sword contact! */}
-          <div className="relative z-10 h-full w-full">
-            {/* Left Side: Side-Facing Hero (Disarmed & Casual for NPCs, Armed & Combat-Ready for Monsters!) */}
-            <div
-              className={`absolute bottom-3 z-20 flex flex-col items-center transition-all ${
-                heroWalkingOff ? 'duration-700 ease-in' : 'duration-300 ease-out'
-              } ${
-                attackMotion === 'hurt'
-                  ? 'pixel-hurt-anim'
-                  : attackMotion === 'shocked'
-                    ? 'hero-anim-shocked'
-                    : ''
-              }`}
-              style={{
-                left: heroWalkingOff
-                  ? '110%'
-                  : heroEngaged
-                    ? currentEncounter.kind === 'monster'
-                      ? '68%'
-                      : '63%'
-                    : '8%',
-                transform: heroJumpArc ? 'translateY(-44px)' : 'translateY(0px)',
-              }}
-            >
-              {heroFloatingText && (
-                <span
-                  key={heroFloatingText.id}
-                  className={`pixel-float-text mb-1 whitespace-nowrap text-[9px] sm:text-[10px] font-black uppercase drop-shadow-[0_2px_2px_rgba(0,0,0,0.95)] ${heroFloatingText.color}`}
-                  style={{ fontFamily: "'Press Start 2P', monospace" }}
-                >
-                  {heroFloatingText.text}
-                </span>
-              )}
-              <FloatingHeadHpBar
-                label="Adventurer"
-                current={hearts}
-                max={3}
-                color="emerald"
-                badge="PLMun"
-              />
-              {heroPose === 'run' && (
-                <>
-                  <span className="pixel-dust absolute left-0 bottom-3 h-2 w-2 bg-amber-200/75" />
-                  <span className="pixel-dust absolute -left-3 bottom-2 h-1.5 w-1.5 bg-stone-300/60" style={{ animationDelay: '0.2s' }} />
-                </>
-              )}
-              {characterReady && (
-                <BattlePixelHero
-                  config={characterConfig}
-                  pose={heroPose}
-                  hasSword={currentEncounter.kind === 'monster'}
-                  scale={2.35}
-                />
-              )}
-              {(vfxType === 'hurt' || vfxType === 'monster_claw' || vfxType === 'monster_slam' || vfxType === 'monster_blitz') && (
-                <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center">
-                  <PixelSlashVfx variant={vfxType} />
-                </div>
-              )}
+          {/* Smooth Cinematic Scene-Pass Transition Overlay */}
+          <div
+            className={`pointer-events-none absolute inset-0 z-40 bg-[#050b08] transition-opacity duration-300 ${
+              scenePhase === 'exiting' ? 'opacity-75' : 'opacity-0'
+            }`}
+          />
+
+          {/* Defeat Cutscene Banner & Skip */}
+          {defeatCutscenePhase !== 'none' && (
+            <div className="absolute inset-x-0 top-2 z-50 flex items-center justify-between px-4">
+              <span
+                className="border border-rose-500 bg-rose-950/95 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-rose-200 shadow"
+                style={{ fontFamily: "'Press Start 2P', monospace" }}
+              >
+                THE ABOMINATION CAUGHT UP!
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  clearScheduledTimers();
+                  if (!endedRef.current) {
+                    endedRef.current = true;
+                    setDefeatCutscenePhase('none');
+                    setRunEnded('hearts');
+                    void onFailed(score, encounters.length, 'hearts');
+                  }
+                }}
+                className="border border-stone-600 bg-black/80 px-2.5 py-1 text-[9px] font-bold uppercase text-stone-200 hover:border-amber-400"
+              >
+                Skip
+              </button>
             </div>
+          )}
 
-            {/* Right Side: Signature Monster Counterattacks (Slime Hops / Troll Crazy Run / Wraith Vanish Jumpscare) */}
+          {/* Grounded Horizontal Side-View Combatants */}
+          <div className="relative z-10 h-full w-full">
+            {/* DEFEAT CUTSCENE: Giant Shadow Abomination bursts in from the left and eats the player! */}
+            {defeatCutscenePhase !== 'none' && (
+              <div
+                className={`absolute bottom-2 left-2 z-30 transition-all duration-500 ${
+                  defeatCutscenePhase === 'chomp' ? 'abomination-chomp' : ''
+                }`}
+              >
+                <GiantAbominationSprite />
+              </div>
+            )}
+
+            {/* Left Side: Side-Facing Hero (Disarmed & Casual for NPCs; draws sword for Monsters OR Bandit Ambush!) */}
+            {!heroEaten && (
+              <div
+                className={`absolute bottom-3 z-20 flex flex-col items-center transition-all ${
+                  scenePhase === 'exiting'
+                    ? 'duration-600 ease-in'
+                    : scenePhase === 'entering'
+                      ? 'duration-500 ease-out'
+                      : 'duration-300 ease-out'
+                } ${
+                  attackMotion === 'hurt'
+                    ? 'pixel-hurt-anim'
+                    : attackMotion === 'shocked'
+                      ? 'hero-anim-shocked'
+                      : ''
+                }`}
+                style={{
+                  left:
+                    defeatCutscenePhase !== 'none'
+                      ? '34%'
+                      : scenePhase === 'entering'
+                        ? '-8%'
+                        : heroWalkingOff
+                          ? '112%'
+                          : heroEngaged
+                            ? currentEncounter.kind === 'monster'
+                              ? '68%'
+                              : '60%'
+                            : '8%',
+                  transform: heroJumpArc ? 'translateY(-44px)' : 'translateY(0px)',
+                }}
+              >
+                {heroFloatingText && (
+                  <span
+                    key={heroFloatingText.id}
+                    className={`pixel-float-text mb-1 whitespace-nowrap text-[9px] sm:text-[10px] font-black uppercase drop-shadow-[0_2px_2px_rgba(0,0,0,0.95)] ${heroFloatingText.color}`}
+                    style={{ fontFamily: "'Press Start 2P', monospace" }}
+                  >
+                    {heroFloatingText.text}
+                  </span>
+                )}
+                {defeatCutscenePhase === 'none' && (
+                  <FloatingHeadHpBar
+                    label="Adventurer"
+                    current={hearts}
+                    max={3}
+                    color="emerald"
+                    badge="PLMun"
+                  />
+                )}
+                {heroPose === 'run' && (
+                  <>
+                    <span className="pixel-dust absolute left-0 bottom-3 h-2 w-2 bg-amber-200/75" />
+                    <span className="pixel-dust absolute -left-3 bottom-2 h-1.5 w-1.5 bg-stone-300/60" style={{ animationDelay: '0.2s' }} />
+                  </>
+                )}
+                {characterReady && (
+                  <BattlePixelHero
+                    config={characterConfig}
+                    pose={heroPose}
+                    hasSword={currentEncounter.kind === 'monster' || banditSwordDrawn}
+                    scale={2.35}
+                  />
+                )}
+                {(vfxType === 'hurt' || vfxType === 'monster_claw' || vfxType === 'monster_slam' || vfxType === 'monster_blitz') && (
+                  <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center">
+                    <PixelSlashVfx variant={vfxType} />
+                  </div>
+                )}
+                {defeatCutscenePhase === 'chomp' && (
+                  <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center">
+                    <PixelChompVfx />
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Right Side: Monster OR NPC (+ Carriage/Crates OR 3 Bandits + Need Icon); flees in fear on defeat! */}
             <div
               className={`absolute bottom-3 z-20 flex flex-col items-center ${
-                monsterActionAnim === 'wraith_vanish'
-                  ? 'transition-opacity duration-200 opacity-0'
-                  : monsterActionAnim === 'wraith_scare'
-                    ? 'transition-opacity duration-150 opacity-100'
-                    : 'transition-all duration-500 ease-out opacity-100'
+                defeatCutscenePhase === 'flee' || defeatCutscenePhase === 'chomp'
+                  ? 'entity-flee-fear'
+                  : scenePhase === 'exiting'
+                    ? 'transition-all duration-500 ease-in -translate-x-40 opacity-0'
+                    : scenePhase === 'entering'
+                      ? 'transition-all duration-500 ease-out translate-x-28 opacity-0'
+                      : monsterActionAnim === 'wraith_vanish'
+                        ? 'transition-opacity duration-200 opacity-0'
+                        : monsterActionAnim === 'wraith_scare'
+                          ? 'transition-opacity duration-150 opacity-100'
+                          : 'transition-all duration-500 ease-out opacity-100'
               }`}
               style={{
-                right: monsterEngaged ? '66%' : '8%',
+                right: monsterEngaged ? '66%' : '6%',
               }}
             >
-              {/* Dynamic NPC Speech Bubble: Idle Plea -> Happy Gratitude or Mad/Disappointed/Sad Reaction */}
-              {currentEncounter.kind === 'npc' && (
-                <div
-                  className={`mb-1.5 max-w-[205px] border-2 px-2.5 py-1 text-center text-[9px] font-bold leading-3.5 shadow-[0_3px_0_rgba(0,0,0,0.65)] ${
-                    npcMood === 'happy'
-                      ? 'border-emerald-700 bg-emerald-100 text-emerald-950'
-                      : npcMood === 'mad'
-                        ? 'border-rose-700 bg-rose-100 text-rose-950'
-                        : npcMood === 'disappointed' || npcMood === 'sad'
-                          ? 'border-sky-800 bg-slate-200 text-slate-900'
-                          : 'border-[#3b2511] bg-[#f7eccd] text-[#241508]'
-                  }`}
-                >
-                  &ldquo;{npcBubbleText ?? NPC_IDLE_LINES[currentIndex % NPC_IDLE_LINES.length]}&rdquo;
+              {/* Panic Speech Bubble when fleeing from the Giant Abomination! */}
+              {(defeatCutscenePhase === 'flee' || defeatCutscenePhase === 'chomp') && (
+                <div className="mb-1 border-2 border-rose-600 bg-rose-100 px-2.5 py-0.5 text-[9px] font-black uppercase text-rose-950 shadow">
+                  &ldquo;AAAH!! RUN!!&rdquo;
                 </div>
               )}
 
-              {floatingText && (
+              {/* NPC Need Icon Badge + Dynamic Speech Bubble */}
+              {currentEncounter.kind === 'npc' && defeatCutscenePhase === 'none' && (
+                <>
+                  <PixelNeedBadge
+                    scenario={currentNpcScenario}
+                    fulfilled={Boolean(feedback?.isCorrect)}
+                  />
+                  <div
+                    className={`mb-1 max-w-[215px] border-2 px-2.5 py-1 text-center text-[9px] font-bold leading-3.5 shadow-[0_3px_0_rgba(0,0,0,0.65)] ${
+                      npcMood === 'happy'
+                        ? 'border-emerald-700 bg-emerald-100 text-emerald-950'
+                        : npcMood === 'mad'
+                          ? 'border-rose-700 bg-rose-100 text-rose-950'
+                          : npcMood === 'disappointed' || npcMood === 'sad'
+                            ? 'border-sky-800 bg-slate-200 text-slate-900'
+                            : 'border-[#3b2511] bg-[#f7eccd] text-[#241508]'
+                    }`}
+                  >
+                    &ldquo;
+                    {npcBubbleText ??
+                      NPC_SCENARIO_IDLE_LINES[currentNpcScenario][
+                        currentIndex % NPC_SCENARIO_IDLE_LINES[currentNpcScenario].length
+                      ]}
+                    &rdquo;
+                  </div>
+                </>
+              )}
+
+              {floatingText && defeatCutscenePhase === 'none' && (
                 <span
                   key={floatingText.id}
                   className={`pixel-float-text mb-1 whitespace-nowrap text-[9px] sm:text-[10px] font-black uppercase drop-shadow-[0_2px_2px_rgba(0,0,0,0.95)] ${floatingText.color}`}
@@ -946,25 +1142,28 @@ export function SyntaxValleyGame({
                   {floatingText.text}
                 </span>
               )}
-              {currentEncounter.kind === 'monster' ? (
-                <FloatingHeadHpBar
-                  label={monsterMeta.name}
-                  current={enemyHpCurrent}
-                  max={monsterMaxHp}
-                  color="rose"
-                  badge={monsterLv}
-                />
-              ) : (
-                <FloatingHeadHpBar
-                  label={currentEncounter.npcName || 'Villager'}
-                  current={npcTrustCurrent}
-                  max={100}
-                  color="sky"
-                  badge="NPC"
-                />
-              )}
+
+              {defeatCutscenePhase === 'none' &&
+                (currentEncounter.kind === 'monster' ? (
+                  <FloatingHeadHpBar
+                    label={monsterMeta.name}
+                    current={enemyHpCurrent}
+                    max={monsterMaxHp}
+                    color="rose"
+                    badge={monsterLv}
+                  />
+                ) : (
+                  <FloatingHeadHpBar
+                    label={currentEncounter.npcName || 'Villager'}
+                    current={npcTrustCurrent}
+                    max={100}
+                    color="sky"
+                    badge="NPC"
+                  />
+                ))}
+
               <div
-                className={`relative flex items-center justify-center ${
+                className={`relative flex items-end justify-center ${
                   monsterActionAnim === 'slime_hops'
                     ? 'monster-anim-slime-hops'
                     : monsterActionAnim === 'troll_crazy'
@@ -974,12 +1173,50 @@ export function SyntaxValleyGame({
                         : ''
                 }`}
               >
+                {/* BANDIT AMBUSH SCENARIO: 2 Bandits flanking front-left of the civilian */}
+                {currentEncounter.kind === 'npc' && currentNpcScenario === 'bandits' && (
+                  <div className="flex items-end -mr-3">
+                    <PixelBanditSprite
+                      facing="left"
+                      slashed={banditsSlain}
+                      scared={defeatCutscenePhase !== 'none'}
+                    />
+                    <div className="-ml-6 mb-1">
+                      <PixelBanditSprite
+                        facing="right"
+                        slashed={banditsSlain}
+                        scared={defeatCutscenePhase !== 'none'}
+                      />
+                    </div>
+                  </div>
+                )}
+
                 <AnimePixelSprite
                   kind={currentEncounter.kind}
                   tier={tier}
                   hitFlash={hitFlash}
                   npcMood={npcMood}
+                  scared={defeatCutscenePhase !== 'none'}
                 />
+
+                {/* BANDIT AMBUSH SCENARIO: 3rd Bandit cornering civilian from behind! */}
+                {currentEncounter.kind === 'npc' && currentNpcScenario === 'bandits' && (
+                  <div className="-ml-3">
+                    <PixelBanditSprite
+                      facing="left"
+                      slashed={banditsSlain}
+                      scared={defeatCutscenePhase !== 'none'}
+                    />
+                  </div>
+                )}
+
+                {/* CRATES SCENARIO: Wooden Carriage + Pile of Fallen Crates needing help! */}
+                {currentEncounter.kind === 'npc' && currentNpcScenario === 'crates' && (
+                  <div className="-ml-2">
+                    <PixelCarriageAndCrates loaded={cratesLoaded} />
+                  </div>
+                )}
+
                 {vfxType !== 'none' &&
                   vfxType !== 'hurt' &&
                   vfxType !== 'monster_claw' &&

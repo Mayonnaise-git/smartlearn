@@ -1600,3 +1600,38 @@ svg.w-5, svg.h-5 { width: 1.375rem; height: 1.375rem; }
 .hero-anim-shocked {
   animation: hero-shocked-tremble 0.26s linear infinite;
 }
+
+/* ── Bandit Slash, Terrified Flee, & Abomination Chomp Cutscene ── */
+@keyframes bandit-slashed-out {
+  0% { transform: translate(0, 0) scale(1); filter: brightness(3); opacity: 1; }
+  35% { transform: translate(14px, -10px) rotate(16deg) scale(1.08); filter: brightness(2.2); opacity: 0.9; }
+  100% { transform: translate(34px, 14px) rotate(42deg) scale(0.75); filter: brightness(0.4); opacity: 0; }
+}
+
+@keyframes entity-flee-panic {
+  0% { transform: translateX(0px) translateY(0px); }
+  15% { transform: translateX(18px) translateY(-10px) rotate(8deg); }
+  35% { transform: translateX(65px) translateY(0px) rotate(-6deg); }
+  55% { transform: translateX(130px) translateY(-12px) rotate(10deg); }
+  75% { transform: translateX(210px) translateY(0px) rotate(-8deg); opacity: 0.9; }
+  100% { transform: translateX(340px) translateY(-8px) rotate(12deg); opacity: 0; }
+}
+
+@keyframes abomination-lunge-chomp {
+  0% { transform: translateX(0px) scale(1); }
+  35% { transform: translateX(115px) scale(1.16) rotate(4deg); filter: brightness(1.3); }
+  55% { transform: translateX(130px) scale(1.25) rotate(-3deg); filter: drop-shadow(0 0 26px rgba(244,63,94,0.95)); }
+  100% { transform: translateX(120px) scale(1.12); }
+}
+
+.bandit-slashed {
+  animation: bandit-slashed-out 0.55s ease-out forwards;
+}
+
+.entity-flee-fear {
+  animation: entity-flee-panic 0.95s ease-in forwards;
+}
+
+.abomination-chomp {
+  animation: abomination-lunge-chomp 1.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}

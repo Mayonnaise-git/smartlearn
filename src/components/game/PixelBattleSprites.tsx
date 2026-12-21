@@ -235,19 +235,22 @@ export function PixelSlashVfx({
  * - Intermediate: Horned River Troll (34x36 grid -> towering brute)
  * - Advanced: Mist-Wraith Stalker (40x44 grid -> huge terrifying skeletal shadow phantom)
  */
-export type NpcMood = 'neutral' | 'happy' | 'mad' | 'disappointed' | 'sad';
+export type NpcMood = 'neutral' | 'happy' | 'mad' | 'disappointed' | 'sad' | 'scared';
 
 export function AnimePixelSprite({
   kind,
   tier,
   hitFlash,
   npcMood = 'neutral',
+  scared = false,
 }: {
   kind: 'monster' | 'npc';
   tier: GameDifficultyTier;
   hitFlash: boolean;
   npcMood?: NpcMood;
+  scared?: boolean;
 }) {
+  const effectiveNpcMood: NpcMood = scared ? 'scared' : npcMood;
   if (kind === 'npc') {
     /* High-craft Anime Pixel-Art Settlement Scholar / Villager with Expressive Moods & Warm Lantern */
     return (
@@ -261,7 +264,7 @@ export function AnimePixelSprite({
         {/* Ground Shadow */}
         <rect x="5" y="36" width="16" height="2" fill="#000000" opacity="0.45" />
         {/* Mood Icon Accent above/beside head */}
-        {npcMood === 'mad' && (
+        {effectiveNpcMood === 'mad' && (
           <>
             {/* Classic anime red anger vein mark */}
             <rect x="21" y="3" width="1" height="4" fill="#ef4444" />
@@ -269,21 +272,29 @@ export function AnimePixelSprite({
             <rect x="22" y="2" width="1" height="1" fill="#fca5a5" />
           </>
         )}
-        {npcMood === 'disappointed' && (
+        {effectiveNpcMood === 'disappointed' && (
           <>
             {/* Dark gloom/sigh lines */}
             <rect x="2" y="4" width="1" height="4" fill="#60a5fa" opacity="0.85" />
             <rect x="4" y="3" width="1" height="5" fill="#3b82f6" opacity="0.85" />
           </>
         )}
-        {npcMood === 'sad' && (
+        {effectiveNpcMood === 'sad' && (
           <>
             {/* Little blue raindrop / sweat accent */}
             <rect x="21" y="4" width="2" height="3" fill="#38bdf8" />
             <rect x="21" y="3" width="1" height="1" fill="#bae6fd" />
           </>
         )}
-        {npcMood === 'happy' && (
+        {effectiveNpcMood === 'scared' && (
+          <>
+            {/* Terrified yellow ! alert + sweat drops */}
+            <rect x="2" y="2" width="2" height="4" fill="#facc15" />
+            <rect x="2" y="7" width="2" height="1" fill="#facc15" />
+            <rect x="21" y="3" width="2" height="3" fill="#38bdf8" />
+          </>
+        )}
+        {effectiveNpcMood === 'happy' && (
           <>
             {/* Joyful golden sparkles */}
             <rect x="2" y="5" width="1" height="3" fill="#fde047" />
@@ -307,7 +318,7 @@ export function AnimePixelSprite({
         {/* Anime Face with shading & mood-reactive expression */}
         <rect x="9" y="8" width="8" height="6" fill="#fde68a" />
         <rect x="9" y="8" width="8" height="1" fill="#f5c678" />
-        {npcMood === 'happy' ? (
+        {effectiveNpcMood === 'happy' ? (
           <>
             {/* Happy closed-arc smiling eyes */}
             <rect x="10" y="10" width="2" height="1" fill="#1e293b" />
@@ -320,7 +331,7 @@ export function AnimePixelSprite({
             <rect x="11" y="12" width="4" height="1" fill="#9a3412" />
             <rect x="12" y="13" width="2" height="1" fill="#f43f5e" />
           </>
-        ) : npcMood === 'mad' ? (
+        ) : effectiveNpcMood === 'mad' ? (
           <>
             {/* Furrowed angry brows */}
             <rect x="10" y="9" width="2" height="1" fill="#7f1d1d" />
@@ -336,7 +347,7 @@ export function AnimePixelSprite({
             <rect x="11" y="13" width="4" height="1" fill="#7f1d1d" />
             <rect x="12" y="12" width="2" height="1" fill="#991b1b" />
           </>
-        ) : npcMood === 'disappointed' ? (
+        ) : effectiveNpcMood === 'disappointed' ? (
           <>
             {/* Heavy flat half-lidded brows */}
             <rect x="10" y="10" width="2" height="1" fill="#1e293b" />
@@ -346,7 +357,7 @@ export function AnimePixelSprite({
             {/* Flat unimpressed frown */}
             <rect x="11" y="13" width="4" height="1" fill="#78350f" />
           </>
-        ) : npcMood === 'sad' ? (
+        ) : effectiveNpcMood === 'sad' ? (
           <>
             {/* Worried upturned sad brows */}
             <rect x="10" y="9" width="1" height="1" fill="#334155" />
@@ -363,6 +374,16 @@ export function AnimePixelSprite({
             <rect x="12" y="12" width="2" height="1" fill="#78350f" />
             <rect x="11" y="13" width="1" height="1" fill="#78350f" />
             <rect x="14" y="13" width="1" height="1" fill="#78350f" />
+          </>
+        ) : effectiveNpcMood === 'scared' ? (
+          <>
+            {/* Wide terrified white eyes + tiny pupils + screaming mouth */}
+            <rect x="9" y="9" width="3" height="3" fill="#ffffff" />
+            <rect x="10" y="10" width="1" height="1" fill="#0f0c18" />
+            <rect x="14" y="9" width="3" height="3" fill="#ffffff" />
+            <rect x="15" y="10" width="1" height="1" fill="#0f0c18" />
+            <rect x="11" y="12" width="4" height="2" fill="#7f1d1d" />
+            <rect x="12" y="12" width="2" height="1" fill="#fca5a5" />
           </>
         ) : (
           <>
@@ -429,15 +450,29 @@ export function AnimePixelSprite({
         <rect x="5" y="7" width="2" height="2" fill="#dcfce7" />
         {/* Glowing Inner Mana Core */}
         <rect x="11" y="9" width="3" height="3" fill="#86efac" opacity="0.7" />
-        {/* Expressive Anime Slime Eyes */}
-        <rect x="6" y="10" width="3" height="3" fill="#052e16" />
-        <rect x="6" y="10" width="1" height="1" fill="#ffffff" />
-        <rect x="15" y="10" width="3" height="3" fill="#052e16" />
-        <rect x="15" y="10" width="1" height="1" fill="#ffffff" />
-        {/* Cute Cheek Blushes & Mouth */}
-        <rect x="4" y="12" width="2" height="1" fill="#86efac" />
-        <rect x="18" y="12" width="2" height="1" fill="#86efac" />
-        <rect x="10" y="13" width="4" height="1" fill="#052e16" />
+        {/* Expressive Anime Slime Eyes (or terrified fear eyes when fleeing Abomination!) */}
+        {scared ? (
+          <>
+            <rect x="5" y="9" width="4" height="4" fill="#ffffff" />
+            <rect x="7" y="10" width="1" height="1" fill="#052e16" />
+            <rect x="15" y="9" width="4" height="4" fill="#ffffff" />
+            <rect x="16" y="10" width="1" height="1" fill="#052e16" />
+            <rect x="10" y="13" width="4" height="3" fill="#052e16" />
+            <rect x="20" y="3" width="2" height="3" fill="#38bdf8" />
+            <rect x="2" y="2" width="2" height="4" fill="#facc15" />
+          </>
+        ) : (
+          <>
+            <rect x="6" y="10" width="3" height="3" fill="#052e16" />
+            <rect x="6" y="10" width="1" height="1" fill="#ffffff" />
+            <rect x="15" y="10" width="3" height="3" fill="#052e16" />
+            <rect x="15" y="10" width="1" height="1" fill="#ffffff" />
+            {/* Cute Cheek Blushes & Mouth */}
+            <rect x="4" y="12" width="2" height="1" fill="#86efac" />
+            <rect x="18" y="12" width="2" height="1" fill="#86efac" />
+            <rect x="10" y="13" width="4" height="1" fill="#052e16" />
+          </>
+        )}
       </svg>
     );
   }
@@ -469,11 +504,25 @@ export function AnimePixelSprite({
         <rect x="10" y="6" width="12" height="8" fill="#4d7c0f" />
         <rect x="11" y="6" width="6" height="3" fill="#65a30d" />
         <rect x="10" y="9" width="12" height="2" fill="#365314" />
-        {/* Glowing Amber Eyes */}
-        <rect x="11" y="10" width="3" height="2" fill="#f59e0b" />
-        <rect x="12" y="10" width="1" height="1" fill="#fef9c3" />
-        <rect x="18" y="10" width="3" height="2" fill="#f59e0b" />
-        <rect x="19" y="10" width="1" height="1" fill="#fef9c3" />
+        {/* Glowing Amber Eyes (or wide terrified white eyes when fleeing Abomination!) */}
+        {scared ? (
+          <>
+            <rect x="10" y="9" width="4" height="3" fill="#ffffff" />
+            <rect x="12" y="10" width="1" height="1" fill="#0c1408" />
+            <rect x="18" y="9" width="4" height="3" fill="#ffffff" />
+            <rect x="19" y="10" width="1" height="1" fill="#0c1408" />
+            <rect x="13" y="12" width="6" height="3" fill="#7f1d1d" />
+            <rect x="2" y="2" width="2" height="4" fill="#facc15" />
+            <rect x="29" y="3" width="2" height="3" fill="#38bdf8" />
+          </>
+        ) : (
+          <>
+            <rect x="11" y="10" width="3" height="2" fill="#f59e0b" />
+            <rect x="12" y="10" width="1" height="1" fill="#fef9c3" />
+            <rect x="18" y="10" width="3" height="2" fill="#f59e0b" />
+            <rect x="19" y="10" width="1" height="1" fill="#fef9c3" />
+          </>
+        )}
         {/* Tusks */}
         <rect x="11" y="13" width="2" height="2" fill="#fef9c3" />
         <rect x="19" y="13" width="2" height="2" fill="#fef9c3" />
@@ -515,6 +564,13 @@ export function AnimePixelSprite({
 
       {/* Jagged Shadow-Crown Horns */}
       <rect x="12" y="1" width="2" height="5" fill="#4c0519" />
+      {scared && (
+        <>
+          <rect x="4" y="3" width="2" height="5" fill="#facc15" />
+          <rect x="4" y="9" width="2" height="2" fill="#facc15" />
+          <rect x="33" y="4" width="2" height="4" fill="#38bdf8" />
+        </>
+      )}
       <rect x="13" y="2" width="1" height="3" fill="#f43f5e" />
       <rect x="26" y="1" width="2" height="5" fill="#4c0519" />
       <rect x="26" y="2" width="1" height="3" fill="#f43f5e" />
@@ -852,6 +908,254 @@ export function PixelForestStageBackdrop({
           </g>
         ))}
       </g>
+    </svg>
+  );
+}
+
+/** Floating Pixel-Art Need Icon Badge above NPCs so players immediately see what they need! */
+export function PixelNeedBadge({
+  scenario,
+  fulfilled = false,
+}: {
+  scenario: 'crates' | 'supply' | 'bandits';
+  fulfilled?: boolean;
+}) {
+  if (fulfilled) {
+    return (
+      <div className="mb-1 inline-flex items-center gap-1 border-2 border-emerald-400 bg-emerald-950/90 px-2 py-0.5 text-[8px] font-black uppercase text-emerald-200 shadow-[0_2px_0_#000]">
+        <svg viewBox="0 0 12 12" shapeRendering="crispEdges" className="h-3.5 w-3.5" style={{ imageRendering: 'pixelated' }}>
+          <rect x="2" y="6" width="2" height="2" fill="#34d399" />
+          <rect x="4" y="8" width="2" height="2" fill="#34d399" />
+          <rect x="6" y="6" width="2" height="2" fill="#34d399" />
+          <rect x="8" y="4" width="2" height="2" fill="#6ee7b7" />
+        </svg>
+        <span>HELPED!</span>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={`mb-1 inline-flex items-center gap-1.5 border-2 px-2 py-0.5 text-[8px] font-black uppercase shadow-[0_2px_0_#000] ${
+        scenario === 'bandits'
+          ? 'animate-pulse border-rose-500 bg-rose-950/95 text-rose-200'
+          : scenario === 'crates'
+            ? 'border-amber-400 bg-amber-950/95 text-amber-200'
+            : 'border-sky-400 bg-sky-950/95 text-sky-200'
+      }`}
+    >
+      {scenario === 'crates' && (
+        <svg viewBox="0 0 12 12" shapeRendering="crispEdges" className="h-3.5 w-3.5" style={{ imageRendering: 'pixelated' }}>
+          <rect x="1" y="1" width="10" height="10" fill="#451a03" />
+          <rect x="2" y="2" width="8" height="8" fill="#b45309" />
+          <rect x="3" y="3" width="6" height="6" fill="#d97706" />
+          <rect x="2" y="5" width="8" height="2" fill="#78350f" />
+          <rect x="5" y="2" width="2" height="8" fill="#78350f" />
+        </svg>
+      )}
+      {scenario === 'supply' && (
+        <svg viewBox="0 0 12 12" shapeRendering="crispEdges" className="h-3.5 w-3.5" style={{ imageRendering: 'pixelated' }}>
+          <rect x="4" y="1" width="4" height="2" fill="#fde68a" />
+          <rect x="5" y="3" width="2" height="2" fill="#bae6fd" />
+          <rect x="2" y="5" width="8" height="6" fill="#0f172a" />
+          <rect x="3" y="6" width="6" height="4" fill="#ef4444" />
+          <rect x="4" y="6" width="2" height="2" fill="#fca5a5" />
+        </svg>
+      )}
+      {scenario === 'bandits' && (
+        <svg viewBox="0 0 12 12" shapeRendering="crispEdges" className="h-3.5 w-3.5" style={{ imageRendering: 'pixelated' }}>
+          <rect x="2" y="2" width="2" height="2" fill="#f8fafc" />
+          <rect x="4" y="4" width="2" height="2" fill="#cbd5e1" />
+          <rect x="6" y="6" width="2" height="2" fill="#cbd5e1" />
+          <rect x="8" y="2" width="2" height="2" fill="#f8fafc" />
+          <rect x="6" y="4" width="2" height="2" fill="#cbd5e1" />
+          <rect x="4" y="6" width="2" height="2" fill="#cbd5e1" />
+          <rect x="2" y="8" width="2" height="2" fill="#f59e0b" />
+          <rect x="8" y="8" width="2" height="2" fill="#f59e0b" />
+        </svg>
+      )}
+      <span>
+        {scenario === 'crates'
+          ? 'MOVE CRATES'
+          : scenario === 'supply'
+            ? 'NEEDS POTION'
+            : 'AMBUSH! SAVE'}
+      </span>
+    </div>
+  );
+}
+
+/** Wooden Merchant Carriage + Pile of Fallen Crates for the Crates NPC Scenario */
+export function PixelCarriageAndCrates({ loaded }: { loaded: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 64 42"
+      shapeRendering="crispEdges"
+      className="h-24 w-36 shrink-0"
+      style={{ imageRendering: 'pixelated' }}
+      aria-hidden="true"
+    >
+      {/* Ground Shadow */}
+      <rect x="4" y="39" width="56" height="3" fill="#000000" opacity="0.4" />
+
+      {/* Wooden Merchant Carriage (right side of prop) */}
+      <rect x="26" y="10" width="34" height="22" fill="#1c0d04" />
+      {/* Arched Canvas Canopy */}
+      <rect x="29" y="6" width="28" height="12" fill="#d6c5a3" />
+      <rect x="31" y="4" width="24" height="3" fill="#efe4c8" />
+      <rect x="29" y="14" width="28" height="4" fill="#b8a178" />
+      {/* Wooden Wagon Bed */}
+      <rect x="27" y="18" width="32" height="12" fill="#78350f" />
+      <rect x="28" y="20" width="30" height="2" fill="#b45309" />
+      <rect x="28" y="24" width="30" height="2" fill="#92400e" />
+      {/* Wagon Wheels */}
+      <rect x="30" y="28" width="10" height="11" fill="#1c0d04" />
+      <rect x="31" y="29" width="8" height="9" fill="#451a03" />
+      <rect x="33" y="31" width="4" height="5" fill="#92400e" />
+      <rect x="34" y="33" width="2" height="2" fill="#fbbf24" />
+      <rect x="48" y="28" width="10" height="11" fill="#1c0d04" />
+      <rect x="49" y="29" width="8" height="9" fill="#451a03" />
+      <rect x="51" y="31" width="4" height="5" fill="#92400e" />
+      <rect x="52" y="33" width="2" height="2" fill="#fbbf24" />
+
+      {!loaded ? (
+        /* Pile of 4 Fallen Crates on the Ground Needing Help! */
+        <g>
+          {/* Crate 1 (front left) */}
+          <rect x="3" y="29" width="10" height="10" fill="#1c0d04" />
+          <rect x="4" y="30" width="8" height="8" fill="#b45309" />
+          <rect x="5" y="31" width="6" height="6" fill="#d97706" />
+          <rect x="4" y="33" width="8" height="2" fill="#78350f" />
+          {/* Crate 2 (mid) */}
+          <rect x="13" y="29" width="10" height="10" fill="#1c0d04" />
+          <rect x="14" y="30" width="8" height="8" fill="#b45309" />
+          <rect x="15" y="31" width="6" height="6" fill="#d97706" />
+          <rect x="17" y="30" width="2" height="8" fill="#78350f" />
+          {/* Crate 3 (stacked top) */}
+          <rect x="8" y="20" width="10" height="10" fill="#1c0d04" />
+          <rect x="9" y="21" width="8" height="8" fill="#c25e0a" />
+          <rect x="10" y="22" width="6" height="6" fill="#f59e0b" />
+          <rect x="9" y="24" width="8" height="2" fill="#78350f" />
+          {/* Crate 4 (tilted beside wheel) */}
+          <rect x="20" y="25" width="8" height="8" fill="#1c0d04" />
+          <rect x="21" y="26" width="6" height="6" fill="#b45309" />
+          <rect x="22" y="27" width="4" height="4" fill="#d97706" />
+        </g>
+      ) : (
+        /* Crates Neatly Loaded into Carriage with Golden Sparkles! */
+        <g>
+          <rect x="31" y="13" width="8" height="6" fill="#b45309" />
+          <rect x="32" y="14" width="6" height="4" fill="#f59e0b" />
+          <rect x="40" y="13" width="8" height="6" fill="#b45309" />
+          <rect x="41" y="14" width="6" height="4" fill="#f59e0b" />
+          <rect x="49" y="13" width="7" height="6" fill="#b45309" />
+          <rect x="50" y="14" width="5" height="4" fill="#f59e0b" />
+          {/* Sparkles */}
+          <rect x="35" y="8" width="2" height="2" fill="#fde047" />
+          <rect x="46" y="7" width="2" height="2" fill="#34d399" />
+        </g>
+      )}
+    </svg>
+  );
+}
+
+/** Menacing Pixel-Art Forest Bandit (3 surround the civilian in the Ambush NPC Scenario) */
+export function PixelBanditSprite({
+  facing = 'left',
+  slashed = false,
+  scared = false,
+}: {
+  facing?: 'left' | 'right';
+  slashed?: boolean;
+  scared?: boolean;
+}) {
+  return (
+    <svg
+      viewBox="0 0 24 34"
+      shapeRendering="crispEdges"
+      className={`h-20 w-14 ${slashed ? 'bandit-slashed' : 'pixel-idle-breathe'}`}
+      style={{
+        imageRendering: 'pixelated',
+        transform: facing === 'right' ? 'scaleX(-1)' : undefined,
+      }}
+      aria-hidden="true"
+    >
+      {/* Shadow */}
+      <rect x="4" y="32" width="16" height="2" fill="#000000" opacity="0.45" />
+      {/* Dark Outline */}
+      <rect x="6" y="3" width="12" height="9" fill="#0d0a12" />
+      <rect x="4" y="12" width="16" height="13" fill="#0d0a12" />
+      <rect x="6" y="25" width="12" height="7" fill="#0d0a12" />
+      {/* Hooded Cloak */}
+      <rect x="7" y="4" width="10" height="4" fill="#1f2937" />
+      <rect x="8" y="4" width="6" height="2" fill="#374151" />
+      {/* Eyes / Face */}
+      <rect x="8" y="8" width="8" height="3" fill="#f1c27d" />
+      {scared ? (
+        <>
+          <rect x="8" y="8" width="3" height="3" fill="#ffffff" />
+          <rect x="9" y="9" width="1" height="1" fill="#000000" />
+          <rect x="13" y="8" width="3" height="3" fill="#ffffff" />
+          <rect x="14" y="9" width="1" height="1" fill="#000000" />
+        </>
+      ) : (
+        <>
+          <rect x="9" y="9" width="2" height="1" fill="#ef4444" />
+          <rect x="13" y="9" width="2" height="1" fill="#ef4444" />
+        </>
+      )}
+      {/* Crimson Bandit Mask Bandana */}
+      <rect x="7" y="10" width="10" height="3" fill="#991b1b" />
+      <rect x="8" y="11" width="6" height="1" fill="#dc2626" />
+      {/* Dark Tunic & Sash */}
+      <rect x="5" y="13" width="14" height="11" fill="#1e1b24" />
+      <rect x="6" y="14" width="5" height="9" fill="#312e3d" />
+      <rect x="5" y="21" width="14" height="2" fill="#7f1d1d" />
+      {/* Boots */}
+      <rect x="7" y="25" width="4" height="6" fill="#111827" />
+      <rect x="13" y="25" width="4" height="6" fill="#111827" />
+      {/* Steel Bandit Dagger held forward-left */}
+      <rect x="1" y="15" width="5" height="2" fill="#e2e8f0" />
+      <rect x="0" y="15" width="2" height="1" fill="#ffffff" />
+      <rect x="5" y="14" width="2" height="4" fill="#92400e" />
+      {/* Dramatic Slash Mark if cut down by hero */}
+      {slashed && (
+        <>
+          <rect x="2" y="6" width="4" height="2" fill="#38bdf8" />
+          <rect x="6" y="10" width="6" height="2" fill="#ffffff" />
+          <rect x="12" y="14" width="6" height="2" fill="#38bdf8" />
+          <rect x="18" y="18" width="4" height="2" fill="#ffffff" />
+        </>
+      )}
+    </svg>
+  );
+}
+
+/** Crimson Chomp Jaws VFX for the Giant Shadow Abomination Defeat Cutscene */
+export function PixelChompVfx() {
+  return (
+    <svg
+      viewBox="0 0 40 40"
+      shapeRendering="crispEdges"
+      className="h-32 w-32 pixel-slash-anim"
+      style={{ imageRendering: 'pixelated' }}
+      aria-hidden="true"
+    >
+      {/* Upper Jagged Crimson Fangs */}
+      <rect x="4" y="4" width="32" height="5" fill="#9f1239" />
+      <rect x="6" y="9" width="4" height="7" fill="#ffffff" />
+      <rect x="14" y="9" width="5" height="9" fill="#ffffff" />
+      <rect x="23" y="9" width="5" height="9" fill="#ffffff" />
+      <rect x="31" y="9" width="4" height="7" fill="#ffffff" />
+      {/* Lower Jagged Crimson Fangs */}
+      <rect x="4" y="31" width="32" height="5" fill="#9f1239" />
+      <rect x="7" y="24" width="4" height="7" fill="#ffffff" />
+      <rect x="15" y="22" width="5" height="9" fill="#ffffff" />
+      <rect x="24" y="22" width="5" height="9" fill="#ffffff" />
+      <rect x="31" y="24" width="4" height="7" fill="#ffffff" />
+      {/* Impact Burst Center */}
+      <rect x="12" y="17" width="16" height="6" fill="#f43f5e" opacity="0.85" />
+      <rect x="16" y="18" width="8" height="4" fill="#fde047" />
     </svg>
   );
 }
