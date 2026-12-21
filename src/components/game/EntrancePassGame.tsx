@@ -562,7 +562,7 @@ export function EntrancePassGame({
         {!hasAnimatedFrames && wizardPose === 'stamping' && (
           <div
             className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-1/2"
-            style={{ left: '69%', top: '61.5%' }}
+            style={professor.stampPos || { left: '69%', top: '61.5%' }}
           >
             <div
               className={`h-20 w-20 animate-ping rounded-full border-4 ${
@@ -624,7 +624,7 @@ export function EntrancePassGame({
           <div
             key={`round-seal-${currentIndex}`}
             className="pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-1/2"
-            style={{ left: '69%', top: '61.5%' }}
+            style={professor.stampPos || { left: '69%', top: '61.5%' }}
           >
             <img
               src={

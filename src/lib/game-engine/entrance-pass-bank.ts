@@ -33,6 +33,7 @@ export interface RealmProfessorProfile {
     looking: string;
     casting: string;
   };
+  stampPos?: { left: string; top: string };
   stampStyleLabel: string;
   accentColor: 'purple' | 'rose' | 'sky' | 'amber' | 'indigo';
   idleGlyphs: string[];
@@ -81,6 +82,7 @@ export const REALM_PROFESSORS: Record<Cp1TopicId, RealmProfessorProfile> = {
       looking: '/images/entrance-exam-judge-looking.jpg',
       casting: '/images/entrance-exam-judge-casting.jpg',
     },
+    stampPos: { left: '69.5%', top: '64.5%' },
     stampStyleLabel: 'Iron Gavel Seal',
     accentColor: 'rose',
     idleGlyphs: ['⚖', '✦', '❖', '⚔'],
@@ -109,6 +111,7 @@ export const REALM_PROFESSORS: Record<Cp1TopicId, RealmProfessorProfile> = {
       looking: '/images/entrance-exam-chrono-looking.jpg',
       casting: '/images/entrance-exam-chrono-casting.jpg',
     },
+    stampPos: { left: '62%', top: '60.5%' },
     stampStyleLabel: 'Brass Sundial Seal',
     accentColor: 'sky',
     idleGlyphs: ['⏳', '⚙', '✦', '✺'],
