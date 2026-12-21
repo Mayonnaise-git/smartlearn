@@ -102,6 +102,13 @@ export const REALM_PROFESSORS: Record<Cp1TopicId, RealmProfessorProfile> = {
     title: 'Looping Labyrinth Timekeeper',
     cardImage: '/images/prof-chrono-card.png',
     hallImage: '/images/entrance-exam-chrono.jpg',
+    animationFrames: {
+      stamping: '/images/entrance-exam-chrono-stamping.jpg',
+      happy: '/images/entrance-exam-chrono-happy.jpg',
+      drowsy: '/images/entrance-exam-chrono-drowsy.jpg',
+      looking: '/images/entrance-exam-chrono-looking.jpg',
+      casting: '/images/entrance-exam-chrono-casting.jpg',
+    },
     stampStyleLabel: 'Brass Sundial Seal',
     accentColor: 'sky',
     idleGlyphs: ['⏳', '⚙', '✦', '✺'],
