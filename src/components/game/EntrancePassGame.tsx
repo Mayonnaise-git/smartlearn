@@ -153,6 +153,9 @@ export function EntrancePassGame({
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
   const [stampResult, setStampResult] = useState<'idle' | 'correct' | 'wrong'>('idle');
+  const [stampHandActive, setStampHandActive] = useState(false);
+  const [sealRevealed, setSealRevealed] = useState(false);
+  const [deskShake, setDeskShake] = useState(false);
   const [wizardLine, setWizardLine] = useState(
     'Welcome, candidate! Answer these 30 C++ scrolls honestly so the AI may gauge thy true capability.'
   );
@@ -240,6 +243,9 @@ export function EntrancePassGame({
       setCurrentIndex(nextIdx);
       setSelectedOptionId(null);
       setStampResult('idle');
+      setStampHandActive(false);
+      setSealRevealed(false);
+      setDeskShake(false);
       setWizardLine(
         `Scroll ${nextIdx + 1} of ${questions.length} — read the parchment carefully and mark thy answer.`
       );
@@ -254,14 +260,26 @@ export function EntrancePassGame({
     setSelectedOptionId(optionId);
     const isCorrect = chosen.isCorrect;
     setStampResult(isCorrect ? 'correct' : 'wrong');
+    setStampHandActive(true);
+    setSealRevealed(false);
 
-    if (isCorrect) {
-      pixelSfx.playStampCorrect();
-      setWizardLine(WIZARD_CORRECT_LINES[currentIndex % WIZARD_CORRECT_LINES.length]);
-    } else {
-      pixelSfx.playStampWrong();
-      setWizardLine(WIZARD_WRONG_LINES[currentIndex % WIZARD_WRONG_LINES.length]);
-    }
+    // Wizard's arm physically slams the brass stamp onto the parchment at ~340ms -> reveal ink/wax seal + desk thud!
+    window.setTimeout(() => {
+      setSealRevealed(true);
+      setDeskShake(true);
+      if (isCorrect) {
+        pixelSfx.playStampCorrect();
+        setWizardLine(WIZARD_CORRECT_LINES[currentIndex % WIZARD_CORRECT_LINES.length]);
+      } else {
+        pixelSfx.playStampWrong();
+        setWizardLine(WIZARD_WRONG_LINES[currentIndex % WIZARD_WRONG_LINES.length]);
+      }
+      window.setTimeout(() => setDeskShake(false), 320);
+    }, 340);
+
+    window.setTimeout(() => {
+      setStampHandActive(false);
+    }, 820);
 
     const updatedMap = {
       ...answersRecord,
@@ -277,7 +295,7 @@ export function EntrancePassGame({
     // Auto-turn parchment page smoothly after Wizard stamps it (slightly longer if wrong so they can read the note)
     autoAdvanceTimerRef.current = window.setTimeout(
       () => advanceToNextScroll(updatedMap),
-      isCorrect ? 1450 : 2400
+      isCorrect ? 1750 : 2700
     );
   };
 
@@ -413,28 +431,39 @@ export function EntrancePassGame({
         </div>
       </div>
 
-      {/* ── FIRST-PERSON STUDENT POV: WIZARD PROFESSOR IN FRONT + EXAM PARCHMENT & QUILL HANDS ── */}
-      <div className="overflow-hidden border-2 border-purple-500/80 bg-[#120b1d] shadow-2xl">
-        {/* Upper Half of FOV: Looking across the exam desk at the Full-Body Archmage Professor */}
-        <div className="relative flex h-60 sm:h-64 w-full flex-col items-center justify-end overflow-hidden border-b-4 border-[#5c3210] pb-0">
-          <MedievalExamHallBackdrop />
+      {/* ── UNIFIED FIRST-PERSON STUDENT POV: MEDIEVAL EXAM HALL + WIZARD + WOODEN DESK + PARCHMENT + HANDS ── */}
+      <div
+        className={`relative overflow-hidden border-2 border-amber-700/80 shadow-2xl ${
+          deskShake ? 'stage-crit-shake' : ''
+        }`}
+        style={{
+          backgroundImage: "url('/images/medieval-exam-hall-bg.jpg')",
+          backgroundSize: 'cover',
+          backgroundPosition: 'center top',
+          imageRendering: 'pixelated',
+        }}
+      >
+        {/* Subtle warm vignette so parchment & wizard pop cleanly */}
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/35" />
 
+        {/* UPPER HALF: Archmage Wizard Professor standing directly across the wooden exam desk */}
+        <div className="relative z-10 flex flex-col items-center justify-end pt-4 sm:pt-5">
           {/* Wizard Professor Speech Bubble */}
-          <div className="relative z-20 mb-1 max-w-lg border-2 border-[#3b2511] bg-[#f7eccd] px-3.5 py-1.5 text-center text-[11px] font-bold text-[#241508] shadow-[0_3px_0_rgba(0,0,0,0.65)]">
+          <div className="relative z-20 mb-1 max-w-lg border-2 border-[#3b2511] bg-[#f7eccd]/95 px-3.5 py-1.5 text-center text-[11px] font-bold text-[#241508] shadow-[0_3px_0_rgba(0,0,0,0.65)]">
             <span className="mr-1.5 text-[9px] font-black uppercase text-purple-900">
               ARCHMAGE PROFESSOR:
             </span>
             &ldquo;{wizardLine}&rdquo;
           </div>
 
-          {/* Full-Body Pixel Wizard Professor (Staff in Right Hand, Stamp in Left Hand!) */}
-          <div className="relative z-10 -mb-2">
+          {/* Full-Body Pixel Wizard Professor anchored directly behind the wooden desk horizon */}
+          <div className="relative z-10 -mb-6 sm:-mb-8">
             <AnimatedWizardProfessor stampState={stampResult} />
           </div>
         </div>
 
-        {/* Lower Half of FOV: Student's Wooden Exam Desk, Medieval Parchment, & First-Person POV Hands with Quill! */}
-        <div className="relative overflow-hidden bg-gradient-to-b from-[#331c0d] via-[#261409] to-[#1a0d05] px-4 pt-5 pb-10 sm:px-10 sm:pt-6 sm:pb-12">
+        {/* LOWER HALF: Medieval Parchment Sheet resting on the Wooden Desk + First-Person POV Hands */}
+        <div className="relative z-20 px-4 pt-3 pb-10 sm:px-10 sm:pt-4 sm:pb-12">
           {/* FIRST-PERSON POV LEFT HAND (Steadying the left edge of the medieval parchment) */}
           <img
             src="/images/student-pov-left-hand.png"
@@ -456,7 +485,7 @@ export function EntrancePassGame({
           />
 
           {/* Parchment Sheet centered directly in the student's POV between both hands */}
-          <div className="relative z-20 mx-auto max-w-2xl border-4 border-[#7c5628] bg-[#f4e6c6] p-5 sm:p-7 text-[#26160a] shadow-[0_8px_0_#140a04,inset_0_0_28px_rgba(124,86,40,0.28)]">
+          <div className="relative z-20 mx-auto max-w-2xl border-4 border-[#7c5628] bg-[#f4e6c6]/96 p-5 sm:p-7 text-[#26160a] shadow-[0_10px_24px_rgba(0,0,0,0.65),inset_0_0_28px_rgba(124,86,40,0.3)]">
             {/* Corner Medieval Ink Brackets */}
             <span className="pointer-events-none absolute left-2 top-2 h-3 w-3 border-l-2 border-t-2 border-[#7c5628]" />
             <span className="pointer-events-none absolute right-2 top-2 h-3 w-3 border-r-2 border-t-2 border-[#7c5628]" />
@@ -484,9 +513,21 @@ export function EntrancePassGame({
                 </div>
               </div>
 
-              {/* Top-Right: Wizard Professor's Live Wax/Ink Stamp Area! */}
+              {/* Top-Right: Wizard Professor's Live Wax/Ink Stamp Area + Physical Reaching Wizard Hand Animation! */}
               <div className="relative flex h-16 w-36 shrink-0 items-center justify-center border-2 border-dashed border-[#b08d57] bg-[#eddcb7]/70">
-                {stampResult === 'idle' ? (
+                {/* Wizard's actual purple-sleeved arm + brass stamp reaching down & physically stamping the parchment! */}
+                {stampHandActive && (
+                  <img
+                    key={`wiz-hand-${currentIndex}`}
+                    src="/images/wizard-stamp-arm.png"
+                    alt=""
+                    aria-hidden="true"
+                    className="wizard-hand-stamp-anim pointer-events-none absolute -top-24 -left-24 z-50 h-44 w-44 max-w-none object-contain drop-shadow-[0_10px_16px_rgba(0,0,0,0.75)]"
+                    style={{ imageRendering: 'pixelated' }}
+                  />
+                )}
+
+                {!sealRevealed ? (
                   <span className="text-center text-[8px] font-black uppercase tracking-wider text-[#9c7a47]">
                     PROFESSOR&apos;S
                     <br />
