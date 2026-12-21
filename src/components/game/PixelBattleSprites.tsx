@@ -1,0 +1,505 @@
+'use client';
+
+import React from 'react';
+import type { GameDifficultyTier } from '@/lib/game-engine/types';
+
+/**
+ * High-resolution 2D anime-inspired pixel-art sprites, VFX bursts, and layered
+ * environment backdrops for SmartLearn side-view RPG battles.
+ * All art uses crispEdges pixel clusters with dark pixel outlines and 3-tone shading
+ * to match the student's 32x58 PixelCharacter avatar density.
+ */
+
+/** Detailed 24x24 Pixel-Art Arcane Syntax Blade with dark outline & 3-tone metallic shading */
+export function PixelArcaneBlade({ className = '' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      shapeRendering="crispEdges"
+      className={className}
+      style={{ imageRendering: 'pixelated' }}
+      aria-hidden="true"
+    >
+      {/* Dark pixel outline around hilt & blade */}
+      <rect x="2" y="19" width="4" height="4" fill="#0f0c18" />
+      <rect x="4" y="17" width="4" height="4" fill="#0f0c18" />
+      <rect x="3" y="13" width="4" height="3" fill="#0f0c18" />
+      <rect x="7" y="17" width="4" height="3" fill="#0f0c18" />
+      {/* Pommel & wrapped leather grip */}
+      <rect x="3" y="20" width="2" height="2" fill="#f59e0b" />
+      <rect x="3" y="20" width="1" height="1" fill="#fef08a" />
+      <rect x="5" y="18" width="2" height="2" fill="#78350f" />
+      <rect x="6" y="17" width="2" height="2" fill="#92400e" />
+      {/* Golden Crossguard */}
+      <rect x="4" y="14" width="3" height="2" fill="#fbbf24" />
+      <rect x="7" y="15" width="3" height="3" fill="#d97706" />
+      <rect x="8" y="17" width="2" height="2" fill="#fbbf24" />
+      <rect x="5" y="14" width="1" height="1" fill="#fef9c3" />
+      {/* Detailed 3-Tone Steel & Cyan Rune Blade */}
+      {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => {
+        const bx = 8 + i;
+        const by = 14 - i;
+        return (
+          <g key={i}>
+            {/* Dark outline */}
+            <rect x={bx - 1} y={by - 1} width="4" height="4" fill="#0f172a" />
+            {/* Steel shadow edge */}
+            <rect x={bx + 1} y={by + 1} width="2" height="2" fill="#64748b" />
+            {/* Mid steel */}
+            <rect x={bx} y={by} width="2" height="2" fill="#cbd5e1" />
+            {/* Bright highlight / arcane cyan core */}
+            <rect x={bx} y={by} width="1" height="1" fill={i % 2 === 0 ? '#38bdf8' : '#f8fafc'} />
+          </g>
+        );
+      })}
+      {/* Gleaming Tip */}
+      <rect x="19" y="2" width="3" height="3" fill="#0f172a" />
+      <rect x="19" y="3" width="2" height="2" fill="#e0f2fe" />
+      <rect x="20" y="3" width="1" height="1" fill="#ffffff" />
+    </svg>
+  );
+}
+
+/** Layered Pixel-Art Slash Arc + Impact Sparks VFX */
+export function PixelSlashVfx({ variant = 'attack' }: { variant?: 'attack' | 'heal' | 'hurt' }) {
+  if (variant === 'heal') {
+    return (
+      <svg
+        viewBox="0 0 32 32"
+        shapeRendering="crispEdges"
+        className="pixel-slash-arc h-16 w-16"
+        style={{ imageRendering: 'pixelated' }}
+        aria-hidden="true"
+      >
+        {/* Emerald & Gold Pixel Sparkles */}
+        <rect x="15" y="4" width="2" height="8" fill="#4ade80" />
+        <rect x="12" y="7" width="8" height="2" fill="#4ade80" />
+        <rect x="15" y="7" width="2" height="2" fill="#fef08a" />
+        <rect x="6" y="16" width="2" height="6" fill="#fde047" />
+        <rect x="4" y="18" width="6" height="2" fill="#fde047" />
+        <rect x="24" y="14" width="2" height="6" fill="#86efac" />
+        <rect x="22" y="16" width="6" height="2" fill="#86efac" />
+        <rect x="14" y="22" width="3" height="3" fill="#ffffff" />
+      </svg>
+    );
+  }
+
+  if (variant === 'hurt') {
+    return (
+      <svg
+        viewBox="0 0 32 32"
+        shapeRendering="crispEdges"
+        className="pixel-slash-arc h-16 w-16"
+        style={{ imageRendering: 'pixelated' }}
+        aria-hidden="true"
+      >
+        {/* Crimson Impact Burst */}
+        <rect x="14" y="6" width="4" height="20" fill="#f43f5e" />
+        <rect x="6" y="14" width="20" height="4" fill="#f43f5e" />
+        <rect x="12" y="12" width="8" height="8" fill="#fda4af" />
+        <rect x="14" y="14" width="4" height="4" fill="#ffffff" />
+      </svg>
+    );
+  }
+
+  return (
+    <svg
+      viewBox="0 0 36 36"
+      shapeRendering="crispEdges"
+      className="pixel-slash-arc h-20 w-20"
+      style={{ imageRendering: 'pixelated' }}
+      aria-hidden="true"
+    >
+      {/* Outer Arcane Cyan Trail */}
+      <rect x="24" y="4" width="6" height="4" fill="#0284c7" />
+      <rect x="20" y="8" width="6" height="4" fill="#38bdf8" />
+      <rect x="16" y="12" width="6" height="4" fill="#38bdf8" />
+      <rect x="12" y="16" width="6" height="4" fill="#38bdf8" />
+      <rect x="8" y="20" width="6" height="4" fill="#0284c7" />
+      <rect x="4" y="24" width="6" height="4" fill="#0369a1" />
+      {/* Inner White-Gold Blade Flash */}
+      <rect x="26" y="6" width="3" height="3" fill="#ffffff" />
+      <rect x="21" y="10" width="3" height="3" fill="#fef08a" />
+      <rect x="16" y="14" width="4" height="3" fill="#ffffff" />
+      <rect x="11" y="18" width="3" height="3" fill="#fef08a" />
+      <rect x="7" y="22" width="3" height="2" fill="#e0f2fe" />
+      {/* Impact Pixel Sparks */}
+      <rect x="28" y="16" width="2" height="2" fill="#fef08a" />
+      <rect x="10" y="8" width="2" height="2" fill="#7dd3fc" />
+      <rect x="22" y="26" width="2" height="2" fill="#ffffff" />
+    </svg>
+  );
+}
+
+/**
+ * High-Craft Anime Pixel-Art Enemy & NPC Sprites (Dark pixel outlines + 3-tone shading):
+ * - NPC Villager Scholar (28x38 grid -> grounded human height)
+ * - Easy: Forest Slime (24x20 grid -> compact knee-high ooze)
+ * - Intermediate: Horned River Troll (34x36 grid -> towering brute)
+ * - Advanced: Mist-Wraith Stalker (40x44 grid -> huge terrifying skeletal shadow phantom)
+ */
+export function AnimePixelSprite({
+  kind,
+  tier,
+  hitFlash,
+}: {
+  kind: 'monster' | 'npc';
+  tier: GameDifficultyTier;
+  hitFlash: boolean;
+}) {
+  if (kind === 'npc') {
+    /* High-craft Anime Pixel-Art Settlement Scholar / Villager with Warm Lantern */
+    return (
+      <svg
+        viewBox="0 0 28 38"
+        shapeRendering="crispEdges"
+        className={`h-24 w-20 pixel-idle-breathe ${hitFlash ? 'scale-105' : ''}`}
+        style={{ imageRendering: 'pixelated' }}
+        aria-hidden="true"
+      >
+        {/* Ground Shadow */}
+        <rect x="5" y="36" width="16" height="2" fill="#000000" opacity="0.45" />
+        {/* Dark Outline Silhouette */}
+        <rect x="8" y="2" width="10" height="2" fill="#0f0c18" />
+        <rect x="6" y="4" width="14" height="8" fill="#0f0c18" />
+        <rect x="5" y="12" width="16" height="17" fill="#0f0c18" />
+        <rect x="7" y="29" width="12" height="7" fill="#0f0c18" />
+        {/* Layered Anime Hood / Hair */}
+        <rect x="9" y="3" width="8" height="2" fill="#1e3a8a" />
+        <rect x="7" y="5" width="12" height="3" fill="#2563eb" />
+        <rect x="8" y="5" width="4" height="1" fill="#60a5fa" />
+        {/* Side hair bangs */}
+        <rect x="7" y="8" width="2" height="5" fill="#7c2d12" />
+        <rect x="17" y="8" width="2" height="5" fill="#7c2d12" />
+        {/* Anime Face with shading & expressive eyes */}
+        <rect x="9" y="8" width="8" height="6" fill="#fde68a" />
+        <rect x="9" y="8" width="8" height="1" fill="#f5c678" />
+        {/* Expressive anime eyes */}
+        <rect x="10" y="10" width="2" height="2" fill="#1e293b" />
+        <rect x="10" y="10" width="1" height="1" fill="#ffffff" />
+        <rect x="14" y="10" width="2" height="2" fill="#1e293b" />
+        <rect x="14" y="10" width="1" height="1" fill="#ffffff" />
+        {/* Cheek blush & gentle smile */}
+        <rect x="9" y="12" width="1" height="1" fill="#fda4af" />
+        <rect x="16" y="12" width="1" height="1" fill="#fda4af" />
+        <rect x="12" y="13" width="2" height="1" fill="#b45309" />
+        {/* Golden Scarf */}
+        <rect x="7" y="14" width="12" height="2" fill="#f59e0b" />
+        <rect x="8" y="14" width="5" height="1" fill="#fde047" />
+        <rect x="15" y="16" width="3" height="4" fill="#d97706" />
+        {/* Layered Cobalt Traveler Tunic */}
+        <rect x="7" y="16" width="12" height="12" fill="#1d4ed8" />
+        <rect x="8" y="16" width="4" height="11" fill="#3b82f6" />
+        <rect x="15" y="16" width="4" height="11" fill="#1e3a8a" />
+        {/* Belt & Satchel */}
+        <rect x="7" y="23" width="12" height="2" fill="#451a03" />
+        <rect x="12" y="23" width="2" height="2" fill="#fbbf24" />
+        {/* Boots */}
+        <rect x="8" y="29" width="4" height="6" fill="#451a03" />
+        <rect x="14" y="29" width="4" height="6" fill="#451a03" />
+        <rect x="8" y="29" width="2" height="4" fill="#78350f" />
+        {/* Warm Glowing Pixel Lantern */}
+        <rect x="20" y="16" width="6" height="9" fill="#0f0c18" />
+        <rect x="21" y="17" width="4" height="1" fill="#b45309" />
+        <rect x="21" y="18" width="4" height="5" fill="#fde047" />
+        <rect x="22" y="19" width="2" height="3" fill="#ffffff" />
+        <rect x="21" y="23" width="4" height="1" fill="#b45309" />
+      </svg>
+    );
+  }
+
+  if (tier === 'easy') {
+    /* High-craft 24x20 Pixel-Art Emerald Forest Slime (knee-high) */
+    return (
+      <svg
+        viewBox="0 0 24 20"
+        shapeRendering="crispEdges"
+        className={`h-16 w-20 ${hitFlash ? 'pixel-hit-anim' : 'pixel-idle-breathe'}`}
+        style={{ imageRendering: 'pixelated' }}
+        aria-hidden="true"
+      >
+        <rect x="3" y="18" width="18" height="2" fill="#000000" opacity="0.45" />
+        {/* Crisp dark pixel outline */}
+        <rect x="7" y="3" width="10" height="2" fill="#052e16" />
+        <rect x="4" y="5" width="16" height="3" fill="#052e16" />
+        <rect x="2" y="8" width="20" height="8" fill="#052e16" />
+        <rect x="4" y="16" width="16" height="2" fill="#052e16" />
+        {/* 3-Tone Translucent Emerald Body */}
+        <rect x="7" y="4" width="10" height="2" fill="#4ade80" />
+        <rect x="5" y="6" width="14" height="3" fill="#22c55e" />
+        <rect x="3" y="9" width="18" height="6" fill="#22c55e" />
+        <rect x="4" y="14" width="16" height="3" fill="#15803d" />
+        <rect x="6" y="16" width="12" height="1" fill="#166534" />
+        {/* Glossy Pixel Highlight Clusters */}
+        <rect x="6" y="5" width="4" height="2" fill="#bbf7d0" />
+        <rect x="5" y="7" width="2" height="2" fill="#dcfce7" />
+        {/* Glowing Inner Mana Core */}
+        <rect x="11" y="9" width="3" height="3" fill="#86efac" opacity="0.7" />
+        {/* Expressive Anime Slime Eyes */}
+        <rect x="6" y="10" width="3" height="3" fill="#052e16" />
+        <rect x="6" y="10" width="1" height="1" fill="#ffffff" />
+        <rect x="15" y="10" width="3" height="3" fill="#052e16" />
+        <rect x="15" y="10" width="1" height="1" fill="#ffffff" />
+        {/* Cute Cheek Blushes & Mouth */}
+        <rect x="4" y="12" width="2" height="1" fill="#86efac" />
+        <rect x="18" y="12" width="2" height="1" fill="#86efac" />
+        <rect x="10" y="13" width="4" height="1" fill="#052e16" />
+      </svg>
+    );
+  }
+
+  if (tier === 'intermediate') {
+    /* High-craft 34x36 Pixel-Art Horned River Troll (towering brute) */
+    return (
+      <svg
+        viewBox="0 0 34 36"
+        shapeRendering="crispEdges"
+        className={`h-28 w-28 ${hitFlash ? 'pixel-hit-anim' : 'pixel-idle-breathe'}`}
+        style={{ imageRendering: 'pixelated' }}
+        aria-hidden="true"
+      >
+        <rect x="4" y="34" width="24" height="2" fill="#000000" opacity="0.55" />
+        {/* Dark Outline Silhouette */}
+        <rect x="9" y="5" width="14" height="10" fill="#0c1408" />
+        <rect x="4" y="13" width="24" height="14" fill="#0c1408" />
+        <rect x="6" y="26" width="8" height="9" fill="#0c1408" />
+        <rect x="18" y="26" width="8" height="9" fill="#0c1408" />
+        {/* Curved Multi-Tone Ivory Horns */}
+        <rect x="4" y="2" width="3" height="5" fill="#0c1408" />
+        <rect x="5" y="3" width="2" height="3" fill="#fef3c7" />
+        <rect x="6" y="6" width="4" height="3" fill="#fde68a" />
+        <rect x="25" y="2" width="3" height="5" fill="#0c1408" />
+        <rect x="25" y="3" width="2" height="3" fill="#fef3c7" />
+        <rect x="22" y="6" width="4" height="3" fill="#fde68a" />
+        {/* Head & Fierce Brow */}
+        <rect x="10" y="6" width="12" height="8" fill="#4d7c0f" />
+        <rect x="11" y="6" width="6" height="3" fill="#65a30d" />
+        <rect x="10" y="9" width="12" height="2" fill="#365314" />
+        {/* Glowing Amber Eyes */}
+        <rect x="11" y="10" width="3" height="2" fill="#f59e0b" />
+        <rect x="12" y="10" width="1" height="1" fill="#fef9c3" />
+        <rect x="18" y="10" width="3" height="2" fill="#f59e0b" />
+        <rect x="19" y="10" width="1" height="1" fill="#fef9c3" />
+        {/* Tusks */}
+        <rect x="11" y="13" width="2" height="2" fill="#fef9c3" />
+        <rect x="19" y="13" width="2" height="2" fill="#fef9c3" />
+        {/* Armored Broad Torso & Leather Pauldrons */}
+        <rect x="5" y="14" width="22" height="12" fill="#3f6212" />
+        <rect x="7" y="15" width="10" height="9" fill="#4d7c0f" />
+        <rect x="5" y="14" width="6" height="5" fill="#78350f" />
+        <rect x="6" y="15" width="3" height="2" fill="#b45309" />
+        <rect x="21" y="14" width="6" height="5" fill="#78350f" />
+        {/* Heavy Belt */}
+        <rect x="6" y="23" width="20" height="3" fill="#451a03" />
+        <rect x="14" y="23" width="4" height="3" fill="#fbbf24" />
+        {/* Legs */}
+        <rect x="7" y="27" width="6" height="7" fill="#365314" />
+        <rect x="19" y="27" width="6" height="7" fill="#365314" />
+        {/* Massive Rune-Etched Stone Club */}
+        <rect x="26" y="6" width="7" height="16" fill="#0c1408" />
+        <rect x="27" y="7" width="5" height="12" fill="#57534e" />
+        <rect x="28" y="8" width="2" height="9" fill="#a8a29e" />
+        <rect x="29" y="11" width="2" height="2" fill="#38bdf8" />
+        <rect x="28" y="20" width="3" height="6" fill="#78350f" />
+      </svg>
+    );
+  }
+
+  /* ADVANCED: Huge 40x44 Terrifying Skeletal Mist-Wraith Stalker (Boss Scale!) */
+  return (
+    <svg
+      viewBox="0 0 40 44"
+      shapeRendering="crispEdges"
+      className={`h-36 w-36 drop-shadow-[0_0_18px_rgba(244,63,94,0.55)] ${
+        hitFlash ? 'pixel-hit-anim' : 'pixel-idle-float'
+      }`}
+      style={{ imageRendering: 'pixelated' }}
+      aria-hidden="true"
+    >
+      {/* Abyssal Shadow Pool */}
+      <rect x="8" y="41" width="24" height="3" fill="#2a0410" opacity="0.75" />
+
+      {/* Jagged Shadow-Crown Horns */}
+      <rect x="12" y="1" width="2" height="5" fill="#4c0519" />
+      <rect x="13" y="2" width="1" height="3" fill="#f43f5e" />
+      <rect x="26" y="1" width="2" height="5" fill="#4c0519" />
+      <rect x="26" y="2" width="1" height="3" fill="#f43f5e" />
+
+      {/* Gaunt Hollow Skull-Shroud Head */}
+      <rect x="13" y="5" width="14" height="10" fill="#050308" />
+      <rect x="15" y="6" width="10" height="8" fill="#180814" />
+      {/* Piercing Slanted Crimson Anime Predator Eyes */}
+      <rect x="15" y="8" width="4" height="2" fill="#f43f5e" />
+      <rect x="16" y="8" width="2" height="1" fill="#ffffff" />
+      <rect x="21" y="8" width="4" height="2" fill="#f43f5e" />
+      <rect x="22" y="8" width="2" height="1" fill="#ffffff" />
+      {/* Exposed Skeletal Jaw & Fangs */}
+      <rect x="16" y="12" width="8" height="2" fill="#09040a" />
+      <rect x="17" y="12" width="1" height="2" fill="#e2e8f0" />
+      <rect x="19" y="12" width="2" height="1" fill="#cbd5e1" />
+      <rect x="22" y="12" width="1" height="2" fill="#e2e8f0" />
+
+      {/* Massive Jagged Shoulders & Abyssal Mantle */}
+      <rect x="7" y="15" width="26" height="5" fill="#050308" />
+      <rect x="8" y="16" width="24" height="4" fill="#1f081a" />
+      <rect x="6" y="17" width="3" height="6" fill="#3b0724" />
+      <rect x="31" y="17" width="3" height="6" fill="#3b0724" />
+
+      {/* Torso Void + Glowing Exposed Spectral Ribcage */}
+      <rect x="10" y="20" width="20" height="13" fill="#09040d" />
+      <rect x="12" y="20" width="16" height="11" fill="#160718" />
+      <rect x="14" y="21" width="12" height="1" fill="#f43f5e" />
+      <rect x="15" y="24" width="10" height="1" fill="#fb7185" />
+      <rect x="16" y="27" width="8" height="1" fill="#f43f5e" />
+      <rect x="19" y="20" width="2" height="9" fill="#050308" />
+      {/* Glowing Abyssal Core */}
+      <rect x="18" y="22" width="4" height="4" fill="#be123c" />
+      <rect x="19" y="23" width="2" height="2" fill="#fda4af" />
+
+      {/* Wicked Elongated Scythe-Claws */}
+      <rect x="2" y="19" width="5" height="3" fill="#050308" />
+      <rect x="1" y="22" width="3" height="6" fill="#4c0519" />
+      <rect x="0" y="26" width="3" height="5" fill="#f43f5e" />
+      <rect x="2" y="28" width="1" height="3" fill="#ffffff" />
+
+      <rect x="33" y="19" width="5" height="3" fill="#050308" />
+      <rect x="36" y="22" width="3" height="6" fill="#4c0519" />
+      <rect x="37" y="26" width="3" height="5" fill="#f43f5e" />
+      <rect x="37" y="28" width="1" height="3" fill="#ffffff" />
+
+      {/* Shredded Floating Mist Tendrils */}
+      <rect x="10" y="33" width="3" height="6" fill="#09040d" />
+      <rect x="14" y="33" width="3" height="8" fill="#1f081a" />
+      <rect x="19" y="33" width="3" height="7" fill="#3b0724" />
+      <rect x="24" y="33" width="3" height="8" fill="#1f081a" />
+      <rect x="28" y="33" width="2" height="5" fill="#09040d" />
+      <rect x="15" y="40" width="1" height="2" fill="#f43f5e" />
+      <rect x="25" y="40" width="1" height="2" fill="#f43f5e" />
+    </svg>
+  );
+}
+
+/**
+ * Environment-Adaptive Layered Pixel-Art Forest Backdrop:
+ * Preserves readable contrast behind characters with directional rim-lighting.
+ */
+export function PixelForestStageBackdrop({
+  tier,
+  scrolling = false,
+}: {
+  tier: GameDifficultyTier;
+  scrolling?: boolean;
+}) {
+  const palette =
+    tier === 'advanced'
+      ? {
+          sky1: '#16040b',
+          sky2: '#250915',
+          sky3: '#360e1f',
+          rimGlow: '#f43f5e',
+          moon: '#f43f5e',
+          moonHole: '#16040b',
+          treeFar: '#1b0814',
+          treeMid: '#290d1f',
+          trunk: '#170a0f',
+          grassHi: '#5b132b',
+          grass: '#3b0c1c',
+          dirt: '#1a090f',
+          stone: '#4b1a2a',
+        }
+      : tier === 'intermediate'
+        ? {
+            sky1: '#0b1324',
+            sky2: '#13213c',
+            sky3: '#1e3152',
+            rimGlow: '#a855f7',
+            moon: '#c084fc',
+            moonHole: '#0b1324',
+            treeFar: '#102436',
+            treeMid: '#153642',
+            trunk: '#291c14',
+            grassHi: '#2a6f59',
+            grass: '#1c4f41',
+            dirt: '#211812',
+            stone: '#3a4b5c',
+          }
+        : {
+            sky1: '#0b241f',
+            sky2: '#12392d',
+            sky3: '#1b523e',
+            rimGlow: '#4ade80',
+            moon: '#fef08a',
+            moonHole: '#0b241f',
+            treeFar: '#0f3d28',
+            treeMid: '#185c3a',
+            trunk: '#422612',
+            grassHi: '#34a85a',
+            grass: '#227c44',
+            dirt: '#382313',
+            stone: '#587862',
+          };
+
+  return (
+    <svg
+      viewBox="0 0 360 140"
+      preserveAspectRatio="none"
+      shapeRendering="crispEdges"
+      className="pointer-events-none absolute inset-0 h-full w-full"
+      style={{ imageRendering: 'pixelated' }}
+      aria-hidden="true"
+    >
+      {/* Stepped pixel sky */}
+      <rect x="0" y="0" width="360" height="36" fill={palette.sky1} />
+      <rect x="0" y="36" width="360" height="36" fill={palette.sky2} />
+      <rect x="0" y="72" width="360" height="38" fill={palette.sky3} />
+
+      {/* Crisp pixel stars */}
+      {[20, 58, 104, 152, 206, 248, 326].map((x, i) => (
+        <rect key={x} x={x} y={10 + (i % 3) * 11} width="2" height="2" fill="#ffffff" opacity="0.55" />
+      ))}
+
+      {/* Pixel Moon / Eclipse */}
+      <rect x="292" y="10" width="18" height="18" fill={palette.moon} />
+      <rect x="290" y="12" width="22" height="14" fill={palette.moon} />
+      <rect x="294" y="8" width="14" height="22" fill={palette.moon} />
+      {tier === 'advanced' && <rect x="294" y="12" width="14" height="14" fill={palette.moonHole} />}
+      {tier === 'easy' && <rect x="299" y="10" width="11" height="14" fill={palette.moonHole} />}
+
+      {/* Far Pine Layer */}
+      {[12, 68, 126, 184, 244, 304].map((x) => (
+        <g key={`far-${x}`}>
+          <rect x={x + 10} y="38" width="4" height="6" fill={palette.treeFar} />
+          <rect x={x + 6} y="44" width="12" height="12" fill={palette.treeFar} />
+          <rect x={x + 2} y="56" width="20" height="16" fill={palette.treeFar} />
+          <rect x={x - 2} y="72" width="28" height="34" fill={palette.treeFar} />
+        </g>
+      ))}
+
+      {/* Mid Pine Layer (scrolls smoothly when running) */}
+      <g className={scrolling ? 'pixel-ground-scroll' : undefined}>
+        {[-6, 48, 106, 168, 226, 286, 344, 398].map((x) => (
+          <g key={`mid-${x}`}>
+            <rect x={x + 11} y="48" width="4" height="6" fill={palette.treeMid} />
+            <rect x={x + 7} y="54" width="12" height="12" fill={palette.treeMid} />
+            <rect x={x + 3} y="66" width="20" height="14" fill={palette.treeMid} />
+            <rect x={x - 1} y="80" width="28" height="20" fill={palette.treeMid} />
+            <rect x={x + 10} y="100" width="6" height="10" fill={palette.trunk} />
+          </g>
+        ))}
+      </g>
+
+      {/* Subtle horizon rim glow for crisp sprite separation */}
+      <rect x="0" y="104" width="360" height="3" fill={palette.rimGlow} opacity="0.22" />
+
+      {/* Pixel Grass Ledge + Cobblestone Battlefield Ground */}
+      <rect x="0" y="107" width="360" height="3" fill={palette.grassHi} />
+      <rect x="0" y="110" width="360" height="5" fill={palette.grass} />
+      <rect x="0" y="115" width="360" height="25" fill={palette.dirt} />
+      <g className={scrolling ? 'pixel-ground-scroll' : undefined}>
+        {[14, 54, 96, 142, 186, 232, 276, 322, 364, 404].map((x) => (
+          <rect key={`cob-${x}`} x={x} y="122" width="16" height="4" fill={palette.stone} opacity="0.65" />
+        ))}
+      </g>
+    </svg>
+  );
+}
