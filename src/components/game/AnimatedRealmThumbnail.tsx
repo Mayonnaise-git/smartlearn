@@ -890,33 +890,120 @@ export function AnimatedRealmThumbnail({
       )}
 
       {/* ── LOOPING LABYRINTH LIVING IDLE EFFECTS ── */}
-      {isActive && isLoopingLabyrinth && (
-        /* Shared Layer 3: Subtle Rotating Portal Energy Rings inside Both Portals */
-        <div className="pointer-events-none absolute inset-0">
-          <div
-            className="realm-vortex-spin absolute h-11 w-9 rounded-full blur-[2px] mix-blend-screen"
-            style={{
-              left: '16.5%',
-              top: '19%',
-              background: isPurified
-                ? 'conic-gradient(from 0deg, transparent 0deg, rgba(167,243,208,0.45) 85deg, transparent 175deg, rgba(254,249,195,0.4) 265deg, transparent 345deg)'
-                : 'conic-gradient(from 0deg, transparent 0deg, rgba(216,180,254,0.48) 85deg, transparent 175deg, rgba(244,114,182,0.4) 265deg, transparent 345deg)',
-              animationDuration: '9s',
-            }}
-          />
-          <div
-            className="realm-vortex-spin absolute h-15 w-12 rounded-full blur-[2px] mix-blend-screen"
-            style={{
-              left: '85.5%',
-              top: '63%',
-              background: isPurified
-                ? 'conic-gradient(from 90deg, transparent 0deg, rgba(186,230,253,0.48) 85deg, transparent 175deg, rgba(167,243,208,0.42) 265deg, transparent 345deg)'
-                : 'conic-gradient(from 90deg, transparent 0deg, rgba(232,121,249,0.48) 85deg, transparent 175deg, rgba(196,181,253,0.42) 265deg, transparent 345deg)',
-              animationDuration: '10s',
-            }}
-          />
-        </div>
-      )}
+      {isActive && isLoopingLabyrinth && (() => {
+        const portalPalette = !isPurified
+          ? tier === 'easy'
+            ? { outer: '#c084fc', inner: '#f0abfc', core: '#e9d5ff' }
+            : tier === 'intermediate'
+              ? { outer: '#fb923c', inner: '#facc15', core: '#fef08a' }
+              : { outer: '#d946ef', inner: '#a855f7', core: '#f5d0fe' }
+          : tier === 'easy'
+            ? { outer: '#fbbf24', inner: '#fef08a', core: '#fffbeb' }
+            : tier === 'intermediate'
+              ? { outer: '#34d399', inner: '#6ee7b7', core: '#d1fae5' }
+              : { outer: '#38bdf8', inner: '#a5f3fc', core: '#f0f9ff' };
+
+        const portals = [
+          { left: '16.5%', top: '19.5%', width: '7.8%', height: '16.5%' },
+          { left: '85.5%', top: '63.5%', width: '10.8%', height: '23.5%' },
+        ];
+
+        return (
+          /* Living Dual-Layer Swirling Portal Vortexes (Clipped Cleanly Inside Both Archways) */
+          <div className="pointer-events-none absolute inset-0">
+            {portals.map((p, idx) => (
+              <div
+                key={idx}
+                className="absolute -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-[50%] mix-blend-screen"
+                style={{
+                  left: p.left,
+                  top: p.top,
+                  width: p.width,
+                  height: p.height,
+                }}
+              >
+                <svg
+                  viewBox="0 0 60 60"
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                  className="h-full w-full"
+                >
+                  {/* Outer Clockwise Swirling Energy Arms */}
+                  <g className="realm-portal-swirl-cw">
+                    <path
+                      d="M30 5 A25 25 0 0 1 54 26"
+                      fill="none"
+                      stroke={portalPalette.outer}
+                      strokeWidth="3.2"
+                      strokeLinecap="round"
+                      opacity="0.85"
+                    />
+                    <path
+                      d="M52 38 A24 24 0 0 1 20 52"
+                      fill="none"
+                      stroke={portalPalette.outer}
+                      strokeWidth="3"
+                      strokeLinecap="round"
+                      opacity="0.8"
+                    />
+                    <path
+                      d="M9 40 A23 23 0 0 1 22 9"
+                      fill="none"
+                      stroke={portalPalette.inner}
+                      strokeWidth="2.6"
+                      strokeLinecap="round"
+                      opacity="0.85"
+                    />
+                    <circle
+                      cx="30"
+                      cy="30"
+                      r="20"
+                      fill="none"
+                      stroke={portalPalette.outer}
+                      strokeWidth="1.6"
+                      strokeDasharray="10 11"
+                      opacity="0.6"
+                    />
+                  </g>
+
+                  {/* Inner Counter-Rotating Vortex Core */}
+                  <g className="realm-portal-swirl-ccw">
+                    <path
+                      d="M30 14 A16 16 0 0 1 45 33"
+                      fill="none"
+                      stroke={portalPalette.inner}
+                      strokeWidth="2.6"
+                      strokeLinecap="round"
+                      opacity="0.88"
+                    />
+                    <path
+                      d="M30 46 A16 16 0 0 1 15 27"
+                      fill="none"
+                      stroke={portalPalette.core}
+                      strokeWidth="2.4"
+                      strokeLinecap="round"
+                      opacity="0.82"
+                    />
+                    <circle
+                      cx="30"
+                      cy="30"
+                      r="9.5"
+                      fill="none"
+                      stroke={portalPalette.core}
+                      strokeWidth="2"
+                      strokeDasharray="7 8"
+                      opacity="0.75"
+                    />
+                  </g>
+
+                  {/* Subtle Swirling Center Pinpoint */}
+                  <circle cx="30" cy="30" r="3.5" fill={portalPalette.core} opacity="0.45" />
+                </svg>
+              </div>
+            ))}
+          </div>
+        );
+      })()}
       {isActive && isLoopingLabyrinth && !isPurified && tier === 'easy' && (
         /* 1. DUSK LABYRINTH (Easy · Cursed): Cosmic Spiral Vortex, Twin Violet Portals, Rune Gems & Stars */
         <div className="pointer-events-none absolute inset-0">
