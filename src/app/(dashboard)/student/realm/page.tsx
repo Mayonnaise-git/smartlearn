@@ -306,7 +306,10 @@ export default function GameRealmPage() {
           );
         }
       } finally {
-        if (!cancelled) setLoaded(true);
+        if (!cancelled) {
+          setLoaded(true);
+          setEntrancePassLoaded(true);
+        }
       }
     };
 
@@ -852,67 +855,6 @@ export default function GameRealmPage() {
             </div>
           </header>
 
-          {/* CP1 ENTRANCE PASS (30-Question Pre-Test): Shown ONLY if student hasn't completed it yet! */}
-          {entrancePassLoaded && !entrancePassResult && (
-            <section
-              className={`relative overflow-hidden border-2 p-5 shadow-xl ${
-                entrancePassAccessMode === 'locked'
-                  ? 'border-stone-600 bg-[#141418]'
-                  : entrancePassAccessMode === 'closed'
-                    ? 'border-rose-800/80 bg-[#190d11]'
-                    : 'border-purple-500/80 bg-gradient-to-r from-[#1a0f2e] via-[#22123c] to-[#121a2d]'
-              }`}
-            >
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-4">
-                  <img
-                    src="/images/wizard-professor-head.png"
-                    alt="Archmage Professor"
-                    className="h-16 w-16 shrink-0 border-2 border-amber-400/80 bg-[#12091f] p-1 object-contain"
-                    style={{ imageRendering: 'pixelated' }}
-                  />
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span
-                        className="border border-amber-400 bg-amber-400/20 px-2 py-0.5 text-[8px] font-black uppercase text-amber-300"
-                        style={{ fontFamily: "'Press Start 2P', monospace" }}
-                      >
-                        ENTRANCE PASS · 30-ITEM PRE-TEST
-                      </span>
-                      <span className="border border-purple-500/60 bg-purple-950/80 px-2 py-0.5 text-[9px] font-bold uppercase text-purple-200">
-                        Multiple-Choice Only · Bypass Realm Tiers
-                      </span>
-                    </div>
-                    <h2 className="text-base sm:text-lg font-black text-amber-100">
-                      Archmage Professor&apos;s CP1 Entrance Examination
-                    </h2>
-                    <p className="text-xs leading-5 text-purple-100/80 max-w-2xl">
-                      {entrancePassAccessMode === 'locked'
-                        ? 'This Entrance Pass is currently LOCKED by your professor. Check back once your professor opens it.'
-                        : entrancePassAccessMode === 'closed'
-                          ? 'This Entrance Pass has been CLOSED by your professor.'
-                          : 'Take this 30-question C++ syllabus pre-test on medieval parchment. High scores unlock Advanced tiers across all realms, Medium unlocks Intermediate, and SmartLearn AI automatically reports your readiness to your professor!'}
-                    </p>
-                  </div>
-                </div>
-
-                {entrancePassAccessMode === 'auto' || entrancePassAccessMode === 'open' ? (
-                  <button
-                    type="button"
-                    onClick={() => setShowEntrancePass(true)}
-                    className="shrink-0 inline-flex items-center justify-center gap-2 border-2 border-amber-400 bg-amber-400 px-5 py-3 text-xs font-black uppercase tracking-wider text-amber-950 shadow-[0_4px_0_#451a03] hover:bg-amber-300"
-                  >
-                    <Sparkles size={15} /> Take Entrance Pass
-                  </button>
-                ) : (
-                  <span className="shrink-0 inline-flex items-center gap-1.5 border border-stone-600 bg-black/60 px-4 py-2 text-[10px] font-black uppercase text-stone-300">
-                    <Lock size={13} /> {entrancePassAccessMode === 'locked' ? 'Locked' : 'Closed'}
-                  </span>
-                )}
-              </div>
-            </section>
-          )}
-
           {/* Subject selector: each tab shows only its own configured RPG realms. */}
           <section className="space-y-4">
             <div>
@@ -995,6 +937,95 @@ export default function GameRealmPage() {
               </div>
             ) : subjectTopicCards.length > 0 ? (
               <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+                {/* SLOT 00: CP1 ENTRANCE PASS REALM CARD (Disappears automatically once student completes it!) */}
+                {entrancePassLoaded && !entrancePassResult && (
+                  <div className="flex flex-col gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 text-[9px]">
+                      <div className="flex flex-wrap items-center gap-1">
+                        <span className="font-black uppercase tracking-wider text-amber-300 border border-purple-500/80 bg-purple-950/90 px-1.5 py-0.5">
+                          PRE-TEST · 30 ITEMS
+                        </span>
+                        <span className="font-bold text-purple-200 border border-purple-700/70 bg-purple-950/70 px-1.5 py-0.5">
+                          CP1 ALL CLOs
+                        </span>
+                      </div>
+                      <span className="inline-flex items-center gap-1 font-black uppercase text-amber-300 border border-amber-400/70 bg-amber-950/80 px-1.5 py-0.5">
+                        <Brain size={10} /> AI Placement
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-1">
+                      <span className="col-span-3 flex items-center justify-center gap-1 border border-purple-500/70 bg-purple-950/80 px-2 py-1 text-[9px] font-black uppercase tracking-wider text-purple-200">
+                        Multiple-Choice Only · Unlocks Realm Difficulties
+                      </span>
+                    </div>
+
+                    <div
+                      className={`group relative flex flex-1 flex-col overflow-hidden border-2 transition ${
+                        entrancePassAccessMode === 'locked'
+                          ? 'border-stone-600 bg-[#151519]'
+                          : entrancePassAccessMode === 'closed'
+                            ? 'border-rose-800 bg-[#190d11]'
+                            : 'border-purple-400/90 bg-gradient-to-b from-[#1e1035] via-[#150b26] to-[#0d0817] shadow-[0_6px_0_#090412] hover:border-amber-400'
+                      }`}
+                    >
+                      {/* Medieval Wizard Portal Visual */}
+                      <div className="relative flex h-44 w-full flex-col items-center justify-center overflow-hidden border-b-2 border-purple-500/40 bg-[#12091f]">
+                        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(168,85,247,0.32),transparent_70%)]" />
+                        <span className="absolute left-3 top-3 border border-amber-400/80 bg-black/80 px-2 py-0.5 text-[8px] font-black uppercase tracking-widest text-amber-300">
+                          REALM 00 · ENTRANCE PASS
+                        </span>
+                        <img
+                          src="/images/wizard-professor-head.png"
+                          alt="Archmage Professor"
+                          className={`relative z-10 h-24 w-24 object-contain drop-shadow-[0_6px_14px_rgba(168,85,247,0.65)] ${
+                            entrancePassAccessMode === 'locked' || entrancePassAccessMode === 'closed'
+                              ? 'grayscale opacity-55'
+                              : 'pixel-idle-breathe'
+                          }`}
+                          style={{ imageRendering: 'pixelated' }}
+                        />
+                        <span className="relative z-10 mt-1 border border-purple-500/70 bg-black/80 px-2.5 py-0.5 text-[9px] font-bold uppercase text-purple-200">
+                          Archmage Professor&apos;s Hall
+                        </span>
+                      </div>
+
+                      <div className="flex flex-1 flex-col justify-between p-4 space-y-3">
+                        <div className="space-y-1">
+                          <h3 className="text-base font-black text-amber-100">
+                            CP1 Entrance Examination
+                          </h3>
+                          <p className="text-xs leading-5 text-purple-100/75">
+                            {entrancePassAccessMode === 'locked'
+                              ? 'Locked by professor — waiting to be opened.'
+                              : entrancePassAccessMode === 'closed'
+                                ? 'Closed by professor.'
+                                : 'Answer 30 C++ scrolls on medieval parchment. Score High to unlock Advanced or Medium for Intermediate across every CP1 realm!'}
+                          </p>
+                        </div>
+
+                        {entrancePassAccessMode === 'auto' || entrancePassAccessMode === 'open' ? (
+                          <button
+                            type="button"
+                            onClick={() => setShowEntrancePass(true)}
+                            className="inline-flex w-full items-center justify-center gap-2 border-2 border-amber-400 bg-amber-400 px-4 py-2.5 text-xs font-black uppercase tracking-wider text-amber-950 shadow-[0_3px_0_#451a03] hover:bg-amber-300"
+                          >
+                            <Sparkles size={14} /> Enter Exam Hall
+                          </button>
+                        ) : (
+                          <div className="inline-flex w-full items-center justify-center gap-1.5 border border-stone-700 bg-black/60 px-4 py-2.5 text-[10px] font-black uppercase text-stone-400">
+                            <Lock size={12} /> {entrancePassAccessMode === 'locked' ? 'Locked by Professor' : 'Closed'}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <p className="text-[10px] leading-4 text-purple-200/75 px-1">
+                      AI Diagnostic: High ≥80% (All Tiers) · Medium ≥50% (Easy + Interm.) · Low &lt;50% (Easy + Faculty Alert)
+                    </p>
+                  </div>
+                )}
+
                 {subjectTopicCards.map(({ evaluation, activeTier, scenario }, index) => {
                   const tierRating = ratingForDifficultyTier(activeTier);
                   const saved =
