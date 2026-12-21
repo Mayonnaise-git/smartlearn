@@ -37,7 +37,7 @@ export const REALM_PROFESSORS: Record<Cp1TopicId, RealmProfessorProfile> = {
   cp1_variables: {
     name: 'Archmage Wizard',
     title: 'Syntax Valley Examiner',
-    cardImage: '/images/entrance-exam-exact-scene.jpg',
+    cardImage: '/images/prof-wizard-card.png',
     hallImage: '/images/entrance-exam-exact-scene.jpg',
     stampStyleLabel: 'Brass Wax Seal',
     accentColor: 'purple',
@@ -58,7 +58,7 @@ export const REALM_PROFESSORS: Record<Cp1TopicId, RealmProfessorProfile> = {
   cp1_conditionals: {
     name: 'Grand Citadel Judge',
     title: 'Logic Gate Keep Arbiter',
-    cardImage: '/images/prof-judge-card.jpg',
+    cardImage: '/images/prof-judge-card.png',
     hallImage: '/images/entrance-exam-judge.jpg',
     stampStyleLabel: 'Iron Gavel Seal',
     accentColor: 'rose',
@@ -79,7 +79,7 @@ export const REALM_PROFESSORS: Record<Cp1TopicId, RealmProfessorProfile> = {
   cp1_loops: {
     name: 'Master Chronomancer',
     title: 'Looping Labyrinth Timekeeper',
-    cardImage: '/images/prof-chrono-card.jpg',
+    cardImage: '/images/prof-chrono-card.png',
     hallImage: '/images/entrance-exam-chrono.jpg',
     stampStyleLabel: 'Brass Sundial Seal',
     accentColor: 'sky',
@@ -100,7 +100,7 @@ export const REALM_PROFESSORS: Record<Cp1TopicId, RealmProfessorProfile> = {
   cp1_functions: {
     name: 'Master Runesmith',
     title: 'Function Forge Master',
-    cardImage: '/images/prof-smith-card.jpg',
+    cardImage: '/images/prof-smith-card.png',
     hallImage: '/images/entrance-exam-smith.jpg',
     stampStyleLabel: 'Runic Branding Seal',
     accentColor: 'amber',
@@ -121,7 +121,7 @@ export const REALM_PROFESSORS: Record<Cp1TopicId, RealmProfessorProfile> = {
   cp1_arrays: {
     name: 'Grand Astral Archivist',
     title: 'Array Catacombs Oracle',
-    cardImage: '/images/prof-archivist-card.jpg',
+    cardImage: '/images/prof-archivist-card.png',
     hallImage: '/images/entrance-exam-archivist.jpg',
     stampStyleLabel: 'Obsidian Crystal Seal',
     accentColor: 'indigo',
