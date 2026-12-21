@@ -397,43 +397,43 @@ export function EntrancePassGame({
 
   return (
     <div className="space-y-4">
-      {/* ── TOP HUD BAR ── */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-2 border-purple-500/80 bg-[#140d21] px-4 py-3">
+      {/* ── COMPACT TOP HUD BAR ── */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border border-amber-700/60 bg-[#140d1d] px-3.5 py-2">
         <div className="flex flex-wrap items-center gap-3">
           <span
-            className="border border-amber-400/80 bg-purple-950 px-2.5 py-1 text-[9px] font-black uppercase text-amber-300"
+            className="border border-amber-400/80 bg-purple-950 px-2 py-0.5 text-[8px] font-black uppercase text-amber-300"
             style={{ fontFamily: "'Press Start 2P', monospace" }}
           >
-            CP1 ENTRANCE PASS · PRE-TEST
+            CP1 ENTRANCE PASS
           </span>
-          <span className="text-xs font-mono font-bold text-purple-200">
-            Scroll {currentIndex + 1} / {questions.length}
+          <span className="text-xs font-mono font-bold text-amber-200">
+            Question {currentIndex + 1} / {questions.length}
           </span>
           <span className="text-xs font-mono text-emerald-300">Correct: {correctSoFar}</span>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={handleToggleSfx}
-            className="inline-flex items-center gap-1 border border-purple-600 bg-purple-950/70 px-2.5 py-1 text-[9px] font-bold uppercase text-purple-200 hover:border-amber-400"
+            className="inline-flex items-center gap-1 border border-purple-600 bg-purple-950/70 px-2 py-1 text-[9px] font-bold uppercase text-purple-200 hover:border-amber-400"
           >
-            {sfxMuted ? <VolumeX size={12} /> : <Volume2 size={12} />}
+            {sfxMuted ? <VolumeX size={11} /> : <Volume2 size={11} />}
             <span>{sfxMuted ? 'Muted' : 'SFX'}</span>
           </button>
           <button
             type="button"
             onClick={onExit}
-            className="inline-flex items-center gap-1 border border-stone-700 bg-stone-900 px-2.5 py-1 text-[10px] font-bold uppercase text-stone-300 hover:border-amber-400"
+            className="inline-flex items-center gap-1 border border-stone-700 bg-stone-900 px-2 py-1 text-[10px] font-bold uppercase text-stone-300 hover:border-amber-400"
           >
-            <LogOut size={12} /> Exit
+            <LogOut size={11} /> Exit
           </button>
         </div>
       </div>
 
-      {/* ── UNIFIED FIRST-PERSON STUDENT POV: MEDIEVAL EXAM HALL + WIZARD + WOODEN DESK + PARCHMENT + HANDS ── */}
+      {/* ── SINGLE-VIEWPORT MEDIEVAL EXAM HALL: WIZARD AT DESK + DECKLED PARCHMENT + POV HANDS ── */}
       <div
-        className={`relative overflow-hidden border-2 border-amber-700/80 shadow-2xl ${
+        className={`relative overflow-hidden border-2 border-[#5c3918] shadow-2xl ${
           deskShake ? 'stage-crit-shake' : ''
         }`}
         style={{
@@ -443,68 +443,70 @@ export function EntrancePassGame({
           imageRendering: 'pixelated',
         }}
       >
-        {/* Subtle warm vignette so parchment & wizard pop cleanly */}
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/35" />
-
-        {/* UPPER HALF: Archmage Wizard Professor standing directly across the wooden exam desk */}
-        <div className="relative z-10 flex flex-col items-center justify-end pt-4 sm:pt-5">
-          {/* Wizard Professor Speech Bubble */}
-          <div className="relative z-20 mb-1 max-w-lg border-2 border-[#3b2511] bg-[#f7eccd]/95 px-3.5 py-1.5 text-center text-[11px] font-bold text-[#241508] shadow-[0_3px_0_rgba(0,0,0,0.65)]">
-            <span className="mr-1.5 text-[9px] font-black uppercase text-purple-900">
-              ARCHMAGE PROFESSOR:
-            </span>
-            &ldquo;{wizardLine}&rdquo;
-          </div>
-
-          {/* Full-Body Pixel Wizard Professor anchored directly behind the wooden desk horizon */}
-          <div className="relative z-10 -mb-6 sm:-mb-8">
-            <AnimatedWizardProfessor stampState={stampResult} />
+        {/* UPPER HALL BAND: Grand Stained Glass, Owl, Torches + Archmage Wizard seated squarely at the Desk Edge */}
+        <div className="relative z-10 flex h-44 sm:h-48 w-full items-end justify-center overflow-visible">
+          {/* Wizard Professor leaning right onto the wooden desk edge (no blocking speech bubble!) */}
+          <div className="relative z-20 translate-y-4">
+            <img
+              src="/images/wizard-professor-full.png"
+              alt="Archmage Wizard Professor"
+              className={`h-44 w-44 sm:h-48 sm:w-48 object-contain select-none ${
+                stampResult !== 'idle' ? 'wizard-cast-anim' : 'pixel-idle-breathe'
+              } ${
+                stampResult === 'correct'
+                  ? 'drop-shadow-[0_0_16px_rgba(52,211,153,0.85)]'
+                  : stampResult === 'wrong'
+                    ? 'drop-shadow-[0_0_16px_rgba(244,63,94,0.85)]'
+                    : 'drop-shadow-[0_6px_14px_rgba(0,0,0,0.7)]'
+              }`}
+              style={{ imageRendering: 'pixelated' }}
+            />
           </div>
         </div>
 
-        {/* LOWER HALF: Medieval Parchment Sheet resting on the Wooden Desk + First-Person POV Hands */}
-        <div className="relative z-20 px-4 pt-3 pb-10 sm:px-10 sm:pt-4 sm:pb-12">
-          {/* FIRST-PERSON POV LEFT HAND (Steadying the left edge of the medieval parchment) */}
+        {/* LOWER WOODEN DESK BAND: Aged Deckled Medieval Parchment + Bottom-Corner POV Hands */}
+        <div className="relative z-20 px-4 pt-2 pb-7 sm:px-14 sm:pt-2 sm:pb-8">
+          {/* COMPACT FIRST-PERSON POV LEFT HAND resting on the wooden desk beside the parchment */}
           <img
             src="/images/student-pov-left-hand.png"
             alt=""
             aria-hidden="true"
-            className="pointer-events-none select-none hidden md:block absolute -bottom-2 -left-3 z-30 h-44 lg:h-52 w-auto object-contain drop-shadow-[0_8px_14px_rgba(0,0,0,0.75)] pixel-idle-breathe"
+            className="pointer-events-none select-none hidden sm:block absolute -bottom-3 left-2 lg:left-6 z-30 h-28 lg:h-32 w-auto object-contain drop-shadow-[0_6px_10px_rgba(0,0,0,0.65)] pixel-idle-breathe"
             style={{ imageRendering: 'pixelated' }}
           />
 
-          {/* FIRST-PERSON POV RIGHT HAND HOLDING MEDIEVAL FEATHER QUILL (Writes when answering!) */}
+          {/* COMPACT FIRST-PERSON POV RIGHT HAND WITH QUILL resting on the wooden desk */}
           <img
             src="/images/student-pov-right-hand.png"
             alt=""
             aria-hidden="true"
-            className={`pointer-events-none select-none hidden md:block absolute -bottom-2 -right-3 z-30 h-48 lg:h-56 w-auto object-contain drop-shadow-[0_8px_14px_rgba(0,0,0,0.75)] ${
+            className={`pointer-events-none select-none hidden sm:block absolute -bottom-3 right-2 lg:right-6 z-30 h-32 lg:h-36 w-auto object-contain drop-shadow-[0_6px_10px_rgba(0,0,0,0.65)] ${
               stampResult !== 'idle' ? 'pov-quill-write' : 'pixel-idle-breathe'
             }`}
             style={{ imageRendering: 'pixelated' }}
           />
 
-          {/* Parchment Sheet centered directly in the student's POV between both hands */}
-          <div className="relative z-20 mx-auto max-w-2xl border-4 border-[#7c5628] bg-[#f4e6c6]/96 p-5 sm:p-7 text-[#26160a] shadow-[0_10px_24px_rgba(0,0,0,0.65),inset_0_0_28px_rgba(124,86,40,0.3)]">
-            {/* Corner Medieval Ink Brackets */}
-            <span className="pointer-events-none absolute left-2 top-2 h-3 w-3 border-l-2 border-t-2 border-[#7c5628]" />
-            <span className="pointer-events-none absolute right-2 top-2 h-3 w-3 border-r-2 border-t-2 border-[#7c5628]" />
-            <span className="pointer-events-none absolute bottom-2 left-2 h-3 w-3 border-b-2 border-l-2 border-[#7c5628]" />
-            <span className="pointer-events-none absolute bottom-2 right-2 h-3 w-3 border-b-2 border-r-2 border-[#7c5628]" />
-
+          {/* Aged Medieval Parchment Sheet (deckled paper feel, flush on the wooden planks!) */}
+          <div
+            className="relative z-20 mx-auto max-w-2xl bg-[#efe1be] px-6 py-5 sm:px-8 sm:py-6 text-[#2a190c] shadow-[0_10px_28px_rgba(0,0,0,0.72),inset_0_0_32px_rgba(139,94,43,0.34)] border border-[#b9965d]"
+            style={{
+              backgroundImage:
+                'radial-gradient(circle at 20% 20%, rgba(255,248,225,0.65), transparent 55%), radial-gradient(circle at 85% 80%, rgba(168,125,65,0.22), transparent 50%)',
+            }}
+          >
             {/* PARCHMENT HEADER: Registered Student Name (LEFT) + Wizard Stamp Zone (RIGHT) */}
-            <div className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-dashed border-[#a6814c] pb-4">
+            <div className="flex flex-wrap items-start justify-between gap-4 pb-3.5">
               {/* Top-Left: Registered Student Name & Scroll Info */}
               <div className="space-y-1">
                 <div className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-[#7c4d1a]">
-                  <Feather size={12} />
-                  <span>PLMun CITCS · Royal Entrance Examination</span>
+                  <Feather size={11} />
+                  <span>PLMUN CITCS · ROYAL ENTRANCE EXAMINATION</span>
                 </div>
-                <p className="text-base sm:text-lg font-black text-[#1f1005]">
-                  Name: <span className="underline decoration-[#9e7238] decoration-2 underline-offset-4">{studentName}</span>
+                <p className="text-lg sm:text-xl font-black text-[#1d1005]">
+                  Name: {studentName}
                 </p>
-                <div className="flex flex-wrap items-center gap-2 text-[10px] font-bold text-[#613b13]">
-                  <span className="border border-[#9e7238] bg-[#e9d5aa] px-2 py-0.5">
+                <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold text-[#5c3914]">
+                  <span className="border border-[#c09f68] bg-[#e5d2a7] px-2 py-0.5">
                     {currentQuestion.question.cloCode} · {currentQuestion.question.topicLabel}
                   </span>
                   <span>
@@ -514,7 +516,7 @@ export function EntrancePassGame({
               </div>
 
               {/* Top-Right: Wizard Professor's Live Wax/Ink Stamp Area + Physical Reaching Wizard Hand Animation! */}
-              <div className="relative flex h-16 w-36 shrink-0 items-center justify-center border-2 border-dashed border-[#b08d57] bg-[#eddcb7]/70">
+              <div className="relative flex h-16 w-36 shrink-0 items-center justify-center border-2 border-dashed border-[#a6834e] bg-[#e9d7b0]/75">
                 {/* Wizard's actual purple-sleeved arm + brass stamp reaching down & physically stamping the parchment! */}
                 {stampHandActive && (
                   <img
@@ -528,7 +530,7 @@ export function EntrancePassGame({
                 )}
 
                 {!sealRevealed ? (
-                  <span className="text-center text-[8px] font-black uppercase tracking-wider text-[#9c7a47]">
+                  <span className="text-center text-[8px] font-black uppercase tracking-wider text-[#8c6b3b]">
                     PROFESSOR&apos;S
                     <br />
                     SEAL HERE
@@ -536,7 +538,7 @@ export function EntrancePassGame({
                 ) : stampResult === 'correct' ? (
                   <div
                     key={`stamp-ok-${currentIndex}`}
-                    className="stamp-slam-anim flex flex-col items-center justify-center border-4 border-emerald-700 bg-emerald-100/90 px-3 py-1 text-emerald-800 shadow-md"
+                    className="stamp-slam-anim flex flex-col items-center justify-center border-4 border-emerald-700 bg-emerald-100/95 px-3 py-1 text-emerald-800 shadow-md"
                   >
                     <span className="flex items-center gap-1 text-xs font-black uppercase tracking-wider">
                       <CheckCircle2 size={14} /> CORRECT
@@ -548,7 +550,7 @@ export function EntrancePassGame({
                 ) : (
                   <div
                     key={`stamp-no-${currentIndex}`}
-                    className="stamp-slam-anim flex flex-col items-center justify-center border-4 border-rose-700 bg-rose-100/90 px-3 py-1 text-rose-800 shadow-md"
+                    className="stamp-slam-anim flex flex-col items-center justify-center border-4 border-rose-700 bg-rose-100/95 px-3 py-1 text-rose-800 shadow-md"
                   >
                     <span className="flex items-center gap-1 text-xs font-black uppercase tracking-wider">
                       <XCircle size={14} /> WRONG
@@ -562,33 +564,33 @@ export function EntrancePassGame({
             </div>
 
             {/* PARCHMENT QUESTION BODY */}
-            <div className="mt-4 space-y-3">
+            <div className="mt-2 space-y-3 border-t border-[#cbb07d] pt-3.5">
               <p className="text-sm sm:text-base font-black leading-6 text-[#1e1005]">
                 {currentIndex + 1}. {currentQuestion.question.prompt}
               </p>
 
               {currentQuestion.question.code && (
-                <pre className="overflow-x-auto border-2 border-[#8c6633] bg-[#22150c] p-3 font-mono text-xs text-amber-200 shadow-inner">
+                <pre className="overflow-x-auto bg-[#362c24] px-4 py-2.5 font-mono text-xs sm:text-sm text-[#f5ebd4] shadow-[inset_0_2px_6px_rgba(0,0,0,0.5)]">
                   <code>{currentQuestion.question.code}</code>
                 </pre>
               )}
 
-              {/* 4 Multiple-Choice Parchment Ink Options (No Coding!) */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+              {/* 4 Multiple-Choice Parchment Ink Options (Matching Mockup's Aged Paper Cards!) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                 {currentQuestion.shuffledOptions.map((opt, idx) => {
                   const letter = ['A', 'B', 'C', 'D'][idx];
                   const isChosen = selectedOptionId === opt.id;
                   const revealed = stampResult !== 'idle';
 
                   let cardCls =
-                    'border-[#9c7844] bg-[#fbf2dc] text-[#241307] hover:border-purple-700 hover:bg-[#f2e2be]';
+                    'border-[#bfa06a] bg-[#e8d6ad] text-[#241307] hover:border-[#6d4518] hover:bg-[#dfc896]';
                   if (revealed) {
                     if (opt.isCorrect) {
                       cardCls = 'border-emerald-700 bg-emerald-100 text-emerald-950 font-black';
                     } else if (isChosen) {
                       cardCls = 'border-rose-700 bg-rose-100 text-rose-950';
                     } else {
-                      cardCls = 'border-[#c8b288] bg-[#efe2c2] text-[#7c6240] opacity-70';
+                      cardCls = 'border-[#ccb384] bg-[#e6d6b4] text-[#7c6240] opacity-70';
                     }
                   }
 
@@ -598,9 +600,9 @@ export function EntrancePassGame({
                       type="button"
                       disabled={revealed || saving}
                       onClick={() => handleSelectAndStamp(opt.id)}
-                      className={`flex items-start gap-2.5 border-2 p-3 text-left text-xs sm:text-sm font-bold transition shadow-[0_2px_0_rgba(80,50,20,0.35)] ${cardCls}`}
+                      className={`flex items-center gap-3 border-2 px-3.5 py-2.5 text-left text-xs sm:text-sm font-bold transition shadow-[0_2px_0_rgba(80,50,20,0.28)] ${cardCls}`}
                     >
-                      <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center border border-current font-mono text-[11px] font-black">
+                      <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center border border-[#9e7c47] bg-[#f4e7c8] font-mono text-xs font-black text-[#4a2e10]">
                         {letter}
                       </span>
                       <span className="font-mono leading-5">{opt.label}</span>
@@ -612,15 +614,15 @@ export function EntrancePassGame({
               {/* Brief Wizard Note after Stamping + Optional Immediate Next Page Button */}
               {stampResult !== 'idle' && (
                 <div
-                  className={`mt-3 flex flex-wrap items-center justify-between gap-3 border-2 p-3 text-xs ${
+                  className={`mt-2 flex flex-wrap items-center justify-between gap-3 border-2 p-2.5 text-xs ${
                     stampResult === 'correct'
                       ? 'border-emerald-700 bg-emerald-50 text-emerald-950'
                       : 'border-rose-700 bg-rose-50 text-rose-950'
                   }`}
                 >
                   <p className="flex-1 leading-5">
-                    <span className="font-black uppercase mr-1">Professor&apos;s Note:</span>
-                    {currentQuestion.question.explanation}
+                    <span className="font-black uppercase mr-1">Archmage Professor:</span>
+                    &ldquo;{wizardLine}&rdquo; — {currentQuestion.question.explanation}
                   </p>
                   <button
                     type="button"
@@ -631,20 +633,6 @@ export function EntrancePassGame({
                   </button>
                 </div>
               )}
-            </div>
-
-            {/* Bottom Progress Ribbon */}
-            <div className="mt-5 flex items-center gap-2 pt-3 border-t border-[#c4a774]">
-              <ScrollText size={13} className="text-[#7c4d1a]" />
-              <div className="h-2 flex-1 bg-[#dcc79c]">
-                <div
-                  className="h-full bg-purple-700 transition-all duration-300"
-                  style={{ width: `${Math.round(((currentIndex + 1) / questions.length) * 100)}%` }}
-                />
-              </div>
-              <span className="font-mono text-[10px] font-black text-[#613b13]">
-                {Math.round(((currentIndex + 1) / questions.length) * 100)}%
-              </span>
             </div>
           </div>
         </div>
