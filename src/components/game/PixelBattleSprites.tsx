@@ -60,26 +60,76 @@ export function PixelArcaneBlade({ className = '' }: { className?: string }) {
   );
 }
 
-/** Layered Pixel-Art Slash Arc + Impact Sparks VFX */
-export function PixelSlashVfx({ variant = 'attack' }: { variant?: 'attack' | 'heal' | 'hurt' }) {
+/** Layered Pixel-Art Combat & NPC Helper VFX (positioned directly on the target!) */
+export function PixelSlashVfx({
+  variant = 'attack',
+}: {
+  variant?: 'attack' | 'heal' | 'give_item' | 'pick_up' | 'hurt';
+}) {
   if (variant === 'heal') {
     return (
       <svg
-        viewBox="0 0 32 32"
+        viewBox="0 0 36 36"
         shapeRendering="crispEdges"
-        className="pixel-slash-arc h-16 w-16"
+        className="pixel-slash-arc h-20 w-20"
         style={{ imageRendering: 'pixelated' }}
         aria-hidden="true"
       >
-        {/* Emerald & Gold Pixel Sparkles */}
-        <rect x="15" y="4" width="2" height="8" fill="#4ade80" />
-        <rect x="12" y="7" width="8" height="2" fill="#4ade80" />
-        <rect x="15" y="7" width="2" height="2" fill="#fef08a" />
-        <rect x="6" y="16" width="2" height="6" fill="#fde047" />
-        <rect x="4" y="18" width="6" height="2" fill="#fde047" />
-        <rect x="24" y="14" width="2" height="6" fill="#86efac" />
-        <rect x="22" y="16" width="6" height="2" fill="#86efac" />
-        <rect x="14" y="22" width="3" height="3" fill="#ffffff" />
+        {/* Rising Emerald Healing Crosses & Golden Aura */}
+        <rect x="16" y="4" width="4" height="12" fill="#4ade80" />
+        <rect x="12" y="8" width="12" height="4" fill="#4ade80" />
+        <rect x="17" y="9" width="2" height="2" fill="#ffffff" />
+        <rect x="6" y="18" width="2" height="6" fill="#fde047" />
+        <rect x="4" y="20" width="6" height="2" fill="#fde047" />
+        <rect x="28" y="16" width="2" height="6" fill="#86efac" />
+        <rect x="26" y="18" width="6" height="2" fill="#86efac" />
+        <rect x="10" y="28" width="16" height="2" fill="#4ade80" opacity="0.85" />
+      </svg>
+    );
+  }
+
+  if (variant === 'give_item') {
+    return (
+      <svg
+        viewBox="0 0 36 36"
+        shapeRendering="crispEdges"
+        className="pixel-slash-arc h-20 w-20"
+        style={{ imageRendering: 'pixelated' }}
+        aria-hidden="true"
+      >
+        {/* Glowing Pixel Scroll / Supply Parcel Handed Over */}
+        <rect x="10" y="12" width="16" height="12" fill="#0f0c18" />
+        <rect x="11" y="13" width="14" height="10" fill="#fde68a" />
+        <rect x="11" y="17" width="14" height="2" fill="#ef4444" />
+        <rect x="17" y="13" width="2" height="10" fill="#ef4444" />
+        <rect x="16" y="16" width="4" height="4" fill="#facc15" />
+        {/* Sparkles */}
+        <rect x="7" y="7" width="2" height="4" fill="#fef08a" />
+        <rect x="6" y="8" width="4" height="2" fill="#fef08a" />
+        <rect x="27" y="8" width="2" height="4" fill="#38bdf8" />
+        <rect x="26" y="9" width="4" height="2" fill="#38bdf8" />
+      </svg>
+    );
+  }
+
+  if (variant === 'pick_up') {
+    return (
+      <svg
+        viewBox="0 0 36 36"
+        shapeRendering="crispEdges"
+        className="pixel-slash-arc h-20 w-20"
+        style={{ imageRendering: 'pixelated' }}
+        aria-hidden="true"
+      >
+        {/* Pixel Wooden Supply Crate Lifted Together + Joy Sparkles */}
+        <rect x="10" y="14" width="16" height="14" fill="#1c0f07" />
+        <rect x="11" y="15" width="14" height="12" fill="#b45309" />
+        <rect x="12" y="16" width="12" height="10" fill="#d97706" />
+        <rect x="11" y="20" width="14" height="2" fill="#78350f" />
+        <rect x="17" y="15" width="2" height="12" fill="#78350f" />
+        <rect x="16" y="6" width="4" height="4" fill="#fde047" />
+        <rect x="10" y="9" width="2" height="2" fill="#4ade80" />
+        <rect x="24" y="9" width="2" height="2" fill="#4ade80" />
       </svg>
     );
   }
@@ -104,29 +154,30 @@ export function PixelSlashVfx({ variant = 'attack' }: { variant?: 'attack' | 'he
 
   return (
     <svg
-      viewBox="0 0 36 36"
+      viewBox="0 0 40 40"
       shapeRendering="crispEdges"
-      className="pixel-slash-arc h-20 w-20"
+      className="pixel-slash-arc h-24 w-24"
       style={{ imageRendering: 'pixelated' }}
       aria-hidden="true"
     >
-      {/* Outer Arcane Cyan Trail */}
-      <rect x="24" y="4" width="6" height="4" fill="#0284c7" />
-      <rect x="20" y="8" width="6" height="4" fill="#38bdf8" />
-      <rect x="16" y="12" width="6" height="4" fill="#38bdf8" />
-      <rect x="12" y="16" width="6" height="4" fill="#38bdf8" />
-      <rect x="8" y="20" width="6" height="4" fill="#0284c7" />
-      <rect x="4" y="24" width="6" height="4" fill="#0369a1" />
-      {/* Inner White-Gold Blade Flash */}
-      <rect x="26" y="6" width="3" height="3" fill="#ffffff" />
-      <rect x="21" y="10" width="3" height="3" fill="#fef08a" />
-      <rect x="16" y="14" width="4" height="3" fill="#ffffff" />
-      <rect x="11" y="18" width="3" height="3" fill="#fef08a" />
-      <rect x="7" y="22" width="3" height="2" fill="#e0f2fe" />
-      {/* Impact Pixel Sparks */}
-      <rect x="28" y="16" width="2" height="2" fill="#fef08a" />
-      <rect x="10" y="8" width="2" height="2" fill="#7dd3fc" />
-      <rect x="22" y="26" width="2" height="2" fill="#ffffff" />
+      {/* Multi-layered Cyan + Gold Pixel Crescent Slash right across enemy */}
+      <rect x="28" y="4" width="6" height="4" fill="#0284c7" />
+      <rect x="24" y="8" width="6" height="4" fill="#38bdf8" />
+      <rect x="20" y="12" width="6" height="4" fill="#38bdf8" />
+      <rect x="15" y="16" width="7" height="4" fill="#38bdf8" />
+      <rect x="10" y="20" width="7" height="4" fill="#0284c7" />
+      <rect x="5" y="25" width="6" height="4" fill="#0369a1" />
+      {/* Secondary counter-slash streak */}
+      <rect x="8" y="8" width="4" height="4" fill="#fef08a" />
+      <rect x="14" y="14" width="4" height="4" fill="#ffffff" />
+      <rect x="22" y="22" width="4" height="4" fill="#fef08a" />
+      <rect x="28" y="28" width="4" height="4" fill="#38bdf8" />
+      {/* White-hot core sparks */}
+      <rect x="26" y="10" width="3" height="3" fill="#ffffff" />
+      <rect x="18" y="16" width="4" height="3" fill="#ffffff" />
+      <rect x="11" y="22" width="3" height="2" fill="#e0f2fe" />
+      <rect x="30" y="18" width="2" height="2" fill="#fef08a" />
+      <rect x="12" y="6" width="2" height="2" fill="#7dd3fc" />
     </svg>
   );
 }
@@ -551,12 +602,31 @@ export function PixelForestStageBackdrop({
       <rect x="218" y="32" width="12" height="76" fill={palette.obelisk} />
       <rect x="222" y="28" width="4" height="4" fill={palette.obelisk} />
       <rect x="223" y="44" width="2" height="28" fill={palette.runeGlow} className="realm-curse-glow" />
-      {/* Center Floating Valley Crystal */}
+      {/* Center Floating Valley Crystal + Distant Valley Waterfall */}
+      <rect x="174" y="62" width="12" height="44" fill={palette.runeGlow} opacity="0.16" />
+      <rect x="177" y="64" width="4" height="42" fill="#ffffff" opacity="0.14" />
+      <rect x="182" y="72" width="2" height="34" fill={palette.runeGlow} opacity="0.28" />
       <g className="pixel-idle-float">
-        <rect x="178" y="40" width="4" height="18" fill={palette.runeGlow} />
-        <rect x="176" y="44" width="8" height="10" fill={palette.runeGlow} />
-        <rect x="178" y="45" width="3" height="6" fill="#ffffff" opacity="0.65" />
+        <rect x="178" y="38" width="4" height="18" fill={palette.runeGlow} />
+        <rect x="176" y="42" width="8" height="10" fill={palette.runeGlow} />
+        <rect x="178" y="43" width="3" height="6" fill="#ffffff" opacity="0.7" />
       </g>
+
+      {/* Distant Twilight Birds / Bats Drifting in Sky */}
+      <g className="realm-mist" opacity="0.7">
+        <rect x="74" y="24" width="3" height="1" fill="#0f0c18" />
+        <rect x="77" y="25" width="2" height="1" fill="#0f0c18" />
+        <rect x="79" y="24" width="3" height="1" fill="#0f0c18" />
+        <rect x="92" y="30" width="2" height="1" fill="#0f0c18" />
+        <rect x="94" y="31" width="2" height="1" fill="#0f0c18" />
+        <rect x="96" y="30" width="2" height="1" fill="#0f0c18" />
+      </g>
+
+      {/* Lively Drifting Valley Fireflies / Mana Motes */}
+      <rect x="64" y="76" width="2" height="2" fill={palette.runeGlow} className="realm-firefly" />
+      <rect x="148" y="68" width="2" height="2" fill="#fef08a" className="realm-firefly" style={{ animationDelay: '1.1s' }} />
+      <rect x="242" y="74" width="2" height="2" fill={palette.runeGlow} className="realm-firefly" style={{ animationDelay: '2.1s' }} />
+      <rect x="304" y="82" width="2" height="2" fill="#fef08a" className="realm-firefly" style={{ animationDelay: '0.6s' }} />
 
       {/* Mid Pine Layer Framing the Valley Bridge */}
       <g className={scrolling ? 'pixel-ground-scroll' : undefined}>
@@ -573,19 +643,25 @@ export function PixelForestStageBackdrop({
       {/* Subtle horizon rune glow */}
       <rect x="0" y="103" width="360" height="3" fill={palette.runeGlow} opacity="0.24" />
 
-      {/* ── SYNTAX VALLEY CARVED STONE BRIDGE & MOSSY FLAGSTONE ROAD ── */}
-      {/* Low Stone Bridge Parapet Rim & Mossy Posts */}
+      {/* ── SYNTAX VALLEY CARVED STONE BRIDGE, LANTERN BRAZIERS & MOSSY FLAGSTONE ROAD ── */}
       <rect x="0" y="106" width="360" height="4" fill={palette.roadEdge} />
       <g className={scrolling ? 'pixel-ground-scroll' : undefined}>
-        {[18, 82, 146, 210, 274, 338, 402].map((x) => (
+        {[18, 82, 146, 210, 274, 338, 402].map((x, idx) => (
           <g key={`post-${x}`}>
-            <rect x={x} y="98" width="8" height="10" fill={palette.obelisk} />
-            <rect x={x + 2} y="100" width="4" height="3" fill={palette.runeGlow} opacity="0.85" />
+            <rect x={x} y="96" width="8" height="12" fill={palette.obelisk} />
+            <rect x={x + 2} y="99" width="4" height="3" fill={palette.runeGlow} opacity="0.9" />
+            {/* Flickering Pixel Torch / Lantern Flame on alternating posts */}
+            {idx % 2 === 0 && (
+              <g className="realm-curse-glow">
+                <rect x={x + 2} y="92" width="4" height="4" fill="#f59e0b" />
+                <rect x={x + 3} y="90" width="2" height="3" fill="#fef08a" />
+              </g>
+            )}
           </g>
         ))}
       </g>
 
-      {/* Flagstone Bridge Road Deck */}
+      {/* Flagstone Bridge Road Deck + Wildflowers / Grass Tufts / Cracked Embers */}
       <rect x="0" y="110" width="360" height="30" fill={palette.roadMain} />
       <rect x="0" y="110" width="360" height="2" fill={palette.moss} />
       <g className={scrolling ? 'pixel-ground-scroll' : undefined}>
@@ -593,7 +669,16 @@ export function PixelForestStageBackdrop({
           <g key={`flag-${x}`}>
             <rect x={x} y="115" width="30" height="8" fill={palette.roadTile} opacity="0.72" />
             <rect x={x + 14} y="126" width="26" height="8" fill={palette.roadTile} opacity="0.58" />
-            {idx % 2 === 0 && <rect x={x + 2} y="114" width="6" height="2" fill={palette.moss} opacity="0.8" />}
+            {idx % 2 === 0 && <rect x={x + 2} y="114" width="6" height="2" fill={palette.moss} opacity="0.85" />}
+            {tier === 'easy' && idx % 3 === 0 && (
+              <>
+                <rect x={x + 4} y="108" width="2" height="2" fill="#fde047" />
+                <rect x={x + 8} y="109" width="2" height="2" fill="#f472b6" />
+              </>
+            )}
+            {tier === 'advanced' && idx % 3 === 1 && (
+              <rect x={x + 6} y="118" width="8" height="1" fill="#f43f5e" opacity="0.7" />
+            )}
           </g>
         ))}
       </g>

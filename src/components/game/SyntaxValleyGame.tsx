@@ -136,11 +136,14 @@ export function SyntaxValleyGame({
   } | null>(null);
 
   const [heroPose, setHeroPose] = useState<BattleHeroPose>('idle');
+  const [heroEngaged, setHeroEngaged] = useState(false); // Moves hero face-to-face right in front of monster / NPC!
+  const [heroJumpArc, setHeroJumpArc] = useState(false);
   const [attackMotion, setAttackMotion] = useState<'none' | 'swing' | 'jump_attack' | 'quick_slice' | 'hurt'>('none');
-  const [vfxType, setVfxType] = useState<'none' | 'attack' | 'heal' | 'hurt'>('none');
+  const [vfxType, setVfxType] = useState<'none' | 'attack' | 'heal' | 'give_item' | 'pick_up' | 'hurt'>('none');
   const [floatingText, setFloatingText] = useState<{ text: string; color: string; id: number } | null>(null);
   const [hitFlash, setHitFlash] = useState(false);
   const attackCycleRef = useRef(0);
+  const npcActCycleRef = useRef(0);
 
   const [tabSwitches, setTabSwitches] = useState(0);
   const [antiCheatWarning, setAntiCheatWarning] = useState<string | null>(null);
@@ -256,7 +259,7 @@ export function SyntaxValleyGame({
 
     if (isCorrect) {
       if (currentEncounter.kind === 'monster') {
-        // Cycle/vary between Heavy Swing, Jump Attack, and Quick Slice x3!
+        // Cycle between Heavy Swing, Jump Slash, and Quick Slice x3 — dashing FACE-TO-FACE with the monster!
         const attackStyles: Array<{
           pose: 'swing' | 'jump_attack' | 'quick_slice';
           label: string;
@@ -268,25 +271,65 @@ export function SyntaxValleyGame({
         const chosenAttack = attackStyles[attackCycleRef.current % attackStyles.length];
         attackCycleRef.current += 1;
 
-        setHeroPose(chosenAttack.pose);
-        setAttackMotion(chosenAttack.pose);
-        setVfxType('attack');
-        setHitFlash(true);
-        setFloatingText({
-          text: chosenAttack.label,
-          color: 'text-amber-300',
-          id: Date.now(),
-        });
+        // Step 1: Dash right up to the monster's face!
+        setHeroPose('run');
+        setHeroEngaged(true);
+        if (chosenAttack.pose === 'jump_attack') setHeroJumpArc(true);
+
+        // Step 2: Execute the strike directly on the monster's body
+        window.setTimeout(() => {
+          setHeroPose(chosenAttack.pose);
+          setAttackMotion(chosenAttack.pose);
+          setVfxType('attack');
+          setHitFlash(true);
+          setFloatingText({
+            text: chosenAttack.label,
+            color: 'text-amber-300',
+            id: Date.now(),
+          });
+        }, 220);
+
+        // Step 3: Return cleanly to fighter stance
+        window.setTimeout(() => {
+          setHeroJumpArc(false);
+          setHeroEngaged(false);
+          setHeroPose('idle');
+          setAttackMotion('none');
+          setVfxType('none');
+        }, 1050);
       } else {
-        setHeroPose('cheer');
-        setAttackMotion('none');
-        setVfxType('heal');
-        setHitFlash(true);
-        setFloatingText({
-          text: '+TRUST UP!',
-          color: 'text-emerald-300',
-          id: Date.now(),
-        });
+        // Walk up face-to-face with the villager and perform 1 of 3 animated helper acts:
+        // Heal Civilian | Give Needed Supply Item | Help Pick Up Fallen Crate!
+        const npcActs: Array<{
+          vfx: 'heal' | 'give_item' | 'pick_up';
+          label: string;
+        }> = [
+          { vfx: 'heal', label: '+HEALED VILLAGER!' },
+          { vfx: 'give_item', label: '+GAVE SUPPLIES!' },
+          { vfx: 'pick_up', label: '+HELPED PICK UP!' },
+        ];
+        const chosenAct = npcActs[npcActCycleRef.current % npcActs.length];
+        npcActCycleRef.current += 1;
+
+        setHeroPose('run');
+        setHeroEngaged(true);
+
+        window.setTimeout(() => {
+          setHeroPose('cheer');
+          setVfxType(chosenAct.vfx);
+          setHitFlash(true);
+          setFloatingText({
+            text: chosenAct.label,
+            color: 'text-emerald-300',
+            id: Date.now(),
+          });
+        }, 240);
+
+        window.setTimeout(() => {
+          setHeroEngaged(false);
+          setHeroPose('idle');
+          setVfxType('none');
+        }, 1100);
       }
     } else {
       setHeroPose('hurt');
@@ -297,13 +340,12 @@ export function SyntaxValleyGame({
         color: 'text-rose-400',
         id: Date.now(),
       });
+      window.setTimeout(() => {
+        setHeroPose('idle');
+        setAttackMotion('none');
+        setVfxType('none');
+      }, 720);
     }
-
-    window.setTimeout(() => {
-      setHeroPose('idle');
-      setAttackMotion('none');
-      setVfxType('none');
-    }, 760);
 
     setFeedback({
       isCorrect,
@@ -595,10 +637,18 @@ export function SyntaxValleyGame({
         <div className="relative h-64 w-full overflow-hidden border-b-2 border-black/70">
           <PixelForestStageBackdrop tier={tier} scrolling={heroPose === 'run'} />
 
-          {/* Grounded Horizontal Side-View Combatants with Floating Head HP Bars */}
-          <div className="relative z-10 flex h-full w-full items-end justify-between px-8 sm:px-20 pb-3">
-            {/* Left Side: Side-Facing Combat Hero Literally Holding the Syntax Blade */}
-            <div className={`relative flex flex-col items-center ${heroMotionClass}`}>
+          {/* Grounded Horizontal Side-View Combatants — Hero dashes FACE-TO-FACE with Monster/NPC */}
+          <div className="relative z-10 h-full w-full">
+            {/* Left Side: Side-Facing Combat Hero (glides smoothly right up to target when engaging!) */}
+            <div
+              className={`absolute bottom-3 z-20 flex flex-col items-center transition-all duration-300 ease-out ${
+                attackMotion === 'hurt' ? 'pixel-hurt-anim' : ''
+              }`}
+              style={{
+                left: heroEngaged ? '54%' : '8%',
+                transform: heroJumpArc ? 'translateY(-42px)' : 'translateY(0px)',
+              }}
+            >
               <FloatingHeadHpBar
                 label="Adventurer"
                 current={hearts}
@@ -613,38 +663,43 @@ export function SyntaxValleyGame({
                 </>
               )}
               {characterReady && <BattlePixelHero config={characterConfig} pose={heroPose} scale={2.35} />}
+              {/* Hurt VFX directly over hero when taking damage */}
+              {vfxType === 'hurt' && (
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                  <PixelSlashVfx variant="hurt" />
+                </div>
+              )}
             </div>
 
-            {/* Center Pixel VFX & Floating Combat Numerals */}
-            <div className="relative mb-14 flex flex-col items-center">
-              {floatingText && (
-                <span
-                  key={floatingText.id}
-                  className={`pixel-float-text whitespace-nowrap text-[10px] font-black uppercase drop-shadow-[0_2px_2px_rgba(0,0,0,0.95)] ${floatingText.color}`}
-                  style={{ fontFamily: "'Press Start 2P', monospace" }}
-                >
-                  {floatingText.text}
-                </span>
-              )}
-              {vfxType !== 'none' && <PixelSlashVfx variant={vfxType} />}
-              {!floatingText && vfxType === 'none' && (
-                currentEncounter.kind === 'monster' ? (
+            {/* Subtle Center Indicator when idle */}
+            {!heroEngaged && vfxType === 'none' && (
+              <div className="pointer-events-none absolute left-1/2 bottom-16 -translate-x-1/2 hidden sm:block">
+                {currentEncounter.kind === 'monster' ? (
                   <span
-                    className="hidden sm:inline-block border border-rose-500/70 bg-black/80 px-2 py-1 text-[8px] font-black uppercase text-rose-300"
+                    className="border border-rose-500/70 bg-black/80 px-2 py-1 text-[8px] font-black uppercase text-rose-300"
                     style={{ fontFamily: "'Press Start 2P', monospace" }}
                   >
                     VS
                   </span>
                 ) : (
-                  <span className="hidden sm:inline-flex items-center gap-1 border border-sky-500/70 bg-black/80 px-2 py-1 text-[8px] font-black uppercase text-sky-200">
-                    <MessageSquare size={10} /> TALK
+                  <span className="inline-flex items-center gap-1 border border-sky-500/70 bg-black/80 px-2 py-1 text-[8px] font-black uppercase text-sky-200">
+                    <MessageSquare size={10} /> HELP
                   </span>
-                )
-              )}
-            </div>
+                )}
+              </div>
+            )}
 
-            {/* Right Side: High-Craft Anime Pixel-Art Monster or Villager with Floating HP Bar */}
-            <div className="flex flex-col items-center">
+            {/* Right Side: High-Craft Anime Pixel-Art Monster or Villager + Direct Hit/Helper VFX */}
+            <div className="absolute right-[8%] bottom-3 z-10 flex flex-col items-center">
+              {floatingText && (
+                <span
+                  key={floatingText.id}
+                  className={`pixel-float-text mb-1 whitespace-nowrap text-[9px] sm:text-[10px] font-black uppercase drop-shadow-[0_2px_2px_rgba(0,0,0,0.95)] ${floatingText.color}`}
+                  style={{ fontFamily: "'Press Start 2P', monospace" }}
+                >
+                  {floatingText.text}
+                </span>
+              )}
               {currentEncounter.kind === 'monster' ? (
                 <FloatingHeadHpBar
                   label={monsterMeta.name}
@@ -662,11 +717,19 @@ export function SyntaxValleyGame({
                   badge="NPC"
                 />
               )}
-              <AnimePixelSprite
-                kind={currentEncounter.kind}
-                tier={tier}
-                hitFlash={hitFlash}
-              />
+              <div className="relative flex items-center justify-center">
+                <AnimePixelSprite
+                  kind={currentEncounter.kind}
+                  tier={tier}
+                  hitFlash={hitFlash}
+                />
+                {/* Combat Slash / Heal / Give-Item / Pick-Up VFX rendered DIRECTLY ON the target! */}
+                {vfxType !== 'none' && vfxType !== 'hurt' && (
+                  <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center">
+                    <PixelSlashVfx variant={vfxType} />
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </div>
