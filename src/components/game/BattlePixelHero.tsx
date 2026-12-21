@@ -185,7 +185,8 @@ function drawAnimeCombatHero(
   config: CharacterConfig,
   pose: BattleHeroPose,
   frame: number,
-  hasSword: boolean
+  hasSword: boolean,
+  damageLevel: 0 | 1 | 2 | 3 = 0
 ) {
   ctx.clearRect(0, 0, CW, CH);
 
@@ -287,16 +288,47 @@ function drawAnimeCombatHero(
   }
 
   // ── 4. SLIM ATHLETIC ANIME TORSO (PLMun White Uniform + Lanyard + Skirt/Belt)
-  // Tailored white shirt with clean 3-tone shading & jacket-like drape
-  buf.rect(cx - 4, cy, 10, 11, shirtMid);
-  buf.rect(cx - 4, cy, 3, 11, shirtShade);
-  buf.rect(cx + 1, cy + 1, 4, 9, shirtHi);
+  // Tailored white shirt with clean 3-tone shading & progressive battle damage!
+  const isTorn = damageLevel >= 2;
+  const isCriticalDamage = damageLevel >= 3;
+  const effectiveShirtHi = isCriticalDamage ? '#D4CEC8' : isTorn ? '#E5E3DF' : shirtHi;
+  const effectiveShirtMid = isCriticalDamage ? '#B4ABA4' : isTorn ? '#CFD3DA' : shirtMid;
+  const effectiveShirtShade = isCriticalDamage ? '#7E726D' : shirtShade;
+
+  buf.rect(cx - 4, cy, 10, 11, effectiveShirtMid);
+  buf.rect(cx - 4, cy, 3, 11, effectiveShirtShade);
+  buf.rect(cx + 1, cy + 1, 4, 9, effectiveShirtHi);
   // Crisp collar + V-neck
-  buf.rect(cx - 1, cy - 1, 5, 2, shirtHi);
+  buf.rect(cx - 1, cy - 1, 5, 2, effectiveShirtHi);
   buf.set(cx + 2, cy, sk.shadow);
   // PLMun Green Lanyard & Golden ID
   buf.line(cx, cy + 1, cx + 2, cy + 6, lanyardGreen, 1);
   buf.rect(cx + 1, cy + 6, 3, 3, idGold);
+
+  // Damage Level 2 (1 shield left): Visually torn clothes & dark battle scuffs!
+  if (isTorn) {
+    // Jagged torn rips in uniform exposing skin/dark shadows
+    buf.set(cx - 3, cy + 3, '#3F3530');
+    buf.set(cx - 2, cy + 4, sk.shadow);
+    buf.set(cx + 3, cy + 2, '#4A3F3A');
+    buf.set(cx + 4, cy + 8, '#3F3530');
+    buf.set(cx - 3, cy + 8, '#4A3F3A');
+  }
+
+  // Damage Level 3 (FINAL LIFE — Shields Broken!): Heavily torn uniform + pixel blood stains & body scars!
+  if (isCriticalDamage) {
+    // Ripped shoulder/chest cloth exposing scratched skin + crimson blood streaks
+    buf.rect(cx - 3, cy + 2, 2, 3, sk.shadow);
+    buf.set(cx - 2, cy + 3, '#DC2626'); // blood on torn shoulder
+    buf.rect(cx + 2, cy + 3, 3, 2, '#991B1B'); // crimson blood stain on shirt
+    buf.set(cx + 3, cy + 4, '#EF4444');
+    buf.set(cx + 1, cy + 8, '#B91C1C'); // blood streak near belt
+    buf.set(cx + 4, cy + 7, '#DC2626');
+    // Tattered jagged hem notches
+    buf.set(cx - 4, cy + 9, '#1C1917');
+    buf.set(cx + 5, cy + 9, '#1C1917');
+  }
+
   // Belt + Buckle
   buf.rect(cx - 4, cy + 10, 10, 2, beltDark);
   buf.rect(cx + 2, cy + 10, 2, 2, idGold);
@@ -305,9 +337,18 @@ function drawAnimeCombatHero(
     buf.rect(cx - 5, cy + 12, 12, 4, oliveMid);
     buf.rect(cx - 5, cy + 12, 4, 4, oliveShade);
     buf.rect(cx + 2, cy + 12, 4, 3, oliveHi);
+    if (isTorn) {
+      buf.set(cx - 4, cy + 15, '#1C1917');
+      buf.set(cx + 4, cy + 15, '#1C1917');
+    }
   } else {
     buf.rect(cx - 4, cy + 12, 10, 2, oliveMid);
     buf.rect(cx - 4, cy + 12, 3, 2, oliveShade);
+  }
+  // Leg/knee scrape & blood on critical damage
+  if (isCriticalDamage) {
+    buf.set(cx + 5, cy + 16, '#DC2626');
+    buf.set(cx - 5, cy + 17, '#991B1B');
   }
 
   // ── 5. ANIME 3/4 SIDE-PROFILE HEAD (Sculpted Jaw, Chin, Sharp Eye!) ────────
@@ -340,9 +381,27 @@ function drawAnimeCombatHero(
     buf.set(hx + 9, hy + 7, eye.shine);        // bright anime eye glint
     if (pose === 'swing' || pose === 'jump_attack' || pose === 'quick_slice') {
       buf.rect(hx + 8, hy + 11, 2, 1, '#991B1B');
+    } else if (isCriticalDamage) {
+      // Strained, weary expression on Final Survival Life
+      buf.rect(hx + 8, hy + 11, 2, 1, '#7F1D1D');
     } else {
       buf.set(hx + 9, hy + 11, '#8A4A30');
     }
+  }
+
+  // Facial battle scars & blood on Damage Level 2 & 3!
+  if (isTorn) {
+    // Cheek scratch mark
+    buf.set(hx + 5, hy + 9, '#9A3412');
+    buf.set(hx + 6, hy + 10, '#7C2D12');
+  }
+  if (isCriticalDamage) {
+    // Visible diagonal scar across cheek + crimson blood trickle from forehead & cheek!
+    buf.set(hx + 5, hy + 8, '#7F1D1D');
+    buf.set(hx + 6, hy + 9, '#DC2626');
+    buf.set(hx + 7, hy + 10, '#991B1B');
+    buf.set(hx + 8, hy + 4, '#DC2626'); // forehead cut
+    buf.set(hx + 8, hy + 5, '#EF4444'); // blood droplet
   }
 
   // ── 6. SWEPT-BACK LAYERED ANIME HAIR (Dynamic spikes matching reference!) ──
@@ -432,6 +491,14 @@ function drawAnimeCombatHero(
   // Render pixel-art hero with razor-sharp 1px dark outline
   buf.renderTo(ctx, '#0E0A14');
 
+  // Weary sweat drop on Final Survival Life (makes player feel sympathetic & careful!)
+  if (isCriticalDamage && pose !== 'shocked') {
+    ctx.fillStyle = '#38BDF8';
+    ctx.fillRect(hx, hy + 3 + (frame % 2), 2, 3);
+    ctx.fillStyle = '#E0F2FE';
+    ctx.fillRect(hx, hy + 3 + (frame % 2), 1, 1);
+  }
+
   // Shocked anime "!" alert & sweat drop above head when jumpscared by Mist-Wraith!
   if (pose === 'shocked') {
     ctx.fillStyle = '#FACC15';
@@ -460,12 +527,14 @@ export function BattlePixelHero({
   config,
   pose = 'idle',
   hasSword = true,
+  damageLevel = 0,
   scale = 2.5,
   className = '',
 }: {
   config: CharacterConfig;
   pose?: BattleHeroPose;
   hasSword?: boolean;
+  damageLevel?: 0 | 1 | 2 | 3;
   scale?: number;
   className?: string;
 }) {
@@ -479,7 +548,7 @@ export function BattlePixelHero({
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
       ctx.imageSmoothingEnabled = false;
-      drawAnimeCombatHero(ctx, config, pose, frame, hasSword);
+      drawAnimeCombatHero(ctx, config, pose, frame, hasSword, damageLevel);
     };
 
     draw();
@@ -490,7 +559,7 @@ export function BattlePixelHero({
     }, speedMs);
 
     return () => window.clearInterval(timer);
-  }, [config, pose, hasSword]);
+  }, [config, pose, hasSword, damageLevel]);
 
   return (
     <canvas

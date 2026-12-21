@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Heart,
+  Shield,
   Clock,
   ShieldAlert,
   Sword,
@@ -17,9 +18,12 @@ import {
   AlertTriangle,
   Volume2,
   VolumeX,
+  Music,
   Flame,
   ScrollText,
   Trophy,
+  Award,
+  Brain,
 } from 'lucide-react';
 import type { GameDifficultyTier } from '@/lib/game-engine/types';
 import {
@@ -224,11 +228,14 @@ export function SyntaxValleyGame({
   );
   const [cutsceneStep, setCutsceneStep] = useState<0 | 1 | 2 | 3>(0);
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [hearts, setHearts] = useState(3);
+  // 4 survival units = 3 Shields (4->3->2->1) + 1 Final Survival Life (1->0)!
+  const [survivalUnits, setSurvivalUnits] = useState(4);
   const [score, setScore] = useState(0);
   const [streak, setStreak] = useState(0);
   const [maxStreak, setMaxStreak] = useState(0);
   const [sfxMuted, setSfxMuted] = useState(false);
+  const [bgmMuted, setBgmMuted] = useState(false);
+  const [heroBark, setHeroBark] = useState<string | null>(null);
   const [hintsLeft, setHintsLeft] = useState(2);
   const [activeHintText, setActiveHintText] = useState<string | null>(null);
   const [eliminatedOptionId, setEliminatedOptionId] = useState<string | null>(null);
@@ -293,7 +300,10 @@ export function SyntaxValleyGame({
   };
 
   useEffect(() => {
-    return () => clearScheduledTimers();
+    return () => {
+      clearScheduledTimers();
+      pixelSfx.stopBgm();
+    };
   }, []);
 
   const [tabSwitches, setTabSwitches] = useState(0);
@@ -308,6 +318,28 @@ export function SyntaxValleyGame({
     isAlreadyPurified ||
     victoryCutscenePhase === 'purified' ||
     victoryCutscenePhase === 'victory_overlay';
+
+  // Derived Survival State: 3 Shields -> 1 Final Survival Life (Health Bar + Battle-Damaged Avatar!)
+  const shieldsLeft = Math.max(0, survivalUnits - 1);
+  const finalLifeLeft = survivalUnits > 0 ? 1 : 0;
+  const isFinalSurvivalLife = survivalUnits === 1;
+  const heroDamageLevel: 0 | 1 | 2 | 3 =
+    survivalUnits >= 4 ? 0 : survivalUnits === 3 ? 1 : survivalUnits === 2 ? 2 : 3;
+
+  // Dynamic 8-bit Chiptune BGM Loop (Cursed -> Boss -> Purified)
+  useEffect(() => {
+    if (cutsceneStep < 3 || runEnded !== 'none' || defeatCutscenePhase !== 'none') {
+      pixelSfx.stopBgm();
+      return;
+    }
+    if (isMapPurified) {
+      pixelSfx.startBgm('purified');
+    } else if (currentEncounter?.isBoss) {
+      pixelSfx.startBgm('boss');
+    } else {
+      pixelSfx.startBgm('cursed');
+    }
+  }, [cutsceneStep, runEnded, defeatCutscenePhase, isMapPurified, currentEncounter?.isBoss]);
 
   const currentNpcScenario: NpcScenario = useMemo(() => {
     const scenarios: NpcScenario[] = ['crates', 'supply', 'bandits'];
@@ -404,21 +436,21 @@ export function SyntaxValleyGame({
       if (!document.hidden || endedRef.current) return;
       setTabSwitches((prevCount) => {
         const nextCount = prevCount + 1;
-        setHearts((prevHearts) => {
-          const nextHearts = Math.max(0, prevHearts - 1);
-          if (nextHearts === 0) {
+        setSurvivalUnits((prevUnits) => {
+          const nextUnits = Math.max(0, prevUnits - 1);
+          if (nextUnits === 0) {
             endedRef.current = true;
             setRunEnded('anticheat');
             setAntiCheatWarning(
-              'Anti-Cheat Triggered: You switched tabs and lost your final shield. This run has ended.'
+              'Anti-Cheat Triggered: You switched tabs and lost your final life. This run has ended.'
             );
             void onFailed(score, encounters.length, 'anticheat');
           } else {
             setAntiCheatWarning(
-              `Anti-Cheat Warning (${nextCount}): Tab switching is prohibited during Syntax Valley! (-1 Shield)`
+              `Anti-Cheat Warning (${nextCount}): Tab switching is prohibited during Syntax Valley! (-1 Shield/Life)`
             );
           }
-          return nextHearts;
+          return nextUnits;
         });
         return nextCount;
       });
@@ -503,6 +535,7 @@ export function SyntaxValleyGame({
     setDefeatCutscenePhase('abomination_enter');
     setHeroPose('shocked');
     setAttackMotion('shocked');
+    setHeroBark('Uh oh... not again!!');
 
     // Beat 1 -> 2 (1.5s): Monster or Villager (+ bandits) sees the Abomination, turns terrified, and flees super fast!
     scheduleTimer(() => {
@@ -558,6 +591,26 @@ export function SyntaxValleyGame({
     setSfxMuted(next);
   };
 
+  const handleToggleBgm = () => {
+    const next = !bgmMuted;
+    pixelSfx.bgmMuted = next;
+    setBgmMuted(next);
+  };
+
+  const showTempBark = (text: string, durationMs = 1500) => {
+    setHeroBark(text);
+    scheduleTimer(() => setHeroBark((prev) => (prev === text ? null : prev)), durationMs);
+  };
+
+  const appendCppSnippet = (snippet: string) => {
+    if (feedback) return;
+    setStudentCode((prev) => {
+      if (!prev) return snippet;
+      const needsSpace = !prev.endsWith(' ') && !prev.endsWith('\n') && snippet !== ';';
+      return `${prev}${needsSpace ? ' ' : ''}${snippet}`;
+    });
+  };
+
   const handleUseHintScroll = () => {
     if (!currentEncounter || feedback || hintsLeft <= 0 || activeHintText) return;
     setHintsLeft((prev) => Math.max(0, prev - 1));
@@ -610,14 +663,26 @@ export function SyntaxValleyGame({
     }
 
     const nextScore = isCorrect ? score + 1 : score;
-    const nextHearts = isCorrect ? hearts : Math.max(0, hearts - 1);
+    const nextUnits = isCorrect ? survivalUnits : Math.max(0, survivalUnits - 1);
+    const enteredFinalLife = !isCorrect && nextUnits === 1;
     const nextStreak = isCorrect ? streak + 1 : 0;
     const isCritical = isCorrect && nextStreak >= 3;
 
     setScore(nextScore);
-    setHearts(nextHearts);
+    setSurvivalUnits(nextUnits);
     setStreak(nextStreak);
     if (nextStreak > maxStreak) setMaxStreak(nextStreak);
+
+    if (enteredFinalLife) {
+      scheduleTimer(() => {
+        pixelSfx.playShieldBreak();
+        showTempBark("My shield shattered... I can't take another hit!", 2600);
+      }, 500);
+    } else if (isCritical) {
+      showTempBark(`${nextStreak}x Streak — Easy!`, 1200);
+    } else if (isCorrect && currentEncounter.kind === 'npc' && currentNpcScenario === 'bandits') {
+      showTempBark("Hold on, I've got you!", 1300);
+    }
 
     if (!isCorrect) {
       setMissedItems((prev) => [
@@ -870,8 +935,8 @@ export function SyntaxValleyGame({
       sampleSolution,
     });
 
-    // If that mistake drained the final shield heart, launch the Giant Abomination Defeat Cutscene right away!
-    if (!isCorrect && nextHearts === 0) {
+    // If that mistake drained the final survival life, launch the Giant Abomination Defeat Cutscene right away!
+    if (!isCorrect && nextUnits === 0) {
       const delayMs = currentEncounter.kind === 'monster' ? 1250 : 850;
       scheduleTimer(() => {
         playDefeatCutscene(nextScore);
@@ -881,7 +946,7 @@ export function SyntaxValleyGame({
 
   const handleNextEncounter = () => {
     if (runEnded !== 'none' || scenePhase !== 'active' || defeatCutscenePhase !== 'none') return;
-    if (hearts === 0) {
+    if (survivalUnits === 0) {
       playDefeatCutscene(score);
       return;
     }
@@ -895,7 +960,8 @@ export function SyntaxValleyGame({
     setEncounters(freshRun);
     setCutsceneStep(3);
     setCurrentIndex(0);
-    setHearts(3);
+    setSurvivalUnits(4);
+    setHeroBark(null);
     setScore(0);
     setStreak(0);
     setMaxStreak(0);
@@ -1126,7 +1192,7 @@ export function SyntaxValleyGame({
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
             onClick={handleToggleSfx}
@@ -1136,15 +1202,48 @@ export function SyntaxValleyGame({
             {sfxMuted ? <VolumeX size={12} /> : <Volume2 size={12} />}
             <span>{sfxMuted ? 'Muted' : 'SFX'}</span>
           </button>
-          <div className="flex items-center gap-1" aria-label={`${hearts} hearts remaining`}>
-            {[1, 2, 3].map((h) => (
-              <Heart
-                key={h}
-                size={16}
-                className={h <= hearts ? 'fill-rose-500 text-rose-400' : 'text-stone-700'}
+
+          <button
+            type="button"
+            onClick={handleToggleBgm}
+            title={bgmMuted ? 'Turn on 8-bit BGM' : 'Mute 8-bit BGM'}
+            className={`inline-flex items-center gap-1 border px-2 py-1 text-[9px] font-bold uppercase hover:border-amber-400 ${
+              bgmMuted
+                ? 'border-stone-700 bg-stone-900 text-stone-400'
+                : 'border-sky-700 bg-sky-950/70 text-sky-200'
+            }`}
+          >
+            <Music size={12} />
+            <span>{bgmMuted ? 'BGM Off' : 'BGM'}</span>
+          </button>
+
+          {/* 3 Shields + 1 Final Survival Life Heart! */}
+          <div className="flex items-center gap-1" aria-label={`${shieldsLeft} shields and ${finalLifeLeft} final life remaining`}>
+            {[1, 2, 3].map((s) => (
+              <Shield
+                key={s}
+                size={15}
+                className={s <= shieldsLeft ? 'fill-sky-400 text-sky-300' : 'text-stone-700'}
               />
             ))}
+            <span className="mx-0.5 text-[10px] text-stone-600">+</span>
+            <Heart
+              size={16}
+              className={
+                finalLifeLeft > 0
+                  ? isFinalSurvivalLife
+                    ? 'animate-pulse fill-rose-500 text-rose-300 drop-shadow-[0_0_8px_rgba(244,63,94,0.95)]'
+                    : 'fill-rose-500 text-rose-400'
+                  : 'text-stone-700'
+              }
+            />
           </div>
+
+          {isFinalSurvivalLife && defeatCutscenePhase === 'none' && (
+            <span className="animate-pulse border border-rose-500 bg-rose-950 px-2 py-0.5 text-[9px] font-black uppercase text-rose-200">
+              FINAL LIFE!
+            </span>
+          )}
 
           {remainingSeconds !== null ? (
             <div
@@ -1192,6 +1291,46 @@ export function SyntaxValleyGame({
           <span>{antiCheatWarning}</span>
         </div>
       )}
+
+      {/* ── STAGE PROGRESS MINI-MAP ROAD BAR ── */}
+      <div className="flex items-center gap-2 border border-emerald-900/80 bg-[#07110d] px-3 py-1.5">
+        <span className="text-[9px] font-black uppercase tracking-wider text-emerald-300/80 shrink-0">
+          VALLEY ROAD
+        </span>
+        <div className="relative flex flex-1 items-center justify-between">
+          <div className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 bg-emerald-900/80" />
+          <div
+            className="absolute left-0 top-1/2 h-0.5 -translate-y-1/2 bg-amber-400 transition-all duration-500"
+            style={{
+              width: `${encounters.length > 1 ? Math.round((currentIndex / (encounters.length - 1)) * 100) : 100}%`,
+            }}
+          />
+          {encounters.map((enc, idx) => {
+            const isPast = idx < currentIndex;
+            const isCurr = idx === currentIndex;
+            return (
+              <span
+                key={enc.encounterNumber}
+                title={`Stage ${idx + 1}${enc.isBoss ? ' (Final Boss)' : ''}`}
+                className={`relative z-10 flex items-center justify-center border transition-all ${
+                  enc.isBoss
+                    ? 'h-3.5 w-3.5 border-rose-400 bg-rose-950 text-[7px] text-amber-300'
+                    : isCurr
+                      ? 'h-3 w-3 scale-125 border-amber-300 bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)]'
+                      : isPast
+                        ? 'h-2 w-2 border-emerald-400 bg-emerald-400'
+                        : 'h-2 w-2 border-stone-700 bg-stone-900'
+                }`}
+              >
+                {enc.isBoss ? '★' : ''}
+              </span>
+            );
+          })}
+        </div>
+        <span className="text-[9px] font-mono font-bold text-amber-300 shrink-0">
+          {Math.round(((currentIndex + 1) / encounters.length) * 100)}%
+        </span>
+      </div>
 
       {/* ── 2D HORIZONTAL SIDE-VIEW ANIME PIXEL-ART BATTLEFIELD ── */}
       <div className={`overflow-hidden border-2 ${frameBorder} bg-[#09120e] shadow-xl ${critShake ? 'stage-crit-shake' : ''}`}>
@@ -1259,13 +1398,26 @@ export function SyntaxValleyGame({
                   Syntax Valley Purified!
                 </h2>
               </div>
+              {survivalUnits === 4 && missedItems.length === 0 && (
+                <span className="inline-flex items-center gap-1.5 border border-amber-400 bg-amber-950/90 px-3 py-0.5 text-[10px] font-black uppercase tracking-wider text-amber-300">
+                  <Award size={13} /> FLAWLESS PURIFIER MEDAL!
+                </span>
+              )}
               <p className="text-xs font-mono text-amber-200">
                 Score: {score}/{encounters.length} · Best Streak: {maxStreak}x · Realm Permanently Purified!
               </p>
 
-              {/* Mistake Recap Card */}
+              {/* AI Study Coach Tip + Mistake Recap Card */}
               <div className="w-full max-w-lg border border-emerald-700/70 bg-black/55 p-3 text-left space-y-1.5">
-                <p className="text-[10px] font-black uppercase tracking-wider text-emerald-300">
+                <p className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-sky-300">
+                  <Brain size={12} /> AI Study Coach:
+                </p>
+                <p className="text-[11px] leading-4 text-emerald-100/90">
+                  {missedItems.length === 0
+                    ? 'Outstanding mastery of CP1-CLO1! You are ready to challenge the next difficulty tier or advance to Logic Gate Keep.'
+                    : `Focus your next 5-minute review on ${Array.from(new Set(missedItems.map((m) => m.concept))).slice(0, 2).join(' & ')} so you can clear this tier with zero hits.`}
+                </p>
+                <p className="pt-1 text-[10px] font-black uppercase tracking-wider text-emerald-300">
                   {missedItems.length === 0
                     ? 'Flawless Run — Zero Mistakes!'
                     : `Concepts to Review (${missedItems.length} missed):`}
@@ -1503,14 +1655,29 @@ export function SyntaxValleyGame({
                     {heroFloatingText.text}
                   </span>
                 )}
+                {heroBark && defeatCutscenePhase !== 'eaten_overlay' && (
+                  <div className="mb-1 max-w-[175px] border-2 border-amber-400/90 bg-[#0f172a]/95 px-2 py-0.5 text-center text-[8px] font-black leading-3 text-amber-200 shadow-[0_2px_0_#000]">
+                    &ldquo;{heroBark}&rdquo;
+                  </div>
+                )}
                 {defeatCutscenePhase === 'none' && (
-                  <FloatingHeadHpBar
-                    label="Adventurer"
-                    current={hearts}
-                    max={3}
-                    color="emerald"
-                    badge="PLMun"
-                  />
+                  shieldsLeft > 0 ? (
+                    <FloatingHeadHpBar
+                      label="Shield"
+                      current={shieldsLeft}
+                      max={3}
+                      color="sky"
+                      badge="PLMun"
+                    />
+                  ) : (
+                    <FloatingHeadHpBar
+                      label="Final Life"
+                      current={finalLifeLeft}
+                      max={1}
+                      color="rose"
+                      badge="DANGER"
+                    />
+                  )
                 )}
                 {heroPose === 'run' && (
                   <>
@@ -1519,11 +1686,20 @@ export function SyntaxValleyGame({
                   </>
                 )}
                 {characterReady && (
-                  <div className={streak >= 3 ? 'drop-shadow-[0_0_12px_rgba(250,204,21,0.85)]' : ''}>
+                  <div
+                    className={
+                      isFinalSurvivalLife
+                        ? 'drop-shadow-[0_0_8px_rgba(244,63,94,0.65)]'
+                        : streak >= 3
+                          ? 'drop-shadow-[0_0_12px_rgba(250,204,21,0.85)]'
+                          : ''
+                    }
+                  >
                     <BattlePixelHero
                       config={characterConfig}
                       pose={heroPose}
                       hasSword={currentEncounter.kind === 'monster' || banditSwordDrawn}
+                      damageLevel={heroDamageLevel}
                       scale={2.35}
                     />
                   </div>
@@ -1767,6 +1943,22 @@ export function SyntaxValleyGame({
                   className="w-full bg-transparent p-3 font-mono text-xs text-lime-200 placeholder:text-stone-600 focus:outline-none disabled:opacity-70"
                 />
               </div>
+              {/* Quick-Tap C++ Syntax Helper Chips */}
+              {!feedback && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[9px] font-bold uppercase text-stone-400">Quick Insert:</span>
+                  {['int', 'double', 'string', 'bool', 'char', 'cout <<', ';'].map((chip) => (
+                    <button
+                      key={chip}
+                      type="button"
+                      onClick={() => appendCppSnippet(chip)}
+                      className="border border-emerald-800 bg-[#091812] px-2 py-0.5 font-mono text-[10px] font-bold text-lime-300 hover:border-amber-400 hover:text-amber-200"
+                    >
+                      {chip}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -1873,12 +2065,12 @@ export function SyntaxValleyGame({
                       ? 'Finishing Syntax Valley...'
                       : 'Moving on to the next encounter...'}
                   </p>
-                ) : hearts === 0 ? (
+                ) : survivalUnits === 0 ? (
                   <p className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-rose-300">
                     <ShieldAlert size={13} />
                     {defeatCutscenePhase === 'eaten_overlay'
                       ? 'Review your mistake above, then Retry or Exit on the stage.'
-                      : 'No shields left — the Shadow Abomination is closing in...'}
+                      : 'Final life lost — the Shadow Abomination is closing in...'}
                   </p>
                 ) : (
                   <button

@@ -3,9 +3,15 @@
  * Pure Web Audio API (zero external audio files, instant playback, mute-safe).
  */
 
+export type BgmTheme = 'cursed' | 'boss' | 'purified';
+
 class PixelSfxEngine {
   private ctx: AudioContext | null = null;
+  private bgmTimer: number | null = null;
+  private bgmStep = 0;
+  private activeBgmTheme: BgmTheme | null = null;
   public muted = false;
+  public bgmMuted = false;
 
   private getContext(): AudioContext | null {
     if (this.muted || typeof window === 'undefined') return null;
@@ -121,11 +127,60 @@ class PixelSfxEngine {
     this.tone(180, 75, 0.28, 'sine', 0.1, 0.22);
   }
 
+  playShieldBreak() {
+    this.tone(880, 320, 0.14, 'sawtooth', 0.1, 0);
+    this.tone(540, 140, 0.22, 'square', 0.1, 0.1);
+    this.tone(220, 70, 0.28, 'sawtooth', 0.1, 0.22);
+  }
+
   playPurifyVictory() {
     const notes = [523.25, 659.25, 783.99, 1046.5, 987.77, 1046.5, 1318.5];
     notes.forEach((n, idx) => {
       this.tone(n, n, idx === notes.length - 1 ? 0.45 : 0.13, 'triangle', 0.09, idx * 0.12);
     });
+  }
+
+  startBgm(theme: BgmTheme) {
+    if (typeof window === 'undefined') return;
+    if (this.activeBgmTheme === theme && this.bgmTimer !== null) return;
+    this.stopBgm();
+    this.activeBgmTheme = theme;
+    this.bgmStep = 0;
+
+    // Lightweight 8-bit chiptune arpeggio patterns (quiet background volume so SFX pops cleanly!)
+    const melodies: Record<BgmTheme, { notes: number[]; tempoMs: number; wave: OscillatorType }> = {
+      cursed: {
+        notes: [220, 261.63, 329.63, 293.66, 220, 246.94, 293.66, 196],
+        tempoMs: 360,
+        wave: 'triangle',
+      },
+      boss: {
+        notes: [146.83, 174.61, 220, 207.65, 146.83, 220, 261.63, 196],
+        tempoMs: 210,
+        wave: 'square',
+      },
+      purified: {
+        notes: [261.63, 329.63, 392.0, 523.25, 440, 392.0, 329.63, 293.66],
+        tempoMs: 320,
+        wave: 'triangle',
+      },
+    };
+
+    const pattern = melodies[theme];
+    this.bgmTimer = window.setInterval(() => {
+      if (this.muted || this.bgmMuted) return;
+      const freq = pattern.notes[this.bgmStep % pattern.notes.length];
+      this.bgmStep += 1;
+      this.tone(freq, freq, (pattern.tempoMs / 1000) * 0.78, pattern.wave, 0.025, 0);
+    }, pattern.tempoMs);
+  }
+
+  stopBgm() {
+    if (this.bgmTimer !== null && typeof window !== 'undefined') {
+      window.clearInterval(this.bgmTimer);
+      this.bgmTimer = null;
+    }
+    this.activeBgmTheme = null;
   }
 }
 
