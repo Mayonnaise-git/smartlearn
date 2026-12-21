@@ -714,8 +714,8 @@ export function SyllabusManager() {
                       : 'border-amber-900/80 bg-[#14100b]'
                   }`}
                 >
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="flex items-start gap-3">
+                  <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-3">
+                    <div className="flex items-start gap-3 min-w-0 flex-1">
                       {/* Square Gilded Pixel-Art Realm Professor Icon Badge */}
                       {prof && profStyle && (
                         <button
@@ -736,7 +736,7 @@ export function SyllabusManager() {
                         </button>
                       )}
                       <div>
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
                           <span className="text-[10px] font-black text-sky-300">{alignment.cloCode}</span>
                           {alignment.competencyIds.map((cid) => (
                             <span
@@ -784,7 +784,7 @@ export function SyllabusManager() {
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
                       {/* Quick Professor Auto / Open / Lock (Not Yet Opened) / Close (Ended) Toggle */}
                       <div className="inline-flex border border-emerald-800 bg-[#05100b]">
                         <button
