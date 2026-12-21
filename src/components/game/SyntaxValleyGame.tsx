@@ -25,9 +25,12 @@ import {
   generateSyntaxValleyRun,
 } from '@/lib/game-engine/syntax-valley-bank';
 import {
-  PixelCharacter,
   CharacterConfig,
 } from '@/components/character/PixelCharacter';
+import {
+  BattlePixelHero,
+  BattleHeroPose,
+} from '@/components/game/BattlePixelHero';
 import {
   AnimePixelSprite,
   PixelArcaneBlade,
@@ -56,62 +59,45 @@ function formatCountdown(seconds: number): string {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
-/** Compact RPG-style Horizontal Health / Status Bar matching SmartLearn's pixel-art language */
-function CompactRpgStatusBar({
-  name,
-  levelTag,
+/** Slim floating pixel-art HP bar positioned cleanly right above a combatant's head */
+function FloatingHeadHpBar({
+  label,
   current,
   max,
-  barColor,
-  statusPill,
-  align = 'left',
+  color,
+  badge,
 }: {
-  name: string;
-  levelTag: string;
+  label: string;
   current: number;
   max: number;
-  barColor: 'emerald' | 'rose' | 'sky';
-  statusPill?: string;
-  align?: 'left' | 'right';
+  color: 'emerald' | 'rose' | 'sky';
+  badge?: string;
 }) {
   const pct = max > 0 ? Math.max(0, Math.min(100, Math.round((current / max) * 100))) : 0;
-  const fillClass =
-    barColor === 'rose'
-      ? 'bg-gradient-to-r from-rose-600 to-rose-400'
-      : barColor === 'sky'
-        ? 'bg-gradient-to-r from-sky-600 to-cyan-300'
-        : 'bg-gradient-to-r from-emerald-600 to-lime-400';
+  const fill =
+    color === 'rose'
+      ? 'bg-rose-500'
+      : color === 'sky'
+        ? 'bg-sky-400'
+        : 'bg-emerald-400';
 
   return (
-    <div
-      className={`w-44 sm:w-52 border-2 border-[#3c2d1f] bg-[#0b0e12]/90 px-2.5 py-1.5 shadow-[0_3px_0_#000] ${
-        align === 'right' ? 'text-right' : 'text-left'
-      }`}
-    >
-      <div className={`flex items-center justify-between gap-1.5 ${align === 'right' ? 'flex-row-reverse' : ''}`}>
-        <span className="truncate text-[10px] font-black uppercase tracking-wide text-amber-100">
-          {name}
-        </span>
-        <span className="shrink-0 border border-amber-500/40 bg-amber-950/80 px-1 py-0.5 text-[8px] font-black text-amber-300">
-          {levelTag}
-        </span>
-      </div>
-      {/* Pixel HP Bar Track */}
-      <div className="mt-1.5 h-2.5 w-full border border-black bg-[#1b1f26] p-[1px]">
-        <div
-          className={`h-full transition-all duration-300 ${fillClass}`}
-          style={{ width: `${pct}%` }}
-        />
-      </div>
-      <div className={`mt-1 flex items-center justify-between text-[9px] font-mono ${align === 'right' ? 'flex-row-reverse' : ''}`}>
-        <span className="font-bold text-stone-200">
-          {barColor === 'sky' ? `TRUST ${current}/${max}` : `HP ${current}/${max}`}
-        </span>
-        {statusPill && (
-          <span className="px-1 bg-white/10 text-[8px] font-bold uppercase text-amber-200">
-            {statusPill}
+    <div className="mb-1 flex flex-col items-center">
+      <div className="flex items-center gap-1 mb-0.5">
+        {badge && (
+          <span className="border border-amber-400/70 bg-black/85 px-1 text-[7px] font-black uppercase text-amber-300">
+            {badge}
           </span>
         )}
+        <span className="text-[9px] font-black uppercase tracking-wide text-white drop-shadow-[0_1px_1px_#000]">
+          {label}
+        </span>
+      </div>
+      <div className="relative h-3.5 w-24 sm:w-28 border-2 border-[#0d0a12] bg-[#1a1620] shadow-[0_2px_0_#000]">
+        <div className={`h-full transition-all duration-300 ${fill}`} style={{ width: `${pct}%` }} />
+        <span className="pointer-events-none absolute inset-0 flex items-center justify-center font-mono text-[8px] font-black text-white drop-shadow-[0_1px_1px_#000]">
+          {current}/{max}
+        </span>
       </div>
     </div>
   );
@@ -148,10 +134,12 @@ export function SyntaxValleyGame({
     sampleSolution?: string;
   } | null>(null);
 
-  const [avatarAction, setAvatarAction] = useState<'idle' | 'running' | 'attacking' | 'hurt' | 'cheering'>('idle');
+  const [heroPose, setHeroPose] = useState<BattleHeroPose>('idle');
+  const [attackMotion, setAttackMotion] = useState<'none' | 'swing' | 'jump_attack' | 'quick_slice' | 'hurt'>('none');
   const [vfxType, setVfxType] = useState<'none' | 'attack' | 'heal' | 'hurt'>('none');
   const [floatingText, setFloatingText] = useState<{ text: string; color: string; id: number } | null>(null);
   const [hitFlash, setHitFlash] = useState(false);
+  const attackCycleRef = useRef(0);
 
   const [tabSwitches, setTabSwitches] = useState(0);
   const [antiCheatWarning, setAntiCheatWarning] = useState<string | null>(null);
@@ -266,16 +254,42 @@ export function SyntaxValleyGame({
     setHearts(nextHearts);
 
     if (isCorrect) {
-      setAvatarAction(currentEncounter.kind === 'monster' ? 'attacking' : 'cheering');
-      setVfxType(currentEncounter.kind === 'monster' ? 'attack' : 'heal');
-      setHitFlash(true);
-      setFloatingText({
-        text: currentEncounter.kind === 'monster' ? `-${monsterMaxHp} CRIT!` : '+TRUST UP!',
-        color: currentEncounter.kind === 'monster' ? 'text-amber-300' : 'text-emerald-300',
-        id: Date.now(),
-      });
+      if (currentEncounter.kind === 'monster') {
+        // Cycle/vary between Heavy Swing, Jump Attack, and Quick Slice x3!
+        const attackStyles: Array<{
+          pose: 'swing' | 'jump_attack' | 'quick_slice';
+          label: string;
+        }> = [
+          { pose: 'swing', label: `HEAVY SWING! -${monsterMaxHp}` },
+          { pose: 'jump_attack', label: `JUMP SLASH! -${monsterMaxHp}` },
+          { pose: 'quick_slice', label: `QUICK SLICE x3! -${monsterMaxHp}` },
+        ];
+        const chosenAttack = attackStyles[attackCycleRef.current % attackStyles.length];
+        attackCycleRef.current += 1;
+
+        setHeroPose(chosenAttack.pose);
+        setAttackMotion(chosenAttack.pose);
+        setVfxType('attack');
+        setHitFlash(true);
+        setFloatingText({
+          text: chosenAttack.label,
+          color: 'text-amber-300',
+          id: Date.now(),
+        });
+      } else {
+        setHeroPose('cheer');
+        setAttackMotion('none');
+        setVfxType('heal');
+        setHitFlash(true);
+        setFloatingText({
+          text: '+TRUST UP!',
+          color: 'text-emerald-300',
+          id: Date.now(),
+        });
+      }
     } else {
-      setAvatarAction('hurt');
+      setHeroPose('hurt');
+      setAttackMotion('hurt');
       setVfxType('hurt');
       setFloatingText({
         text: '-1 SHIELD',
@@ -285,9 +299,10 @@ export function SyntaxValleyGame({
     }
 
     window.setTimeout(() => {
-      setAvatarAction('idle');
+      setHeroPose('idle');
+      setAttackMotion('none');
       setVfxType('none');
-    }, 650);
+    }, 760);
 
     setFeedback({
       isCorrect,
@@ -313,11 +328,11 @@ export function SyntaxValleyGame({
         void onComplete(score, encounters.length);
       }
     } else {
-      setAvatarAction('running');
+      setHeroPose('run');
       window.setTimeout(() => {
-        setAvatarAction('idle');
+        setHeroPose('idle');
         setCurrentIndex(nextIdx);
-      }, 520);
+      }, 560);
     }
   };
 
@@ -333,7 +348,8 @@ export function SyntaxValleyGame({
     setAntiCheatWarning(null);
     setRunEnded('none');
     setFeedback(null);
-    setAvatarAction('idle');
+    setHeroPose('idle');
+    setAttackMotion('none');
     setVfxType('none');
   };
 
@@ -385,21 +401,17 @@ export function SyntaxValleyGame({
                 <AnimePixelSprite kind="monster" tier={tier} hitFlash={false} />
               </div>
               <div className="relative flex items-end">
-                <span className="pixel-dust absolute -left-4 bottom-2 h-2.5 w-2.5 bg-amber-200/70" />
-                <span className="pixel-dust absolute -left-7 bottom-1 h-2 w-2 bg-stone-300/60" style={{ animationDelay: '0.25s' }} />
-                <div className="pixel-run-stride">
-                  {characterReady && <PixelCharacter config={characterConfig} size={0.24} animate={true} />}
-                </div>
+                <span className="pixel-dust absolute -left-3 bottom-3 h-2.5 w-2.5 bg-amber-200/75" />
+                <span className="pixel-dust absolute -left-7 bottom-2 h-2 w-2 bg-stone-300/65" style={{ animationDelay: '0.25s' }} />
+                {characterReady && <BattlePixelHero config={characterConfig} pose="run" scale={2.2} />}
               </div>
             </div>
           )}
 
           {cutsceneStep === 1 && (
-            <div className="relative z-10 flex h-full w-full items-end justify-center gap-6 pb-4">
-              <div className="pixel-idle-breathe">
-                {characterReady && <PixelCharacter config={characterConfig} size={0.25} animate={true} />}
-              </div>
-              <div className="flex flex-col items-center">
+            <div className="relative z-10 flex h-full w-full items-end justify-center gap-4 pb-4">
+              {characterReady && <BattlePixelHero config={characterConfig} pose="idle" scale={2.3} />}
+              <div className="flex flex-col items-center mb-1">
                 <PixelArcaneBlade className="h-14 w-14 pixel-sword-draw" />
                 <div className="mt-1 h-5 w-14 border-2 border-stone-500 bg-stone-700 shadow-inner" />
               </div>
@@ -407,11 +419,8 @@ export function SyntaxValleyGame({
           )}
 
           {cutsceneStep === 2 && (
-            <div className="relative z-10 flex h-full w-full items-end justify-between px-12 sm:px-28 pb-4">
-              <div className="flex items-end gap-0.5 pixel-idle-breathe">
-                {characterReady && <PixelCharacter config={characterConfig} size={0.24} animate={true} />}
-                <PixelArcaneBlade className="h-11 w-11 mb-4" />
-              </div>
+            <div className="relative z-10 flex h-full w-full items-end justify-between px-10 sm:px-24 pb-4">
+              {characterReady && <BattlePixelHero config={characterConfig} pose="idle" scale={2.3} />}
               <AnimePixelSprite kind="monster" tier={tier} hitFlash={false} />
             </div>
           )}
@@ -490,16 +499,16 @@ export function SyntaxValleyGame({
   const enemyHpCurrent = feedback?.isCorrect ? 0 : monsterMaxHp;
   const npcTrustCurrent = feedback?.isCorrect ? 100 : 25;
 
-  const avatarMotionClass =
-    avatarAction === 'running'
-      ? 'pixel-run-stride'
-      : avatarAction === 'attacking'
-        ? 'pixel-dash-anim'
-        : avatarAction === 'hurt'
-          ? 'pixel-hurt-anim'
-          : avatarAction === 'cheering'
-            ? 'pixel-idle-float'
-            : 'pixel-idle-breathe';
+  const heroMotionClass =
+    attackMotion === 'swing'
+      ? 'hero-anim-swing'
+      : attackMotion === 'jump_attack'
+        ? 'hero-anim-jump'
+        : attackMotion === 'quick_slice'
+          ? 'hero-anim-quick'
+          : attackMotion === 'hurt'
+            ? 'pixel-hurt-anim'
+            : '';
 
   return (
     <div className="space-y-4">
@@ -579,63 +588,30 @@ export function SyntaxValleyGame({
       {/* ── 2D HORIZONTAL SIDE-VIEW ANIME PIXEL-ART BATTLEFIELD ── */}
       <div className={`overflow-hidden border-2 ${frameBorder} bg-[#09120e] shadow-xl`}>
         <div className="relative h-64 w-full overflow-hidden border-b-2 border-black/70">
-          <PixelForestStageBackdrop tier={tier} scrolling={avatarAction === 'running'} />
+          <PixelForestStageBackdrop tier={tier} scrolling={heroPose === 'run'} />
 
-          {/* Compact RPG Health Bars positioned cleanly at top corners (never obscuring sprites) */}
-          <div className="absolute left-3 right-3 top-3 z-20 flex items-start justify-between gap-2">
-            <CompactRpgStatusBar
-              name="Adventurer"
-              levelTag="PLMun"
-              current={hearts}
-              max={3}
-              barColor="emerald"
-              statusPill={avatarAction === 'attacking' ? 'SLASH!' : 'READY'}
-              align="left"
-            />
-            {currentEncounter.kind === 'monster' ? (
-              <CompactRpgStatusBar
-                name={monsterMeta.name}
-                levelTag={monsterLv}
-                current={enemyHpCurrent}
-                max={monsterMaxHp}
-                barColor="rose"
-                statusPill="C++ DUEL"
-                align="right"
+          {/* Grounded Horizontal Side-View Combatants with Floating Head HP Bars */}
+          <div className="relative z-10 flex h-full w-full items-end justify-between px-8 sm:px-20 pb-3">
+            {/* Left Side: Side-Facing Combat Hero Literally Holding the Syntax Blade */}
+            <div className={`relative flex flex-col items-center ${heroMotionClass}`}>
+              <FloatingHeadHpBar
+                label="Adventurer"
+                current={hearts}
+                max={3}
+                color="emerald"
+                badge="PLMun"
               />
-            ) : (
-              <CompactRpgStatusBar
-                name={currentEncounter.npcName || 'Villager'}
-                levelTag="NPC"
-                current={npcTrustCurrent}
-                max={100}
-                barColor="sky"
-                statusPill="DIALOGUE"
-                align="right"
-              />
-            )}
-          </div>
-
-          {/* Grounded Horizontal Side-View Combatants */}
-          <div className="relative z-10 flex h-full w-full items-end justify-between px-10 sm:px-24 pb-4">
-            {/* Left Side: Preserved PLMun PixelCharacter Avatar + Arcane Blade */}
-            <div className={`relative flex items-end gap-0.5 ${avatarMotionClass}`}>
-              {avatarAction === 'running' && (
+              {heroPose === 'run' && (
                 <>
-                  <span className="pixel-dust absolute -left-3 bottom-3 h-2 w-2 bg-amber-200/75" />
-                  <span className="pixel-dust absolute -left-6 bottom-2 h-1.5 w-1.5 bg-stone-300/60" style={{ animationDelay: '0.2s' }} />
+                  <span className="pixel-dust absolute left-0 bottom-3 h-2 w-2 bg-amber-200/75" />
+                  <span className="pixel-dust absolute -left-3 bottom-2 h-1.5 w-1.5 bg-stone-300/60" style={{ animationDelay: '0.2s' }} />
                 </>
               )}
-              <div className="flex flex-col items-center">
-                {characterReady && <PixelCharacter config={characterConfig} size={0.24} animate={true} />}
-                <div className="h-1.5 w-11 rounded-full bg-black/50 -mt-0.5" />
-              </div>
-              <PixelArcaneBlade
-                className={`h-11 w-11 mb-4 ${avatarAction === 'attacking' ? 'pixel-slash-anim' : ''}`}
-              />
+              {characterReady && <BattlePixelHero config={characterConfig} pose={heroPose} scale={2.35} />}
             </div>
 
             {/* Center Pixel VFX & Floating Combat Numerals */}
-            <div className="relative mb-12 flex flex-col items-center">
+            <div className="relative mb-14 flex flex-col items-center">
               {floatingText && (
                 <span
                   key={floatingText.id}
@@ -662,8 +638,25 @@ export function SyntaxValleyGame({
               )}
             </div>
 
-            {/* Right Side: High-Craft Anime Pixel-Art Monster or Villager */}
+            {/* Right Side: High-Craft Anime Pixel-Art Monster or Villager with Floating HP Bar */}
             <div className="flex flex-col items-center">
+              {currentEncounter.kind === 'monster' ? (
+                <FloatingHeadHpBar
+                  label={monsterMeta.name}
+                  current={enemyHpCurrent}
+                  max={monsterMaxHp}
+                  color="rose"
+                  badge={monsterLv}
+                />
+              ) : (
+                <FloatingHeadHpBar
+                  label={currentEncounter.npcName || 'Villager'}
+                  current={npcTrustCurrent}
+                  max={100}
+                  color="sky"
+                  badge="NPC"
+                />
+              )}
               <AnimePixelSprite
                 kind={currentEncounter.kind}
                 tier={tier}
@@ -804,7 +797,7 @@ export function SyntaxValleyGame({
                 <button
                   type="button"
                   onClick={handleNextEncounter}
-                  disabled={avatarAction === 'running'}
+                  disabled={heroPose === 'run'}
                   className="inline-flex items-center gap-2 border-2 border-amber-400 bg-amber-400 px-5 py-2 text-xs font-black uppercase text-amber-950 hover:bg-amber-300 disabled:opacity-60"
                 >
                   {currentIndex + 1 >= encounters.length ? 'Finish Syntax Valley' : 'Run Ahead'}{' '}
