@@ -34,6 +34,7 @@ import {
 import {
   AnimePixelSprite,
   GiantAbominationSprite,
+  NpcMood,
   PixelArcaneBlade,
   PixelForestStageBackdrop,
   PixelSlashVfx,
@@ -59,6 +60,41 @@ const NPC_IDLE_LINES = [
   'Our settlement ledger won’t compile… any ideas?',
   'Traveler! Can you fix this C++ line for us?',
   'I dropped my lantern notes on the bridge—help!',
+];
+
+const NPC_HELPED_LINES = [
+  'Oh thank goodness! That worked right away—safe travels, student!',
+  'You really know your C++! My ledger compiles cleanly now, thank you!',
+  'Phew, you’re a lifesaver! Our whole settlement owes you one!',
+  'Bless you, traveler! Everything is sorted—good luck ahead!',
+  'That fixed it completely! Take care out there in the valley!',
+];
+
+const NPC_FAILED_REACTIONS: Array<{ mood: Exclude<NpcMood, 'neutral' | 'happy'>; line: string }> = [
+  {
+    mood: 'mad',
+    line: 'Ugh! That broke my code even worse! Did you even review your notes?!',
+  },
+  {
+    mood: 'disappointed',
+    line: '*sigh*... I was really counting on a PLMun student to know that one.',
+  },
+  {
+    mood: 'sad',
+    line: 'Oh no... it still won’t compile. What am I going to do now...?',
+  },
+  {
+    mood: 'mad',
+    line: 'Hey! That’s completely wrong—now I have to redo the whole ledger!',
+  },
+  {
+    mood: 'disappointed',
+    line: 'Hmm... no, that’s not right at all. I guess I’ll fix it myself...',
+  },
+  {
+    mood: 'sad',
+    line: '*sniff* That didn’t help... I really thought you could save my stall...',
+  },
 ];
 
 function formatCountdown(seconds: number): string {
@@ -145,11 +181,14 @@ export function SyntaxValleyGame({
 
   const [heroPose, setHeroPose] = useState<BattleHeroPose>('idle');
   const [heroEngaged, setHeroEngaged] = useState(false); // Moves hero face-to-face right in front of monster / NPC!
+  const [heroWalkingOff, setHeroWalkingOff] = useState(false); // Auto walk-away right after winning/helping!
   const [heroJumpArc, setHeroJumpArc] = useState(false);
   const [monsterEngaged, setMonsterEngaged] = useState(false); // Moves monster face-to-face with player on counterattack!
   const [monsterActionAnim, setMonsterActionAnim] = useState<
     'none' | 'slime_hops' | 'troll_crazy' | 'wraith_vanish' | 'wraith_scare'
   >('none');
+  const [npcMood, setNpcMood] = useState<NpcMood>('neutral');
+  const [npcBubbleText, setNpcBubbleText] = useState<string | null>(null);
   const [attackMotion, setAttackMotion] = useState<'none' | 'swing' | 'jump_attack' | 'quick_slice' | 'hurt' | 'shocked'>('none');
   const [vfxType, setVfxType] = useState<
     'none' | 'attack' | 'heal' | 'give_item' | 'pick_up' | 'hurt' | 'monster_claw' | 'monster_slam' | 'monster_blitz'
@@ -159,6 +198,23 @@ export function SyntaxValleyGame({
   const [hitFlash, setHitFlash] = useState(false);
   const attackCycleRef = useRef(0);
   const npcActCycleRef = useRef(0);
+  const npcFailCycleRef = useRef(0);
+  const timersRef = useRef<number[]>([]);
+
+  const scheduleTimer = (fn: () => void, ms: number) => {
+    const id = window.setTimeout(fn, ms);
+    timersRef.current.push(id);
+    return id;
+  };
+
+  const clearScheduledTimers = () => {
+    timersRef.current.forEach((id) => window.clearTimeout(id));
+    timersRef.current = [];
+  };
+
+  useEffect(() => {
+    return () => clearScheduledTimers();
+  }, []);
 
   const [tabSwitches, setTabSwitches] = useState(0);
   const [antiCheatWarning, setAntiCheatWarning] = useState<string | null>(null);
@@ -179,8 +235,15 @@ export function SyntaxValleyGame({
     setVfxType('none');
     setFloatingText(null);
     setHeroFloatingText(null);
+    setHeroEngaged(false);
+    setHeroWalkingOff(false);
+    setHeroJumpArc(false);
     setMonsterEngaged(false);
     setMonsterActionAnim('none');
+    setNpcMood('neutral');
+    setNpcBubbleText(null);
+    setAttackMotion('none');
+    setHeroPose(currentEncounter?.kind === 'npc' ? 'casual' : 'idle');
   }, [currentIndex, currentEncounter]);
 
   // Cutscene smooth auto-advance
@@ -253,6 +316,8 @@ export function SyntaxValleyGame({
     let isCorrect = false;
     let message = '';
     let sampleSolution: string | undefined;
+    let chosenNpcReaction: { mood: Exclude<NpcMood, 'neutral' | 'happy'>; line: string } | null = null;
+    let chosenNpcHelpedLine: string | null = null;
 
     if (currentEncounter.mode === 'coding') {
       const result = evaluateSyntaxCodingAnswer(currentEncounter.question, studentCode);
@@ -264,9 +329,14 @@ export function SyntaxValleyGame({
       const chosen = currentEncounter.shuffledOptions.find((o) => o.id === selectedOptionId);
       if (!chosen) return;
       isCorrect = chosen.isCorrect;
-      message = isCorrect
-        ? `${currentEncounter.npcName}: "Thank you, adventurer! That fixed our C++ issue!"`
-        : `${currentEncounter.npcName}: "Hmm, that doesn't compile right..." (-1 Shield)`;
+      if (isCorrect) {
+        chosenNpcHelpedLine = NPC_HELPED_LINES[currentIndex % NPC_HELPED_LINES.length];
+        message = `${currentEncounter.npcName}: "${chosenNpcHelpedLine}"`;
+      } else {
+        chosenNpcReaction = NPC_FAILED_REACTIONS[npcFailCycleRef.current % NPC_FAILED_REACTIONS.length];
+        npcFailCycleRef.current += 1;
+        message = `${currentEncounter.npcName}: "${chosenNpcReaction.line}" (-1 Shield)`;
+      }
     }
 
     const nextScore = isCorrect ? score + 1 : score;
@@ -295,7 +365,7 @@ export function SyntaxValleyGame({
         if (chosenAttack.pose === 'jump_attack') setHeroJumpArc(true);
 
         // Step 2: Execute the strike directly on the monster's body
-        window.setTimeout(() => {
+        scheduleTimer(() => {
           setHeroPose(chosenAttack.pose);
           setAttackMotion(chosenAttack.pose);
           setVfxType('attack');
@@ -307,17 +377,28 @@ export function SyntaxValleyGame({
           });
         }, 220);
 
-        // Step 3: Return cleanly to fighter stance
-        window.setTimeout(() => {
+        // Step 3: Automatically walk/run forward off-screen to the next encounter!
+        scheduleTimer(() => {
           setHeroJumpArc(false);
-          setHeroEngaged(false);
-          setHeroPose('idle');
           setAttackMotion('none');
           setVfxType('none');
-        }, 1050);
+          setHeroPose('run');
+          setHeroWalkingOff(true);
+        }, 1250);
+
+        scheduleTimer(() => {
+          if (endedRef.current) return;
+          const nextIdx = currentIndex + 1;
+          if (nextIdx >= encounters.length) {
+            endedRef.current = true;
+            setRunEnded('completed');
+            void onComplete(nextScore, encounters.length);
+          } else {
+            setCurrentIndex(nextIdx);
+          }
+        }, 1950);
       } else {
-        // Walk up face-to-face with the villager and perform 1 of 3 animated helper acts:
-        // Heal Civilian | Give Needed Supply Item | Help Pick Up Fallen Crate!
+        // Disarmed & friendly: walk up to the villager and perform 1 of 3 animated helper acts!
         const npcActs: Array<{
           vfx: 'heal' | 'give_item' | 'pick_up';
           label: string;
@@ -332,10 +413,12 @@ export function SyntaxValleyGame({
         setHeroPose('run');
         setHeroEngaged(true);
 
-        window.setTimeout(() => {
+        scheduleTimer(() => {
           setHeroPose('cheer');
           setVfxType(chosenAct.vfx);
           setHitFlash(true);
+          setNpcMood('happy');
+          if (chosenNpcHelpedLine) setNpcBubbleText(chosenNpcHelpedLine);
           setFloatingText({
             text: chosenAct.label,
             color: 'text-emerald-300',
@@ -343,11 +426,24 @@ export function SyntaxValleyGame({
           });
         }, 240);
 
-        window.setTimeout(() => {
-          setHeroEngaged(false);
-          setHeroPose('idle');
+        // Automatically walk away toward the next encounter after helping the villager!
+        scheduleTimer(() => {
           setVfxType('none');
-        }, 1100);
+          setHeroPose('run');
+          setHeroWalkingOff(true);
+        }, 1500);
+
+        scheduleTimer(() => {
+          if (endedRef.current) return;
+          const nextIdx = currentIndex + 1;
+          if (nextIdx >= encounters.length) {
+            endedRef.current = true;
+            setRunEnded('completed');
+            void onComplete(nextScore, encounters.length);
+          } else {
+            setCurrentIndex(nextIdx);
+          }
+        }, 2200);
       }
     } else if (currentEncounter.kind === 'monster') {
       if (tier === 'easy') {
@@ -355,7 +451,7 @@ export function SyntaxValleyGame({
         setMonsterActionAnim('slime_hops');
         setMonsterEngaged(true);
 
-        window.setTimeout(() => {
+        scheduleTimer(() => {
           setHeroPose('hurt');
           setAttackMotion('hurt');
           setVfxType('monster_slam');
@@ -366,7 +462,7 @@ export function SyntaxValleyGame({
           });
         }, 420);
 
-        window.setTimeout(() => {
+        scheduleTimer(() => {
           setMonsterEngaged(false);
           setMonsterActionAnim('none');
           setHeroPose('idle');
@@ -378,7 +474,7 @@ export function SyntaxValleyGame({
         setMonsterActionAnim('troll_crazy');
         setMonsterEngaged(true);
 
-        window.setTimeout(() => {
+        scheduleTimer(() => {
           setHeroPose('hurt');
           setAttackMotion('hurt');
           setVfxType('monster_claw');
@@ -389,7 +485,7 @@ export function SyntaxValleyGame({
           });
         }, 380);
 
-        window.setTimeout(() => {
+        scheduleTimer(() => {
           setMonsterEngaged(false);
           setMonsterActionAnim('none');
           setHeroPose('idle');
@@ -400,13 +496,11 @@ export function SyntaxValleyGame({
         // ADVANCED — Mist-Wraith Stalker: Turns INVISIBLE, teleports right in front of the hero & JUMPSCARES them!
         setMonsterActionAnim('wraith_vanish');
 
-        // Step 1: Teleport silently while invisible right in front of hero
-        window.setTimeout(() => {
+        scheduleTimer(() => {
           setMonsterEngaged(true);
         }, 220);
 
-        // Step 2: Materialize suddenly right in front of hero's face -> SHOCKED hero face!
-        window.setTimeout(() => {
+        scheduleTimer(() => {
           setMonsterActionAnim('wraith_scare');
           setHeroPose('shocked');
           setAttackMotion('shocked');
@@ -418,12 +512,11 @@ export function SyntaxValleyGame({
           });
         }, 380);
 
-        // Step 3: Vanish back to original position & hero recovers
-        window.setTimeout(() => {
+        scheduleTimer(() => {
           setMonsterActionAnim('wraith_vanish');
         }, 1180);
 
-        window.setTimeout(() => {
+        scheduleTimer(() => {
           setMonsterEngaged(false);
           setMonsterActionAnim('none');
           setHeroPose('idle');
@@ -432,6 +525,11 @@ export function SyntaxValleyGame({
         }, 1400);
       }
     } else {
+      // Failed to help NPC: Villager turns mad, disappointed, or sad with realistic dialogue!
+      if (chosenNpcReaction) {
+        setNpcMood(chosenNpcReaction.mood);
+        setNpcBubbleText(chosenNpcReaction.line);
+      }
       setHeroPose('hurt');
       setAttackMotion('hurt');
       setVfxType('hurt');
@@ -440,8 +538,8 @@ export function SyntaxValleyGame({
         color: 'text-rose-400',
         id: Date.now(),
       });
-      window.setTimeout(() => {
-        setHeroPose('idle');
+      scheduleTimer(() => {
+        setHeroPose('casual');
         setAttackMotion('none');
         setVfxType('none');
       }, 720);
@@ -453,16 +551,18 @@ export function SyntaxValleyGame({
       explanation: currentEncounter.question.explanation,
       sampleSolution,
     });
-
-    if (nextHearts === 0 && !endedRef.current) {
-      endedRef.current = true;
-      setRunEnded('hearts');
-      void onFailed(nextScore, encounters.length, 'hearts');
-    }
   };
 
   const handleNextEncounter = () => {
     if (runEnded !== 'none') return;
+    if (hearts === 0) {
+      if (!endedRef.current) {
+        endedRef.current = true;
+        setRunEnded('hearts');
+        void onFailed(score, encounters.length, 'hearts');
+      }
+      return;
+    }
     const nextIdx = currentIndex + 1;
     if (nextIdx >= encounters.length) {
       if (!endedRef.current) {
@@ -472,16 +572,18 @@ export function SyntaxValleyGame({
       }
     } else {
       setHeroPose('run');
-      window.setTimeout(() => {
-        setHeroPose('idle');
+      setHeroWalkingOff(true);
+      scheduleTimer(() => {
         setCurrentIndex(nextIdx);
       }, 560);
     }
   };
 
   const handleRestart = () => {
+    clearScheduledTimers();
     endedRef.current = false;
-    setEncounters(generateSyntaxValleyRun(tier));
+    const freshRun = generateSyntaxValleyRun(tier);
+    setEncounters(freshRun);
     setCutsceneStep(3);
     setCurrentIndex(0);
     setHearts(3);
@@ -491,7 +593,14 @@ export function SyntaxValleyGame({
     setAntiCheatWarning(null);
     setRunEnded('none');
     setFeedback(null);
-    setHeroPose('idle');
+    setHeroEngaged(false);
+    setHeroWalkingOff(false);
+    setHeroJumpArc(false);
+    setMonsterEngaged(false);
+    setMonsterActionAnim('none');
+    setNpcMood('neutral');
+    setNpcBubbleText(null);
+    setHeroPose(freshRun[0]?.kind === 'npc' ? 'casual' : 'idle');
     setAttackMotion('none');
     setVfxType('none');
   };
@@ -739,9 +848,11 @@ export function SyntaxValleyGame({
 
           {/* Grounded Horizontal Side-View Combatants — Hero dashes into true melee sword contact! */}
           <div className="relative z-10 h-full w-full">
-            {/* Left Side: Side-Facing Combat Hero (dashes right up to melee contact with Monster/NPC!) */}
+            {/* Left Side: Side-Facing Hero (Disarmed & Casual for NPCs, Armed & Combat-Ready for Monsters!) */}
             <div
-              className={`absolute bottom-3 z-20 flex flex-col items-center transition-all duration-300 ease-out ${
+              className={`absolute bottom-3 z-20 flex flex-col items-center transition-all ${
+                heroWalkingOff ? 'duration-700 ease-in' : 'duration-300 ease-out'
+              } ${
                 attackMotion === 'hurt'
                   ? 'pixel-hurt-anim'
                   : attackMotion === 'shocked'
@@ -749,11 +860,13 @@ export function SyntaxValleyGame({
                     : ''
               }`}
               style={{
-                left: heroEngaged
-                  ? currentEncounter.kind === 'monster'
-                    ? '68%'
-                    : '63%'
-                  : '8%',
+                left: heroWalkingOff
+                  ? '110%'
+                  : heroEngaged
+                    ? currentEncounter.kind === 'monster'
+                      ? '68%'
+                      : '63%'
+                    : '8%',
                 transform: heroJumpArc ? 'translateY(-44px)' : 'translateY(0px)',
               }}
             >
@@ -779,7 +892,14 @@ export function SyntaxValleyGame({
                   <span className="pixel-dust absolute -left-3 bottom-2 h-1.5 w-1.5 bg-stone-300/60" style={{ animationDelay: '0.2s' }} />
                 </>
               )}
-              {characterReady && <BattlePixelHero config={characterConfig} pose={heroPose} scale={2.35} />}
+              {characterReady && (
+                <BattlePixelHero
+                  config={characterConfig}
+                  pose={heroPose}
+                  hasSword={currentEncounter.kind === 'monster'}
+                  scale={2.35}
+                />
+              )}
               {(vfxType === 'hurt' || vfxType === 'monster_claw' || vfxType === 'monster_slam' || vfxType === 'monster_blitz') && (
                 <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center">
                   <PixelSlashVfx variant={vfxType} />
@@ -800,10 +920,20 @@ export function SyntaxValleyGame({
                 right: monsterEngaged ? '66%' : '8%',
               }}
             >
-              {/* Small Idle NPC Speech Bubble while waiting for student's answer */}
-              {currentEncounter.kind === 'npc' && !feedback && !floatingText && (
-                <div className="mb-1.5 max-w-[185px] border-2 border-[#3b2511] bg-[#f7eccd] px-2.5 py-1 text-center text-[9px] font-bold leading-3.5 text-[#241508] shadow-[0_3px_0_rgba(0,0,0,0.65)]">
-                  &ldquo;{NPC_IDLE_LINES[currentIndex % NPC_IDLE_LINES.length]}&rdquo;
+              {/* Dynamic NPC Speech Bubble: Idle Plea -> Happy Gratitude or Mad/Disappointed/Sad Reaction */}
+              {currentEncounter.kind === 'npc' && (
+                <div
+                  className={`mb-1.5 max-w-[205px] border-2 px-2.5 py-1 text-center text-[9px] font-bold leading-3.5 shadow-[0_3px_0_rgba(0,0,0,0.65)] ${
+                    npcMood === 'happy'
+                      ? 'border-emerald-700 bg-emerald-100 text-emerald-950'
+                      : npcMood === 'mad'
+                        ? 'border-rose-700 bg-rose-100 text-rose-950'
+                        : npcMood === 'disappointed' || npcMood === 'sad'
+                          ? 'border-sky-800 bg-slate-200 text-slate-900'
+                          : 'border-[#3b2511] bg-[#f7eccd] text-[#241508]'
+                  }`}
+                >
+                  &ldquo;{npcBubbleText ?? NPC_IDLE_LINES[currentIndex % NPC_IDLE_LINES.length]}&rdquo;
                 </div>
               )}
 
@@ -848,6 +978,7 @@ export function SyntaxValleyGame({
                   kind={currentEncounter.kind}
                   tier={tier}
                   hitFlash={hitFlash}
+                  npcMood={npcMood}
                 />
                 {vfxType !== 'none' &&
                   vfxType !== 'hurt' &&
@@ -991,15 +1122,28 @@ export function SyntaxValleyGame({
                 </p>
               )}
               <div className="pt-2">
-                <button
-                  type="button"
-                  onClick={handleNextEncounter}
-                  disabled={heroPose === 'run'}
-                  className="inline-flex items-center gap-2 border-2 border-amber-400 bg-amber-400 px-5 py-2 text-xs font-black uppercase text-amber-950 hover:bg-amber-300 disabled:opacity-60"
-                >
-                  {currentIndex + 1 >= encounters.length ? 'Finish Syntax Valley' : 'Run Ahead'}{' '}
-                  <ArrowRight size={14} />
-                </button>
+                {feedback.isCorrect ? (
+                  <p className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-emerald-300">
+                    <Sparkles size={13} className="animate-pulse" />
+                    {currentIndex + 1 >= encounters.length
+                      ? 'Finishing Syntax Valley...'
+                      : 'Moving on to the next encounter...'}
+                  </p>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleNextEncounter}
+                    disabled={heroPose === 'run'}
+                    className="inline-flex items-center gap-2 border-2 border-amber-400 bg-amber-400 px-5 py-2 text-xs font-black uppercase text-amber-950 hover:bg-amber-300 disabled:opacity-60"
+                  >
+                    {hearts === 0
+                      ? 'View Run Summary'
+                      : currentIndex + 1 >= encounters.length
+                        ? 'Finish Syntax Valley'
+                        : 'I Understand — Continue'}{' '}
+                    <ArrowRight size={14} />
+                  </button>
+                )}
               </div>
             </div>
           )}

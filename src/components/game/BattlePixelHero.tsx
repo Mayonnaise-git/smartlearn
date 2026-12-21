@@ -10,6 +10,7 @@ import type {
 
 export type BattleHeroPose =
   | 'idle'
+  | 'casual'
   | 'run'
   | 'swing'
   | 'jump_attack'
@@ -206,8 +207,8 @@ function drawAnimeCombatHero(
   const shoeMain = '#1C1B22';
   const shoeHi = '#484654';
 
-  // Smooth combat breathing bob
-  const bob = pose === 'idle' ? (frame % 2 === 0 ? 0 : 1) : 0;
+  // Smooth breathing bob
+  const bob = pose === 'idle' || pose === 'casual' ? (frame % 2 === 0 ? 0 : 1) : 0;
   const leanX = pose === 'run' || pose === 'quick_slice' ? 2 : pose === 'hurt' ? -2 : 0;
   const cx = 21 + leanX; // center torso X
   const cy = 22 + bob;   // shoulder Y
@@ -215,8 +216,13 @@ function drawAnimeCombatHero(
   // Ground shadow directly beneath feet
   if (pose !== 'jump_attack') {
     ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
-    ctx.fillRect(10, 45, 25, 3);
-    ctx.fillRect(12, 44, 21, 1);
+    if (pose === 'casual') {
+      ctx.fillRect(14, 45, 16, 3);
+      ctx.fillRect(16, 44, 12, 1);
+    } else {
+      ctx.fillRect(10, 45, 25, 3);
+      ctx.fillRect(12, 44, 21, 1);
+    }
   }
 
   const buf = new PixelBuffer(CW, CH);
@@ -244,6 +250,17 @@ function drawAnimeCombatHero(
     buf.rect(cx - 7, cy + 17, 4, 2, shoeMain);
     buf.line(cx + 3, cy + 10, cx + 8, cy + 15, oliveMid, 3);
     buf.rect(cx + 8, cy + 15, 5, 2, shoeMain);
+  } else if (pose === 'casual') {
+    // Relaxed, non-intimidating upright standing posture (for friendly NPC encounters)
+    buf.rect(cx - 3, cy + 12, 3, 9, isFemale ? sk.shadow : oliveShade);
+    buf.rect(cx - 2, cy + 12, 1, 9, isFemale ? sk.base : oliveMid);
+    buf.rect(cx - 3, cy + 21, 5, 2, shoeMain);
+    buf.rect(cx - 2, cy + 21, 2, 1, shoeHi);
+
+    buf.rect(cx + 2, cy + 12, 3, 9, isFemale ? sk.base : oliveMid);
+    buf.rect(cx + 4, cy + 12, 1, 9, isFemale ? sk.highlight : oliveHi);
+    buf.rect(cx + 2, cy + 21, 5, 2, shoeMain);
+    buf.rect(cx + 4, cy + 21, 2, 1, shoeHi);
   } else {
     // Wide athletic diagonal fighter stance!
     // Back-left planted leg (angled cleanly back-left)
@@ -260,8 +277,11 @@ function drawAnimeCombatHero(
     buf.rect(cx + 11, cy + 21, 2, 1, shoeHi);
   }
 
-  // ── 3. BACK ARM (Left arm in guard/balance pose) ───────────────────────────
-  if (pose === 'idle' || pose === 'cheer') {
+  // ── 3. BACK ARM (Left arm in guard/balance or relaxed casual pose) ─────────
+  if (pose === 'casual') {
+    buf.rect(cx - 6, cy + 2, 2, 8, shirtShade);
+    buf.rect(cx - 6, cy + 10, 2, 2, sk.shadow);
+  } else if (pose === 'idle' || pose === 'cheer') {
     buf.line(cx - 4, cy + 2, cx - 7, cy + 8, shirtShade, 2);
     buf.rect(cx - 8, cy + 8, 2, 2, sk.shadow);
   }
@@ -349,13 +369,26 @@ function drawAnimeCombatHero(
 
   // ── 7. FRONT ARM (+ SLEEK ANIME BLADE WHEN EQUIPPED) ───────────────────────
   if (!hasSword) {
-    // Unarmed pose (used in Cutscene Scenes 1 & 2 before drawing the Syntax Blade)
+    // Unarmed poses: friendly casual stance for NPCs, waving/helping cheer, running, or cutscene reach
     if (pose === 'run') {
       const armSwing = frame % 2 === 0 ? 4 : -2;
       buf.line(cx + 2, cy + 3, cx + 6 + armSwing, cy + 7, shirtHi, 2);
       buf.rect(cx + 6 + armSwing, cy + 7, 2, 2, sk.base);
+    } else if (pose === 'casual') {
+      // Relaxed arm resting naturally at side — friendly & non-intimidating
+      buf.rect(cx + 5, cy + 2, 2, 8, shirtHi);
+      buf.rect(cx + 5, cy + 10, 2, 2, sk.base);
+    } else if (pose === 'cheer') {
+      // Friendly raised helping hand!
+      const waveY = frame % 2 === 0 ? cy - 2 : cy - 1;
+      buf.line(cx + 4, cy + 3, cx + 8, waveY, shirtHi, 2);
+      buf.rect(cx + 8, waveY - 1, 2, 2, sk.base);
+    } else if (pose === 'hurt') {
+      // Sheepish recoil when unable to help villager
+      buf.line(cx + 3, cy + 3, cx + 6, cy + 6, shirtMid, 2);
+      buf.rect(cx + 6, cy + 6, 2, 2, sk.base);
     } else {
-      // Reaching forward toward the glowing blade in the stone!
+      // Reaching forward toward the glowing blade in the stone (Cutscene Scene 2)
       buf.line(cx + 2, cy + 3, cx + 10, cy + 4, shirtHi, 2);
       buf.rect(cx + 10, cy + 4, 2, 2, sk.base);
     }

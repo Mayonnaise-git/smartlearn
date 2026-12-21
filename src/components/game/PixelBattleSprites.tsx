@@ -235,17 +235,21 @@ export function PixelSlashVfx({
  * - Intermediate: Horned River Troll (34x36 grid -> towering brute)
  * - Advanced: Mist-Wraith Stalker (40x44 grid -> huge terrifying skeletal shadow phantom)
  */
+export type NpcMood = 'neutral' | 'happy' | 'mad' | 'disappointed' | 'sad';
+
 export function AnimePixelSprite({
   kind,
   tier,
   hitFlash,
+  npcMood = 'neutral',
 }: {
   kind: 'monster' | 'npc';
   tier: GameDifficultyTier;
   hitFlash: boolean;
+  npcMood?: NpcMood;
 }) {
   if (kind === 'npc') {
-    /* High-craft Anime Pixel-Art Settlement Scholar / Villager with Warm Lantern */
+    /* High-craft Anime Pixel-Art Settlement Scholar / Villager with Expressive Moods & Warm Lantern */
     return (
       <svg
         viewBox="0 0 28 38"
@@ -256,6 +260,38 @@ export function AnimePixelSprite({
       >
         {/* Ground Shadow */}
         <rect x="5" y="36" width="16" height="2" fill="#000000" opacity="0.45" />
+        {/* Mood Icon Accent above/beside head */}
+        {npcMood === 'mad' && (
+          <>
+            {/* Classic anime red anger vein mark */}
+            <rect x="21" y="3" width="1" height="4" fill="#ef4444" />
+            <rect x="20" y="4" width="3" height="1" fill="#ef4444" />
+            <rect x="22" y="2" width="1" height="1" fill="#fca5a5" />
+          </>
+        )}
+        {npcMood === 'disappointed' && (
+          <>
+            {/* Dark gloom/sigh lines */}
+            <rect x="2" y="4" width="1" height="4" fill="#60a5fa" opacity="0.85" />
+            <rect x="4" y="3" width="1" height="5" fill="#3b82f6" opacity="0.85" />
+          </>
+        )}
+        {npcMood === 'sad' && (
+          <>
+            {/* Little blue raindrop / sweat accent */}
+            <rect x="21" y="4" width="2" height="3" fill="#38bdf8" />
+            <rect x="21" y="3" width="1" height="1" fill="#bae6fd" />
+          </>
+        )}
+        {npcMood === 'happy' && (
+          <>
+            {/* Joyful golden sparkles */}
+            <rect x="2" y="5" width="1" height="3" fill="#fde047" />
+            <rect x="1" y="6" width="3" height="1" fill="#fde047" />
+            <rect x="22" y="4" width="1" height="3" fill="#fde047" />
+            <rect x="21" y="5" width="3" height="1" fill="#fde047" />
+          </>
+        )}
         {/* Dark Outline Silhouette */}
         <rect x="8" y="2" width="10" height="2" fill="#0f0c18" />
         <rect x="6" y="4" width="14" height="8" fill="#0f0c18" />
@@ -268,18 +304,79 @@ export function AnimePixelSprite({
         {/* Side hair bangs */}
         <rect x="7" y="8" width="2" height="5" fill="#7c2d12" />
         <rect x="17" y="8" width="2" height="5" fill="#7c2d12" />
-        {/* Anime Face with shading & expressive eyes */}
+        {/* Anime Face with shading & mood-reactive expression */}
         <rect x="9" y="8" width="8" height="6" fill="#fde68a" />
         <rect x="9" y="8" width="8" height="1" fill="#f5c678" />
-        {/* Expressive anime eyes */}
-        <rect x="10" y="10" width="2" height="2" fill="#1e293b" />
-        <rect x="10" y="10" width="1" height="1" fill="#ffffff" />
-        <rect x="14" y="10" width="2" height="2" fill="#1e293b" />
-        <rect x="14" y="10" width="1" height="1" fill="#ffffff" />
-        {/* Cheek blush & gentle smile */}
-        <rect x="9" y="12" width="1" height="1" fill="#fda4af" />
-        <rect x="16" y="12" width="1" height="1" fill="#fda4af" />
-        <rect x="12" y="13" width="2" height="1" fill="#b45309" />
+        {npcMood === 'happy' ? (
+          <>
+            {/* Happy closed-arc smiling eyes */}
+            <rect x="10" y="10" width="2" height="1" fill="#1e293b" />
+            <rect x="9" y="11" width="1" height="1" fill="#1e293b" />
+            <rect x="14" y="10" width="2" height="1" fill="#1e293b" />
+            <rect x="16" y="11" width="1" height="1" fill="#1e293b" />
+            {/* Bright happy blush & wide smile */}
+            <rect x="9" y="12" width="2" height="1" fill="#fb7185" />
+            <rect x="15" y="12" width="2" height="1" fill="#fb7185" />
+            <rect x="11" y="12" width="4" height="1" fill="#9a3412" />
+            <rect x="12" y="13" width="2" height="1" fill="#f43f5e" />
+          </>
+        ) : npcMood === 'mad' ? (
+          <>
+            {/* Furrowed angry brows */}
+            <rect x="10" y="9" width="2" height="1" fill="#7f1d1d" />
+            <rect x="12" y="10" width="1" height="1" fill="#7f1d1d" />
+            <rect x="14" y="9" width="2" height="1" fill="#7f1d1d" />
+            <rect x="13" y="10" width="1" height="1" fill="#7f1d1d" />
+            {/* Sharp glaring eyes */}
+            <rect x="10" y="10" width="2" height="2" fill="#1e293b" />
+            <rect x="14" y="10" width="2" height="2" fill="#1e293b" />
+            {/* Flushed angry cheeks & frowning mouth */}
+            <rect x="9" y="12" width="1" height="1" fill="#ef4444" />
+            <rect x="16" y="12" width="1" height="1" fill="#ef4444" />
+            <rect x="11" y="13" width="4" height="1" fill="#7f1d1d" />
+            <rect x="12" y="12" width="2" height="1" fill="#991b1b" />
+          </>
+        ) : npcMood === 'disappointed' ? (
+          <>
+            {/* Heavy flat half-lidded brows */}
+            <rect x="10" y="10" width="2" height="1" fill="#1e293b" />
+            <rect x="14" y="10" width="2" height="1" fill="#1e293b" />
+            <rect x="10" y="11" width="2" height="1" fill="#475569" />
+            <rect x="14" y="11" width="2" height="1" fill="#475569" />
+            {/* Flat unimpressed frown */}
+            <rect x="11" y="13" width="4" height="1" fill="#78350f" />
+          </>
+        ) : npcMood === 'sad' ? (
+          <>
+            {/* Worried upturned sad brows */}
+            <rect x="10" y="9" width="1" height="1" fill="#334155" />
+            <rect x="15" y="9" width="1" height="1" fill="#334155" />
+            {/* Watery eyes with cyan pixel tears */}
+            <rect x="10" y="10" width="2" height="2" fill="#1e293b" />
+            <rect x="10" y="10" width="1" height="1" fill="#bae6fd" />
+            <rect x="14" y="10" width="2" height="2" fill="#1e293b" />
+            <rect x="14" y="10" width="1" height="1" fill="#bae6fd" />
+            {/* Falling cyan teardrops */}
+            <rect x="10" y="12" width="1" height="2" fill="#38bdf8" />
+            <rect x="15" y="12" width="1" height="2" fill="#38bdf8" />
+            {/* Sad downturned mouth */}
+            <rect x="12" y="12" width="2" height="1" fill="#78350f" />
+            <rect x="11" y="13" width="1" height="1" fill="#78350f" />
+            <rect x="14" y="13" width="1" height="1" fill="#78350f" />
+          </>
+        ) : (
+          <>
+            {/* Expressive neutral anime eyes */}
+            <rect x="10" y="10" width="2" height="2" fill="#1e293b" />
+            <rect x="10" y="10" width="1" height="1" fill="#ffffff" />
+            <rect x="14" y="10" width="2" height="2" fill="#1e293b" />
+            <rect x="14" y="10" width="1" height="1" fill="#ffffff" />
+            {/* Cheek blush & gentle smile */}
+            <rect x="9" y="12" width="1" height="1" fill="#fda4af" />
+            <rect x="16" y="12" width="1" height="1" fill="#fda4af" />
+            <rect x="12" y="13" width="2" height="1" fill="#b45309" />
+          </>
+        )}
         {/* Golden Scarf */}
         <rect x="7" y="14" width="12" height="2" fill="#f59e0b" />
         <rect x="8" y="14" width="5" height="1" fill="#fde047" />
