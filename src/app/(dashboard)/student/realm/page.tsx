@@ -1068,19 +1068,19 @@ export default function GameRealmPage() {
                           onKeyDown={(e) => {
                             if (e.key === 'Enter' || e.key === ' ') openRealmEntrancePass();
                           }}
-                          className="group relative flex min-h-[390px] flex-1 cursor-pointer flex-col justify-between overflow-hidden border-2 border-amber-400/85 bg-[#120a1f] shadow-[0_6px_0_#090412] transition hover:border-amber-300 hover:-translate-y-0.5"
+                          className="group relative flex min-h-[430px] flex-1 cursor-pointer flex-col justify-between overflow-hidden border-2 border-amber-400/85 bg-[#141e26] shadow-[0_6px_0_#090412] transition hover:border-amber-300 hover:-translate-y-0.5"
                         >
                           {/* Full-Card Pixel-Art Professor Portrait Thumbnail */}
                           <img
                             src={prof.cardImage}
                             alt={prof.name}
-                            className="absolute inset-0 h-full w-full object-cover object-top transition duration-300 group-hover:scale-105"
+                            className="absolute inset-0 h-full w-full object-cover object-top transition duration-300 group-hover:scale-[1.03]"
                             style={{ imageRendering: 'pixelated' }}
                           />
 
                           {/* Top subtle gradient + bottom dark readable scrim */}
-                          <div className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-black/75 via-black/30 to-transparent" />
-                          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[56%] bg-gradient-to-t from-[#090412] via-[#0d0618]/92 to-transparent" />
+                          <div className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-black/70 via-black/25 to-transparent" />
+                          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[48%] bg-gradient-to-t from-[#090412] via-[#0d0618]/88 to-transparent" />
 
                           {/* Top Badges */}
                           <div className="relative z-10 flex items-center justify-between gap-2 p-3">
