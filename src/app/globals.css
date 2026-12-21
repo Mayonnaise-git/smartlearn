@@ -1705,7 +1705,7 @@ svg.w-5, svg.h-5 { width: 1.375rem; height: 1.375rem; }
 }
 
 .stamp-slam-anim {
-  animation: wax-stamp-slam 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: wax-stamp-slam 0.34s steps(4, end) forwards;
 }
 
 .wizard-cast-anim {
@@ -1753,5 +1753,5 @@ svg.w-5, svg.h-5 { width: 1.375rem; height: 1.375rem; }
 }
 
 .wizard-hand-stamp-anim {
-  animation: wizard-hand-stamp-motion 0.78s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: wizard-hand-stamp-motion 0.78s steps(7, end) forwards;
 }

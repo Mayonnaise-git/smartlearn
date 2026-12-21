@@ -437,11 +437,12 @@ export function EntrancePassGame({
           deskShake ? 'stage-crit-shake' : ''
         }`}
       >
-        {/* Exact Full-Scene Artwork (Wizard Professor, Hall, Desk, Torn Parchment Frame, & Sleeveless Bare Hands!) */}
+        {/* Exact Pixel-Art Full-Scene Artwork (Wizard Professor, Hall, Desk, Torn Parchment Frame, & Sleeveless Bare Hands!) */}
         <img
           src="/images/entrance-exam-exact-scene.jpg"
           alt="Medieval Wizard Academy Examination Hall"
           className="block w-full h-auto select-none pointer-events-none"
+          style={{ imageRendering: 'pixelated' }}
         />
 
         {/* LIVE INTERACTIVE PARCHMENT OVERLAY seated precisely inside the blank torn parchment region */}
@@ -498,24 +499,32 @@ export function EntrancePassGame({
               ) : stampResult === 'correct' ? (
                 <div
                   key={`stamp-ok-${currentIndex}`}
-                  className="stamp-slam-anim flex flex-col items-center justify-center border-4 border-emerald-700 bg-emerald-100/95 px-2 py-0.5 text-emerald-800 shadow-md"
+                  className="stamp-slam-anim relative flex flex-col items-center justify-center border-4 border-emerald-800 bg-emerald-100/95 px-2 py-1 text-emerald-900 shadow-[3px_3px_0_rgba(6,78,59,0.5)]"
+                  style={{ fontFamily: "'Press Start 2P', monospace" }}
                 >
-                  <span className="flex items-center gap-1 text-[10px] sm:text-xs font-black uppercase tracking-wider">
-                    <CheckCircle2 size={12} /> CORRECT
+                  {/* Pixel ink splash squares */}
+                  <span className="pointer-events-none absolute -top-2 -left-2 h-1.5 w-1.5 bg-emerald-600" />
+                  <span className="pointer-events-none absolute -bottom-2 -right-2 h-1.5 w-1.5 bg-emerald-600" />
+                  <span className="flex items-center gap-1 text-[8px] sm:text-[9px] font-black uppercase">
+                    <CheckCircle2 size={11} /> CORRECT
                   </span>
-                  <span className="text-[6px] font-black uppercase tracking-widest">
+                  <span className="mt-0.5 text-[5px] font-black uppercase tracking-widest">
                     ARCHMAGE SEAL
                   </span>
                 </div>
               ) : (
                 <div
                   key={`stamp-no-${currentIndex}`}
-                  className="stamp-slam-anim flex flex-col items-center justify-center border-4 border-rose-700 bg-rose-100/95 px-2 py-0.5 text-rose-800 shadow-md"
+                  className="stamp-slam-anim relative flex flex-col items-center justify-center border-4 border-rose-800 bg-rose-100/95 px-2 py-1 text-rose-900 shadow-[3px_3px_0_rgba(136,19,55,0.5)]"
+                  style={{ fontFamily: "'Press Start 2P', monospace" }}
                 >
-                  <span className="flex items-center gap-1 text-[10px] sm:text-xs font-black uppercase tracking-wider">
-                    <XCircle size={12} /> WRONG
+                  {/* Pixel wax splatter squares */}
+                  <span className="pointer-events-none absolute -top-2 -right-2 h-1.5 w-1.5 bg-rose-600" />
+                  <span className="pointer-events-none absolute -bottom-2 -left-2 h-1.5 w-1.5 bg-rose-600" />
+                  <span className="flex items-center gap-1 text-[8px] sm:text-[9px] font-black uppercase">
+                    <XCircle size={11} /> WRONG
                   </span>
-                  <span className="text-[6px] font-black uppercase tracking-widest">
+                  <span className="mt-0.5 text-[5px] font-black uppercase tracking-widest">
                     RED WAX SEAL
                   </span>
                 </div>
