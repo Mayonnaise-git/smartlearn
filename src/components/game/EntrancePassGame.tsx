@@ -32,18 +32,20 @@ interface EntrancePassGameProps {
 }
 
 const WIZARD_CORRECT_LINES = [
-  'Splendid! Thy C++ knowledge shines true — STAMPED CORRECT!',
-  'Wise answer, young scholar! The seal of approval is thine!',
+  'Splendid! Thy C++ knowledge shines true — stamped CORRECT!',
+  'Wise answer, young scholar! Thou knowest thy craft well!',
   'Magnificent logic! Few apprentices grasp that so swiftly!',
-  'Indeed! Thou hast earned the emerald ink seal!',
+  'Indeed! Thou hast earned the emerald archmage seal!',
 ];
 
 const WIZARD_WRONG_LINES = [
-  'Hmm… a flaw in thy scroll! Stamped WRONG — study this well!',
-  'Not quite, apprentice! The crimson seal marks a lesson to learn!',
-  'Alas! That syntax falters — heed my note before the next scroll!',
-  'Careful now! Even mages stumble — review the parchment explanation!',
+  'Ooh! Caught off guard by that one? No worries—this is just a pre-test to map thy journey!',
+  'Aha! A surprise twist! We shall master that exact concept together in the realms ahead!',
+  'Ho-ho! Didn’t expect that yet? That’s completely fine—every mage starts by discovering what to learn!',
+  'Interesting choice! No harm done—now thou knowest a new C++ secret for the road ahead!',
 ];
+
+const ARCANE_IDLE_RUNES = ['᚛', '✦', 'ᛟ', '◈', 'ᛉ', '✧'];
 
 /**
  * Full-Body Animated Pixel-Art Wizard Professor (/images/wizard-professor-full.png)
@@ -155,7 +157,7 @@ export function EntrancePassGame({
   const [stampResult, setStampResult] = useState<'idle' | 'correct' | 'wrong'>('idle');
   const [stampHandActive, setStampHandActive] = useState(false);
   const [sealRevealed, setSealRevealed] = useState(false);
-  const [deskShake, setDeskShake] = useState(false);
+  const [idleMagic, setIdleMagic] = useState<'none' | 'runes' | 'spell_orb' | 'shimmer'>('none');
   const [wizardLine, setWizardLine] = useState(
     'Welcome, candidate! Answer these 30 C++ scrolls honestly so the AI may gauge thy true capability.'
   );
@@ -172,6 +174,18 @@ export function EntrancePassGame({
       if (autoAdvanceTimerRef.current) window.clearTimeout(autoAdvanceTimerRef.current);
     };
   }, []);
+
+  // Unpredictable ambient Wizard idle spells, floating arcane runes & enchantment sparkles
+  useEffect(() => {
+    if (finalResult || stampHandActive) return;
+    const interval = window.setInterval(() => {
+      const effects: Array<'runes' | 'spell_orb' | 'shimmer'> = ['runes', 'spell_orb', 'shimmer'];
+      const picked = effects[Math.floor(Math.random() * effects.length)];
+      setIdleMagic(picked);
+      window.setTimeout(() => setIdleMagic('none'), 2400);
+    }, 5200);
+    return () => window.clearInterval(interval);
+  }, [finalResult, stampHandActive]);
 
   const currentQuestion = questions[currentIndex] || null;
   const correctSoFar = useMemo(
@@ -245,7 +259,6 @@ export function EntrancePassGame({
       setStampResult('idle');
       setStampHandActive(false);
       setSealRevealed(false);
-      setDeskShake(false);
       setWizardLine(
         `Scroll ${nextIdx + 1} of ${questions.length} — read the parchment carefully and mark thy answer.`
       );
@@ -260,12 +273,12 @@ export function EntrancePassGame({
     setSelectedOptionId(optionId);
     const isCorrect = chosen.isCorrect;
     setStampResult(isCorrect ? 'correct' : 'wrong');
+    setIdleMagic('none');
     setStampHandActive(true);
     setSealRevealed(false);
 
-    // Wizard's OWN left hand presses the brass stamp down onto the parchment -> thud SFX + desk shake!
+    // Wizard's OWN left hand presses the brass stamp down onto the still parchment -> crisp stamp SFX!
     window.setTimeout(() => {
-      setDeskShake(true);
       if (isCorrect) {
         pixelSfx.playStampCorrect();
         setWizardLine(WIZARD_CORRECT_LINES[currentIndex % WIZARD_CORRECT_LINES.length]);
@@ -273,10 +286,9 @@ export function EntrancePassGame({
         pixelSfx.playStampWrong();
         setWizardLine(WIZARD_WRONG_LINES[currentIndex % WIZARD_WRONG_LINES.length]);
       }
-      window.setTimeout(() => setDeskShake(false), 260);
     }, 120);
 
-    // Wizard's OWN hand lifts back up to the desk -> revealing the freshly stamped CORRECT / WRONG seal!
+    // Wizard's OWN hand lifts back up to the desk -> revealing the round CORRECT / WRONG seal right where he stamped!
     window.setTimeout(() => {
       setStampHandActive(false);
       setSealRevealed(true);
@@ -432,13 +444,9 @@ export function EntrancePassGame({
         </div>
       </div>
 
-      {/* ── EXACT MEDIEVAL EXAM HALL SCENE + LIVE INTERACTIVE PARCHMENT + PHYSICAL WIZARD STAMP ANIMATION ── */}
-      <div
-        className={`relative mx-auto w-full overflow-hidden border-2 border-[#5c3918] bg-[#2a170b] shadow-2xl ${
-          deskShake ? 'stage-crit-shake' : ''
-        }`}
-      >
-        {/* Frame 1 (Idle): Exact Pixel-Art Scene (Wizard's own hand resting on desk holding brass stamp) */}
+      {/* ── EXACT PIXEL-ART MEDIEVAL EXAM HALL (100% STILL PARCHMENT + LIVING WIZARD IDLE MAGIC + SURPRISE ROUND STAMP!) ── */}
+      <div className="relative mx-auto w-full overflow-hidden border-2 border-[#5c3918] bg-[#2a170b] shadow-2xl">
+        {/* Frame 1 (Idle): Exact Pixel-Art Scene (Parchment & Desk 100% rock-solid still!) */}
         <img
           src="/images/entrance-exam-exact-scene.jpg"
           alt="Medieval Wizard Academy Examination Hall"
@@ -446,7 +454,7 @@ export function EntrancePassGame({
           style={{ imageRendering: 'pixelated' }}
         />
 
-        {/* Frame 2 (Stamping): Exact Companion Pixel-Art Frame where the Wizard's OWN left hand stamps the parchment! */}
+        {/* Frame 2 (Stamping): Pixel-locked companion frame — ONLY the Wizard's left arm & brass stamp move! */}
         <img
           src="/images/entrance-exam-stamping-frame.jpg"
           alt=""
@@ -456,6 +464,84 @@ export function EntrancePassGame({
           }`}
           style={{ imageRendering: 'pixelated' }}
         />
+
+        {/* Subtle Ambient Flickering Torch Glows & Random Wizard Idle Spells / Arcane Runes */}
+        <span className="realm-curse-glow pointer-events-none absolute left-[12.5%] top-[16%] z-10 h-8 w-8 rounded-full bg-amber-400/20 blur-md" />
+        <span className="realm-curse-glow pointer-events-none absolute right-[12.5%] top-[16%] z-10 h-8 w-8 rounded-full bg-amber-400/20 blur-md" />
+
+        {idleMagic === 'runes' && !stampHandActive && (
+          <div className="pointer-events-none absolute left-[40%] top-[10%] z-20 flex gap-3">
+            {ARCANE_IDLE_RUNES.slice(0, 4).map((glyph, i) => (
+              <span
+                key={glyph}
+                className="realm-firefly text-xs sm:text-sm font-black text-purple-300 drop-shadow-[0_0_6px_rgba(192,132,252,0.95)]"
+                style={{ animationDelay: `${i * 0.25}s` }}
+              >
+                {glyph}
+              </span>
+            ))}
+          </div>
+        )}
+
+        {idleMagic === 'spell_orb' && !stampHandActive && (
+          <div className="pointer-events-none absolute left-[38%] top-[24%] z-20 flex items-center gap-1">
+            <span className="h-5 w-5 animate-ping rounded-full border-2 border-cyan-300/80 bg-purple-500/30" />
+            <span className="text-[10px] font-black text-cyan-200 drop-shadow-[0_0_6px_#38bdf8]">✦</span>
+          </div>
+        )}
+
+        {idleMagic === 'shimmer' && !stampHandActive && (
+          <div className="pointer-events-none absolute left-[57%] top-[22%] z-20 flex gap-2">
+            <span className="realm-firefly text-xs font-black text-amber-300 drop-shadow-[0_0_6px_#fde047]">✧</span>
+            <span className="realm-firefly text-xs font-black text-sky-300 drop-shadow-[0_0_6px_#38bdf8]" style={{ animationDelay: '0.3s' }}>ᛟ</span>
+          </div>
+        )}
+
+        {/* Encouraging / Surprised Wizard Emote Badge beside Wizard's Hat (Never disheartening!) */}
+        {sealRevealed && (
+          <div
+            key={`wiz-emote-${currentIndex}`}
+            className={`stamp-slam-anim pointer-events-none absolute left-[58.5%] top-[9%] z-30 border-2 px-2 py-0.5 text-[10px] font-black shadow-[2px_2px_0_#000] ${
+              stampResult === 'correct'
+                ? 'border-emerald-400 bg-emerald-950/95 text-emerald-200'
+                : 'border-amber-400 bg-amber-950/95 text-amber-200'
+            }`}
+            style={{ fontFamily: "'Press Start 2P', monospace" }}
+          >
+            {stampResult === 'correct' ? '✦!' : '!?'}
+          </div>
+        )}
+
+        {/* ROUND MEDIEVAL WAX/INK STAMP — Positioned DEAD-CENTER where the Wizard's Brass Stamp touched the parchment! */}
+        {sealRevealed && (
+          <div
+            key={`round-seal-${currentIndex}`}
+            className="pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-1/2"
+            style={{ left: '63.2%', top: '48.7%' }}
+          >
+            {stampResult === 'correct' ? (
+              <div
+                className="stamp-slam-anim relative flex h-14 w-14 sm:h-16 sm:w-16 flex-col items-center justify-center rounded-full border-4 border-emerald-800 bg-emerald-100/90 text-emerald-900 shadow-[0_3px_0_rgba(6,78,59,0.45),inset_0_0_0_2px_rgba(6,95,70,0.45)]"
+                style={{ fontFamily: "'Press Start 2P', monospace" }}
+              >
+                <CheckCircle2 size={13} className="text-emerald-700" />
+                <span className="mt-0.5 text-[6px] sm:text-[7px] font-black uppercase tracking-tight">
+                  CORRECT
+                </span>
+              </div>
+            ) : (
+              <div
+                className="stamp-slam-anim relative flex h-14 w-14 sm:h-16 sm:w-16 flex-col items-center justify-center rounded-full border-4 border-rose-800 bg-rose-100/90 text-rose-900 shadow-[0_3px_0_rgba(136,19,55,0.45),inset_0_0_0_2px_rgba(159,18,57,0.45)]"
+                style={{ fontFamily: "'Press Start 2P', monospace" }}
+              >
+                <XCircle size={13} className="text-rose-700" />
+                <span className="mt-0.5 text-[6px] sm:text-[7px] font-black uppercase tracking-tight">
+                  WRONG
+                </span>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* LIVE INTERACTIVE PARCHMENT OVERLAY seated precisely inside the blank torn parchment region */}
         <div
@@ -467,10 +553,9 @@ export function EntrancePassGame({
             bottom: '1.2%',
           }}
         >
-          {/* PARCHMENT HEADER: Registered Student Name (LEFT) + Wizard Stamp Zone (RIGHT) */}
+          {/* PARCHMENT HEADER: Registered Student Name (Top-Left; Top-Right intentionally blank so Wizard's stamp is a surprise!) */}
           <div className="flex items-start justify-between gap-2 pb-1.5">
-            {/* Top-Left: Registered Student Name & Scroll Info */}
-            <div className="space-y-0.5 min-w-0">
+            <div className="space-y-0.5 min-w-0 max-w-[68%]">
               <div className="flex items-center gap-1 text-[8px] sm:text-[9px] font-black uppercase tracking-widest text-[#7c4d1a]">
                 <Feather size={10} className="shrink-0" />
                 <span className="truncate">PLMUN CITCS · ROYAL ENTRANCE EXAMINATION</span>
@@ -486,49 +571,6 @@ export function EntrancePassGame({
                   Question {currentIndex + 1} of {questions.length}
                 </span>
               </div>
-            </div>
-
-            {/* Top-Right: Wizard Professor's Live Wax/Ink Stamp Area (Revealed as Wizard's own hand lifts back!) */}
-            <div className="relative flex h-12 w-28 sm:h-14 sm:w-32 shrink-0 items-center justify-center border-2 border-dashed border-[#a6834e] bg-[#e9d7b0]/75">
-              {!sealRevealed ? (
-                <span className="text-center text-[7px] sm:text-[8px] font-black uppercase tracking-wider text-[#8c6b3b]">
-                  PROFESSOR&apos;S
-                  <br />
-                  SEAL HERE
-                </span>
-              ) : stampResult === 'correct' ? (
-                <div
-                  key={`stamp-ok-${currentIndex}`}
-                  className="stamp-slam-anim relative flex flex-col items-center justify-center border-4 border-emerald-800 bg-emerald-100/95 px-2 py-1 text-emerald-900 shadow-[3px_3px_0_rgba(6,78,59,0.5)]"
-                  style={{ fontFamily: "'Press Start 2P', monospace" }}
-                >
-                  {/* Pixel ink splash squares */}
-                  <span className="pointer-events-none absolute -top-2 -left-2 h-1.5 w-1.5 bg-emerald-600" />
-                  <span className="pointer-events-none absolute -bottom-2 -right-2 h-1.5 w-1.5 bg-emerald-600" />
-                  <span className="flex items-center gap-1 text-[8px] sm:text-[9px] font-black uppercase">
-                    <CheckCircle2 size={11} /> CORRECT
-                  </span>
-                  <span className="mt-0.5 text-[5px] font-black uppercase tracking-widest">
-                    ARCHMAGE SEAL
-                  </span>
-                </div>
-              ) : (
-                <div
-                  key={`stamp-no-${currentIndex}`}
-                  className="stamp-slam-anim relative flex flex-col items-center justify-center border-4 border-rose-800 bg-rose-100/95 px-2 py-1 text-rose-900 shadow-[3px_3px_0_rgba(136,19,55,0.5)]"
-                  style={{ fontFamily: "'Press Start 2P', monospace" }}
-                >
-                  {/* Pixel wax splatter squares */}
-                  <span className="pointer-events-none absolute -top-2 -right-2 h-1.5 w-1.5 bg-rose-600" />
-                  <span className="pointer-events-none absolute -bottom-2 -left-2 h-1.5 w-1.5 bg-rose-600" />
-                  <span className="flex items-center gap-1 text-[8px] sm:text-[9px] font-black uppercase">
-                    <XCircle size={11} /> WRONG
-                  </span>
-                  <span className="mt-0.5 text-[5px] font-black uppercase tracking-widest">
-                    RED WAX SEAL
-                  </span>
-                </div>
-              )}
             </div>
           </div>
 
@@ -580,18 +622,18 @@ export function EntrancePassGame({
               })}
             </div>
 
-            {/* Brief Wizard Note after Stamping + Optional Immediate Next Page Button */}
+            {/* Encouraging Professor Note after Stamping + Optional Immediate Next Page Button */}
             {stampResult !== 'idle' && (
               <div
                 className={`flex flex-wrap items-center justify-between gap-2 border-2 px-2.5 py-1.5 text-[10px] sm:text-[11px] ${
                   stampResult === 'correct'
                     ? 'border-emerald-700 bg-emerald-50 text-emerald-950'
-                    : 'border-rose-700 bg-rose-50 text-rose-950'
+                    : 'border-amber-700 bg-amber-50 text-amber-950'
                 }`}
               >
                 <p className="flex-1 leading-4">
                   <span className="font-black uppercase mr-1">Professor:</span>
-                  {currentQuestion.question.explanation}
+                  {wizardLine} <span className="opacity-85">({currentQuestion.question.explanation})</span>
                 </p>
                 <button
                   type="button"
