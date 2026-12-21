@@ -24,6 +24,7 @@ export type Cp1TopicId =
 export interface RealmProfessorProfile {
   name: string;
   title: string;
+  iconImage: string;
   cardImage: string;
   hallImage: string;
   animationFrames?: {
@@ -45,6 +46,7 @@ export const REALM_PROFESSORS: Record<Cp1TopicId, RealmProfessorProfile> = {
   cp1_variables: {
     name: 'Archmage Wizard',
     title: 'Syntax Valley Examiner',
+    iconImage: '/images/prof-wizard-icon.png',
     cardImage: '/images/prof-wizard-card.png',
     hallImage: '/images/entrance-exam-exact-scene.jpg',
     animationFrames: {
@@ -73,6 +75,7 @@ export const REALM_PROFESSORS: Record<Cp1TopicId, RealmProfessorProfile> = {
   cp1_conditionals: {
     name: 'Grand Citadel Judge',
     title: 'Logic Gate Keep Arbiter',
+    iconImage: '/images/prof-judge-icon.png',
     cardImage: '/images/prof-judge-card.png',
     hallImage: '/images/entrance-exam-judge.jpg',
     animationFrames: {
@@ -102,6 +105,7 @@ export const REALM_PROFESSORS: Record<Cp1TopicId, RealmProfessorProfile> = {
   cp1_loops: {
     name: 'Master Chronomancer',
     title: 'Looping Labyrinth Timekeeper',
+    iconImage: '/images/prof-chrono-icon.png',
     cardImage: '/images/prof-chrono-card.png',
     hallImage: '/images/entrance-exam-chrono.jpg',
     animationFrames: {
@@ -131,6 +135,7 @@ export const REALM_PROFESSORS: Record<Cp1TopicId, RealmProfessorProfile> = {
   cp1_functions: {
     name: 'Master Runesmith',
     title: 'Function Forge Master',
+    iconImage: '/images/prof-smith-icon.png',
     cardImage: '/images/prof-smith-card.png',
     hallImage: '/images/entrance-exam-smith.jpg',
     animationFrames: {
@@ -160,6 +165,7 @@ export const REALM_PROFESSORS: Record<Cp1TopicId, RealmProfessorProfile> = {
   cp1_arrays: {
     name: 'Grand Astral Archivist',
     title: 'Array Catacombs Oracle',
+    iconImage: '/images/prof-archivist-icon.png',
     cardImage: '/images/prof-archivist-card.png',
     hallImage: '/images/entrance-exam-archivist.jpg',
     animationFrames: {
@@ -887,9 +893,43 @@ export function evaluateEntrancePassCapability(
 // ── Persistence & Syllabus Access Sync (Per-Realm: Supabase + localStorage fallback) ──
 const LOCAL_RESULT_MAP_PREFIX = 'smartlearn_entrance_pass_by_topic_v2_';
 const LOCAL_ALL_RESULTS_KEY = 'smartlearn_entrance_pass_all_v2';
-const LOCAL_ACCESS_MODE_KEY = 'smartlearn_entrance_pass_access_mode_v1';
+const LOCAL_ACCESS_MODE_KEY = 'smartlearn_entrance_pass_access_mode_v2';
 
-export async function getEntrancePassAccessMode(): Promise<RealmAccessMode> {
+export const DEFAULT_ENTRANCE_PASS_MODES: Record<Cp1TopicId, RealmAccessMode> = {
+  cp1_variables: 'auto',
+  cp1_conditionals: 'auto',
+  cp1_loops: 'auto',
+  cp1_functions: 'auto',
+  cp1_arrays: 'auto',
+};
+
+function parseEntranceModesRaw(raw?: string | null): Record<Cp1TopicId, RealmAccessMode> | null {
+  if (!raw) return null;
+  if (raw === 'auto' || raw === 'open' || raw === 'locked' || raw === 'closed') {
+    return {
+      cp1_variables: raw,
+      cp1_conditionals: raw,
+      cp1_loops: raw,
+      cp1_functions: raw,
+      cp1_arrays: raw,
+    };
+  }
+  try {
+    const parsed = JSON.parse(raw) as Partial<Record<Cp1TopicId, string>>;
+    const out: Record<Cp1TopicId, RealmAccessMode> = { ...DEFAULT_ENTRANCE_PASS_MODES };
+    (Object.keys(DEFAULT_ENTRANCE_PASS_MODES) as Cp1TopicId[]).forEach((tid) => {
+      const v = parsed[tid];
+      if (v === 'auto' || v === 'open' || v === 'locked' || v === 'closed') {
+        out[tid] = v;
+      }
+    });
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+export async function getEntrancePassAccessModes(): Promise<Record<Cp1TopicId, RealmAccessMode>> {
   try {
     const supabase = createClient();
     const { data } = await supabase
@@ -897,25 +937,37 @@ export async function getEntrancePassAccessMode(): Promise<RealmAccessMode> {
       .select('entrance_pass_access_mode')
       .limit(1)
       .maybeSingle();
-    const dbMode = (data as { entrance_pass_access_mode?: string } | null)?.entrance_pass_access_mode;
-    if (dbMode === 'auto' || dbMode === 'open' || dbMode === 'locked' || dbMode === 'closed') {
-      return dbMode;
+    const parsed = parseEntranceModesRaw(
+      (data as { entrance_pass_access_mode?: string } | null)?.entrance_pass_access_mode
+    );
+    if (parsed) {
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(LOCAL_ACCESS_MODE_KEY, JSON.stringify(parsed));
+      }
+      return parsed;
     }
   } catch {
     // Graceful fallback to localStorage
   }
   if (typeof window !== 'undefined') {
-    const saved = window.localStorage.getItem(LOCAL_ACCESS_MODE_KEY);
-    if (saved === 'auto' || saved === 'open' || saved === 'locked' || saved === 'closed') {
-      return saved;
-    }
+    const parsedLocal = parseEntranceModesRaw(window.localStorage.getItem(LOCAL_ACCESS_MODE_KEY));
+    if (parsedLocal) return parsedLocal;
   }
-  return 'auto';
+  return { ...DEFAULT_ENTRANCE_PASS_MODES };
 }
 
-export async function saveEntrancePassAccessMode(mode: RealmAccessMode): Promise<void> {
+export async function saveEntrancePassAccessModeForTopic(
+  topicId: Cp1TopicId,
+  mode: RealmAccessMode
+): Promise<Record<Cp1TopicId, RealmAccessMode>> {
+  const current = await getEntrancePassAccessModes();
+  const updated: Record<Cp1TopicId, RealmAccessMode> = {
+    ...current,
+    [topicId]: mode,
+  };
+  const serialized = JSON.stringify(updated);
   if (typeof window !== 'undefined') {
-    window.localStorage.setItem(LOCAL_ACCESS_MODE_KEY, mode);
+    window.localStorage.setItem(LOCAL_ACCESS_MODE_KEY, serialized);
   }
   try {
     const supabase = createClient();
@@ -923,13 +975,46 @@ export async function saveEntrancePassAccessMode(mode: RealmAccessMode): Promise
     if (existing?.id) {
       await supabase
         .from('syllabus_settings')
-        .update({ entrance_pass_access_mode: mode })
+        .update({ entrance_pass_access_mode: serialized })
         .eq('id', existing.id);
     }
   } catch {
     // Column optional if Migration 30 hasn't been executed yet
   }
-  broadcastRealtimeEvent('SYLLABUS_UPDATED', { entrancePassAccessMode: mode });
+  broadcastRealtimeEvent('SYLLABUS_UPDATED', { entrancePassModes: updated, topicId, mode });
+  return updated;
+}
+
+export async function getEntrancePassAccessMode(): Promise<RealmAccessMode> {
+  const modes = await getEntrancePassAccessModes();
+  return modes.cp1_variables;
+}
+
+export async function saveEntrancePassAccessMode(mode: RealmAccessMode): Promise<void> {
+  const allUpdated: Record<Cp1TopicId, RealmAccessMode> = {
+    cp1_variables: mode,
+    cp1_conditionals: mode,
+    cp1_loops: mode,
+    cp1_functions: mode,
+    cp1_arrays: mode,
+  };
+  const serialized = JSON.stringify(allUpdated);
+  if (typeof window !== 'undefined') {
+    window.localStorage.setItem(LOCAL_ACCESS_MODE_KEY, serialized);
+  }
+  try {
+    const supabase = createClient();
+    const { data: existing } = await supabase.from('syllabus_settings').select('id').limit(1).maybeSingle();
+    if (existing?.id) {
+      await supabase
+        .from('syllabus_settings')
+        .update({ entrance_pass_access_mode: serialized })
+        .eq('id', existing.id);
+    }
+  } catch {
+    // Column optional if Migration 30 hasn't been executed yet
+  }
+  broadcastRealtimeEvent('SYLLABUS_UPDATED', { entrancePassModes: allUpdated });
 }
 
 export async function loadStudentEntrancePassesByTopic(

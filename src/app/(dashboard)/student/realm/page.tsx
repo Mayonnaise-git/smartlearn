@@ -54,9 +54,10 @@ import { SyntaxValleyGame } from '@/components/game/SyntaxValleyGame';
 import { EntrancePassGame } from '@/components/game/EntrancePassGame';
 import {
   Cp1TopicId,
+  DEFAULT_ENTRANCE_PASS_MODES,
   EntrancePassResult,
   REALM_PROFESSORS,
-  getEntrancePassAccessMode,
+  getEntrancePassAccessModes,
   loadStudentEntrancePassesByTopic,
 } from '@/lib/game-engine/entrance-pass-bank';
 import { RealmAccessMode } from '@/lib/ai/syllabus';
@@ -159,7 +160,9 @@ export default function GameRealmPage() {
     cloCode: string;
   } | null>(null);
   const [entrancePassByTopic, setEntrancePassByTopic] = useState<Record<string, EntrancePassResult>>({});
-  const [entrancePassAccessMode, setEntrancePassAccessMode] = useState<RealmAccessMode>('auto');
+  const [entrancePassModes, setEntrancePassModes] = useState<Record<Cp1TopicId, RealmAccessMode>>(
+    DEFAULT_ENTRANCE_PASS_MODES
+  );
   const [entrancePassLoaded, setEntrancePassLoaded] = useState(false);
 
   // The player must physically reach and interact with the scene gate before the learning encounter appears.
@@ -291,14 +294,14 @@ export default function GameRealmPage() {
           fetchQuestsForSubject().catch(() => []),
           fetchSubmissions(undefined, profile.id).catch(() => []),
           loadStudentEntrancePassesByTopic(profile.id).catch(() => ({})),
-          getEntrancePassAccessMode().catch(() => 'auto' as RealmAccessMode),
+          getEntrancePassAccessModes().catch(() => ({ ...DEFAULT_ENTRANCE_PASS_MODES })),
         ]);
         if (!cancelled) {
           setRealmProgress(progress);
           setSyllabusConfig(loadedSyllabus);
           setAcademicScores(extractAcademicTopicScores(subs, quests));
           setEntrancePassByTopic(epByTopic);
-          setEntrancePassAccessMode(epMode);
+          setEntrancePassModes(epMode);
           setEntrancePassLoaded(true);
         }
       } catch (error) {
@@ -1024,9 +1027,11 @@ export default function GameRealmPage() {
                   }
 
                   const realmEntranceDone = Boolean(entrancePassByTopic[evaluation.topicId]);
+                  const realmEntranceMode: RealmAccessMode =
+                    entrancePassModes[evaluation.topicId as Cp1TopicId] || 'auto';
                   const needsRealmEntrancePass =
                     entrancePassLoaded &&
-                    (entrancePassAccessMode === 'auto' || entrancePassAccessMode === 'open') &&
+                    (realmEntranceMode === 'auto' || realmEntranceMode === 'open') &&
                     !realmEntranceDone;
 
                   const openRealmEntrancePass = () =>
