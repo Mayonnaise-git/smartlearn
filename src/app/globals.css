@@ -1804,8 +1804,8 @@ svg.w-5, svg.h-5 { width: 1.375rem; height: 1.375rem; }
 }
 
 @keyframes realm-waterfall-flow {
-  0% { background-position: 0 0; }
-  100% { background-position: 0 20px; }
+  0% { background-position: 0 0, 0 0; }
+  100% { background-position: 0 34px, 0 26px; }
 }
 
 @keyframes realm-sunbeam-breathe {
@@ -1868,7 +1868,20 @@ svg.w-5, svg.h-5 { width: 1.375rem; height: 1.375rem; }
 }
 
 .realm-waterfall-flow {
-  animation: realm-waterfall-flow 0.65s steps(5, end) infinite;
+  background-image:
+    radial-gradient(ellipse 28% 48% at 30% 50%, rgba(255, 255, 255, 0.62) 0%, rgba(186, 230, 253, 0.25) 55%, transparent 100%),
+    radial-gradient(ellipse 24% 44% at 74% 46%, rgba(224, 242, 254, 0.54) 0%, rgba(186, 230, 253, 0.18) 55%, transparent 100%);
+  background-size: 10px 34px, 12px 26px;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, black 18%, black 80%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, black 18%, black 80%, transparent 100%);
+  filter: blur(0.4px);
+  animation: realm-waterfall-flow 1.05s linear infinite;
+}
+
+.realm-waterfall-flow-gold {
+  background-image:
+    radial-gradient(ellipse 28% 48% at 30% 50%, rgba(255, 251, 235, 0.65) 0%, rgba(254, 240, 138, 0.28) 55%, transparent 100%),
+    radial-gradient(ellipse 24% 44% at 74% 46%, rgba(254, 249, 195, 0.54) 0%, rgba(253, 224, 71, 0.2) 55%, transparent 100%);
 }
 
 .realm-sunbeam-breathe {

@@ -341,29 +341,17 @@ export function AnimatedRealmThumbnail({
 
           {/* Animated Right Cliff Waterfall Flow & Splash Mist */}
           <div
-            className="realm-waterfall-flow absolute w-[22px] h-[54px] -translate-x-1/2 opacity-55 mix-blend-screen"
-            style={{
-              left: '78.5%',
-              top: '42%',
-              backgroundImage:
-                'repeating-linear-gradient(180deg, rgba(255,255,255,0.65) 0px, rgba(255,255,255,0.65) 3px, transparent 3px, transparent 10px)',
-              backgroundSize: '100% 20px',
-            }}
+            className="realm-waterfall-flow absolute w-[20px] h-[54px] -translate-x-1/2 opacity-50 mix-blend-screen"
+            style={{ left: '78.5%', top: '42%' }}
           />
           <div
-            className="realm-crystal-pulse absolute h-5 w-12 -translate-x-1/2 rounded-full bg-white/45 blur-sm mix-blend-screen"
+            className="realm-crystal-pulse absolute h-4 w-10 -translate-x-1/2 rounded-full bg-white/40 blur-[3px] mix-blend-screen"
             style={{ left: '78%', top: '70%', animationDuration: '2.4s' }}
           />
           {/* Left Ruin Arch Waterfall Shimmer */}
           <div
-            className="realm-waterfall-flow absolute w-[14px] h-[40px] -translate-x-1/2 opacity-45 mix-blend-screen"
-            style={{
-              left: '19.5%',
-              top: '36%',
-              backgroundImage:
-                'repeating-linear-gradient(180deg, rgba(255,255,255,0.6) 0px, rgba(255,255,255,0.6) 2px, transparent 2px, transparent 9px)',
-              backgroundSize: '100% 18px',
-            }}
+            className="realm-waterfall-flow absolute w-[12px] h-[40px] -translate-x-1/2 opacity-42 mix-blend-screen"
+            style={{ left: '19.5%', top: '36%' }}
           />
 
           {/* Warm Amber Crystal Glints */}
@@ -419,24 +407,12 @@ export function AnimatedRealmThumbnail({
 
           {/* Animated Twin Waterfalls */}
           <div
-            className="realm-waterfall-flow absolute w-[22px] h-[54px] -translate-x-1/2 opacity-55 mix-blend-screen"
-            style={{
-              left: '78.5%',
-              top: '42%',
-              backgroundImage:
-                'repeating-linear-gradient(180deg, rgba(255,255,255,0.65) 0px, rgba(255,255,255,0.65) 3px, transparent 3px, transparent 10px)',
-              backgroundSize: '100% 20px',
-            }}
+            className="realm-waterfall-flow absolute w-[20px] h-[54px] -translate-x-1/2 opacity-50 mix-blend-screen"
+            style={{ left: '78.5%', top: '42%' }}
           />
           <div
-            className="realm-waterfall-flow absolute w-[14px] h-[40px] -translate-x-1/2 opacity-45 mix-blend-screen"
-            style={{
-              left: '19.5%',
-              top: '36%',
-              backgroundImage:
-                'repeating-linear-gradient(180deg, rgba(255,255,255,0.6) 0px, rgba(255,255,255,0.6) 2px, transparent 2px, transparent 9px)',
-              backgroundSize: '100% 18px',
-            }}
+            className="realm-waterfall-flow absolute w-[12px] h-[40px] -translate-x-1/2 opacity-42 mix-blend-screen"
+            style={{ left: '19.5%', top: '36%' }}
           />
 
           {/* Fluttering Cherry-Blossom (Sakura) Petals */}
@@ -490,24 +466,12 @@ export function AnimatedRealmThumbnail({
 
           {/* Animated Crystal Waterfalls */}
           <div
-            className="realm-waterfall-flow absolute w-[22px] h-[54px] -translate-x-1/2 opacity-55 mix-blend-screen"
-            style={{
-              left: '78.5%',
-              top: '42%',
-              backgroundImage:
-                'repeating-linear-gradient(180deg, rgba(255,255,255,0.7) 0px, rgba(255,255,255,0.7) 3px, transparent 3px, transparent 10px)',
-              backgroundSize: '100% 20px',
-            }}
+            className="realm-waterfall-flow absolute w-[20px] h-[54px] -translate-x-1/2 opacity-52 mix-blend-screen"
+            style={{ left: '78.5%', top: '42%' }}
           />
           <div
-            className="realm-waterfall-flow absolute w-[14px] h-[40px] -translate-x-1/2 opacity-45 mix-blend-screen"
-            style={{
-              left: '19.5%',
-              top: '36%',
-              backgroundImage:
-                'repeating-linear-gradient(180deg, rgba(255,255,255,0.65) 0px, rgba(255,255,255,0.65) 2px, transparent 2px, transparent 9px)',
-              backgroundSize: '100% 18px',
-            }}
+            className="realm-waterfall-flow absolute w-[12px] h-[40px] -translate-x-1/2 opacity-42 mix-blend-screen"
+            style={{ left: '19.5%', top: '36%' }}
           />
 
           {/* Rising Celestial Stardust */}
@@ -778,16 +742,8 @@ export function AnimatedRealmThumbnail({
           ].map((wf, i) => (
             <div
               key={i}
-              className="realm-waterfall-flow absolute -translate-x-1/2 opacity-55 mix-blend-screen"
-              style={{
-                left: wf.left,
-                top: wf.top,
-                width: wf.w,
-                height: wf.h,
-                backgroundImage:
-                  'repeating-linear-gradient(180deg, rgba(255,255,255,0.65) 0px, rgba(255,255,255,0.65) 3px, transparent 3px, transparent 10px)',
-                backgroundSize: '100% 20px',
-              }}
+              className="realm-waterfall-flow absolute -translate-x-1/2 opacity-50 mix-blend-screen"
+              style={{ left: wf.left, top: wf.top, width: wf.w, height: wf.h }}
             />
           ))}
 
@@ -855,24 +811,12 @@ export function AnimatedRealmThumbnail({
 
           {/* Floating Sky-Island Waterfalls */}
           <div
-            className="realm-waterfall-flow absolute w-[12px] h-[42px] -translate-x-1/2 opacity-55 mix-blend-screen"
-            style={{
-              left: '17%',
-              top: '36%',
-              backgroundImage:
-                'repeating-linear-gradient(180deg, rgba(255,255,255,0.7) 0px, rgba(255,255,255,0.7) 3px, transparent 3px, transparent 10px)',
-              backgroundSize: '100% 20px',
-            }}
+            className="realm-waterfall-flow absolute w-[12px] h-[42px] -translate-x-1/2 opacity-48 mix-blend-screen"
+            style={{ left: '17%', top: '36%' }}
           />
           <div
-            className="realm-waterfall-flow absolute w-[14px] h-[48px] -translate-x-1/2 opacity-55 mix-blend-screen"
-            style={{
-              left: '84.5%',
-              top: '30%',
-              backgroundImage:
-                'repeating-linear-gradient(180deg, rgba(255,255,255,0.7) 0px, rgba(255,255,255,0.7) 3px, transparent 3px, transparent 10px)',
-              backgroundSize: '100% 20px',
-            }}
+            className="realm-waterfall-flow absolute w-[14px] h-[48px] -translate-x-1/2 opacity-48 mix-blend-screen"
+            style={{ left: '84.5%', top: '30%' }}
           />
 
           {/* Rising Celestial Stardust */}
@@ -1190,16 +1134,8 @@ export function AnimatedRealmThumbnail({
           ].map((wf, i) => (
             <div
               key={i}
-              className="realm-waterfall-flow absolute -translate-x-1/2 opacity-55 mix-blend-screen"
-              style={{
-                left: wf.left,
-                top: wf.top,
-                width: wf.w,
-                height: wf.h,
-                backgroundImage:
-                  'repeating-linear-gradient(180deg, rgba(255,255,255,0.68) 0px, rgba(255,255,255,0.68) 3px, transparent 3px, transparent 10px)',
-                backgroundSize: '100% 20px',
-              }}
+              className="realm-waterfall-flow absolute -translate-x-1/2 opacity-50 mix-blend-screen"
+              style={{ left: wf.left, top: wf.top, width: wf.w, height: wf.h }}
             />
           ))}
 
@@ -1267,16 +1203,8 @@ export function AnimatedRealmThumbnail({
           ].map((wf, i) => (
             <div
               key={i}
-              className="realm-waterfall-flow absolute -translate-x-1/2 opacity-55 mix-blend-screen"
-              style={{
-                left: wf.left,
-                top: wf.top,
-                width: wf.w,
-                height: wf.h,
-                backgroundImage:
-                  'repeating-linear-gradient(180deg, rgba(255,255,255,0.72) 0px, rgba(255,255,255,0.72) 3px, transparent 3px, transparent 10px)',
-                backgroundSize: '100% 20px',
-              }}
+              className="realm-waterfall-flow absolute -translate-x-1/2 opacity-52 mix-blend-screen"
+              style={{ left: wf.left, top: wf.top, width: wf.w, height: wf.h }}
             />
           ))}
 
@@ -1926,16 +1854,8 @@ export function AnimatedRealmThumbnail({
           ].map((wf, i) => (
             <div
               key={i}
-              className="realm-waterfall-flow absolute -translate-x-1/2 opacity-60 mix-blend-screen"
-              style={{
-                left: wf.left,
-                top: wf.top,
-                width: wf.w,
-                height: wf.h,
-                backgroundImage:
-                  'repeating-linear-gradient(180deg, rgba(255,255,255,0.72) 0px, rgba(255,255,255,0.72) 3px, transparent 3px, transparent 10px)',
-                backgroundSize: '100% 20px',
-              }}
+              className="realm-waterfall-flow absolute -translate-x-1/2 opacity-54 mix-blend-screen"
+              style={{ left: wf.left, top: wf.top, width: wf.w, height: wf.h }}
             />
           ))}
 
@@ -2003,16 +1923,8 @@ export function AnimatedRealmThumbnail({
           ].map((wf, i) => (
             <div
               key={i}
-              className="realm-waterfall-flow absolute -translate-x-1/2 opacity-55 mix-blend-screen"
-              style={{
-                left: wf.left,
-                top: wf.top,
-                width: wf.w,
-                height: wf.h,
-                backgroundImage:
-                  'repeating-linear-gradient(180deg, rgba(254,249,195,0.78) 0px, rgba(254,249,195,0.78) 3px, transparent 3px, transparent 10px)',
-                backgroundSize: '100% 20px',
-              }}
+              className="realm-waterfall-flow realm-waterfall-flow-gold absolute -translate-x-1/2 opacity-52 mix-blend-screen"
+              style={{ left: wf.left, top: wf.top, width: wf.w, height: wf.h }}
             />
           ))}
 
