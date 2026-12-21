@@ -15,6 +15,7 @@ export type BattleHeroPose =
   | 'jump_attack'
   | 'quick_slice'
   | 'hurt'
+  | 'shocked'
   | 'cheer';
 
 const SKIN: Record<SkinTone, { base: string; shadow: string; highlight: string }> = {
@@ -304,16 +305,24 @@ function drawAnimeCombatHero(
   buf.rect(hx, hy + 7, 2, 3, sk.shadow);
   buf.set(hx + 1, hy + 8, sk.base);
 
-  // Fierce Anime 3/4 Profile Eye (facing right at the enemy, just like the reference!)
-  buf.rect(hx + 7, hy + 6, 4, 1, '#110D14'); // sharp angled upper brow/lash
-  buf.rect(hx + 8, hy + 7, 3, 2, '#FFFFFF'); // sclera
-  buf.rect(hx + 9, hy + 7, 2, 2, eye.iris);  // glowing colored anime iris
-  buf.set(hx + 9, hy + 7, eye.shine);        // bright anime eye glint
-  // Subtle mouth (determined smirk or battle shout)
-  if (pose === 'swing' || pose === 'jump_attack' || pose === 'quick_slice') {
-    buf.rect(hx + 8, hy + 11, 2, 1, '#991B1B');
+  // Fierce Anime 3/4 Profile Eye (or wide-eyed SHOCKED anime jumpscare face!)
+  if (pose === 'shocked') {
+    // Wide startled white anime eyes + tiny pinprick pupil + gasping mouth!
+    buf.rect(hx + 7, hy + 5, 4, 4, '#FFFFFF');
+    buf.set(hx + 9, hy + 7, '#0E0A14'); // tiny startled pupil
+    buf.rect(hx + 7, hy + 4, 4, 1, '#110D14'); // raised shocked brow
+    buf.rect(hx + 8, hy + 10, 3, 2, '#991B1B'); // open gasping mouth
+    buf.set(hx + 9, hy + 11, '#FCA5A5');
   } else {
-    buf.set(hx + 9, hy + 11, '#8A4A30');
+    buf.rect(hx + 7, hy + 6, 4, 1, '#110D14'); // sharp angled upper brow/lash
+    buf.rect(hx + 8, hy + 7, 3, 2, '#FFFFFF'); // sclera
+    buf.rect(hx + 9, hy + 7, 2, 2, eye.iris);  // glowing colored anime iris
+    buf.set(hx + 9, hy + 7, eye.shine);        // bright anime eye glint
+    if (pose === 'swing' || pose === 'jump_attack' || pose === 'quick_slice') {
+      buf.rect(hx + 8, hy + 11, 2, 1, '#991B1B');
+    } else {
+      buf.set(hx + 9, hy + 11, '#8A4A30');
+    }
   }
 
   // ── 6. SWEPT-BACK LAYERED ANIME HAIR (Dynamic spikes matching reference!) ──
@@ -389,6 +398,16 @@ function drawAnimeCombatHero(
 
   // Render pixel-art hero with razor-sharp 1px dark outline
   buf.renderTo(ctx, '#0E0A14');
+
+  // Shocked anime "!" alert & sweat drop above head when jumpscared by Mist-Wraith!
+  if (pose === 'shocked') {
+    ctx.fillStyle = '#FACC15';
+    ctx.fillRect(cx + 10, hy - 5, 2, 5);
+    ctx.fillRect(cx + 10, hy + 1, 2, 2);
+    ctx.fillStyle = '#38BDF8';
+    ctx.fillRect(hx - 1, hy + 2, 2, 3);
+    ctx.fillRect(hx, hy + 1, 1, 1);
+  }
 
   // Subtle floating anime combat aura sparkles (when armed & ready)
   if (hasSword && (pose === 'idle' || pose === 'swing' || pose === 'jump_attack' || pose === 'quick_slice')) {

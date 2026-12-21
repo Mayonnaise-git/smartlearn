@@ -147,9 +147,10 @@ export function SyntaxValleyGame({
   const [heroEngaged, setHeroEngaged] = useState(false); // Moves hero face-to-face right in front of monster / NPC!
   const [heroJumpArc, setHeroJumpArc] = useState(false);
   const [monsterEngaged, setMonsterEngaged] = useState(false); // Moves monster face-to-face with player on counterattack!
-  const [monsterJumpArc, setMonsterJumpArc] = useState(false);
-  const [monsterSkew, setMonsterSkew] = useState(false);
-  const [attackMotion, setAttackMotion] = useState<'none' | 'swing' | 'jump_attack' | 'quick_slice' | 'hurt'>('none');
+  const [monsterActionAnim, setMonsterActionAnim] = useState<
+    'none' | 'slime_hops' | 'troll_crazy' | 'wraith_vanish' | 'wraith_scare'
+  >('none');
+  const [attackMotion, setAttackMotion] = useState<'none' | 'swing' | 'jump_attack' | 'quick_slice' | 'hurt' | 'shocked'>('none');
   const [vfxType, setVfxType] = useState<
     'none' | 'attack' | 'heal' | 'give_item' | 'pick_up' | 'hurt' | 'monster_claw' | 'monster_slam' | 'monster_blitz'
   >('none');
@@ -157,7 +158,6 @@ export function SyntaxValleyGame({
   const [heroFloatingText, setHeroFloatingText] = useState<{ text: string; color: string; id: number } | null>(null);
   const [hitFlash, setHitFlash] = useState(false);
   const attackCycleRef = useRef(0);
-  const monsterAttackCycleRef = useRef(0);
   const npcActCycleRef = useRef(0);
 
   const [tabSwitches, setTabSwitches] = useState(0);
@@ -180,8 +180,7 @@ export function SyntaxValleyGame({
     setFloatingText(null);
     setHeroFloatingText(null);
     setMonsterEngaged(false);
-    setMonsterJumpArc(false);
-    setMonsterSkew(false);
+    setMonsterActionAnim('none');
   }, [currentIndex, currentEncounter]);
 
   // Cutscene smooth auto-advance
@@ -351,47 +350,87 @@ export function SyntaxValleyGame({
         }, 1100);
       }
     } else if (currentEncounter.kind === 'monster') {
-      // Monster rushes FACE-TO-FACE to the hero with 3 distinct monster attacks!
-      const monsterAttacks: Array<{
-        vfx: 'monster_claw' | 'monster_slam' | 'monster_blitz';
-        label: string;
-        jump: boolean;
-        blitz: boolean;
-      }> = [
-        { vfx: 'monster_claw', label: 'CLAW REND! -1 SHIELD', jump: false, blitz: false },
-        { vfx: 'monster_slam', label: 'LEAP SLAM! -1 SHIELD', jump: true, blitz: false },
-        { vfx: 'monster_blitz', label: 'SHADOW BLITZ! -1 SHIELD', jump: false, blitz: true },
-      ];
-      const chosenMonsterAttack =
-        monsterAttacks[monsterAttackCycleRef.current % monsterAttacks.length];
-      monsterAttackCycleRef.current += 1;
+      if (tier === 'easy') {
+        // EASY — Forest Slime: 3 cute bouncy small hops toward the player!
+        setMonsterActionAnim('slime_hops');
+        setMonsterEngaged(true);
 
-      // Step 1: Monster lunges all the way across the bridge to the hero's face!
-      setMonsterEngaged(true);
-      if (chosenMonsterAttack.jump) setMonsterJumpArc(true);
-      if (chosenMonsterAttack.blitz) setMonsterSkew(true);
+        window.setTimeout(() => {
+          setHeroPose('hurt');
+          setAttackMotion('hurt');
+          setVfxType('monster_slam');
+          setHeroFloatingText({
+            text: 'SLIME BONK! -1 SHIELD',
+            color: 'text-rose-400',
+            id: Date.now(),
+          });
+        }, 420);
 
-      // Step 2: Impact hits the hero directly!
-      window.setTimeout(() => {
-        setMonsterJumpArc(false);
-        setHeroPose('hurt');
-        setAttackMotion('hurt');
-        setVfxType(chosenMonsterAttack.vfx);
-        setHeroFloatingText({
-          text: chosenMonsterAttack.label,
-          color: 'text-rose-400',
-          id: Date.now(),
-        });
-      }, 240);
+        window.setTimeout(() => {
+          setMonsterEngaged(false);
+          setMonsterActionAnim('none');
+          setHeroPose('idle');
+          setAttackMotion('none');
+          setVfxType('none');
+        }, 1200);
+      } else if (tier === 'intermediate') {
+        // INTERMEDIATE — Horned River Troll: Goofy, frantic crazy waddle-sprint toward the player!
+        setMonsterActionAnim('troll_crazy');
+        setMonsterEngaged(true);
 
-      // Step 3: Monster retreats back to right side & hero recovers
-      window.setTimeout(() => {
-        setMonsterEngaged(false);
-        setMonsterSkew(false);
-        setHeroPose('idle');
-        setAttackMotion('none');
-        setVfxType('none');
-      }, 1050);
+        window.setTimeout(() => {
+          setHeroPose('hurt');
+          setAttackMotion('hurt');
+          setVfxType('monster_claw');
+          setHeroFloatingText({
+            text: 'TROLL STAMPEDE! -1 SHIELD',
+            color: 'text-rose-400',
+            id: Date.now(),
+          });
+        }, 380);
+
+        window.setTimeout(() => {
+          setMonsterEngaged(false);
+          setMonsterActionAnim('none');
+          setHeroPose('idle');
+          setAttackMotion('none');
+          setVfxType('none');
+        }, 1220);
+      } else {
+        // ADVANCED — Mist-Wraith Stalker: Turns INVISIBLE, teleports right in front of the hero & JUMPSCARES them!
+        setMonsterActionAnim('wraith_vanish');
+
+        // Step 1: Teleport silently while invisible right in front of hero
+        window.setTimeout(() => {
+          setMonsterEngaged(true);
+        }, 220);
+
+        // Step 2: Materialize suddenly right in front of hero's face -> SHOCKED hero face!
+        window.setTimeout(() => {
+          setMonsterActionAnim('wraith_scare');
+          setHeroPose('shocked');
+          setAttackMotion('shocked');
+          setVfxType('monster_blitz');
+          setHeroFloatingText({
+            text: 'TERRIFIED! -1 SHIELD',
+            color: 'text-rose-300',
+            id: Date.now(),
+          });
+        }, 380);
+
+        // Step 3: Vanish back to original position & hero recovers
+        window.setTimeout(() => {
+          setMonsterActionAnim('wraith_vanish');
+        }, 1180);
+
+        window.setTimeout(() => {
+          setMonsterEngaged(false);
+          setMonsterActionAnim('none');
+          setHeroPose('idle');
+          setAttackMotion('none');
+          setVfxType('none');
+        }, 1400);
+      }
     } else {
       setHeroPose('hurt');
       setAttackMotion('hurt');
@@ -703,7 +742,11 @@ export function SyntaxValleyGame({
             {/* Left Side: Side-Facing Combat Hero (dashes right up to melee contact with Monster/NPC!) */}
             <div
               className={`absolute bottom-3 z-20 flex flex-col items-center transition-all duration-300 ease-out ${
-                attackMotion === 'hurt' ? 'pixel-hurt-anim' : ''
+                attackMotion === 'hurt'
+                  ? 'pixel-hurt-anim'
+                  : attackMotion === 'shocked'
+                    ? 'hero-anim-shocked'
+                    : ''
               }`}
               style={{
                 left: heroEngaged
@@ -744,16 +787,17 @@ export function SyntaxValleyGame({
               )}
             </div>
 
-            {/* Right Side: High-Craft Anime Pixel-Art Monster (dashes face-to-face when counterattacking!) or Villager */}
+            {/* Right Side: Signature Monster Counterattacks (Slime Hops / Troll Crazy Run / Wraith Vanish Jumpscare) */}
             <div
-              className="absolute bottom-3 z-20 flex flex-col items-center transition-all duration-300 ease-out"
+              className={`absolute bottom-3 z-20 flex flex-col items-center ${
+                monsterActionAnim === 'wraith_vanish'
+                  ? 'transition-opacity duration-200 opacity-0'
+                  : monsterActionAnim === 'wraith_scare'
+                    ? 'transition-opacity duration-150 opacity-100'
+                    : 'transition-all duration-500 ease-out opacity-100'
+              }`}
               style={{
                 right: monsterEngaged ? '66%' : '8%',
-                transform: monsterJumpArc
-                  ? 'translateY(-46px) scale(1.06)'
-                  : monsterSkew
-                    ? 'skewX(12deg) scale(1.04)'
-                    : 'translateY(0px)',
               }}
             >
               {/* Small Idle NPC Speech Bubble while waiting for student's answer */}
@@ -789,7 +833,17 @@ export function SyntaxValleyGame({
                   badge="NPC"
                 />
               )}
-              <div className="relative flex items-center justify-center">
+              <div
+                className={`relative flex items-center justify-center ${
+                  monsterActionAnim === 'slime_hops'
+                    ? 'monster-anim-slime-hops'
+                    : monsterActionAnim === 'troll_crazy'
+                      ? 'monster-anim-troll-crazy'
+                      : monsterActionAnim === 'wraith_scare'
+                        ? 'monster-anim-wraith-scare'
+                        : ''
+                }`}
+              >
                 <AnimePixelSprite
                   kind={currentEncounter.kind}
                   tier={tier}

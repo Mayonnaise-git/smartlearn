@@ -1552,3 +1552,51 @@ svg.w-5, svg.h-5 { width: 1.375rem; height: 1.375rem; }
 .hero-anim-quick {
   animation: hero-quick-slice 0.56s ease-out;
 }
+
+
+/* ── Signature Monster Attack Animations (Slime Hops, Troll Goofy Run, Wraith Jumpscare) ── */
+@keyframes monster-slime-hops {
+  0%, 100% { transform: translateY(0px) scaleX(1.06) scaleY(0.92); }
+  16% { transform: translateY(-16px) scaleX(0.92) scaleY(1.1); }
+  33% { transform: translateY(0px) scaleX(1.12) scaleY(0.88); }
+  50% { transform: translateY(-16px) scaleX(0.92) scaleY(1.1); }
+  66% { transform: translateY(0px) scaleX(1.12) scaleY(0.88); }
+  83% { transform: translateY(-18px) scaleX(0.92) scaleY(1.12); }
+}
+
+@keyframes monster-troll-crazy-run {
+  0%, 100% { transform: translateY(0px) rotate(-13deg) scale(1.04); }
+  25% { transform: translateY(-10px) rotate(14deg) scale(1.06); }
+  50% { transform: translateY(0px) rotate(-14deg) scale(1.04); }
+  75% { transform: translateY(-10px) rotate(13deg) scale(1.06); }
+}
+
+@keyframes monster-wraith-jumpscare {
+  0% { transform: scale(0.75); filter: brightness(2) drop-shadow(0 0 24px rgba(244,63,94,0.95)); }
+  35% { transform: scale(1.22); filter: brightness(1.35) drop-shadow(0 0 28px rgba(244,63,94,1)); }
+  100% { transform: scale(1.08); filter: drop-shadow(0 0 18px rgba(244,63,94,0.75)); }
+}
+
+@keyframes hero-shocked-tremble {
+  0%, 100% { transform: translateX(0px); }
+  20% { transform: translateX(-5px) translateY(-3px); }
+  40% { transform: translateX(4px); }
+  60% { transform: translateX(-4px) translateY(-2px); }
+  80% { transform: translateX(3px); }
+}
+
+.monster-anim-slime-hops {
+  animation: monster-slime-hops 0.72s ease-in-out infinite;
+}
+
+.monster-anim-troll-crazy {
+  animation: monster-troll-crazy-run 0.28s linear infinite;
+}
+
+.monster-anim-wraith-scare {
+  animation: monster-wraith-jumpscare 0.42s ease-out forwards;
+}
+
+.hero-anim-shocked {
+  animation: hero-shocked-tremble 0.26s linear infinite;
+}
