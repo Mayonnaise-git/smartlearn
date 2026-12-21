@@ -35,6 +35,7 @@ import {
   AnimePixelSprite,
   GiantAbominationSprite,
   NpcMood,
+  PixelAbominationGrabClaw,
   PixelArcaneBlade,
   PixelBanditSprite,
   PixelCarriageAndCrates,
@@ -236,7 +237,7 @@ export function SyntaxValleyGame({
   const [banditsSlain, setBanditsSlain] = useState(false);
   const [cratesLoaded, setCratesLoaded] = useState(false);
   const [defeatCutscenePhase, setDefeatCutscenePhase] = useState<
-    'none' | 'abomination_enter' | 'flee' | 'chomp' | 'eaten_overlay'
+    'none' | 'abomination_enter' | 'flee' | 'grab' | 'bite' | 'swallow' | 'eaten_overlay'
   >('none');
   const [heroEaten, setHeroEaten] = useState(false);
   const [monsterEngaged, setMonsterEngaged] = useState(false); // Moves monster face-to-face with player on counterattack!
@@ -416,7 +417,7 @@ export function SyntaxValleyGame({
     }, 1150);
   };
 
-  /** Dramatic 6-second Defeat Cutscene: Giant Abomination catches up, Monster/NPC flees in fear, Hero gets eaten -> dark-red in-stage Defeat screen! */
+  /** Dramatic 7-second Defeat Cutscene: Giant Abomination enters -> Monster/NPC flees in fear -> GRABS hero -> BITES with pixel blood -> SWALLOWS -> dark-red in-stage Defeat screen! */
   const playDefeatCutscene = (finalScore: number) => {
     clearScheduledTimers();
     setHeroEngaged(false);
@@ -430,33 +431,50 @@ export function SyntaxValleyGame({
     setHeroPose('shocked');
     setAttackMotion('shocked');
 
-    // Beat 1 -> 2 (1.7s): Monster or Villager (+ bandits) sees the Abomination, turns terrified, and flees super fast!
+    // Beat 1 -> 2 (1.5s): Monster or Villager (+ bandits) sees the Abomination, turns terrified, and flees super fast!
     scheduleTimer(() => {
       setDefeatCutscenePhase('flee');
-    }, 1700);
+    }, 1500);
 
-    // Beat 2 -> 3 (3.8s): Giant Shadow Abomination lunges forward and CHOMPS the hero!
+    // Beat 2 -> 3 (3.3s): Giant Shadow Abomination reaches out a claw, GRABS the hero off the ground, and pulls them toward its jaws!
     scheduleTimer(() => {
-      setDefeatCutscenePhase('chomp');
+      setDefeatCutscenePhase('grab');
       setHeroFloatingText({
-        text: 'CHOMP!!',
+        text: 'GRABBED!!',
+        color: 'text-amber-300',
+        id: Date.now(),
+      });
+    }, 3300);
+
+    // Beat 3 -> 4 (4.5s): CRUNCH! Abomination BITES the hero with crimson fangs + pixelated blood splatter!
+    scheduleTimer(() => {
+      setDefeatCutscenePhase('bite');
+      setHeroFloatingText({
+        text: 'CRUNCH!!',
         color: 'text-rose-400',
         id: Date.now(),
       });
-    }, 3800);
+    }, 4500);
 
+    // Beat 4 -> 5 (5.6s): Hero vanishes as the Abomination SWALLOWS them whole!
     scheduleTimer(() => {
       setHeroEaten(true);
-    }, 4450);
+      setDefeatCutscenePhase('swallow');
+      setHeroFloatingText({
+        text: '*GULP*',
+        color: 'text-rose-300',
+        id: Date.now(),
+      });
+    }, 5600);
 
-    // Beat 4 (6.0s): Stage turns dark blood-red and shows "Defeated in Syntax Valley!" directly on screen!
+    // Beat 5 -> 6 (7.0s): Stage turns dark blood-red and shows "Defeated in Syntax Valley!" directly on screen!
     scheduleTimer(() => {
       setDefeatCutscenePhase('eaten_overlay');
       if (!endedRef.current) {
         endedRef.current = true;
         void onFailed(finalScore, encounters.length, 'hearts');
       }
-    }, 6000);
+    }, 7000);
   };
 
   const handleSubmitAnswer = () => {
@@ -513,20 +531,40 @@ export function SyntaxValleyGame({
         // Step 1: Dash right up to the monster's face!
         setHeroPose('run');
         setHeroEngaged(true);
-        if (chosenAttack.pose === 'jump_attack') setHeroJumpArc(true);
-
-        // Step 2: Execute the strike directly on the monster's body
-        scheduleTimer(() => {
-          setHeroPose(chosenAttack.pose);
-          setAttackMotion(chosenAttack.pose);
-          setVfxType('attack');
-          setHitFlash(true);
-          setFloatingText({
-            text: chosenAttack.label,
-            color: 'text-amber-300',
-            id: Date.now(),
-          });
-        }, 220);
+        if (chosenAttack.pose === 'jump_attack') {
+          // Real-world parabolic jump arc: leap upward, strike at peak, and land firmly back on the exact same road ground!
+          setHeroJumpArc(true);
+          scheduleTimer(() => {
+            setHeroPose('jump_attack');
+            setAttackMotion('jump_attack');
+            setVfxType('attack');
+            setHitFlash(true);
+            setFloatingText({
+              text: chosenAttack.label,
+              color: 'text-amber-300',
+              id: Date.now(),
+            });
+          }, 220);
+          // Gravity brings the hero right back down onto the flagstone road immediately after the mid-air slash!
+          scheduleTimer(() => {
+            setHeroJumpArc(false);
+            setHeroPose('idle');
+            setAttackMotion('none');
+          }, 470);
+        } else {
+          // Grounded melee strike (Heavy Swing or Quick Slice x3)
+          scheduleTimer(() => {
+            setHeroPose(chosenAttack.pose);
+            setAttackMotion(chosenAttack.pose);
+            setVfxType('attack');
+            setHitFlash(true);
+            setFloatingText({
+              text: chosenAttack.label,
+              color: 'text-amber-300',
+              id: Date.now(),
+            });
+          }, 220);
+        }
 
         // Step 3: Smoothly transition off-screen to the next encounter!
         scheduleTimer(() => {
@@ -1018,7 +1056,11 @@ export function SyntaxValleyGame({
                   ? 'THE SHADOW ABOMINATION CAUGHT UP!'
                   : defeatCutscenePhase === 'flee'
                     ? 'EVERYONE FLEES IN TERROR!'
-                    : 'YOU WERE DEVOURED!!'}
+                    : defeatCutscenePhase === 'grab'
+                      ? 'IT GRABBED YOU!!'
+                      : defeatCutscenePhase === 'bite'
+                        ? 'CRUNCH!! DEVOURED!!'
+                        : '*GULP* SWALLOWED WHOLE...'}
               </span>
               <button
                 type="button"
@@ -1074,28 +1116,67 @@ export function SyntaxValleyGame({
             </div>
           )}
 
-          {/* Grounded Horizontal Side-View Combatants */}
+          {/* Grounded Horizontal Side-View Combatants — anchored squarely onto the stone road deck */}
           <div className="relative z-10 h-full w-full">
-            {/* DEFEAT CUTSCENE: Giant Shadow Abomination bursts in from the left and eats the player! */}
+            {/* DEFEAT CUTSCENE: Giant Shadow Abomination stalks in, grabs, bites (pixel blood!), and swallows the player! */}
             {defeatCutscenePhase !== 'none' && (
               <div
-                className={`absolute bottom-2 left-2 z-30 transition-all duration-500 ${
-                  defeatCutscenePhase === 'chomp' ? 'abomination-chomp' : ''
+                className={`absolute bottom-[10px] left-2 z-30 flex items-end transition-all duration-500 ${
+                  defeatCutscenePhase === 'bite'
+                    ? 'abomination-bite'
+                    : defeatCutscenePhase === 'swallow'
+                      ? 'abomination-swallow'
+                      : ''
                 }`}
               >
                 <GiantAbominationSprite />
+                {defeatCutscenePhase === 'grab' && (
+                  <div className="-ml-10 mb-14 z-40">
+                    <PixelAbominationGrabClaw />
+                  </div>
+                )}
+                {defeatCutscenePhase === 'swallow' && heroFloatingText && (
+                  <span
+                    key={heroFloatingText.id}
+                    className="pixel-float-text -ml-8 mb-24 whitespace-nowrap text-[10px] font-black uppercase text-rose-300 drop-shadow-[0_2px_2px_rgba(0,0,0,0.95)]"
+                    style={{ fontFamily: "'Press Start 2P', monospace" }}
+                  >
+                    {heroFloatingText.text}
+                  </span>
+                )}
               </div>
             )}
 
-            {/* Left Side: Side-Facing Hero (Disarmed & Casual for NPCs; draws sword for Monsters OR Bandit Ambush!) */}
+            {/* Pixelated blood puddle left on the stone road after the Abomination bites & swallows! */}
+            {(defeatCutscenePhase === 'bite' || defeatCutscenePhase === 'swallow') && (
+              <svg
+                viewBox="0 0 32 8"
+                shapeRendering="crispEdges"
+                className="pointer-events-none absolute bottom-[8px] left-[22%] z-10 h-4 w-20"
+                style={{ imageRendering: 'pixelated' }}
+                aria-hidden="true"
+              >
+                <rect x="4" y="3" width="24" height="3" fill="#7f1d1d" />
+                <rect x="8" y="2" width="16" height="4" fill="#b91c1c" />
+                <rect x="11" y="3" width="8" height="2" fill="#dc2626" />
+                <rect x="2" y="5" width="4" height="2" fill="#991b1b" />
+                <rect x="26" y="4" width="4" height="2" fill="#991b1b" />
+              </svg>
+            )}
+
+            {/* Left Side: Side-Facing Hero (Grounded squarely on the road; parabolic gravity jump; grabbed into jaws on defeat!) */}
             {!heroEaten && (
               <div
-                className={`absolute bottom-3 z-20 flex flex-col items-center transition-all ${
+                className={`absolute bottom-[10px] z-20 flex flex-col items-center transition-all ${
                   scenePhase === 'exiting'
                     ? 'duration-600 ease-in'
                     : scenePhase === 'entering'
                       ? 'duration-500 ease-out'
-                      : 'duration-300 ease-out'
+                      : defeatCutscenePhase === 'grab' || defeatCutscenePhase === 'bite'
+                        ? 'duration-500 ease-in-out'
+                        : heroJumpArc
+                          ? 'duration-200 ease-out'
+                          : 'duration-200 ease-in'
                 } ${
                   attackMotion === 'hurt'
                     ? 'pixel-hurt-anim'
@@ -1105,18 +1186,29 @@ export function SyntaxValleyGame({
                 }`}
                 style={{
                   left:
-                    defeatCutscenePhase !== 'none'
-                      ? '34%'
-                      : scenePhase === 'entering'
-                        ? '-8%'
-                        : heroWalkingOff
-                          ? '112%'
-                          : heroEngaged
-                            ? currentEncounter.kind === 'monster'
-                              ? '68%'
-                              : '60%'
-                            : '8%',
-                  transform: heroJumpArc ? 'translateY(-44px)' : 'translateY(0px)',
+                    defeatCutscenePhase === 'grab'
+                      ? '21%'
+                      : defeatCutscenePhase === 'bite'
+                        ? '13%'
+                        : defeatCutscenePhase !== 'none'
+                          ? '36%'
+                          : scenePhase === 'entering'
+                            ? '-8%'
+                            : heroWalkingOff
+                              ? '112%'
+                              : heroEngaged
+                                ? currentEncounter.kind === 'monster'
+                                  ? '68%'
+                                  : '60%'
+                                : '8%',
+                  transform:
+                    defeatCutscenePhase === 'grab'
+                      ? 'translateY(-36px) rotate(-14deg)'
+                      : defeatCutscenePhase === 'bite'
+                        ? 'translateY(-42px) scale(0.82) rotate(-24deg)'
+                        : heroJumpArc
+                          ? 'translateY(-46px)'
+                          : 'translateY(0px)',
                 }}
               >
                 {heroFloatingText && (
@@ -1139,8 +1231,8 @@ export function SyntaxValleyGame({
                 )}
                 {heroPose === 'run' && (
                   <>
-                    <span className="pixel-dust absolute left-0 bottom-3 h-2 w-2 bg-amber-200/75" />
-                    <span className="pixel-dust absolute -left-3 bottom-2 h-1.5 w-1.5 bg-stone-300/60" style={{ animationDelay: '0.2s' }} />
+                    <span className="pixel-dust absolute left-0 bottom-2 h-2 w-2 bg-amber-200/75" />
+                    <span className="pixel-dust absolute -left-3 bottom-1 h-1.5 w-1.5 bg-stone-300/60" style={{ animationDelay: '0.2s' }} />
                   </>
                 )}
                 {characterReady && (
@@ -1156,18 +1248,21 @@ export function SyntaxValleyGame({
                     <PixelSlashVfx variant={vfxType} />
                   </div>
                 )}
-                {defeatCutscenePhase === 'chomp' && (
+                {defeatCutscenePhase === 'bite' && (
                   <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center">
-                    <PixelChompVfx />
+                    <PixelChompVfx withBlood={true} />
                   </div>
                 )}
               </div>
             )}
 
-            {/* Right Side: Monster OR NPC (+ Carriage/Crates OR 3 Bandits + Need Icon); flees in fear on defeat! */}
+            {/* Right Side: Grounded Monster OR NPC (+ Carriage/Crates OR 3 Bandits + Need Icon); flees in fear on defeat! */}
             <div
-              className={`absolute bottom-3 z-20 flex flex-col items-center ${
-                defeatCutscenePhase === 'flee' || defeatCutscenePhase === 'chomp'
+              className={`absolute bottom-[10px] z-20 flex flex-col items-center ${
+                defeatCutscenePhase === 'flee' ||
+                defeatCutscenePhase === 'grab' ||
+                defeatCutscenePhase === 'bite' ||
+                defeatCutscenePhase === 'swallow'
                   ? 'entity-flee-fear'
                   : scenePhase === 'exiting'
                     ? 'transition-all duration-500 ease-in -translate-x-40 opacity-0'
@@ -1184,7 +1279,7 @@ export function SyntaxValleyGame({
               }}
             >
               {/* Panic Speech Bubble when fleeing from the Giant Abomination! */}
-              {(defeatCutscenePhase === 'flee' || defeatCutscenePhase === 'chomp') && (
+              {(defeatCutscenePhase === 'flee' || defeatCutscenePhase === 'grab') && (
                 <div className="mb-1 border-2 border-rose-600 bg-rose-100 px-2.5 py-0.5 text-[9px] font-black uppercase text-rose-950 shadow">
                   &ldquo;AAAH!! RUN FOR YOUR LIFE!!&rdquo;
                 </div>

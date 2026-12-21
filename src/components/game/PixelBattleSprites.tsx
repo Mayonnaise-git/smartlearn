@@ -1131,31 +1131,73 @@ export function PixelBanditSprite({
   );
 }
 
-/** Crimson Chomp Jaws VFX for the Giant Shadow Abomination Defeat Cutscene */
-export function PixelChompVfx() {
+/** Crimson Chomp Jaws + Pixelated Blood Splatter VFX for the Giant Shadow Abomination Defeat Cutscene */
+export function PixelChompVfx({ withBlood = true }: { withBlood?: boolean }) {
   return (
     <svg
-      viewBox="0 0 40 40"
+      viewBox="0 0 48 48"
       shapeRendering="crispEdges"
-      className="h-32 w-32 pixel-slash-anim"
+      className="h-36 w-36 pixel-blood-anim"
       style={{ imageRendering: 'pixelated' }}
       aria-hidden="true"
     >
       {/* Upper Jagged Crimson Fangs */}
-      <rect x="4" y="4" width="32" height="5" fill="#9f1239" />
-      <rect x="6" y="9" width="4" height="7" fill="#ffffff" />
-      <rect x="14" y="9" width="5" height="9" fill="#ffffff" />
-      <rect x="23" y="9" width="5" height="9" fill="#ffffff" />
-      <rect x="31" y="9" width="4" height="7" fill="#ffffff" />
+      <rect x="8" y="6" width="32" height="5" fill="#9f1239" />
+      <rect x="10" y="11" width="4" height="7" fill="#ffffff" />
+      <rect x="18" y="11" width="5" height="9" fill="#ffffff" />
+      <rect x="27" y="11" width="5" height="9" fill="#ffffff" />
+      <rect x="35" y="11" width="4" height="7" fill="#ffffff" />
       {/* Lower Jagged Crimson Fangs */}
-      <rect x="4" y="31" width="32" height="5" fill="#9f1239" />
-      <rect x="7" y="24" width="4" height="7" fill="#ffffff" />
-      <rect x="15" y="22" width="5" height="9" fill="#ffffff" />
-      <rect x="24" y="22" width="5" height="9" fill="#ffffff" />
-      <rect x="31" y="24" width="4" height="7" fill="#ffffff" />
-      {/* Impact Burst Center */}
-      <rect x="12" y="17" width="16" height="6" fill="#f43f5e" opacity="0.85" />
-      <rect x="16" y="18" width="8" height="4" fill="#fde047" />
+      <rect x="8" y="33" width="32" height="5" fill="#9f1239" />
+      <rect x="11" y="26" width="4" height="7" fill="#ffffff" />
+      <rect x="19" y="24" width="5" height="9" fill="#ffffff" />
+      <rect x="28" y="24" width="5" height="9" fill="#ffffff" />
+      <rect x="35" y="26" width="4" height="7" fill="#ffffff" />
+      {/* Bite Impact Core */}
+      <rect x="16" y="19" width="16" height="6" fill="#be123c" />
+      <rect x="20" y="20" width="8" height="4" fill="#fb7185" />
+      {/* Pixelated Blood Splatter Droplets Flying Outward */}
+      {withBlood && (
+        <g>
+          <rect x="2" y="10" width="3" height="3" fill="#dc2626" />
+          <rect x="5" y="15" width="4" height="3" fill="#991b1b" />
+          <rect x="1" y="24" width="3" height="4" fill="#ef4444" />
+          <rect x="42" y="8" width="4" height="3" fill="#dc2626" />
+          <rect x="40" y="17" width="5" height="3" fill="#991b1b" />
+          <rect x="43" y="27" width="3" height="4" fill="#ef4444" />
+          <rect x="12" y="2" width="3" height="3" fill="#dc2626" />
+          <rect x="31" y="1" width="4" height="3" fill="#b91c1c" />
+          <rect x="14" y="40" width="5" height="3" fill="#991b1b" />
+          <rect x="26" y="41" width="6" height="3" fill="#dc2626" />
+          <rect x="21" y="44" width="4" height="3" fill="#7f1d1d" />
+        </g>
+      )}
+    </svg>
+  );
+}
+
+/** Reaching Shadow Claw that physically grabs the hero and pulls them into the Abomination's jaws */
+export function PixelAbominationGrabClaw() {
+  return (
+    <svg
+      viewBox="0 0 42 20"
+      shapeRendering="crispEdges"
+      className="h-14 w-28"
+      style={{ imageRendering: 'pixelated' }}
+      aria-hidden="true"
+    >
+      {/* Long sinewy shadow arm extending right */}
+      <rect x="0" y="7" width="26" height="6" fill="#0d0614" />
+      <rect x="0" y="8" width="24" height="4" fill="#2e1065" />
+      <rect x="4" y="9" width="16" height="2" fill="#4c1d95" />
+      {/* Huge 3-Taloned Grabbing Claw */}
+      <rect x="24" y="3" width="12" height="14" fill="#0d0614" />
+      <rect x="26" y="4" width="8" height="3" fill="#581c87" />
+      <rect x="34" y="2" width="6" height="3" fill="#f43f5e" />
+      <rect x="26" y="8" width="10" height="4" fill="#4c1d95" />
+      <rect x="36" y="8" width="5" height="3" fill="#f43f5e" />
+      <rect x="26" y="13" width="8" height="3" fill="#581c87" />
+      <rect x="34" y="15" width="6" height="3" fill="#f43f5e" />
     </svg>
   );
 }
