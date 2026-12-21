@@ -1797,10 +1797,10 @@ svg.w-5, svg.h-5 { width: 1.375rem; height: 1.375rem; }
 }
 
 @keyframes realm-lightning-flash {
-  0%, 82%, 86%, 90%, 100% { opacity: 0; }
-  83.5% { opacity: 0.88; }
-  85% { opacity: 0.2; }
-  87.5% { opacity: 0.65; }
+  0%, 86%, 90%, 94%, 100% { opacity: 0; }
+  87.5% { opacity: 0.52; }
+  89% { opacity: 0.14; }
+  91.5% { opacity: 0.36; }
 }
 
 @keyframes realm-waterfall-flow {
@@ -1808,30 +1808,47 @@ svg.w-5, svg.h-5 { width: 1.375rem; height: 1.375rem; }
   100% { background-position: 0 34px, 0 26px; }
 }
 
+@keyframes realm-cloud-drift {
+  0% { background-position: 0 0; }
+  100% { background-position: 120px 0; }
+}
+
+@keyframes realm-smoke-rise {
+  0% { transform: translate3d(0px, 6px, 0) scale(0.8); opacity: 0; }
+  28% { opacity: 0.42; }
+  72% { opacity: 0.28; }
+  100% { transform: translate3d(10px, -28px, 0) scale(1.35); opacity: 0; }
+}
+
+@keyframes realm-water-shimmer {
+  0%, 100% { opacity: 0.26; transform: translateX(-2px); }
+  50% { opacity: 0.54; transform: translateX(3px); }
+}
+
 @keyframes realm-sunbeam-breathe {
-  0%, 100% { opacity: 0.52; transform: scale(1); }
-  50% { opacity: 0.92; transform: scale(1.06); }
+  0%, 100% { opacity: 0.42; transform: scale(1); }
+  50% { opacity: 0.72; transform: scale(1.03); }
 }
 
 @keyframes realm-petal-drift {
   0% { transform: translate3d(0px, 0px, 0) rotate(0deg); opacity: 0; }
-  15% { opacity: 0.95; }
-  55% { transform: translate3d(24px, 32px, 0) rotate(140deg); opacity: 0.9; }
+  15% { opacity: 0.88; }
+  55% { transform: translate3d(24px, 32px, 0) rotate(140deg); opacity: 0.82; }
   100% { transform: translate3d(48px, 68px, 0) rotate(290deg); opacity: 0; }
 }
 
 @keyframes realm-torch-flicker {
-  0%, 100% { opacity: 0.62; transform: translate(-50%, -50%) scale(0.92); }
-  22% { opacity: 0.98; transform: translate(-50%, -50%) scale(1.14); }
-  45% { opacity: 0.72; transform: translate(-50%, -50%) scale(0.96); }
-  70% { opacity: 1; transform: translate(-50%, -50%) scale(1.18); }
-  88% { opacity: 0.76; transform: translate(-50%, -50%) scale(1.0); }
+  0%, 100% { opacity: 0.58; transform: translate(-50%, -50%) scale(0.94); }
+  22% { opacity: 0.88; transform: translate(-50%, -50%) scale(1.08); }
+  45% { opacity: 0.68; transform: translate(-50%, -50%) scale(0.97); }
+  70% { opacity: 0.92; transform: translate(-50%, -50%) scale(1.1); }
+  88% { opacity: 0.7; transform: translate(-50%, -50%) scale(1.0); }
 }
 
 @keyframes realm-vortex-spin {
-  0% { transform: translate(-50%, -50%) rotate(0deg) scale(0.96); opacity: 0.52; }
-  50% { transform: translate(-50%, -50%) rotate(180deg) scale(1.06); opacity: 0.88; }
-  100% { transform: translate(-50%, -50%) rotate(360deg) scale(0.96); opacity: 0.52; }
+  0% { transform: translate(-50%, -50%) rotate(0deg); opacity: 0.6; }
+  50% { transform: translate(-50%, -50%) rotate(180deg); opacity: 0.78; }
+  100% { transform: translate(-50%, -50%) rotate(360deg); opacity: 0.6; }
 }
 
 .realm-thumb-breathe {
@@ -1840,31 +1857,47 @@ svg.w-5, svg.h-5 { width: 1.375rem; height: 1.375rem; }
 }
 
 .realm-crystal-pulse {
-  animation: realm-crystal-pulse 3.4s ease-in-out infinite;
+  animation: realm-crystal-pulse 3.8s ease-in-out infinite;
 }
 
 .realm-aura-pulse {
-  animation: realm-aura-pulse 3.6s ease-in-out infinite;
+  animation: realm-aura-pulse 4.2s ease-in-out infinite;
 }
 
 .realm-star-twinkle {
-  animation: realm-star-twinkle 2.8s ease-in-out infinite;
+  animation: realm-star-twinkle 3.2s ease-in-out infinite;
 }
 
 .realm-mist-drift {
-  animation: realm-mist-drift 9s ease-in-out infinite;
+  animation: realm-mist-drift 11s ease-in-out infinite;
+}
+
+.realm-cloud-drift {
+  background-image:
+    radial-gradient(ellipse 36% 42% at 28% 52%, rgba(255, 255, 255, 0.24) 0%, transparent 72%),
+    radial-gradient(ellipse 30% 38% at 76% 44%, rgba(226, 232, 240, 0.2) 0%, transparent 72%);
+  background-size: 120px 100%;
+  animation: realm-cloud-drift 18s linear infinite;
+}
+
+.realm-smoke-rise {
+  animation: realm-smoke-rise 5.6s ease-in-out infinite;
+}
+
+.realm-water-shimmer {
+  animation: realm-water-shimmer 4.4s ease-in-out infinite;
 }
 
 .realm-mote-rise {
-  animation: realm-mote-rise 5.4s ease-in-out infinite;
+  animation: realm-mote-rise 5.8s ease-in-out infinite;
 }
 
 .realm-ember-rise {
-  animation: realm-ember-rise 4s ease-out infinite;
+  animation: realm-ember-rise 4.4s ease-out infinite;
 }
 
 .realm-lightning-flash {
-  animation: realm-lightning-flash 5.4s linear infinite;
+  animation: realm-lightning-flash 7.6s linear infinite;
 }
 
 .realm-waterfall-flow {
@@ -1885,19 +1918,23 @@ svg.w-5, svg.h-5 { width: 1.375rem; height: 1.375rem; }
 }
 
 .realm-sunbeam-breathe {
-  animation: realm-sunbeam-breathe 5.5s ease-in-out infinite;
+  animation: realm-sunbeam-breathe 6.2s ease-in-out infinite;
 }
 
 .realm-petal-drift {
-  animation: realm-petal-drift 6.4s ease-in-out infinite;
+  animation: realm-petal-drift 6.8s ease-in-out infinite;
 }
 
 .realm-torch-flicker {
-  animation: realm-torch-flicker 1.8s steps(5, end) infinite;
+  animation: realm-torch-flicker 1.9s steps(5, end) infinite;
 }
 
 .realm-vortex-spin {
-  animation: realm-vortex-spin 13s linear infinite;
+  animation: realm-vortex-spin 14s linear infinite;
+}
+
+[data-realm-paused="true"] * {
+  animation-play-state: paused !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1906,6 +1943,9 @@ svg.w-5, svg.h-5 { width: 1.375rem; height: 1.375rem; }
   .realm-aura-pulse,
   .realm-star-twinkle,
   .realm-mist-drift,
+  .realm-cloud-drift,
+  .realm-smoke-rise,
+  .realm-water-shimmer,
   .realm-mote-rise,
   .realm-ember-rise,
   .realm-lightning-flash,
@@ -1917,13 +1957,10 @@ svg.w-5, svg.h-5 { width: 1.375rem; height: 1.375rem; }
     animation: none !important;
   }
 
-  .realm-thumb-breathe {
-    transform: scale(1.02) !important;
-  }
-
   .realm-lightning-flash,
   .realm-mote-rise,
   .realm-ember-rise,
+  .realm-smoke-rise,
   .realm-petal-drift {
     opacity: 0 !important;
   }

@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { GameDifficultyTier } from '@/lib/game-engine/types';
 
 export type RealmThumbnailVisualState =
@@ -104,6 +104,24 @@ export function AnimatedRealmThumbnail({
   visualState,
   alt,
 }: AnimatedRealmThumbnailProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [isVisible, setIsVisible] = useState(true);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]) {
+          setIsVisible(entries[0].isIntersecting);
+        }
+      },
+      { rootMargin: '80px' }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   const assetSet = REALM_THUMBNAIL_ASSETS[topicId];
   if (!assetSet) return null;
 
@@ -129,19 +147,41 @@ export function AnimatedRealmThumbnail({
   const isArrayCatacombs = topicId === 'cp1_arrays';
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-[#0a0b12]">
-      {/* Base Pixel-Art Scene with Subtle Living Parallax Breathing */}
+    <div
+      ref={containerRef}
+      data-realm-paused={isVisible ? 'false' : 'true'}
+      className="relative h-full w-full overflow-hidden bg-[#0a0b12]"
+    >
+      {/* Base Pixel-Art Scene: Rock-Solid Static Architecture (No Idle Zoom/Pan) */}
       <img
         src={src}
         alt={alt}
         decoding="async"
         className={`h-full w-full object-cover object-center transition-transform duration-700 ${imgFilterClass} ${
-          isActive ? 'realm-thumb-breathe group-hover:scale-[1.09]' : 'scale-[1.02]'
+          isActive ? 'scale-[1.01] group-hover:scale-[1.04]' : 'scale-[1.01]'
         }`}
         style={{ imageRendering: 'pixelated' }}
       />
 
       {/* ── SYNTAX VALLEY LIVING IDLE EFFECTS ── */}
+      {isActive && isSyntaxValley && (
+        /* Shared Layer 1: Slowly Drifting Valley Sky Clouds */
+        <div
+          className={`realm-cloud-drift pointer-events-none absolute inset-x-0 top-0 h-14 mix-blend-screen ${
+            isPurified ? 'opacity-45' : 'opacity-25'
+          }`}
+        />
+      )}
+      {isActive && isSyntaxValley && isPurified && (
+        /* Shared Layer 2: Gentle Valley River Surface Shimmer */
+        <div
+          className="realm-water-shimmer pointer-events-none absolute bottom-[2%] left-[38%] h-7 w-24 rounded-full mix-blend-screen"
+          style={{
+            background:
+              'radial-gradient(ellipse 65% 45% at 50% 50%, rgba(224,242,254,0.34), transparent 72%)',
+          }}
+        />
+      )}
       {isActive && isSyntaxValley && !isPurified && tier === 'easy' && (
         /* 1. DUSK REALM (Easy · Cursed): Stars, Violet-Cyan Crystal Pulses, Twilight Mist & Fireflies */
         <div className="pointer-events-none absolute inset-0">
@@ -497,6 +537,15 @@ export function AnimatedRealmThumbnail({
       )}
 
       {/* ── LOGIC GATE KEEP LIVING IDLE EFFECTS ── */}
+      {isActive && isLogicGate && (
+        /* Shared Layer 1: Slowly Drifting Castle Sky Clouds */
+        <div
+          className={`realm-cloud-drift pointer-events-none absolute inset-x-0 top-0 h-14 mix-blend-screen ${
+            isPurified ? 'opacity-45' : 'opacity-28'
+          }`}
+          style={{ animationDuration: '21s' }}
+        />
+      )}
       {isActive && isLogicGate && !isPurified && tier === 'easy' && (
         /* 1. DUSK KEEP (Easy · Cursed): 4 Flickering Braziers, Twinkling Stars, Creeping Moat Mist */
         <div className="pointer-events-none absolute inset-0">
@@ -841,6 +890,33 @@ export function AnimatedRealmThumbnail({
       )}
 
       {/* ── LOOPING LABYRINTH LIVING IDLE EFFECTS ── */}
+      {isActive && isLoopingLabyrinth && (
+        /* Shared Layer 3: Subtle Rotating Portal Energy Rings inside Both Portals */
+        <div className="pointer-events-none absolute inset-0">
+          <div
+            className="realm-vortex-spin absolute h-11 w-9 rounded-full blur-[2px] mix-blend-screen"
+            style={{
+              left: '16.5%',
+              top: '19%',
+              background: isPurified
+                ? 'conic-gradient(from 0deg, transparent 0deg, rgba(167,243,208,0.45) 85deg, transparent 175deg, rgba(254,249,195,0.4) 265deg, transparent 345deg)'
+                : 'conic-gradient(from 0deg, transparent 0deg, rgba(216,180,254,0.48) 85deg, transparent 175deg, rgba(244,114,182,0.4) 265deg, transparent 345deg)',
+              animationDuration: '9s',
+            }}
+          />
+          <div
+            className="realm-vortex-spin absolute h-15 w-12 rounded-full blur-[2px] mix-blend-screen"
+            style={{
+              left: '85.5%',
+              top: '63%',
+              background: isPurified
+                ? 'conic-gradient(from 90deg, transparent 0deg, rgba(186,230,253,0.48) 85deg, transparent 175deg, rgba(167,243,208,0.42) 265deg, transparent 345deg)'
+                : 'conic-gradient(from 90deg, transparent 0deg, rgba(232,121,249,0.48) 85deg, transparent 175deg, rgba(196,181,253,0.42) 265deg, transparent 345deg)',
+              animationDuration: '10s',
+            }}
+          />
+        </div>
+      )}
       {isActive && isLoopingLabyrinth && !isPurified && tier === 'easy' && (
         /* 1. DUSK LABYRINTH (Easy · Cursed): Cosmic Spiral Vortex, Twin Violet Portals, Rune Gems & Stars */
         <div className="pointer-events-none absolute inset-0">
@@ -1230,6 +1306,30 @@ export function AnimatedRealmThumbnail({
       )}
 
       {/* ── FUNCTION FORGE LIVING IDLE EFFECTS ── */}
+      {isActive && isFunctionForge && (
+        /* Shared Layer 2: Subtle Rising Chimney Smoke & Forge Heat Haze */
+        <div className="pointer-events-none absolute inset-0">
+          {[
+            { left: '38%', top: '26%', delay: '0s', dur: '5.8s' },
+            { left: '40%', top: '22%', delay: '2.4s', dur: '6.4s' },
+            { left: '24%', top: '16%', delay: '1.1s', dur: '6.0s' },
+          ].map((s, i) => (
+            <span
+              key={i}
+              className="realm-smoke-rise absolute h-7 w-7 rounded-full blur-[4px] mix-blend-screen"
+              style={{
+                left: s.left,
+                top: s.top,
+                background: isPurified
+                  ? 'radial-gradient(circle, rgba(254,243,199,0.28), transparent 72%)'
+                  : 'radial-gradient(circle, rgba(148,163,184,0.28), transparent 72%)',
+                animationDelay: s.delay,
+                animationDuration: s.dur,
+              }}
+            />
+          ))}
+        </div>
+      )}
       {isActive && isFunctionForge && !isPurified && tier === 'easy' && (
         /* 1. DUSK FORGE (Easy · Cursed): Dim Furnace Hearth, Twin Violet Wall Torches, Smoldering Mist & Embers */
         <div className="pointer-events-none absolute inset-0">
@@ -1566,6 +1666,18 @@ export function AnimatedRealmThumbnail({
       )}
 
       {/* ── ARRAY CATACOMBS LIVING IDLE EFFECTS ── */}
+      {isActive && isArrayCatacombs && isPurified && tier !== 'easy' && (
+        /* Shared Layer 2: Gentle Underground Canal Surface Shimmer */
+        <div
+          className="realm-water-shimmer pointer-events-none absolute bottom-[4%] left-[22%] h-7 w-36 rounded-full mix-blend-screen"
+          style={{
+            background:
+              tier === 'advanced'
+                ? 'radial-gradient(ellipse 65% 45% at 50% 50%, rgba(254,240,138,0.34), transparent 72%)'
+                : 'radial-gradient(ellipse 65% 45% at 50% 50%, rgba(165,243,252,0.34), transparent 72%)',
+          }}
+        />
+      )}
       {isActive && isArrayCatacombs && !isPurified && tier === 'easy' && (
         /* 1. DUSK CATACOMBS (Easy · Cursed): Violet Wall Torches, Ghostly Cyan Wisps & Catacomb Mist */
         <div className="pointer-events-none absolute inset-0">
