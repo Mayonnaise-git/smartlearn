@@ -56,6 +56,18 @@ export const REALM_THUMBNAIL_ASSETS: Partial<Record<string, RealmThumbnailSet>> 
       advanced: '/images/realms/looping-labyrinth-advanced-purified.png',
     },
   },
+  cp1_functions: {
+    cursed: {
+      easy: '/images/realms/function-forge-easy-cursed.png',
+      intermediate: '/images/realms/function-forge-intermediate-cursed.png',
+      advanced: '/images/realms/function-forge-advanced-cursed.png',
+    },
+    purified: {
+      easy: '/images/realms/function-forge-easy-purified.png',
+      intermediate: '/images/realms/function-forge-intermediate-purified.png',
+      advanced: '/images/realms/function-forge-advanced-purified.png',
+    },
+  },
 };
 
 export function hasCustomRealmThumbnail(topicId: string): boolean {
@@ -101,6 +113,7 @@ export function AnimatedRealmThumbnail({
   const isSyntaxValley = topicId === 'cp1_variables';
   const isLogicGate = topicId === 'cp1_conditionals';
   const isLoopingLabyrinth = topicId === 'cp1_loops';
+  const isFunctionForge = topicId === 'cp1_functions';
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-[#0a0b12]">
@@ -1263,6 +1276,342 @@ export function AnimatedRealmThumbnail({
             <span
               key={i}
               className="realm-mote-rise absolute h-1 w-1 rounded-full bg-white shadow-[0_0_6px_2px_rgba(186,230,253,0.95)]"
+              style={{
+                left: s.left,
+                top: s.top,
+                animationDelay: s.delay,
+                animationDuration: s.dur,
+              }}
+            />
+          ))}
+        </div>
+      )}
+
+      {/* ── FUNCTION FORGE LIVING IDLE EFFECTS ── */}
+      {isActive && isFunctionForge && !isPurified && tier === 'easy' && (
+        /* 1. DUSK FORGE (Easy · Cursed): Dim Furnace Hearth, Twin Violet Wall Torches, Smoldering Mist & Embers */
+        <div className="pointer-events-none absolute inset-0">
+          {/* Flickering Twin Violet Wall Torches */}
+          <div
+            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-violet-400/50 blur-md mix-blend-screen"
+            style={{ left: '6.5%', top: '46%' }}
+          />
+          <div
+            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-violet-400/50 blur-md mix-blend-screen"
+            style={{ left: '93.5%', top: '46%', animationDelay: '0.55s' }}
+          />
+
+          {/* Smoldering Furnace Hearth */}
+          <div
+            className="realm-torch-flicker absolute h-14 w-14 rounded-full bg-orange-400/45 blur-md mix-blend-screen"
+            style={{ left: '24.5%', top: '57%', animationDuration: '2.6s' }}
+          />
+
+          {/* Subtle Drifting Forge Smoke */}
+          <div
+            className="realm-mist-drift absolute bottom-[10%] left-[-12%] h-12 w-[124%] opacity-40"
+            style={{
+              background:
+                'radial-gradient(ellipse 34% 60% at 32% 60%, rgba(148,163,184,0.32), transparent 72%), radial-gradient(ellipse 36% 60% at 72% 60%, rgba(167,139,250,0.28), transparent 72%)',
+            }}
+          />
+
+          {/* Lazy Rising Forge Embers */}
+          {[
+            { left: '25%', top: '64%', delay: '0s', dur: '4.6s' },
+            { left: '36%', top: '76%', delay: '1.3s', dur: '5.2s' },
+            { left: '58%', top: '62%', delay: '2.1s', dur: '4.9s' },
+          ].map((e, i) => (
+            <span
+              key={i}
+              className="realm-ember-rise absolute h-1 w-1 rounded-full bg-amber-300 shadow-[0_0_5px_1.5px_rgba(251,146,60,0.9)]"
+              style={{
+                left: e.left,
+                top: e.top,
+                animationDelay: e.delay,
+                animationDuration: e.dur,
+              }}
+            />
+          ))}
+        </div>
+      )}
+
+      {isActive && isFunctionForge && !isPurified && tier === 'intermediate' && (
+        /* 2. DREAD FORGE (Intermediate · Cursed): Volcanic Lightning, Overheating Furnaces, Molten Channels & Sparks */
+        <div className="pointer-events-none absolute inset-0">
+          {/* Storm Lightning Crackle Over Furnace & Roof */}
+          <div
+            className="realm-lightning-flash absolute inset-0 mix-blend-screen"
+            style={{
+              background:
+                'radial-gradient(ellipse 36% 48% at 22% 24%, rgba(255,228,230,0.72), transparent 70%), radial-gradient(ellipse 36% 48% at 65% 14%, rgba(254,205,211,0.68), transparent 70%)',
+            }}
+          />
+
+          {/* Blazing Furnace Mouths & Wall Torches */}
+          <div
+            className="realm-torch-flicker absolute h-18 w-16 rounded-full bg-orange-500/55 blur-md mix-blend-screen"
+            style={{ left: '24.5%', top: '57%' }}
+          />
+          <div
+            className="realm-torch-flicker absolute h-12 w-12 rounded-full bg-amber-500/50 blur-md mix-blend-screen"
+            style={{ left: '38.5%', top: '49%', animationDelay: '0.4s' }}
+          />
+          <div
+            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-orange-500/52 blur-md mix-blend-screen"
+            style={{ left: '6.5%', top: '46%', animationDelay: '0.7s' }}
+          />
+          <div
+            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-orange-500/52 blur-md mix-blend-screen"
+            style={{ left: '93.5%', top: '46%', animationDelay: '0.25s' }}
+          />
+
+          {/* Pulsing Molten Floor Channels */}
+          <div
+            className="realm-aura-pulse absolute bottom-0 left-0 right-0 h-16 mix-blend-screen"
+            style={{
+              background:
+                'radial-gradient(ellipse 32% 72% at 34% 88%, rgba(249,115,22,0.5), transparent 72%), radial-gradient(ellipse 30% 72% at 72% 88%, rgba(244,63,94,0.46), transparent 72%)',
+              animationDuration: '2.5s',
+            }}
+          />
+
+          {/* Rising Volcanic Embers */}
+          {[
+            { left: '22%', top: '76%', delay: '0s', dur: '3.5s' },
+            { left: '36%', top: '86%', delay: '0.8s', dur: '3.9s' },
+            { left: '58%', top: '66%', delay: '1.5s', dur: '3.4s' },
+            { left: '76%', top: '74%', delay: '0.4s', dur: '4.1s' },
+            { left: '84%', top: '86%', delay: '2.0s', dur: '3.7s' },
+          ].map((e, i) => (
+            <span
+              key={i}
+              className="realm-ember-rise absolute h-1 w-1 rounded-full bg-amber-200 shadow-[0_0_5px_1.5px_rgba(249,115,22,0.95)]"
+              style={{
+                left: e.left,
+                top: e.top,
+                animationDelay: e.delay,
+                animationDuration: e.dur,
+              }}
+            />
+          ))}
+        </div>
+      )}
+
+      {isActive && isFunctionForge && !isPurified && tier === 'advanced' && (
+        /* 3. BLIGHT FORGE (Advanced · Cursed): Void Furnace, Amethyst Lava Channels, Torches, Crystals & Miasma */
+        <div className="pointer-events-none absolute inset-0">
+          {/* Twin Flickering Amethyst Wall Torches */}
+          <div
+            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-fuchsia-400/52 blur-md mix-blend-screen"
+            style={{ left: '6.5%', top: '46%' }}
+          />
+          <div
+            className="realm-torch-flicker absolute h-10 w-10 rounded-full bg-fuchsia-400/52 blur-md mix-blend-screen"
+            style={{ left: '93.5%', top: '46%', animationDelay: '0.6s' }}
+          />
+
+          {/* Pulsing Void Furnace & Cursed Anvil Shards */}
+          <div
+            className="realm-crystal-pulse absolute h-16 w-14 rounded-full bg-purple-500/48 blur-md mix-blend-screen"
+            style={{ left: '24.5%', top: '57%', animationDuration: '2.7s' }}
+          />
+          <div
+            className="realm-crystal-pulse absolute h-14 w-16 rounded-full bg-fuchsia-500/38 blur-md mix-blend-screen"
+            style={{ left: '59%', top: '58%', animationDelay: '0.9s', animationDuration: '3.1s' }}
+          />
+
+          {/* Glowing Violet Void-Lava Floor */}
+          <div
+            className="realm-aura-pulse absolute bottom-0 left-0 right-0 h-14 mix-blend-screen"
+            style={{
+              background:
+                'radial-gradient(ellipse 30% 72% at 34% 88%, rgba(192,38,211,0.45), transparent 72%), radial-gradient(ellipse 26% 70% at 68% 88%, rgba(168,85,247,0.42), transparent 72%)',
+              animationDuration: '3.0s',
+            }}
+          />
+
+          {/* Swirling Purple Forge Miasma */}
+          <div
+            className="realm-mist-drift absolute bottom-[8%] left-[-14%] h-14 w-[128%] opacity-52"
+            style={{
+              background:
+                'radial-gradient(ellipse 36% 62% at 28% 60%, rgba(168,85,247,0.34), transparent 72%), radial-gradient(ellipse 36% 62% at 75% 60%, rgba(217,70,239,0.32), transparent 72%)',
+            }}
+          />
+
+          {/* Rising Void Spores */}
+          {[
+            { left: '24%', top: '68%', delay: '0.2s', dur: '4.8s' },
+            { left: '46%', top: '76%', delay: '1.4s', dur: '5.4s' },
+            { left: '62%', top: '58%', delay: '0.7s', dur: '4.6s' },
+            { left: '84%', top: '74%', delay: '2.0s', dur: '5.1s' },
+          ].map((m, i) => (
+            <span
+              key={i}
+              className="realm-mote-rise absolute h-1.5 w-1.5 rounded-full bg-fuchsia-300 shadow-[0_0_6px_2px_rgba(192,38,211,0.9)]"
+              style={{
+                left: m.left,
+                top: m.top,
+                animationDelay: m.delay,
+                animationDuration: m.dur,
+              }}
+            />
+          ))}
+        </div>
+      )}
+
+      {isActive && isFunctionForge && isPurified && tier === 'easy' && (
+        /* 4. DAWN FORGE (Easy · Purified): Warm Sunlit Skylight, Glowing Hearth, Anvil Rune & Golden Sparks */
+        <div className="pointer-events-none absolute inset-0">
+          {/* Warm Morning Shaft from Cave Opening */}
+          <div
+            className="realm-sunbeam-breathe absolute inset-x-0 top-0 h-32 mix-blend-screen"
+            style={{
+              background:
+                'radial-gradient(ellipse 36% 85% at 54% 12%, rgba(254,240,138,0.42), transparent 72%)',
+            }}
+          />
+
+          {/* Flickering Furnace Hearth, Wall Torches & Glowing Anvil Rune */}
+          <div
+            className="realm-torch-flicker absolute h-16 w-14 rounded-full bg-amber-400/50 blur-md mix-blend-screen"
+            style={{ left: '24.5%', top: '57%' }}
+          />
+          <div
+            className="realm-torch-flicker absolute h-9 w-9 rounded-full bg-amber-300/48 blur-md mix-blend-screen"
+            style={{ left: '6.5%', top: '46%', animationDelay: '0.4s' }}
+          />
+          <div
+            className="realm-torch-flicker absolute h-9 w-9 rounded-full bg-amber-300/48 blur-md mix-blend-screen"
+            style={{ left: '93.5%', top: '46%', animationDelay: '0.8s' }}
+          />
+          <div
+            className="realm-crystal-pulse absolute h-10 w-12 rounded-full bg-amber-300/42 blur-sm mix-blend-screen"
+            style={{ left: '60%', top: '70%', animationDuration: '3.2s' }}
+          />
+
+          {/* Rising Golden Forge Sparks */}
+          {[
+            { left: '28%', top: '72%', delay: '0s', dur: '4.8s' },
+            { left: '56%', top: '62%', delay: '1.2s', dur: '5.2s' },
+            { left: '72%', top: '76%', delay: '2.1s', dur: '4.6s' },
+          ].map((e, i) => (
+            <span
+              key={i}
+              className="realm-mote-rise absolute h-1 w-1 rounded-full bg-yellow-100 shadow-[0_0_6px_2px_rgba(251,191,36,0.92)]"
+              style={{
+                left: e.left,
+                top: e.top,
+                animationDelay: e.delay,
+                animationDuration: e.dur,
+              }}
+            />
+          ))}
+        </div>
+      )}
+
+      {isActive && isFunctionForge && isPurified && tier === 'intermediate' && (
+        /* 5. BLOOM FORGE (Intermediate · Purified): Radiant Anvil Spark Burst, Blazing Furnace, Golden Runes & Embers */
+        <div className="pointer-events-none absolute inset-0">
+          {/* Radiant Anvil Hammer-Strike Spark Flash */}
+          <div
+            className="realm-crystal-pulse absolute h-18 w-24 rounded-full bg-yellow-200/50 blur-md mix-blend-screen"
+            style={{ left: '60%', top: '58%', animationDuration: '2.2s' }}
+          />
+          <div
+            className="realm-crystal-pulse absolute h-10 w-12 rounded-full bg-amber-400/45 blur-sm mix-blend-screen"
+            style={{ left: '60%', top: '70%', animationDelay: '0.6s', animationDuration: '2.8s' }}
+          />
+
+          {/* Twin Blazing Furnaces */}
+          <div
+            className="realm-torch-flicker absolute h-18 w-16 rounded-full bg-orange-400/52 blur-md mix-blend-screen"
+            style={{ left: '24.5%', top: '57%' }}
+          />
+          <div
+            className="realm-torch-flicker absolute h-12 w-10 rounded-full bg-amber-400/48 blur-md mix-blend-screen"
+            style={{ left: '38.5%', top: '50%', animationDelay: '0.5s' }}
+          />
+
+          {/* Glowing Molten Channels */}
+          <div
+            className="realm-aura-pulse absolute bottom-0 left-0 right-0 h-14 mix-blend-screen"
+            style={{
+              background:
+                'radial-gradient(ellipse 30% 72% at 34% 88%, rgba(251,191,36,0.42), transparent 72%), radial-gradient(ellipse 26% 70% at 70% 88%, rgba(249,115,22,0.4), transparent 72%)',
+              animationDuration: '2.9s',
+            }}
+          />
+
+          {/* Rising Golden Hammer Sparks */}
+          {[
+            { left: '52%', top: '58%', delay: '0s', dur: '3.4s' },
+            { left: '60%', top: '54%', delay: '0.7s', dur: '3.8s' },
+            { left: '68%', top: '58%', delay: '1.4s', dur: '3.2s' },
+            { left: '26%', top: '68%', delay: '1.9s', dur: '4.2s' },
+            { left: '72%', top: '82%', delay: '0.4s', dur: '4.0s' },
+          ].map((e, i) => (
+            <span
+              key={i}
+              className="realm-ember-rise absolute h-1 w-1 rounded-full bg-yellow-100 shadow-[0_0_5px_1.5px_rgba(251,191,36,0.95)]"
+              style={{
+                left: e.left,
+                top: e.top,
+                animationDelay: e.delay,
+                animationDuration: e.dur,
+              }}
+            />
+          ))}
+        </div>
+      )}
+
+      {isActive && isFunctionForge && isPurified && tier === 'advanced' && (
+        /* 6. EDEN FORGE (Advanced · Purified): Heavenly Golden Sunbeams, Cyan Runic Anvil, Golden Braziers & Stardust */
+        <div className="pointer-events-none absolute inset-0">
+          {/* Heavenly Sunbeams Pouring Onto the Golden Anvil */}
+          <div
+            className="realm-sunbeam-breathe absolute inset-x-0 top-0 h-40 mix-blend-screen"
+            style={{
+              background:
+                'conic-gradient(from 154deg at 53% -8%, transparent 0deg, rgba(254,249,195,0.44) 14deg, transparent 26deg, rgba(254,240,138,0.38) 38deg, transparent 52deg, rgba(224,242,254,0.32) 62deg, transparent 74deg)',
+            }}
+          />
+
+          {/* Glowing Celestial Furnace & Cyan Runic Crystals */}
+          <div
+            className="realm-torch-flicker absolute h-18 w-16 rounded-full bg-amber-300/52 blur-md mix-blend-screen"
+            style={{ left: '24.5%', top: '57%' }}
+          />
+          <div
+            className="realm-crystal-pulse absolute h-12 w-14 rounded-full bg-cyan-300/48 blur-md mix-blend-screen"
+            style={{ left: '60%', top: '70%', animationDuration: '2.8s' }}
+          />
+          <div
+            className="realm-crystal-pulse absolute h-10 w-8 rounded-full bg-sky-300/45 blur-sm mix-blend-screen"
+            style={{ left: '23%', top: '21%', animationDelay: '0.8s' }}
+          />
+
+          {/* Twin Foreground Golden Braziers */}
+          <div
+            className="realm-torch-flicker absolute h-12 w-12 rounded-full bg-amber-300/52 blur-md mix-blend-screen"
+            style={{ left: '8%', top: '82%' }}
+          />
+          <div
+            className="realm-torch-flicker absolute h-12 w-12 rounded-full bg-amber-300/52 blur-md mix-blend-screen"
+            style={{ left: '92%', top: '82%', animationDelay: '0.5s' }}
+          />
+
+          {/* Rising Celestial Golden Stardust */}
+          {[
+            { left: '42%', top: '46%', delay: '0s', dur: '5.0s' },
+            { left: '54%', top: '38%', delay: '1.0s', dur: '5.6s' },
+            { left: '62%', top: '56%', delay: '1.9s', dur: '4.8s' },
+            { left: '70%', top: '44%', delay: '0.6s', dur: '5.4s' },
+          ].map((s, i) => (
+            <span
+              key={i}
+              className="realm-mote-rise absolute h-1 w-1 rounded-full bg-yellow-50 shadow-[0_0_6px_2px_rgba(253,224,71,0.95)]"
               style={{
                 left: s.left,
                 top: s.top,
