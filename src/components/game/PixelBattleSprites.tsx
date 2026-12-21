@@ -10,7 +10,10 @@ import type { GameDifficultyTier } from '@/lib/game-engine/types';
  * to match the student's 32x58 PixelCharacter avatar density.
  */
 
-/** Detailed 24x24 Pixel-Art Arcane Syntax Blade with dark outline & 3-tone metallic shading */
+/**
+ * Sleek 24x24 Pixel-Art Arcane Syntax Blade — EXACT match to the sword
+ * gripped in BattlePixelHero's hand (gold crossguard, brown hilt, silver-white blade with cyan rune spine).
+ */
 export function PixelArcaneBlade({ className = '' }: { className?: string }) {
   return (
     <svg
@@ -20,42 +23,33 @@ export function PixelArcaneBlade({ className = '' }: { className?: string }) {
       style={{ imageRendering: 'pixelated' }}
       aria-hidden="true"
     >
-      {/* Dark pixel outline around hilt & blade */}
-      <rect x="2" y="19" width="4" height="4" fill="#0f0c18" />
-      <rect x="4" y="17" width="4" height="4" fill="#0f0c18" />
-      <rect x="3" y="13" width="4" height="3" fill="#0f0c18" />
-      <rect x="7" y="17" width="4" height="3" fill="#0f0c18" />
-      {/* Pommel & wrapped leather grip */}
-      <rect x="3" y="20" width="2" height="2" fill="#f59e0b" />
-      <rect x="3" y="20" width="1" height="1" fill="#fef08a" />
-      <rect x="5" y="18" width="2" height="2" fill="#78350f" />
-      <rect x="6" y="17" width="2" height="2" fill="#92400e" />
-      {/* Golden Crossguard */}
-      <rect x="4" y="14" width="3" height="2" fill="#fbbf24" />
-      <rect x="7" y="15" width="3" height="3" fill="#d97706" />
-      <rect x="8" y="17" width="2" height="2" fill="#fbbf24" />
-      <rect x="5" y="14" width="1" height="1" fill="#fef9c3" />
-      {/* Detailed 3-Tone Steel & Cyan Rune Blade */}
-      {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => {
+      {/* Crisp 1px Dark Outline */}
+      <rect x="2" y="19" width="4" height="4" fill="#0e0a14" />
+      <rect x="4" y="17" width="4" height="4" fill="#0e0a14" />
+      <rect x="4" y="13" width="4" height="4" fill="#0e0a14" />
+      <rect x="7" y="16" width="4" height="4" fill="#0e0a14" />
+      {/* Wrapped Brown Hilt */}
+      <rect x="3" y="20" width="2" height="2" fill="#78350f" />
+      <rect x="5" y="18" width="2" height="2" fill="#92400e" />
+      {/* Gold Crossguard */}
+      <rect x="5" y="14" width="2" height="2" fill="#fbbf24" />
+      <rect x="6" y="15" width="2" height="2" fill="#fef08a" />
+      <rect x="7" y="16" width="2" height="2" fill="#fbbf24" />
+      <rect x="8" y="17" width="2" height="2" fill="#d97706" />
+      {/* Sleek 2px Silver-White Blade with Cyan Rune Spine */}
+      {Array.from({ length: 13 }, (_, i) => {
         const bx = 8 + i;
         const by = 14 - i;
         return (
           <g key={i}>
-            {/* Dark outline */}
-            <rect x={bx - 1} y={by - 1} width="4" height="4" fill="#0f172a" />
-            {/* Steel shadow edge */}
-            <rect x={bx + 1} y={by + 1} width="2" height="2" fill="#64748b" />
-            {/* Mid steel */}
-            <rect x={bx} y={by} width="2" height="2" fill="#cbd5e1" />
-            {/* Bright highlight / arcane cyan core */}
-            <rect x={bx} y={by} width="1" height="1" fill={i % 2 === 0 ? '#38bdf8' : '#f8fafc'} />
+            <rect x={bx - 1} y={by - 1} width="4" height="4" fill="#0e0a14" />
+            <rect x={bx + 1} y={by + 1} width="1" height="1" fill="#64748b" />
+            <rect x={bx} y={by} width="2" height="2" fill="#f8fafc" />
+            {i % 3 === 1 && <rect x={bx} y={by} width="1" height="1" fill="#38bdf8" />}
           </g>
         );
       })}
-      {/* Gleaming Tip */}
-      <rect x="19" y="2" width="3" height="3" fill="#0f172a" />
-      <rect x="19" y="3" width="2" height="2" fill="#e0f2fe" />
-      <rect x="20" y="3" width="1" height="1" fill="#ffffff" />
+      <rect x="21" y="1" width="1" height="1" fill="#ffffff" />
     </svg>
   );
 }
@@ -431,59 +425,86 @@ export function AnimePixelSprite({
 }
 
 /**
- * Giant Shadow Abomination (Cutscene Pursuer):
- * A massive, multi-eyed horned pixel-art horror chasing the unarmed adventurer
- * through Syntax Valley in Cutscene Scene 1.
+ * Terrifying Giant Stalking Abomination (Cutscene Scene 1 Pursuer):
+ * Massive horned nightmare predator with articulated clawed legs, glowing crimson
+ * multi-eyes, exposed bone ribs, gaping fanged jaws, and giant lunging scythe-claws.
  */
 export function GiantAbominationSprite() {
   return (
     <svg
-      viewBox="0 0 56 48"
+      viewBox="0 0 64 56"
       shapeRendering="crispEdges"
-      className="h-44 w-52 drop-shadow-[0_0_20px_rgba(244,63,94,0.55)] pixel-stalk-lunge"
+      className="h-44 w-52 drop-shadow-[0_0_22px_rgba(244,63,94,0.6)] pixel-stalk-lunge"
       style={{ imageRendering: 'pixelated' }}
       aria-hidden="true"
     >
-      {/* Massive Ground Shadow */}
-      <rect x="4" y="44" width="44" height="4" fill="#090208" opacity="0.8" />
-      {/* Towering Jagged Dorsal Spines & Antler Horns */}
-      <rect x="10" y="2" width="3" height="8" fill="#1e0614" />
-      <rect x="18" y="1" width="4" height="9" fill="#3b0722" />
-      <rect x="28" y="3" width="3" height="8" fill="#1e0614" />
-      <rect x="35" y="5" width="3" height="7" fill="#4c0519" />
-      {/* Hulking Hunched Beast Mass */}
-      <rect x="4" y="10" width="34" height="24" fill="#09040c" />
-      <rect x="6" y="12" width="30" height="20" fill="#1b0718" />
-      <rect x="10" y="14" width="18" height="14" fill="#2c0a24" />
-      {/* Snarling Forward-Lunging Skull Maw */}
-      <rect x="26" y="11" width="18" height="14" fill="#09040c" />
-      <rect x="28" y="13" width="14" height="10" fill="#22081a" />
-      {/* Cluster of 5 Glowing Crimson Predator Eyes */}
-      <rect x="31" y="14" width="3" height="2" fill="#f43f5e" />
-      <rect x="32" y="14" width="1" height="1" fill="#ffffff" />
-      <rect x="36" y="13" width="3" height="2" fill="#fb7185" />
-      <rect x="37" y="13" width="1" height="1" fill="#ffffff" />
-      <rect x="39" y="16" width="2" height="2" fill="#f43f5e" />
-      <rect x="33" y="17" width="2" height="1" fill="#fda4af" />
-      <rect x="28" y="16" width="2" height="2" fill="#f43f5e" />
-      {/* Gaping Jagged Fanged Jaw */}
-      <rect x="30" y="20" width="14" height="4" fill="#050206" />
-      <rect x="31" y="20" width="2" height="2" fill="#f1f5f9" />
-      <rect x="35" y="20" width="2" height="3" fill="#f1f5f9" />
-      <rect x="39" y="20" width="2" height="2" fill="#f1f5f9" />
-      <rect x="33" y="22" width="2" height="2" fill="#cbd5e1" />
-      <rect x="37" y="22" width="2" height="2" fill="#cbd5e1" />
-      {/* Reaching Massive Clawed Forearm */}
-      <rect x="34" y="26" width="14" height="6" fill="#09040c" />
-      <rect x="36" y="27" width="11" height="4" fill="#2c0a24" />
-      <rect x="47" y="25" width="6" height="2" fill="#f43f5e" />
-      <rect x="48" y="28" width="7" height="2" fill="#fb7185" />
-      <rect x="47" y="31" width="5" height="2" fill="#f43f5e" />
-      {/* Heavy Stomping Shadow Legs & Tendrils */}
-      <rect x="8" y="34" width="8" height="10" fill="#09040c" />
-      <rect x="20" y="34" width="9" height="10" fill="#1b0718" />
-      <rect x="30" y="34" width="6" height="8" fill="#09040c" />
-      <rect x="2" y="26" width="4" height="10" fill="#3b0722" />
+      {/* Towering Jagged Bone Horns & Spine Ridge */}
+      <rect x="12" y="2" width="3" height="9" fill="#3b0722" />
+      <rect x="13" y="1" width="2" height="4" fill="#f43f5e" />
+      <rect x="22" y="1" width="4" height="10" fill="#1e0614" />
+      <rect x="23" y="0" width="2" height="4" fill="#fb7185" />
+      <rect x="33" y="3" width="3" height="8" fill="#3b0722" />
+      <rect x="42" y="5" width="3" height="6" fill="#4c0519" />
+
+      {/* Hulking Hunched Nightmare Torso & Exposed Ribcage */}
+      <rect x="8" y="10" width="34" height="22" fill="#07030a" />
+      <rect x="10" y="12" width="30" height="18" fill="#180616" />
+      <rect x="14" y="14" width="18" height="14" fill="#2a0922" />
+      {/* Glowing Crimson Rib Slits */}
+      <rect x="16" y="17" width="10" height="2" fill="#f43f5e" opacity="0.85" />
+      <rect x="18" y="21" width="8" height="2" fill="#fb7185" opacity="0.75" />
+      <rect x="20" y="25" width="6" height="2" fill="#f43f5e" opacity="0.65" />
+
+      {/* Snarling Forward-Lunging Skull Head */}
+      <rect x="32" y="9" width="22" height="16" fill="#07030a" />
+      <rect x="34" y="11" width="18" height="12" fill="#1f0719" />
+      {/* 5 Glowing Predator Eyes */}
+      <rect x="37" y="12" width="3" height="2" fill="#f43f5e" />
+      <rect x="38" y="12" width="1" height="1" fill="#ffffff" />
+      <rect x="43" y="11" width="4" height="2" fill="#fb7185" />
+      <rect x="45" y="11" width="1" height="1" fill="#ffffff" />
+      <rect x="47" y="14" width="3" height="2" fill="#f43f5e" />
+      <rect x="40" y="15" width="2" height="2" fill="#fda4af" />
+      <rect x="35" y="15" width="2" height="1" fill="#f43f5e" />
+      {/* Wide Gaping Fanged Jaws */}
+      <rect x="36" y="19" width="18" height="6" fill="#040106" />
+      <rect x="38" y="19" width="2" height="3" fill="#f8fafc" />
+      <rect x="42" y="19" width="2" height="4" fill="#f8fafc" />
+      <rect x="46" y="19" width="2" height="3" fill="#f8fafc" />
+      <rect x="50" y="19" width="2" height="3" fill="#f8fafc" />
+      <rect x="40" y="23" width="2" height="2" fill="#cbd5e1" />
+      <rect x="44" y="23" width="2" height="2" fill="#cbd5e1" />
+      <rect x="48" y="23" width="2" height="2" fill="#cbd5e1" />
+
+      {/* Massive Lunging Scythe-Claw Forearm */}
+      <rect x="38" y="26" width="16" height="6" fill="#07030a" />
+      <rect x="40" y="27" width="13" height="4" fill="#2a0922" />
+      <rect x="53" y="24" width="8" height="2" fill="#f43f5e" />
+      <rect x="55" y="27" width="9" height="2" fill="#fda4af" />
+      <rect x="53" y="30" width="7" height="2" fill="#f43f5e" />
+
+      {/* Articulated Stalking Beast Legs & Sharp Clawed Feet (grounded on the road!) */}
+      {/* Back-left powerful haunch & foot */}
+      <rect x="8" y="32" width="10" height="10" fill="#07030a" />
+      <rect x="10" y="33" width="6" height="8" fill="#1b0718" />
+      <rect x="5" y="42" width="8" height="10" fill="#07030a" />
+      <rect x="7" y="43" width="5" height="8" fill="#2a0922" />
+      <rect x="4" y="51" width="12" height="4" fill="#07030a" />
+      <rect x="14" y="52" width="3" height="3" fill="#f43f5e" />
+      <rect x="11" y="53" width="2" height="2" fill="#fda4af" />
+
+      {/* Front-right lunging leg & clawed foot */}
+      <rect x="26" y="32" width="10" height="10" fill="#07030a" />
+      <rect x="28" y="33" width="6" height="8" fill="#22081c" />
+      <rect x="31" y="42" width="9" height="10" fill="#07030a" />
+      <rect x="33" y="43" width="5" height="8" fill="#320b26" />
+      <rect x="32" y="51" width="14" height="4" fill="#07030a" />
+      <rect x="44" y="52" width="4" height="3" fill="#f43f5e" />
+      <rect x="40" y="53" width="3" height="2" fill="#fda4af" />
+
+      {/* Whipping Shadow Tail behind */}
+      <rect x="2" y="24" width="6" height="4" fill="#180616" />
+      <rect x="0" y="20" width="4" height="6" fill="#3b0722" />
     </svg>
   );
 }

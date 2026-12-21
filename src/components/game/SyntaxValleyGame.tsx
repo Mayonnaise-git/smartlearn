@@ -53,6 +53,14 @@ interface SyntaxValleyGameProps {
   onExit: () => void;
 }
 
+const NPC_IDLE_LINES = [
+  'My supply crate spilled! Help me check this C++!',
+  'Ouch! I got scraped fleeing a beast—please help!',
+  'Our settlement ledger won’t compile… any ideas?',
+  'Traveler! Can you fix this C++ line for us?',
+  'I dropped my lantern notes on the bridge—help!',
+];
+
 function formatCountdown(seconds: number): string {
   const safe = Math.max(0, Math.floor(seconds));
   const mins = Math.floor(safe / 60);
@@ -637,16 +645,20 @@ export function SyntaxValleyGame({
         <div className="relative h-64 w-full overflow-hidden border-b-2 border-black/70">
           <PixelForestStageBackdrop tier={tier} scrolling={heroPose === 'run'} />
 
-          {/* Grounded Horizontal Side-View Combatants — Hero dashes FACE-TO-FACE with Monster/NPC */}
+          {/* Grounded Horizontal Side-View Combatants — Hero dashes into true melee sword contact! */}
           <div className="relative z-10 h-full w-full">
-            {/* Left Side: Side-Facing Combat Hero (glides smoothly right up to target when engaging!) */}
+            {/* Left Side: Side-Facing Combat Hero (dashes right up to melee contact with Monster/NPC!) */}
             <div
               className={`absolute bottom-3 z-20 flex flex-col items-center transition-all duration-300 ease-out ${
                 attackMotion === 'hurt' ? 'pixel-hurt-anim' : ''
               }`}
               style={{
-                left: heroEngaged ? '54%' : '8%',
-                transform: heroJumpArc ? 'translateY(-42px)' : 'translateY(0px)',
+                left: heroEngaged
+                  ? currentEncounter.kind === 'monster'
+                    ? '68%'
+                    : '63%'
+                  : '8%',
+                transform: heroJumpArc ? 'translateY(-44px)' : 'translateY(0px)',
               }}
             >
               <FloatingHeadHpBar
@@ -663,7 +675,6 @@ export function SyntaxValleyGame({
                 </>
               )}
               {characterReady && <BattlePixelHero config={characterConfig} pose={heroPose} scale={2.35} />}
-              {/* Hurt VFX directly over hero when taking damage */}
               {vfxType === 'hurt' && (
                 <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
                   <PixelSlashVfx variant="hurt" />
@@ -671,26 +682,15 @@ export function SyntaxValleyGame({
               )}
             </div>
 
-            {/* Subtle Center Indicator when idle */}
-            {!heroEngaged && vfxType === 'none' && (
-              <div className="pointer-events-none absolute left-1/2 bottom-16 -translate-x-1/2 hidden sm:block">
-                {currentEncounter.kind === 'monster' ? (
-                  <span
-                    className="border border-rose-500/70 bg-black/80 px-2 py-1 text-[8px] font-black uppercase text-rose-300"
-                    style={{ fontFamily: "'Press Start 2P', monospace" }}
-                  >
-                    VS
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 border border-sky-500/70 bg-black/80 px-2 py-1 text-[8px] font-black uppercase text-sky-200">
-                    <MessageSquare size={10} /> HELP
-                  </span>
-                )}
-              </div>
-            )}
-
-            {/* Right Side: High-Craft Anime Pixel-Art Monster or Villager + Direct Hit/Helper VFX */}
+            {/* Right Side: High-Craft Anime Pixel-Art Monster or Villager + Idle Plea Bubble + Hit/Helper VFX */}
             <div className="absolute right-[8%] bottom-3 z-10 flex flex-col items-center">
+              {/* Small Idle NPC Speech Bubble while waiting for student's answer */}
+              {currentEncounter.kind === 'npc' && !feedback && !floatingText && (
+                <div className="mb-1.5 max-w-[185px] border-2 border-[#3b2511] bg-[#f7eccd] px-2.5 py-1 text-center text-[9px] font-bold leading-3.5 text-[#241508] shadow-[0_3px_0_rgba(0,0,0,0.65)]">
+                  &ldquo;{NPC_IDLE_LINES[currentIndex % NPC_IDLE_LINES.length]}&rdquo;
+                </div>
+              )}
+
               {floatingText && (
                 <span
                   key={floatingText.id}
@@ -723,7 +723,6 @@ export function SyntaxValleyGame({
                   tier={tier}
                   hitFlash={hitFlash}
                 />
-                {/* Combat Slash / Heal / Give-Item / Pick-Up VFX rendered DIRECTLY ON the target! */}
                 {vfxType !== 'none' && vfxType !== 'hurt' && (
                   <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center">
                     <PixelSlashVfx variant={vfxType} />
