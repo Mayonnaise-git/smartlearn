@@ -146,11 +146,18 @@ export function SyntaxValleyGame({
   const [heroPose, setHeroPose] = useState<BattleHeroPose>('idle');
   const [heroEngaged, setHeroEngaged] = useState(false); // Moves hero face-to-face right in front of monster / NPC!
   const [heroJumpArc, setHeroJumpArc] = useState(false);
+  const [monsterEngaged, setMonsterEngaged] = useState(false); // Moves monster face-to-face with player on counterattack!
+  const [monsterJumpArc, setMonsterJumpArc] = useState(false);
+  const [monsterSkew, setMonsterSkew] = useState(false);
   const [attackMotion, setAttackMotion] = useState<'none' | 'swing' | 'jump_attack' | 'quick_slice' | 'hurt'>('none');
-  const [vfxType, setVfxType] = useState<'none' | 'attack' | 'heal' | 'give_item' | 'pick_up' | 'hurt'>('none');
+  const [vfxType, setVfxType] = useState<
+    'none' | 'attack' | 'heal' | 'give_item' | 'pick_up' | 'hurt' | 'monster_claw' | 'monster_slam' | 'monster_blitz'
+  >('none');
   const [floatingText, setFloatingText] = useState<{ text: string; color: string; id: number } | null>(null);
+  const [heroFloatingText, setHeroFloatingText] = useState<{ text: string; color: string; id: number } | null>(null);
   const [hitFlash, setHitFlash] = useState(false);
   const attackCycleRef = useRef(0);
+  const monsterAttackCycleRef = useRef(0);
   const npcActCycleRef = useRef(0);
 
   const [tabSwitches, setTabSwitches] = useState(0);
@@ -171,6 +178,10 @@ export function SyntaxValleyGame({
     setHitFlash(false);
     setVfxType('none');
     setFloatingText(null);
+    setHeroFloatingText(null);
+    setMonsterEngaged(false);
+    setMonsterJumpArc(false);
+    setMonsterSkew(false);
   }, [currentIndex, currentEncounter]);
 
   // Cutscene smooth auto-advance
@@ -339,11 +350,53 @@ export function SyntaxValleyGame({
           setVfxType('none');
         }, 1100);
       }
+    } else if (currentEncounter.kind === 'monster') {
+      // Monster rushes FACE-TO-FACE to the hero with 3 distinct monster attacks!
+      const monsterAttacks: Array<{
+        vfx: 'monster_claw' | 'monster_slam' | 'monster_blitz';
+        label: string;
+        jump: boolean;
+        blitz: boolean;
+      }> = [
+        { vfx: 'monster_claw', label: 'CLAW REND! -1 SHIELD', jump: false, blitz: false },
+        { vfx: 'monster_slam', label: 'LEAP SLAM! -1 SHIELD', jump: true, blitz: false },
+        { vfx: 'monster_blitz', label: 'SHADOW BLITZ! -1 SHIELD', jump: false, blitz: true },
+      ];
+      const chosenMonsterAttack =
+        monsterAttacks[monsterAttackCycleRef.current % monsterAttacks.length];
+      monsterAttackCycleRef.current += 1;
+
+      // Step 1: Monster lunges all the way across the bridge to the hero's face!
+      setMonsterEngaged(true);
+      if (chosenMonsterAttack.jump) setMonsterJumpArc(true);
+      if (chosenMonsterAttack.blitz) setMonsterSkew(true);
+
+      // Step 2: Impact hits the hero directly!
+      window.setTimeout(() => {
+        setMonsterJumpArc(false);
+        setHeroPose('hurt');
+        setAttackMotion('hurt');
+        setVfxType(chosenMonsterAttack.vfx);
+        setHeroFloatingText({
+          text: chosenMonsterAttack.label,
+          color: 'text-rose-400',
+          id: Date.now(),
+        });
+      }, 240);
+
+      // Step 3: Monster retreats back to right side & hero recovers
+      window.setTimeout(() => {
+        setMonsterEngaged(false);
+        setMonsterSkew(false);
+        setHeroPose('idle');
+        setAttackMotion('none');
+        setVfxType('none');
+      }, 1050);
     } else {
       setHeroPose('hurt');
       setAttackMotion('hurt');
       setVfxType('hurt');
-      setFloatingText({
+      setHeroFloatingText({
         text: '-1 SHIELD',
         color: 'text-rose-400',
         id: Date.now(),
@@ -661,6 +714,15 @@ export function SyntaxValleyGame({
                 transform: heroJumpArc ? 'translateY(-44px)' : 'translateY(0px)',
               }}
             >
+              {heroFloatingText && (
+                <span
+                  key={heroFloatingText.id}
+                  className={`pixel-float-text mb-1 whitespace-nowrap text-[9px] sm:text-[10px] font-black uppercase drop-shadow-[0_2px_2px_rgba(0,0,0,0.95)] ${heroFloatingText.color}`}
+                  style={{ fontFamily: "'Press Start 2P', monospace" }}
+                >
+                  {heroFloatingText.text}
+                </span>
+              )}
               <FloatingHeadHpBar
                 label="Adventurer"
                 current={hearts}
@@ -675,15 +737,25 @@ export function SyntaxValleyGame({
                 </>
               )}
               {characterReady && <BattlePixelHero config={characterConfig} pose={heroPose} scale={2.35} />}
-              {vfxType === 'hurt' && (
-                <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                  <PixelSlashVfx variant="hurt" />
+              {(vfxType === 'hurt' || vfxType === 'monster_claw' || vfxType === 'monster_slam' || vfxType === 'monster_blitz') && (
+                <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center">
+                  <PixelSlashVfx variant={vfxType} />
                 </div>
               )}
             </div>
 
-            {/* Right Side: High-Craft Anime Pixel-Art Monster or Villager + Idle Plea Bubble + Hit/Helper VFX */}
-            <div className="absolute right-[8%] bottom-3 z-10 flex flex-col items-center">
+            {/* Right Side: High-Craft Anime Pixel-Art Monster (dashes face-to-face when counterattacking!) or Villager */}
+            <div
+              className="absolute bottom-3 z-20 flex flex-col items-center transition-all duration-300 ease-out"
+              style={{
+                right: monsterEngaged ? '66%' : '8%',
+                transform: monsterJumpArc
+                  ? 'translateY(-46px) scale(1.06)'
+                  : monsterSkew
+                    ? 'skewX(12deg) scale(1.04)'
+                    : 'translateY(0px)',
+              }}
+            >
               {/* Small Idle NPC Speech Bubble while waiting for student's answer */}
               {currentEncounter.kind === 'npc' && !feedback && !floatingText && (
                 <div className="mb-1.5 max-w-[185px] border-2 border-[#3b2511] bg-[#f7eccd] px-2.5 py-1 text-center text-[9px] font-bold leading-3.5 text-[#241508] shadow-[0_3px_0_rgba(0,0,0,0.65)]">
@@ -723,11 +795,15 @@ export function SyntaxValleyGame({
                   tier={tier}
                   hitFlash={hitFlash}
                 />
-                {vfxType !== 'none' && vfxType !== 'hurt' && (
-                  <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center">
-                    <PixelSlashVfx variant={vfxType} />
-                  </div>
-                )}
+                {vfxType !== 'none' &&
+                  vfxType !== 'hurt' &&
+                  vfxType !== 'monster_claw' &&
+                  vfxType !== 'monster_slam' &&
+                  vfxType !== 'monster_blitz' && (
+                    <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center">
+                      <PixelSlashVfx variant={vfxType} />
+                    </div>
+                  )}
               </div>
             </div>
           </div>

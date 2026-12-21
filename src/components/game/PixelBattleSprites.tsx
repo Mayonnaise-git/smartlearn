@@ -11,10 +11,16 @@ import type { GameDifficultyTier } from '@/lib/game-engine/types';
  */
 
 /**
- * Sleek 24x24 Pixel-Art Arcane Syntax Blade — EXACT match to the sword
- * gripped in BattlePixelHero's hand (gold crossguard, brown hilt, silver-white blade with cyan rune spine).
+ * Sleek 24x24 Pixel-Art Arcane Syntax Blade — EXACT two-pass render so the dark
+ * 1px outline NEVER overwrites the gleaming silver-white & cyan rune blade!
  */
 export function PixelArcaneBlade({ className = '' }: { className?: string }) {
+  const bladeSteps = Array.from({ length: 13 }, (_, i) => ({
+    bx: 8 + i,
+    by: 14 - i,
+    isRune: i % 3 === 1,
+  }));
+
   return (
     <svg
       viewBox="0 0 24 24"
@@ -23,33 +29,34 @@ export function PixelArcaneBlade({ className = '' }: { className?: string }) {
       style={{ imageRendering: 'pixelated' }}
       aria-hidden="true"
     >
-      {/* Crisp 1px Dark Outline */}
-      <rect x="2" y="19" width="4" height="4" fill="#0e0a14" />
-      <rect x="4" y="17" width="4" height="4" fill="#0e0a14" />
-      <rect x="4" y="13" width="4" height="4" fill="#0e0a14" />
-      <rect x="7" y="16" width="4" height="4" fill="#0e0a14" />
-      {/* Wrapped Brown Hilt */}
-      <rect x="3" y="20" width="2" height="2" fill="#78350f" />
-      <rect x="5" y="18" width="2" height="2" fill="#92400e" />
-      {/* Gold Crossguard */}
-      <rect x="5" y="14" width="2" height="2" fill="#fbbf24" />
-      <rect x="6" y="15" width="2" height="2" fill="#fef08a" />
-      <rect x="7" y="16" width="2" height="2" fill="#fbbf24" />
-      <rect x="8" y="17" width="2" height="2" fill="#d97706" />
-      {/* Sleek 2px Silver-White Blade with Cyan Rune Spine */}
-      {Array.from({ length: 13 }, (_, i) => {
-        const bx = 8 + i;
-        const by = 14 - i;
-        return (
-          <g key={i}>
-            <rect x={bx - 1} y={by - 1} width="4" height="4" fill="#0e0a14" />
+      {/* PASS 1: Crisp 1px Dark Outline around hilt, crossguard, and full blade */}
+      <g fill="#0e0a14">
+        <rect x="2" y="19" width="4" height="4" />
+        <rect x="4" y="17" width="4" height="4" />
+        <rect x="4" y="13" width="4" height="4" />
+        <rect x="7" y="16" width="4" height="4" />
+        {bladeSteps.map(({ bx, by }, idx) => (
+          <rect key={`out-${idx}`} x={bx - 1} y={by - 1} width="4" height="4" />
+        ))}
+      </g>
+
+      {/* PASS 2: Hilt, Gold Crossguard & Gleaming Silver-White / Cyan Rune Blade */}
+      <g>
+        <rect x="3" y="20" width="2" height="2" fill="#78350f" />
+        <rect x="5" y="18" width="2" height="2" fill="#92400e" />
+        <rect x="5" y="14" width="2" height="2" fill="#fbbf24" />
+        <rect x="6" y="15" width="2" height="2" fill="#fef08a" />
+        <rect x="7" y="16" width="2" height="2" fill="#fbbf24" />
+        <rect x="8" y="17" width="2" height="2" fill="#d97706" />
+        {bladeSteps.map(({ bx, by, isRune }, idx) => (
+          <g key={`bld-${idx}`}>
             <rect x={bx + 1} y={by + 1} width="1" height="1" fill="#64748b" />
             <rect x={bx} y={by} width="2" height="2" fill="#f8fafc" />
-            {i % 3 === 1 && <rect x={bx} y={by} width="1" height="1" fill="#38bdf8" />}
+            {isRune && <rect x={bx} y={by} width="1" height="1" fill="#38bdf8" />}
           </g>
-        );
-      })}
-      <rect x="21" y="1" width="1" height="1" fill="#ffffff" />
+        ))}
+        <rect x="20" y="2" width="2" height="2" fill="#ffffff" />
+      </g>
     </svg>
   );
 }
@@ -58,7 +65,7 @@ export function PixelArcaneBlade({ className = '' }: { className?: string }) {
 export function PixelSlashVfx({
   variant = 'attack',
 }: {
-  variant?: 'attack' | 'heal' | 'give_item' | 'pick_up' | 'hurt';
+  variant?: 'attack' | 'heal' | 'give_item' | 'pick_up' | 'hurt' | 'monster_claw' | 'monster_slam' | 'monster_blitz';
 }) {
   if (variant === 'heal') {
     return (
@@ -128,20 +135,65 @@ export function PixelSlashVfx({
     );
   }
 
-  if (variant === 'hurt') {
+  if (variant === 'monster_claw') {
     return (
       <svg
-        viewBox="0 0 32 32"
+        viewBox="0 0 36 36"
         shapeRendering="crispEdges"
-        className="pixel-slash-arc h-16 w-16"
+        className="pixel-slash-arc h-20 w-20"
         style={{ imageRendering: 'pixelated' }}
         aria-hidden="true"
       >
-        {/* Crimson Impact Burst */}
-        <rect x="14" y="6" width="4" height="20" fill="#f43f5e" />
-        <rect x="6" y="14" width="20" height="4" fill="#f43f5e" />
-        <rect x="12" y="12" width="8" height="8" fill="#fda4af" />
+        {/* 3 Parallel Jagged Crimson Claw Marks */}
+        <rect x="6" y="6" width="4" height="4" fill="#f43f5e" />
+        <rect x="10" y="10" width="4" height="4" fill="#fb7185" />
         <rect x="14" y="14" width="4" height="4" fill="#ffffff" />
+        <rect x="18" y="18" width="4" height="4" fill="#f43f5e" />
+        <rect x="14" y="4" width="4" height="4" fill="#be123c" />
+        <rect x="18" y="8" width="4" height="4" fill="#f43f5e" />
+        <rect x="22" y="12" width="4" height="4" fill="#fda4af" />
+        <rect x="26" y="16" width="4" height="4" fill="#be123c" />
+        <rect x="4" y="16" width="4" height="4" fill="#be123c" />
+        <rect x="8" y="20" width="4" height="4" fill="#f43f5e" />
+        <rect x="12" y="24" width="4" height="4" fill="#fda4af" />
+      </svg>
+    );
+  }
+
+  if (variant === 'monster_slam') {
+    return (
+      <svg
+        viewBox="0 0 36 36"
+        shapeRendering="crispEdges"
+        className="pixel-slash-arc h-20 w-20"
+        style={{ imageRendering: 'pixelated' }}
+        aria-hidden="true"
+      >
+        {/* Ground-Shaking Crimson Shockwave Impact */}
+        <rect x="4" y="24" width="28" height="4" fill="#be123c" />
+        <rect x="8" y="20" width="20" height="4" fill="#f43f5e" />
+        <rect x="12" y="14" width="12" height="6" fill="#fda4af" />
+        <rect x="15" y="16" width="6" height="4" fill="#ffffff" />
+        <rect x="6" y="14" width="3" height="3" fill="#f59e0b" />
+        <rect x="27" y="14" width="3" height="3" fill="#f59e0b" />
+      </svg>
+    );
+  }
+
+  if (variant === 'monster_blitz' || variant === 'hurt') {
+    return (
+      <svg
+        viewBox="0 0 36 36"
+        shapeRendering="crispEdges"
+        className="pixel-slash-arc h-20 w-20"
+        style={{ imageRendering: 'pixelated' }}
+        aria-hidden="true"
+      >
+        {/* High-Speed Crimson & Violet Charge Burst */}
+        <rect x="15" y="4" width="6" height="28" fill="#f43f5e" />
+        <rect x="4" y="15" width="28" height="6" fill="#a855f7" />
+        <rect x="12" y="12" width="12" height="12" fill="#fda4af" />
+        <rect x="15" y="15" width="6" height="6" fill="#ffffff" />
       </svg>
     );
   }
