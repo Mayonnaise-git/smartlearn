@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Feather,
   LogOut,
+  Music,
   ScrollText,
   ShieldAlert,
   Sparkles,
@@ -18,6 +19,7 @@ import {
   EntrancePassResult,
   EntrancePassTopicBreakdown,
   GeneratedEntranceQuestion,
+  computePerTopicUnlockedTiers,
   evaluateEntrancePassCapability,
   generateEntrancePassExam,
   saveEntrancePassResultAndNotify,
@@ -166,15 +168,36 @@ export function EntrancePassGame({
     Record<string, { topicId: string; cloCode: string; topicLabel: string; isCorrect: boolean }>
   >({});
   const [sfxMuted, setSfxMuted] = useState(false);
+  const [bgmMuted, setBgmMuted] = useState(false);
+  const [tabSwitches, setTabSwitches] = useState(0);
   const [finalResult, setFinalResult] = useState<EntrancePassResult | null>(null);
   const [saving, setSaving] = useState(false);
   const autoAdvanceTimerRef = useRef<number | null>(null);
 
+  // Cozy medieval exam hall chiptune BGM (stops cleanly on finish or exit)
   useEffect(() => {
+    if (finalResult) {
+      pixelSfx.stopBgm();
+      return;
+    }
+    pixelSfx.startBgm('exam');
     return () => {
+      pixelSfx.stopBgm();
       if (autoAdvanceTimerRef.current) window.clearTimeout(autoAdvanceTimerRef.current);
     };
-  }, []);
+  }, [finalResult]);
+
+  // Soft Integrity Monitor (logs tab switches for Professor AI report without failing the pre-test)
+  useEffect(() => {
+    if (finalResult) return;
+    const onVis = () => {
+      if (document.hidden) {
+        setTabSwitches((prev) => prev + 1);
+      }
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, [finalResult]);
 
   // Living Wizard Professor: randomly acts drowsy, looks away, casts desk spells, or chuckles warmly while waiting!
   useEffect(() => {
@@ -207,6 +230,12 @@ export function EntrancePassGame({
     setSfxMuted(next);
   };
 
+  const handleToggleBgm = () => {
+    const next = !bgmMuted;
+    pixelSfx.bgmMuted = next;
+    setBgmMuted(next);
+  };
+
   const finishExam = async (
     finalMap: Record<string, { topicId: string; cloCode: string; topicLabel: string; isCorrect: boolean }>
   ) => {
@@ -232,6 +261,13 @@ export function EntrancePassGame({
       topicGroups.set(entry.topicId, existing);
     });
 
+    const breakdownList = Array.from(topicGroups.values());
+    const perTopicTiers = computePerTopicUnlockedTiers(breakdownList);
+    const integrityNote =
+      tabSwitches === 0
+        ? 'Integrity: Verified (0 tab switches).'
+        : `Integrity Note: ${tabSwitches} tab ${tabSwitches === 1 ? 'switch' : 'switches'} logged during pre-test.`;
+
     const result: EntrancePassResult = {
       studentId,
       studentName,
@@ -240,8 +276,10 @@ export function EntrancePassGame({
       percentage: evalRes.percentage,
       capabilityBand: evalRes.capabilityBand,
       unlockedTiers: evalRes.unlockedTiers,
-      topicBreakdown: Array.from(topicGroups.values()),
-      aiSummary: evalRes.aiSummary,
+      unlockedTiersByTopic: perTopicTiers,
+      topicBreakdown: breakdownList,
+      tabSwitches,
+      aiSummary: `${evalRes.aiSummary} ${integrityNote}`,
       completedAt: new Date().toISOString(),
     };
 
@@ -262,6 +300,7 @@ export function EntrancePassGame({
     if (nextIdx >= questions.length) {
       void finishExam(latestMap);
     } else {
+      pixelSfx.playPageTurn();
       setCurrentIndex(nextIdx);
       setSelectedOptionId(null);
       setStampResult('idle');
@@ -280,6 +319,7 @@ export function EntrancePassGame({
 
     setSelectedOptionId(optionId);
     const isCorrect = chosen.isCorrect;
+    pixelSfx.playQuillScratch();
     setStampResult(isCorrect ? 'correct' : 'wrong');
     setWizardPose('stamping');
     setSealRevealed(false);
@@ -433,6 +473,17 @@ export function EntrancePassGame({
         </div>
 
         <div className="flex items-center gap-2">
+          <span
+            className={`hidden sm:inline-flex items-center gap-1 border px-2 py-1 text-[9px] font-bold uppercase ${
+              tabSwitches > 0
+                ? 'border-amber-500/80 bg-amber-950/80 text-amber-200'
+                : 'border-emerald-700 bg-emerald-950/70 text-emerald-300'
+            }`}
+            title="Tab switches are logged gently on your Professor AI placement report"
+          >
+            <ShieldAlert size={11} />
+            {tabSwitches === 0 ? 'Verified' : `${tabSwitches} Tab ${tabSwitches === 1 ? 'Switch' : 'Switches'}`}
+          </span>
           <button
             type="button"
             onClick={handleToggleSfx}
@@ -440,6 +491,18 @@ export function EntrancePassGame({
           >
             {sfxMuted ? <VolumeX size={11} /> : <Volume2 size={11} />}
             <span>{sfxMuted ? 'Muted' : 'SFX'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleToggleBgm}
+            className={`inline-flex items-center gap-1 border px-2 py-1 text-[9px] font-bold uppercase hover:border-amber-400 ${
+              bgmMuted
+                ? 'border-stone-700 bg-stone-900 text-stone-400'
+                : 'border-sky-700 bg-sky-950/70 text-sky-200'
+            }`}
+          >
+            <Music size={11} />
+            <span>{bgmMuted ? 'BGM Off' : 'BGM'}</span>
           </button>
           <button
             type="button"

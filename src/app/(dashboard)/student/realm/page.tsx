@@ -340,7 +340,7 @@ export default function GameRealmPage() {
     [realmProgress]
   );
 
-  // ── AI Mastery & Syllabus-Aligned Learning Needs Report (+ Entrance Pass Tier Bypass!) ──
+  // ── AI Mastery & Syllabus-Aligned Learning Needs Report (+ Per-CLO Entrance Pass Tier Bypass!) ──
   const learningNeedsReport = useMemo(() => {
     return buildStudentLearningNeedsReport({
       realmProgress,
@@ -350,6 +350,7 @@ export default function GameRealmPage() {
       alignments: syllabusConfig?.alignments,
       competencies: syllabusConfig?.competencies,
       entrancePassTiers: entrancePassResult?.unlockedTiers,
+      entrancePassTiersByTopic: entrancePassResult?.unlockedTiersByTopic,
     });
   }, [realmProgress, topicPreferences, academicScores, syllabusConfig, entrancePassResult]);
 

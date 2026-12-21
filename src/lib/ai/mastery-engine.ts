@@ -374,6 +374,7 @@ export function buildStudentLearningNeedsReport(params: {
   competencies?: ProgramCompetency[];
   subjectFilter?: 'CP1' | 'DS' | 'DBM';
   entrancePassTiers?: GameDifficultyTier[];
+  entrancePassTiersByTopic?: Record<string, GameDifficultyTier[]>;
 }): StudentLearningNeedsReport {
   const {
     realmProgress,
@@ -384,6 +385,7 @@ export function buildStudentLearningNeedsReport(params: {
     competencies = PROGRAM_COMPETENCIES,
     subjectFilter,
     entrancePassTiers = [],
+    entrancePassTiersByTopic,
   } = params;
 
   const targetTopics = CANONICAL_TOPICS.filter(
@@ -400,7 +402,7 @@ export function buildStudentLearningNeedsReport(params: {
         syllabusWindow,
         alignments,
         competencies,
-        entrancePassTiers,
+        entrancePassTiers: entrancePassTiersByTopic?.[topic.id] ?? entrancePassTiers,
       })
     )
     .filter((item): item is TopicMasteryEvaluation => Boolean(item));

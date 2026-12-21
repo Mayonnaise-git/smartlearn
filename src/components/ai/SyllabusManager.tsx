@@ -37,6 +37,7 @@ import {
   EntrancePassResult,
   getEntrancePassAccessMode,
   loadAllEntrancePassResults,
+  resetStudentEntrancePass,
   saveEntrancePassAccessMode,
 } from '@/lib/game-engine/entrance-pass-bank';
 
@@ -87,6 +88,46 @@ export function SyllabusManager() {
     await saveEntrancePassAccessMode(mode);
     setStatusMessage(`CP1 Entrance Pass access set to ${mode.toUpperCase()}.`);
     setSavingEntranceMode(false);
+  };
+
+  const handleAllowEntranceRetake = async (studentId: string, studentName: string) => {
+    await resetStudentEntrancePass(studentId);
+    setEntranceResults((prev) => prev.filter((r) => r.studentId !== studentId));
+    setStatusMessage(`Entrance Pass reset for ${studentName} — they can now retake the pre-test.`);
+  };
+
+  const handleExportEntranceCsv = () => {
+    if (entranceResults.length === 0) return;
+    const headers = [
+      'Student Name',
+      'Score',
+      'Total',
+      'Percentage',
+      'Capability Band',
+      'Unlocked Tiers',
+      'Tab Switches',
+      'AI Summary',
+      'Completed At',
+    ];
+    const rows = entranceResults.map((r) => [
+      `"${(r.studentName || '').replace(/"/g, '""')}"`,
+      r.score,
+      r.total,
+      `${r.percentage}%`,
+      r.capabilityBand.toUpperCase(),
+      `"${(r.unlockedTiers || []).join(', ')}"`,
+      r.tabSwitches ?? 0,
+      `"${(r.aiSummary || '').replace(/"/g, '""')}"`,
+      r.completedAt,
+    ]);
+    const csv = [headers.join(','), ...rows.map((row) => row.join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `smartlearn-cp1-entrance-pass-report-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   const handleSaveWindow = async (e: React.FormEvent) => {
@@ -279,21 +320,32 @@ export function SyllabusManager() {
           </div>
         </div>
 
-        {/* AI Student Capability Notifications */}
-        <div className="border border-purple-800/80 bg-[#0c0716] p-3.5 space-y-2">
-          <p className="text-[10px] font-black uppercase tracking-wider text-sky-300">
-            AI Student Capability Alerts ({entranceResults.length} completed)
-          </p>
+        {/* AI Student Capability Notifications + Export CSV & Allow Retake */}
+        <div className="border border-purple-800/80 bg-[#0c0716] p-3.5 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[10px] font-black uppercase tracking-wider text-sky-300">
+              AI Student Capability Alerts ({entranceResults.length} completed)
+            </p>
+            {entranceResults.length > 0 && (
+              <button
+                type="button"
+                onClick={handleExportEntranceCsv}
+                className="border border-emerald-500/70 bg-emerald-950/80 px-2.5 py-1 text-[9px] font-black uppercase text-emerald-200 hover:border-amber-400 hover:text-amber-200"
+              >
+                Export AI Report (CSV)
+              </button>
+            )}
+          </div>
           {entranceResults.length === 0 ? (
             <p className="text-xs text-purple-200/60">
               No students have completed the 30-question CP1 Entrance Pass yet. Once completed, their High / Medium / Low capability marks will appear here automatically.
             </p>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-              {entranceResults.slice(0, 8).map((res) => (
+              {entranceResults.slice(0, 10).map((res) => (
                 <div
                   key={res.studentId}
-                  className="border border-purple-800/70 bg-[#150e24] p-3 text-xs space-y-1"
+                  className="border border-purple-800/70 bg-[#150e24] p-3 text-xs space-y-1.5"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-black text-amber-100">{res.studentName}</span>
@@ -310,6 +362,30 @@ export function SyllabusManager() {
                     </span>
                   </div>
                   <p className="text-[11px] leading-4 text-purple-100/80">{res.aiSummary}</p>
+                  {res.topicBreakdown && res.topicBreakdown.length > 0 && (
+                    <div className="flex flex-wrap gap-1 pt-0.5">
+                      {res.topicBreakdown.map((tb) => (
+                        <span
+                          key={tb.topicId}
+                          className="border border-purple-700/70 bg-purple-950/70 px-1.5 py-0.5 text-[9px] font-mono text-purple-200"
+                        >
+                          {tb.cloCode}: {tb.percentage}%
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between pt-1">
+                    <span className="text-[9px] font-mono text-stone-400">
+                      {res.tabSwitches ? `${res.tabSwitches} tab switch(es)` : 'Verified (0 tab switches)'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleAllowEntranceRetake(res.studentId, res.studentName)}
+                      className="border border-amber-500/70 bg-amber-950/60 px-2 py-0.5 text-[9px] font-bold uppercase text-amber-200 hover:bg-amber-400 hover:text-amber-950"
+                    >
+                      Allow Retake
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>

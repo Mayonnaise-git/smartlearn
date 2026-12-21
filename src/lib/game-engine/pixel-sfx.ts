@@ -3,7 +3,7 @@
  * Pure Web Audio API (zero external audio files, instant playback, mute-safe).
  */
 
-export type BgmTheme = 'cursed' | 'boss' | 'purified';
+export type BgmTheme = 'cursed' | 'boss' | 'purified' | 'exam';
 
 class PixelSfxEngine {
   private ctx: AudioContext | null = null;
@@ -153,6 +153,16 @@ class PixelSfxEngine {
     this.tone(260, 175, 0.22, 'sawtooth', 0.08, 0.08);
   }
 
+  playQuillScratch() {
+    this.tone(920, 640, 0.04, 'triangle', 0.04, 0);
+    this.tone(1080, 740, 0.04, 'triangle', 0.035, 0.05);
+  }
+
+  playPageTurn() {
+    this.tone(340, 620, 0.08, 'sine', 0.045, 0);
+    this.tone(520, 290, 0.09, 'triangle', 0.035, 0.06);
+  }
+
   startBgm(theme: BgmTheme) {
     if (typeof window === 'undefined') return;
     if (this.activeBgmTheme === theme && this.bgmTimer !== null) return;
@@ -175,6 +185,12 @@ class PixelSfxEngine {
       purified: {
         notes: [261.63, 329.63, 392.0, 523.25, 440, 392.0, 329.63, 293.66],
         tempoMs: 320,
+        wave: 'triangle',
+      },
+      exam: {
+        // Cozy medieval harp/lute arpeggio for the Entrance Examination hall
+        notes: [293.66, 349.23, 440.0, 523.25, 440.0, 392.0, 349.23, 329.63],
+        tempoMs: 420,
         wave: 'triangle',
       },
     };

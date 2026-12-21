@@ -54,7 +54,9 @@ export interface EntrancePassResult {
   percentage: number;
   capabilityBand: EntranceCapabilityBand;
   unlockedTiers: GameDifficultyTier[];
+  unlockedTiersByTopic?: Record<string, GameDifficultyTier[]>;
   topicBreakdown: EntrancePassTopicBreakdown[];
+  tabSwitches?: number;
   aiSummary: string;
   completedAt: string;
 }
@@ -524,6 +526,47 @@ export async function saveEntrancePassAccessMode(mode: RealmAccessMode): Promise
   broadcastRealtimeEvent('SYLLABUS_UPDATED', { entrancePassAccessMode: mode });
 }
 
+export function computePerTopicUnlockedTiers(
+  topicBreakdown: EntrancePassTopicBreakdown[]
+): Record<string, GameDifficultyTier[]> {
+  const map: Record<string, GameDifficultyTier[]> = {};
+  topicBreakdown.forEach((tb) => {
+    if (tb.percentage >= 80) {
+      map[tb.topicId] = ['easy', 'intermediate', 'advanced'];
+    } else if (tb.percentage >= 50) {
+      map[tb.topicId] = ['easy', 'intermediate'];
+    } else {
+      map[tb.topicId] = ['easy'];
+    }
+  });
+  return map;
+}
+
+export async function resetStudentEntrancePass(studentId: string): Promise<void> {
+  if (typeof window !== 'undefined') {
+    window.localStorage.removeItem(`${LOCAL_RESULT_PREFIX}${studentId}`);
+    try {
+      const raw = window.localStorage.getItem(LOCAL_ALL_RESULTS_KEY);
+      if (raw) {
+        const list: EntrancePassResult[] = JSON.parse(raw);
+        window.localStorage.setItem(
+          LOCAL_ALL_RESULTS_KEY,
+          JSON.stringify(list.filter((r) => r.studentId !== studentId))
+        );
+      }
+    } catch {
+      // ignore storage error
+    }
+  }
+  try {
+    const supabase = createClient();
+    await supabase.from('entrance_pass_results').delete().eq('student_id', studentId);
+  } catch {
+    // Graceful fallback if table/policy not migrated
+  }
+  broadcastRealtimeEvent('ENTRANCE_PASS_COMPLETED', { studentId, reset: true });
+}
+
 export async function loadStudentEntrancePassResult(studentId: string): Promise<EntrancePassResult | null> {
   try {
     const supabase = createClient();
@@ -533,6 +576,7 @@ export async function loadStudentEntrancePassResult(studentId: string): Promise<
       .eq('student_id', studentId)
       .maybeSingle();
     if (!error && data) {
+      const breakdown = (data.topic_breakdown || []) as EntrancePassTopicBreakdown[];
       return {
         id: data.id,
         studentId: data.student_id,
@@ -542,7 +586,8 @@ export async function loadStudentEntrancePassResult(studentId: string): Promise<
         percentage: data.percentage,
         capabilityBand: data.capability_band as EntranceCapabilityBand,
         unlockedTiers: (data.unlocked_tiers || ['easy']) as GameDifficultyTier[],
-        topicBreakdown: (data.topic_breakdown || []) as EntrancePassTopicBreakdown[],
+        unlockedTiersByTopic: computePerTopicUnlockedTiers(breakdown),
+        topicBreakdown: breakdown,
         aiSummary: data.ai_summary || '',
         completedAt: data.completed_at,
       };
@@ -573,19 +618,23 @@ export async function loadAllEntrancePassResults(): Promise<EntrancePassResult[]
       .order('completed_at', { ascending: false })
       .limit(50);
     if (!error && data && data.length > 0) {
-      return data.map((row) => ({
-        id: row.id,
-        studentId: row.student_id,
-        studentName: row.student_name || 'Student',
-        score: row.score,
-        total: row.total,
-        percentage: row.percentage,
-        capabilityBand: row.capability_band as EntranceCapabilityBand,
-        unlockedTiers: (row.unlocked_tiers || ['easy']) as GameDifficultyTier[],
-        topicBreakdown: (row.topic_breakdown || []) as EntrancePassTopicBreakdown[],
-        aiSummary: row.ai_summary || '',
-        completedAt: row.completed_at,
-      }));
+      return data.map((row) => {
+        const breakdown = (row.topic_breakdown || []) as EntrancePassTopicBreakdown[];
+        return {
+          id: row.id,
+          studentId: row.student_id,
+          studentName: row.student_name || 'Student',
+          score: row.score,
+          total: row.total,
+          percentage: row.percentage,
+          capabilityBand: row.capability_band as EntranceCapabilityBand,
+          unlockedTiers: (row.unlocked_tiers || ['easy']) as GameDifficultyTier[],
+          unlockedTiersByTopic: computePerTopicUnlockedTiers(breakdown),
+          topicBreakdown: breakdown,
+          aiSummary: row.ai_summary || '',
+          completedAt: row.completed_at,
+        };
+      });
     }
   } catch {
     // Fallback to localStorage below
