@@ -35,8 +35,23 @@ function loadCachedSprite(src: string, onLoad: () => void): HTMLImageElement | n
   return null;
 }
 
-/* ── 1. GIANT SHADOW ABOMINATION (Original sprite articulated across 6 frames!) ── */
-export function AnimatedAbominationCanvas({ className = '' }: { className?: string }) {
+export type AbominationAnimMode =
+  | 'idle'
+  | 'anticipate'
+  | 'gallop'
+  | 'grab'
+  | 'jaw_open'
+  | 'chomp'
+  | 'rest';
+
+/* ── 1. GIANT SHADOW ABOMINATION (Original sprite with full 7-mode Animation State Machine!) ── */
+export function AnimatedAbominationCanvas({
+  className = '',
+  mode = 'gallop',
+}: {
+  className?: string;
+  mode?: AbominationAnimMode;
+}) {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -55,55 +70,128 @@ export function AnimatedAbominationCanvas({ className = '' }: { className?: stri
       ctx.imageSmoothingEnabled = false;
 
       const step = f % 6;
-      const bodyBob = [0, 2, 1, -1, 1, 0][step];
-      const jawDrop = [0, 3, 5, 3, 1, 0][step];
-      const hindStepX = [-3, -1, 2, 3, 1, -2][step];
-      const frontStepX = [3, 1, -2, -3, -1, 2][step];
-      const tailShiftY = [0, -2, -3, -1, 2, 1][step];
 
-      const ox = 10;
-      const oy = 10;
+      // Mode-specific coordinated body, leg, jaw, head, and tail kinematics
+      let bodyBob = 0;
+      let jawDrop = 0;
+      let headLift = 0;
+      let hindStepX = 0;
+      let frontStepX = 0;
+      let tailShiftY = 0;
+
+      if (mode === 'anticipate') {
+        // Lowers body coiled to pounce, jaws snarling open
+        bodyBob = 4 + (step % 2);
+        jawDrop = 3 + (step % 2) * 2;
+        headLift = 2;
+        tailShiftY = -4 + (step % 2) * 2;
+      } else if (mode === 'gallop') {
+        // Heavy predatory quadruped gallop!
+        bodyBob = [0, 3, 1, -2, 1, 0][step];
+        jawDrop = [1, 4, 6, 4, 2, 1][step];
+        hindStepX = [-6, -2, 4, 6, 2, -4][step];
+        frontStepX = [6, 2, -4, -6, -2, 4][step];
+        tailShiftY = [0, -3, -5, -2, 3, 2][step];
+      } else if (mode === 'grab') {
+        // Planted forward lunge extending arm toward hero
+        bodyBob = 2 + (step % 2);
+        jawDrop = 5 + (step % 2) * 2;
+        headLift = -2;
+        frontStepX = 4;
+        hindStepX = -3;
+        tailShiftY = -3 + (step % 2) * 2;
+      } else if (mode === 'jaw_open') {
+        // MASSIVE WIDE-OPEN JAWS tilted up ready to swallow the lifted hero!
+        bodyBob = -1 + (step % 2);
+        headLift = -8;
+        jawDrop = 14 + (step % 2) * 2;
+        tailShiftY = -2 + (step % 2) * 3;
+      } else if (mode === 'chomp') {
+        // Violent snap-shut chomp!
+        bodyBob = step % 2 === 0 ? 4 : -2;
+        headLift = step % 2 === 0 ? 2 : -4;
+        jawDrop = step % 2 === 0 ? -2 : 9;
+        tailShiftY = step % 2 === 0 ? 4 : -4;
+      } else if (mode === 'rest') {
+        // Closed-jaw heavy satisfied breathing aftermath
+        bodyBob = [0, 1, 2, 2, 1, 0][step];
+        jawDrop = -2;
+        headLift = 2;
+        tailShiftY = [0, 1, 1, 0, -1, -1][step];
+      } else {
+        // idle snarl
+        bodyBob = [0, 1, 2, 1, 0, 0][step];
+        jawDrop = [0, 2, 3, 2, 1, 0][step];
+        tailShiftY = [0, -1, -2, -1, 1, 1][step];
+      }
+
+      const ox = 12;
+      const oy = 16;
 
       // Ground contact shadow directly beneath paws
-      ctx.fillStyle = 'rgba(0,0,0,0.48)';
+      ctx.fillStyle = 'rgba(0,0,0,0.5)';
       ctx.beginPath();
-      ctx.ellipse(W * 0.52, H - 4, W * 0.41, 4, 0, 0, Math.PI * 2);
+      ctx.ellipse(W * 0.52, H - 5, W * 0.41, 4.5, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // 1) Tail (left rear) — whips independently
+      // 1) Tail — whips independently
       ctx.drawImage(img, 0, 18, 44, 62, ox, oy + 18 + tailShiftY, 44, 62);
 
-      // 2) Hind legs (lower-left) — alternating quadruped stride
+      // 2) Hind legs — independent quadruped stride
       ctx.drawImage(img, 0, 68, 102, 46, ox + hindStepX, oy + 68, 102, 46);
 
-      // 3) Front legs (lower-right) — counter-phase stride
+      // 3) Front legs — counter-phase stride
       ctx.drawImage(img, 102, 68, 143, 46, ox + 102 + frontStepX, oy + 68, 143, 46);
 
-      // 4) Torso + dorsal spines (center) — heavy breathing rise/fall
+      // 4) Torso + dorsal spines — heavy breathing expansion/contraction
       ctx.drawImage(img, 36, 0, 144, 74, ox + 36, oy + bodyBob, 144, 74);
 
-      // 5) Upper head & glowing eyes (top-right) — predatory lunge
-      ctx.drawImage(img, 174, 8, 71, 52, ox + 174, oy + 8 + bodyBob, 71, 52);
+      // 5) Dark gaping throat cavity visible behind jaws when opening wide!
+      if (jawDrop >= 6) {
+        ctx.fillStyle = '#240410';
+        ctx.fillRect(ox + 184, oy + 46 + bodyBob + headLift, 44, 16 + jawDrop);
+        ctx.fillStyle = '#7f1d1d';
+        ctx.fillRect(ox + 190, oy + 52 + bodyBob + headLift, 32, 8 + Math.floor(jawDrop * 0.6));
+      }
 
-      // 6) Lower fanged jaw & crimson tongue — visibly opens & snaps!
+      // 6) Upper head & glowing eyes
+      ctx.drawImage(img, 174, 8, 71, 52, ox + 174, oy + 8 + bodyBob + headLift, 71, 52);
+
+      // 7) Lower fanged jaw & crimson tongue — snaps open/shut!
       ctx.drawImage(img, 176, 56, 69, 34, ox + 176, oy + 56 + bodyBob + jawDrop, 69, 34);
+
+      // Saliva drip when jaws are wide open
+      if (mode === 'jaw_open' || mode === 'grab') {
+        ctx.fillStyle = 'rgba(226, 232, 240, 0.8)';
+        const dripY = oy + 58 + bodyBob + headLift + ((step * 4) % 14);
+        ctx.fillRect(ox + 218, dripY, 2, 5);
+        ctx.fillRect(ox + 230, dripY - 3, 2, 4);
+      }
     };
 
     draw();
+    const speed =
+      mode === 'gallop'
+        ? 85
+        : mode === 'chomp'
+          ? 75
+          : mode === 'jaw_open' || mode === 'grab'
+            ? 110
+            : 185;
     const id = window.setInterval(() => {
       f = (f + 1) % 6;
       draw();
-    }, 115);
+    }, speed);
     return () => window.clearInterval(id);
-  }, []);
+  }, [mode]);
 
   return (
     <canvas
       ref={ref}
-      width={265}
-      height={130}
+      width={270}
+      height={142}
       className={className}
-      style={{ width: 224, height: 110, imageRendering: 'pixelated' }}
+      style={{ width: 228, height: 120, imageRendering: 'pixelated' }}
       aria-label="Giant Shadow Abomination"
     />
   );

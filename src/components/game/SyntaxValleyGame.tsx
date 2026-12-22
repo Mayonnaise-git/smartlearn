@@ -50,19 +50,19 @@ import {
 } from '@/lib/game-engine/syntax-valley-physics';
 import {
   AnimePixelSprite,
-  GiantAbominationSprite,
   NpcMood,
-  PixelAbominationGrabClaw,
-  PixelArcaneBlade,
   PixelBanditSprite,
   PixelBossCrown,
   PixelCarriageAndCrates,
-  PixelChompVfx,
   PixelForestStageBackdrop,
   PixelNeedBadge,
   PixelSlashVfx,
   PixelSyntaxRelic,
 } from './PixelBattleSprites';
+import {
+  DefeatGrabEatCinematic,
+  IntroCutsceneStage,
+} from './SyntaxValleyCutscenes';
 
 interface SyntaxValleyGameProps {
   tier: GameDifficultyTier;
@@ -491,12 +491,13 @@ export function SyntaxValleyGame({
     }
   }, [currentIndex, currentEncounter, cutsceneStep]);
 
-  // Cutscene smooth auto-advance
+  // Cutscene smooth auto-advance (gives Scene 1 enough time for full physical sword pickup!)
   useEffect(() => {
     if (cutsceneStep >= 3) return;
+    const delayMs = cutsceneStep === 1 ? 4700 : 3900;
     const t = window.setTimeout(() => {
       setCutsceneStep((prev) => (prev < 3 ? ((prev + 1) as 0 | 1 | 2 | 3) : 3));
-    }, 3800);
+    }, delayMs);
     return () => window.clearTimeout(t);
   }, [cutsceneStep]);
 
@@ -621,7 +622,7 @@ export function SyntaxValleyGame({
     }, 1150);
   };
 
-  /** Dramatic 7-second Defeat Cutscene: Giant Abomination enters -> Monster/NPC flees in fear -> GRABS hero -> BITES with pixel blood -> SWALLOWS -> dark-red in-stage Defeat screen! */
+  /** Event-Driven 6-Phase Grab & Eat Defeat Cinematic (Detection -> Pursuit -> Grab -> Lift/Pull -> Eat/Chomp -> Aftermath) */
   const playDefeatCutscene = (finalScore: number) => {
     clearScheduledTimers();
     setHeroEngaged(false);
@@ -635,54 +636,9 @@ export function SyntaxValleyGame({
     physicsRef.current?.triggerBanditsAbominationPanic();
     setHeroPose('shocked');
     setAttackMotion('shocked');
-    setHeroBark('Uh oh... not again!!');
-
-    // Beat 1 -> 2 (1.5s): Monster or Villager (+ bandits) sees the Abomination, turns terrified, and flees super fast!
-    scheduleTimer(() => {
-      setDefeatCutscenePhase('flee');
-    }, 1500);
-
-    // Beat 2 -> 3 (3.3s): Giant Shadow Abomination reaches out a claw, GRABS the hero off the ground, and pulls them toward its jaws!
-    scheduleTimer(() => {
-      setDefeatCutscenePhase('grab');
-      setHeroFloatingText({
-        text: 'GRABBED!!',
-        color: 'text-amber-300',
-        id: Date.now(),
-      });
-    }, 3300);
-
-    // Beat 3 -> 4 (4.5s): CRUNCH! Abomination BITES the hero with crimson fangs + pixelated blood splatter!
-    scheduleTimer(() => {
-      setDefeatCutscenePhase('bite');
-      pixelSfx.playAbominationChomp();
-      setHeroFloatingText({
-        text: 'CRUNCH!!',
-        color: 'text-rose-400',
-        id: Date.now(),
-      });
-    }, 4500);
-
-    // Beat 4 -> 5 (5.6s): Hero vanishes as the Abomination SWALLOWS them whole!
-    scheduleTimer(() => {
-      setHeroEaten(true);
-      setDefeatCutscenePhase('swallow');
-      pixelSfx.playAbominationGulp();
-      setHeroFloatingText({
-        text: '*GULP*',
-        color: 'text-rose-300',
-        id: Date.now(),
-      });
-    }, 5600);
-
-    // Beat 5 -> 6 (7.0s): Stage turns dark blood-red and shows "Defeated in Syntax Valley!" directly on screen!
-    scheduleTimer(() => {
-      setDefeatCutscenePhase('eaten_overlay');
-      if (!endedRef.current) {
-        endedRef.current = true;
-        void onFailed(finalScore, encounters.length, 'hearts');
-      }
-    }, 7000);
+    setHeroBark(null);
+    // Keep finalScore captured for completion callback via score state
+    void finalScore;
   };
 
   const handleToggleSfx = () => {
@@ -1093,43 +1049,13 @@ export function SyntaxValleyGame({
           </button>
         </div>
 
-        <div className="relative h-60 w-full overflow-hidden">
-          <PixelForestStageBackdrop tier={tier} purified={isAlreadyPurified} scrolling={cutsceneStep === 0} />
-
-          {cutsceneStep === 0 && (
-            <div className="relative z-10 flex h-full w-full items-end justify-between px-6 sm:px-20 pb-[14%]">
-              <GiantAbominationSprite />
-              <div className="relative flex items-end">
-                <span className="pixel-dust absolute -left-3 bottom-3 h-2.5 w-2.5 bg-amber-200/75" />
-                <span className="pixel-dust absolute -left-7 bottom-2 h-2 w-2 bg-stone-300/65" style={{ animationDelay: '0.25s' }} />
-                {characterReady && (
-                  <BattlePixelHero config={characterConfig} pose="run" hasSword={false} scale={2.0} />
-                )}
-              </div>
-            </div>
-          )}
-
-          {cutsceneStep === 1 && (
-            <div className="relative z-10 flex h-full w-full items-end justify-center gap-4 pb-[14%]">
-              {characterReady && (
-                <BattlePixelHero config={characterConfig} pose="idle" hasSword={false} scale={2.05} />
-              )}
-              <div className="flex flex-col items-center mb-1">
-                <PixelArcaneBlade className="h-14 w-14 pixel-sword-draw" />
-                <div className="mt-1 h-5 w-14 border-2 border-stone-500 bg-stone-700 shadow-inner" />
-              </div>
-            </div>
-          )}
-
-          {cutsceneStep === 2 && (
-            <div className="relative z-10 flex h-full w-full items-end justify-between px-10 sm:px-24 pb-[14%]">
-              {characterReady && (
-                <BattlePixelHero config={characterConfig} pose="idle" hasSword={true} scale={2.05} />
-              )}
-              <AnimePixelSprite kind="monster" tier={tier} hitFlash={false} purified={isAlreadyPurified} />
-            </div>
-          )}
-        </div>
+        <IntroCutsceneStage
+          step={cutsceneStep as 0 | 1 | 2}
+          tier={tier}
+          purified={isAlreadyPurified}
+          characterConfig={characterConfig}
+          characterReady={characterReady}
+        />
 
         <div className="border-t-2 border-amber-500/70 bg-[#0b1116] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1.5">
@@ -1522,44 +1448,39 @@ export function SyntaxValleyGame({
             }`}
           />
 
-          {/* Crimson Danger Pulse during Defeat Cutscene */}
+          {/* 6-PHASE EVENT-DRIVEN GRAB & EAT DEFEAT CINEMATIC (Detection -> Pursuit -> Grab -> Lift/Pull -> Eat -> Aftermath) */}
           {defeatCutscenePhase !== 'none' && defeatCutscenePhase !== 'eaten_overlay' && (
-            <div className="pointer-events-none absolute inset-0 z-30 bg-rose-950/35 animate-pulse" />
-          )}
-
-          {/* Defeat Cutscene Banner & Skip */}
-          {defeatCutscenePhase !== 'none' && defeatCutscenePhase !== 'eaten_overlay' && (
-            <div className="absolute inset-x-0 top-2 z-50 flex items-center justify-between px-4">
-              <span
-                className="border border-rose-500 bg-rose-950/95 px-2.5 py-1 text-[8px] font-black uppercase tracking-widest text-rose-200 shadow"
-                style={{ fontFamily: "'Press Start 2P', monospace" }}
-              >
-                {defeatCutscenePhase === 'abomination_enter'
-                  ? 'THE SHADOW ABOMINATION CAUGHT UP!'
-                  : defeatCutscenePhase === 'flee'
-                    ? 'EVERYONE FLEES IN TERROR!'
-                    : defeatCutscenePhase === 'grab'
-                      ? 'IT GRABBED YOU!!'
-                      : defeatCutscenePhase === 'bite'
-                        ? 'CRUNCH!! DEVOURED!!'
-                        : '*GULP* SWALLOWED WHOLE...'}
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  clearScheduledTimers();
+            <DefeatGrabEatCinematic
+              characterConfig={characterConfig}
+              characterReady={characterReady}
+              damageLevel={heroDamageLevel}
+              onPhaseChange={(phase) => {
+                if (phase === 'pursuit') setDefeatCutscenePhase('flee');
+                else if (phase === 'grab') setDefeatCutscenePhase('grab');
+                else if (phase === 'eat_chomp') setDefeatCutscenePhase('bite');
+                else if (phase === 'aftermath') {
                   setHeroEaten(true);
-                  setDefeatCutscenePhase('eaten_overlay');
-                  if (!endedRef.current) {
-                    endedRef.current = true;
-                    void onFailed(score, encounters.length, 'hearts');
-                  }
-                }}
-                className="border border-stone-600 bg-black/80 px-2.5 py-1 text-[9px] font-bold uppercase text-stone-200 hover:border-amber-400"
-              >
-                Skip
-              </button>
-            </div>
+                  setDefeatCutscenePhase('swallow');
+                }
+              }}
+              onComplete={() => {
+                setHeroEaten(true);
+                setDefeatCutscenePhase('eaten_overlay');
+                if (!endedRef.current) {
+                  endedRef.current = true;
+                  void onFailed(score, encounters.length, 'hearts');
+                }
+              }}
+              onSkip={() => {
+                clearScheduledTimers();
+                setHeroEaten(true);
+                setDefeatCutscenePhase('eaten_overlay');
+                if (!endedRef.current) {
+                  endedRef.current = true;
+                  void onFailed(score, encounters.length, 'hearts');
+                }
+              }}
+            />
           )}
 
           {/* IN-STAGE DARK RED DEFEAT OVERLAY (Replaces jumping to a separate window!) */}
@@ -1642,81 +1563,16 @@ export function SyntaxValleyGame({
                 />
               );
             })}
-            {/* DEFEAT CUTSCENE: Giant Shadow Abomination stalks in, grabs, bites (pixel blood!), and swallows the player! */}
-            {defeatCutscenePhase !== 'none' && (
-              <div
-                className={`absolute bottom-[15.8%] left-2 z-30 flex items-end transition-all duration-500 ${
-                  defeatCutscenePhase === 'bite'
-                    ? 'abomination-bite'
-                    : defeatCutscenePhase === 'swallow'
-                      ? 'abomination-swallow'
-                      : ''
-                }`}
-              >
-                <GiantAbominationSprite />
-                {defeatCutscenePhase === 'grab' && (
-                  <div className="-ml-10 mb-14 z-40">
-                    <PixelAbominationGrabClaw />
-                  </div>
-                )}
-                {defeatCutscenePhase === 'swallow' && heroFloatingText && (
-                  <span
-                    key={heroFloatingText.id}
-                    className="pixel-float-text -ml-8 mb-24 whitespace-nowrap text-[10px] font-black uppercase text-rose-300 drop-shadow-[0_2px_2px_rgba(0,0,0,0.95)]"
-                    style={{ fontFamily: "'Press Start 2P', monospace" }}
-                  >
-                    {heroFloatingText.text}
-                  </span>
-                )}
-              </div>
-            )}
-
-            {/* Pixelated blood puddle left on the stone road after the Abomination bites & swallows! */}
-            {(defeatCutscenePhase === 'bite' || defeatCutscenePhase === 'swallow') && (
-              <svg
-                viewBox="0 0 32 8"
-                shapeRendering="crispEdges"
-                className="pointer-events-none absolute bottom-[8px] left-[22%] z-10 h-4 w-20"
-                style={{ imageRendering: 'pixelated' }}
-                aria-hidden="true"
-              >
-                <rect x="4" y="3" width="24" height="3" fill="#7f1d1d" />
-                <rect x="8" y="2" width="16" height="4" fill="#b91c1c" />
-                <rect x="11" y="3" width="8" height="2" fill="#dc2626" />
-                <rect x="2" y="5" width="4" height="2" fill="#991b1b" />
-                <rect x="26" y="4" width="4" height="2" fill="#991b1b" />
-              </svg>
-            )}
-
-            {/* Left Side: Physics-Driven Hero (Momentum walk/run, parabolic gravity jump, 5-phase sword attacks) */}
-            {!heroEaten && (
+            {/* Left Side: Physics-Driven Hero (Hidden while DefeatGrabEatCinematic takes over hero choreography!) */}
+            {!heroEaten && defeatCutscenePhase === 'none' && (
               <div
                 className={`absolute z-20 flex flex-col items-center ${
-                  defeatCutscenePhase === 'grab' || defeatCutscenePhase === 'bite'
-                    ? 'transition-all duration-500 ease-in-out'
-                    : ''
-                } ${
                   attackMotion === 'shocked' ? 'hero-anim-shocked' : ''
                 }`}
                 style={{
-                  left:
-                    defeatCutscenePhase === 'grab'
-                      ? '21%'
-                      : defeatCutscenePhase === 'bite'
-                        ? '13%'
-                        : defeatCutscenePhase !== 'none'
-                          ? '36%'
-                          : `${(phys.heroX / STAGE_LOGICAL_WIDTH) * 100}%`,
-                  bottom:
-                    defeatCutscenePhase !== 'none'
-                      ? '15.8%'
-                      : `calc(15.8% + ${Math.round(phys.heroY * 0.24)}px)`,
-                  transform:
-                    defeatCutscenePhase === 'grab'
-                      ? 'translateX(-50%) translateY(-36px) rotate(-14deg)'
-                      : defeatCutscenePhase === 'bite'
-                        ? 'translateX(-50%) translateY(-42px) scale(0.82) rotate(-24deg)'
-                        : `translateX(-50%) scaleX(${phys.heroSquashX.toFixed(3)}) scaleY(${phys.heroSquashY.toFixed(3)}) rotate(${phys.heroTiltDeg.toFixed(2)}deg)`,
+                  left: `${(phys.heroX / STAGE_LOGICAL_WIDTH) * 100}%`,
+                  bottom: `calc(15.8% + ${Math.round(phys.heroY * 0.24)}px)`,
+                  transform: `translateX(-50%) scaleX(${phys.heroSquashX.toFixed(3)}) scaleY(${phys.heroSquashY.toFixed(3)}) rotate(${phys.heroTiltDeg.toFixed(2)}deg)`,
                   transformOrigin: 'bottom center',
                 }}
               >
@@ -1729,29 +1585,27 @@ export function SyntaxValleyGame({
                     {heroFloatingText.text}
                   </span>
                 )}
-                {heroBark && defeatCutscenePhase !== 'eaten_overlay' && (
+                {heroBark && (
                   <div className="mb-1 max-w-[175px] border-2 border-amber-400/90 bg-[#0f172a]/95 px-2 py-0.5 text-center text-[8px] font-black leading-3 text-amber-200 shadow-[0_2px_0_#000]">
                     &ldquo;{heroBark}&rdquo;
                   </div>
                 )}
-                {defeatCutscenePhase === 'none' && (
-                  shieldsLeft > 0 ? (
-                    <FloatingHeadHpBar
-                      label="Shield"
-                      current={shieldsLeft}
-                      max={3}
-                      color="sky"
-                      badge="PLMun"
-                    />
-                  ) : (
-                    <FloatingHeadHpBar
-                      label="Final Life"
-                      current={finalLifeLeft}
-                      max={1}
-                      color="rose"
-                      badge="DANGER"
-                    />
-                  )
+                {shieldsLeft > 0 ? (
+                  <FloatingHeadHpBar
+                    label="Shield"
+                    current={shieldsLeft}
+                    max={3}
+                    color="sky"
+                    badge="PLMun"
+                  />
+                ) : (
+                  <FloatingHeadHpBar
+                    label="Final Life"
+                    current={finalLifeLeft}
+                    max={1}
+                    color="rose"
+                    badge="DANGER"
+                  />
                 )}
                 {heroPose === 'run' && (
                   <>
@@ -1772,9 +1626,9 @@ export function SyntaxValleyGame({
                     <BattlePixelHero
                       config={characterConfig}
                       pose={heroPose}
-                      animState={defeatCutscenePhase !== 'none' ? 'SHOCKED' : phys.heroState}
-                      animFrame={defeatCutscenePhase !== 'none' ? undefined : phys.heroAnimFrame}
-                      facing={defeatCutscenePhase !== 'none' ? 1 : phys.heroFacing}
+                      animState={phys.heroState}
+                      animFrame={phys.heroAnimFrame}
+                      facing={phys.heroFacing}
                       hasSword={currentEncounter.kind === 'monster' || banditSwordDrawn}
                       damageLevel={heroDamageLevel}
                       scale={2.05}
@@ -1784,11 +1638,6 @@ export function SyntaxValleyGame({
                 {(vfxType === 'hurt' || vfxType === 'monster_claw' || vfxType === 'monster_slam' || vfxType === 'monster_blitz') && (
                   <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center">
                     <PixelSlashVfx variant={vfxType} />
-                  </div>
-                )}
-                {defeatCutscenePhase === 'bite' && (
-                  <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center">
-                    <PixelChompVfx withBlood={true} />
                   </div>
                 )}
               </div>
