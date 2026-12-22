@@ -289,7 +289,7 @@ export function LogicGateKeepGame({
         setFeedbackText(customFeedback || q.explanation);
 
         if (currentEncounter.isBoss) {
-          // FINAL BOSS TWIST: Arcane Logic Staff Blast!
+          // FINAL BOSS TWIST: Arcane Logic Staff Blast -> auto-advance to Victory Cutscene!
           setMachineState('boss_charging');
           pixelSfx.playHintScroll();
 
@@ -303,8 +303,13 @@ export function LogicGateKeepGame({
             setMachineState('boss_done');
             setResolutionComplete(true);
           }, 1450);
+
+          schedule(() => {
+            setPhase('victory_cutscene');
+            void onComplete(nextCorrect, encounters.length);
+          }, 2250);
         } else if (currentEncounter.kind === 'ally') {
-          // TRUE -> Golden Lever -> Portcullis opens -> Ally walks through archway -> Portcullis closes
+          // TRUE -> Golden Lever -> Gears & Portcullis open -> Ally walks through -> Portcullis closes -> Auto-advance!
           setMachineState('ally_lever');
           setPortcullisOpen(true);
           pixelSfx.playNpcHelp();
@@ -320,9 +325,15 @@ export function LogicGateKeepGame({
 
           schedule(() => {
             setResolutionComplete(true);
-          }, 2050);
+            if (currentIdx + 1 >= encounters.length) {
+              setPhase('victory_cutscene');
+              void onComplete(nextCorrect, encounters.length);
+            } else {
+              setCurrentIdx((idx) => idx + 1);
+            }
+          }, 2150);
         } else {
-          // FALSE -> Red Lever -> Trapdoor opens -> Spy falls into pit -> Anchored Splash -> Trapdoor closes
+          // FALSE -> Red Lever -> Gears & Trapdoor open -> Spy falls -> Splash -> Trapdoor closes -> Auto-advance!
           setMachineState('spy_lever');
           setTrapdoorOpen(true);
           pixelSfx.playStampCorrect();
@@ -342,6 +353,15 @@ export function LogicGateKeepGame({
             setMachineState('spy_done');
             setResolutionComplete(true);
           }, 1360);
+
+          schedule(() => {
+            if (currentIdx + 1 >= encounters.length) {
+              setPhase('victory_cutscene');
+              void onComplete(nextCorrect, encounters.length);
+            } else {
+              setCurrentIdx((idx) => idx + 1);
+            }
+          }, 1980);
         }
       } else {
         // INCORRECT DECISION
@@ -424,8 +444,10 @@ export function LogicGateKeepGame({
       currentEncounter,
       machineState,
       correctCount,
+      currentIdx,
       shields,
       triggerShake,
+      onComplete,
       onFailed,
       encounters.length,
       schedule,
@@ -709,7 +731,7 @@ export function LogicGateKeepGame({
     const edenSetting = LOGIC_GATE_SETTINGS.eden;
 
     return (
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-3">
+      <div className="flex w-full flex-col gap-3">
         <LogicGateKeepStage
           settingId="eden"
           portcullisOpen
@@ -751,7 +773,7 @@ export function LogicGateKeepGame({
                     config={characterConfig}
                     pose="dance"
                     facing={1}
-                    scale={1.85}
+                    scale={1.45}
                     hasSword={false}
                   />
                 </div>
@@ -935,7 +957,7 @@ export function LogicGateKeepGame({
   })();
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-3">
+    <div className="flex w-full flex-col gap-2.5">
       {/* Scoped subtle walk-stride & idle-breathe animations synchronized with movement */}
       <style jsx>{`
         @keyframes lgkWalkStride {
@@ -1064,7 +1086,7 @@ export function LogicGateKeepGame({
                   config={characterConfig}
                   pose={balconyHero.pose}
                   facing={balconyHero.facing}
-                  scale={1.12}
+                  scale={1.38}
                   hasSword={false}
                 />
                 {balconyHero.showStaff && (
@@ -1240,10 +1262,10 @@ export function LogicGateKeepGame({
           }
         />
 
-        {/* ── RPG DIALOGUE & C++ CONTROL-STRUCTURE PANEL (ZERO OVERFLOW, NATURAL WRAPPING!) ── */}
-        <div className="space-y-3.5 p-4 sm:p-5">
-          {/* Traveler Dialogue Box — full multi-line wrapping, generous padding, zero clipping! */}
-          <div className="rounded-sm border border-slate-700/90 bg-[#070d18] px-4 py-3 space-y-1.5">
+        {/* ── RPG DIALOGUE & C++ CONTROL-STRUCTURE PANEL (COMPACT, ZERO OVERFLOW!) ── */}
+        <div className="space-y-2.5 p-3.5 sm:p-4">
+          {/* Traveler Dialogue Box — compact, full multi-line wrapping, zero clipping! */}
+          <div className="rounded-sm border border-slate-700/90 bg-[#070d18] px-3.5 py-2 space-y-1">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span
                 className={`text-[11px] font-black uppercase tracking-wider ${
@@ -1485,7 +1507,14 @@ export function LogicGateKeepGame({
                   <span className="whitespace-normal break-words">{feedbackText}</span>
                 </div>
 
-                {shields > 0 && (
+                {shields > 0 && lastWasCorrect ? (
+                  <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-emerald-300">
+                    <Sparkles size={13} className="animate-pulse" />
+                    {currentIdx + 1 >= encounters.length
+                      ? 'Claiming Logic Gate Gem...'
+                      : 'Next traveler approaching...'}
+                  </span>
+                ) : shields > 0 ? (
                   <button
                     type="button"
                     disabled={!resolutionComplete}
@@ -1497,11 +1526,11 @@ export function LogicGateKeepGame({
                         ? 'Resolving...'
                         : currentIdx + 1 >= encounters.length
                           ? 'Claim Logic Gate Gem'
-                          : 'Next Traveler'}
+                          : 'I Understand — Continue'}
                     </span>
                     <ArrowRight size={14} />
                   </button>
-                )}
+                ) : null}
               </div>
             )}
           </div>

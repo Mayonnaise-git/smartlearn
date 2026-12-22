@@ -58,7 +58,7 @@ export function LogicGateIntroCutscene({
   ];
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-3">
+    <div className="flex w-full flex-col gap-2.5">
       <LogicGateKeepStage
         settingId={settingId}
         balconyLayer={
@@ -76,7 +76,7 @@ export function LogicGateIntroCutscene({
                   config={characterConfig}
                   pose="cheer"
                   facing={-1}
-                  scale={1.12}
+                  scale={1.38}
                   hasSword={false}
                 />
                 <img
@@ -108,7 +108,7 @@ export function LogicGateIntroCutscene({
                   config={characterConfig}
                   pose={step === 1 ? 'cheer' : 'idle'}
                   facing={1}
-                  scale={1.85}
+                  scale={1.45}
                   hasSword={false}
                 />
               </div>
@@ -243,7 +243,7 @@ export function LogicGateDefeatCutscene({
       : 'THE CASTLE WAS BREACHED — ALL SHIELDS LOST!';
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-3">
+    <div className="flex w-full flex-col gap-2.5">
       <LogicGateKeepStage
         settingId={settingId}
         shaking={phase === 2}
@@ -276,7 +276,7 @@ export function LogicGateDefeatCutscene({
                   config={characterConfig}
                   pose={phase === 2 ? 'hurt' : 'shocked'}
                   facing={1}
-                  scale={1.85}
+                  scale={1.45}
                   hasSword={false}
                 />
               </div>
@@ -448,7 +448,7 @@ export function LogicGateVictoryCutscene({
     phase === 'chant1' ? 0 : phase === 'chant2' ? 1 : phase === 'chant3' ? 2 : -1;
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-3">
+    <div className="flex w-full flex-col gap-2.5">
       <LogicGateKeepStage
         settingId={activeSettingId}
         portcullisOpen={isPurified}
@@ -511,7 +511,7 @@ export function LogicGateVictoryCutscene({
                     config={characterConfig}
                     pose={isPurified ? 'dance' : 'cheer'}
                     facing={1}
-                    scale={1.85}
+                    scale={1.45}
                     hasSword={false}
                   />
                   {!isPurified && (

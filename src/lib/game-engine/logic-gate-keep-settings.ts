@@ -124,8 +124,8 @@ export function settingIdForTier(tier: GameDifficultyTier): LogicGateSettingId {
 export const GATEHOUSE_ANCHORS = {
   /** Exact clip-path inset covering ONLY the stone balustrade railing (y=250..308 / 756) */
   railingClipInset: 'inset(33.0% 16.0% 58.2% 40.2%)',
-  /** Balcony floor y-anchor (bottom %) behind the stone balustrade */
-  balconyFloorBottomPct: 60.2,
+  /** Balcony floor y-anchor (bottom %) behind the stone balustrade so torso & head stand proudly above railing */
+  balconyFloorBottomPct: 62.6,
   /** Balcony hero X positions aligned cleanly with the center & both mechanical levers */
   balconyCenterX: 61.5,
   balconyGoldenLeverX: 53.6,
