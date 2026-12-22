@@ -1104,29 +1104,8 @@ export function LogicGateKeepGame({
                   facing={balconyHero.facing}
                   scale={metrics.heroScaleForNormHeight(metrics.anchors.balcony.avatarHeightNorm)}
                   hasSword={false}
+                  hasStaff={balconyHero.showStaff}
                 />
-                {balconyHero.showStaff && (
-                  <img
-                    src="/images/logic-gate-keep/prop-arcane-staff.png"
-                    alt="Arcane Logic Staff"
-                    className={`pointer-events-none absolute -left-5 -top-3 h-auto w-7 -rotate-12 transition-transform duration-300 ${
-                      machineState === 'boss_charging' || machineState === 'boss_blasting'
-                        ? 'scale-125 -rotate-6'
-                        : currentEncounter.isBoss
-                          ? 'scale-110'
-                          : ''
-                    }`}
-                    style={{
-                      imageRendering: 'pixelated',
-                      filter:
-                        machineState === 'boss_charging' || machineState === 'boss_blasting'
-                          ? 'drop-shadow(0 0 18px rgba(56,189,248,1)) drop-shadow(0 0 30px rgba(168,85,247,0.95))'
-                          : currentEncounter.isBoss
-                            ? 'drop-shadow(0 0 12px rgba(56,189,248,0.95))'
-                            : 'drop-shadow(0 0 6px rgba(56,189,248,0.65))',
-                    }}
-                  />
-                )}
               </div>
             </div>
           )}

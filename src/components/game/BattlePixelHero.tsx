@@ -128,6 +128,63 @@ class PixelBuffer {
   }
 }
 
+function drawArcaneStaff(
+  buf: PixelBuffer,
+  hx: number,
+  hy: number,
+  mode: 'ready' | 'raised' | 'lever'
+) {
+  const shaftDark = '#78350F';
+  const shaftMid = '#B45309';
+  const gold = '#FBBF24';
+  const goldHi = '#FEF08A';
+  const orbOuter = '#0284C7';
+  const orbMid = '#38BDF8';
+  const orbCore = '#E0F2FE';
+  const runeViolet = '#C084FC';
+
+  if (mode === 'raised') {
+    // Staff held high overhead to channel the Arcane Logic Blast!
+    buf.line(hx, hy + 9, hx + 1, hy - 13, shaftDark, 1);
+    buf.line(hx + 1, hy + 9, hx + 2, hy - 13, shaftMid, 1);
+    // Gold grip collar right at the hand
+    buf.rect(hx, hy - 1, 2, 2, gold);
+    // Ornate golden finial prongs cradling the arcane crystal
+    buf.rect(hx - 1, hy - 14, 5, 2, gold);
+    buf.set(hx - 1, hy - 16, goldHi);
+    buf.set(hx + 3, hy - 16, goldHi);
+    // Glowing arcane crystal orb
+    buf.rect(hx, hy - 18, 3, 4, orbOuter);
+    buf.rect(hx, hy - 17, 3, 2, orbMid);
+    buf.set(hx + 1, hy - 17, orbCore);
+    buf.set(hx + 1, hy - 19, runeViolet);
+  } else if (mode === 'lever') {
+    // Held firmly in hand while pulling the gatehouse lever
+    buf.line(hx - 1, hy + 10, hx + 3, hy - 12, shaftDark, 1);
+    buf.line(hx, hy + 10, hx + 4, hy - 12, shaftMid, 1);
+    buf.rect(hx, hy - 1, 2, 2, gold);
+    buf.rect(hx + 2, hy - 13, 4, 2, gold);
+    buf.rect(hx + 2, hy - 16, 3, 3, orbMid);
+    buf.set(hx + 3, hy - 15, orbCore);
+  } else {
+    // Upright royal gatekeeper stance — gripped right in the hero's hand!
+    buf.line(hx, hy + 11, hx + 2, hy - 13, shaftDark, 1);
+    buf.line(hx + 1, hy + 11, hx + 3, hy - 13, shaftMid, 1);
+    // Gold collar at hand & base ferrule
+    buf.rect(hx, hy - 1, 2, 2, gold);
+    buf.rect(hx, hy + 10, 2, 2, gold);
+    // Ornate golden crown & prongs at staff tip
+    buf.rect(hx + 1, hy - 14, 4, 2, gold);
+    buf.set(hx + 1, hy - 16, goldHi);
+    buf.set(hx + 4, hy - 16, goldHi);
+    // Glowing cyan/violet arcane orb
+    buf.rect(hx + 1, hy - 18, 3, 4, orbOuter);
+    buf.rect(hx + 2, hy - 17, 2, 2, orbMid);
+    buf.set(hx + 2, hy - 17, orbCore);
+    buf.set(hx + 2, hy - 15, runeViolet);
+  }
+}
+
 type SwordAngle = 'ready' | 'coil_back' | 'high_up' | 'cleave_mid' | 'cleave_low' | 'thrust' | 'trail_back' | 'cheer_up';
 
 function drawArcaneSword(buf: PixelBuffer, hx: number, hy: number, angle: SwordAngle) {
@@ -288,7 +345,8 @@ function drawHeroFrame(
   state: HeroAnimState,
   frame: number,
   hasSword: boolean,
-  damageLevel: 0 | 1 | 2 | 3
+  damageLevel: 0 | 1 | 2 | 3,
+  hasStaff = false
 ) {
   ctx.clearRect(0, 0, CW, CH);
 
@@ -580,8 +638,37 @@ function drawHeroFrame(
     buf.rect(headX + 1, headY + 4, 2, 4, hr.shadow);
   }
 
-  // ── 7. FRONT ARM + MULTI-PHASE ARCANE SWORD ──
-  if (!hasSword) {
+  // ── 7. FRONT ARM + MULTI-PHASE ARCANE SWORD OR ARCANE LOGIC STAFF ──
+  if (hasStaff && !hasSword) {
+    if (state === 'CHEER') {
+      const hx = cx + 7;
+      const hy = shoulderY - 2 + (frame % 2 === 0 ? 0 : 1);
+      buf.line(cx + 2, shoulderY + 3, hx, hy, shirtHi, 2);
+      buf.rect(hx, hy, 2, 2, sk.base);
+      drawArcaneStaff(buf, hx, hy, 'raised');
+    } else if (isAttack) {
+      const hx = cx + 8;
+      const hy = shoulderY + 3 + (attackPhaseIdx % 2 === 0 ? -1 : 1);
+      buf.line(cx + 1, shoulderY + 3, hx, hy, shirtHi, 2);
+      buf.rect(hx, hy, 2, 2, sk.base);
+      drawArcaneStaff(buf, hx, hy, 'lever');
+    } else if (isWalking || isRunning) {
+      const k = WALK_KINEMATICS[frame % 6];
+      const hx = cx + 6 + Math.round(k.fArm[0] * 0.25);
+      const hy = shoulderY + 6 + (k.bob > 0 ? 1 : 0);
+      buf.line(cx + 1, shoulderY + 3, hx, hy, shirtHi, 2);
+      buf.rect(hx, hy, 2, 2, sk.base);
+      drawArcaneStaff(buf, hx, hy, 'ready');
+    } else {
+      // Grounded balcony gatekeeper holding the Arcane Logic Staff firmly in hand!
+      const hx = cx + 7;
+      const hy = shoulderY + 6 + (frame % 4 === 2 ? 1 : 0);
+      buf.line(cx + 1, shoulderY + 3, cx + 4, shoulderY + 7, shirtMid, 2);
+      buf.line(cx + 4, shoulderY + 7, hx, hy, shirtHi, 2);
+      buf.rect(hx, hy, 2, 2, sk.base);
+      drawArcaneStaff(buf, hx, hy, 'ready');
+    }
+  } else if (!hasSword) {
     if (isWalking) {
       const k = WALK_KINEMATICS[frame % 6];
       buf.line(cx - 1, shoulderY + 3, cx + k.fArm[0], shoulderY + k.fArm[1], shirtHi, 2);
@@ -782,6 +869,7 @@ export function BattlePixelHero({
   animFrame,
   facing = 1,
   hasSword = true,
+  hasStaff = false,
   damageLevel = 0,
   scale = 2.15,
   className = '',
@@ -794,6 +882,7 @@ export function BattlePixelHero({
   animFrame?: number;
   facing?: 1 | -1;
   hasSword?: boolean;
+  hasStaff?: boolean;
   damageLevel?: 0 | 1 | 2 | 3;
   scale?: number;
   className?: string;
@@ -809,8 +898,8 @@ export function BattlePixelHero({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     ctx.imageSmoothingEnabled = false;
-    drawHeroFrame(ctx, config, resolvedState, animFrame, hasSword, damageLevel);
-  }, [config, resolvedState, animFrame, hasSword, damageLevel]);
+    drawHeroFrame(ctx, config, resolvedState, animFrame, hasSword, damageLevel, hasStaff);
+  }, [config, resolvedState, animFrame, hasSword, hasStaff, damageLevel]);
 
   // Self-timed fallback loop (used in intro cutscenes where physics loop isn't active)
   useEffect(() => {
@@ -839,7 +928,7 @@ export function BattlePixelHero({
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
       ctx.imageSmoothingEnabled = false;
-      drawHeroFrame(ctx, config, resolvedState, localFrame, hasSword, damageLevel);
+      drawHeroFrame(ctx, config, resolvedState, localFrame, hasSword, damageLevel, hasStaff);
     };
 
     draw();
@@ -849,7 +938,7 @@ export function BattlePixelHero({
     }, speedMs);
 
     return () => window.clearInterval(timer);
-  }, [config, resolvedState, animFrame, hasSword, damageLevel]);
+  }, [config, resolvedState, animFrame, hasSword, hasStaff, damageLevel]);
 
   return (
     <canvas
