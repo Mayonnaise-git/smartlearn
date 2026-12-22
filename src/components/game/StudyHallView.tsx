@@ -188,7 +188,7 @@ export function StudyHallView({
   return (
     <section
       aria-label="Study Hall"
-      className="relative mx-auto w-full max-w-[860px] overflow-hidden border-2 border-[#7e5b31] bg-[#07150e] shadow-[0_12px_34px_rgba(0,0,0,0.68)]"
+      className="relative w-full overflow-hidden border-2 border-[#7e5b31] bg-[#07150e] shadow-[0_12px_34px_rgba(0,0,0,0.68)]"
     >
       {/* Ambient pixel-world animations (smoke, lantern glow, fireflies) */}
       <style>{`
@@ -209,58 +209,33 @@ export function StudyHallView({
       `}</style>
 
       {/* ═══════════════════════════════════════════════════════════════════ */}
-      {/* DESKTOP (md+): FULL PIXEL-ART DIORAMA STAGE WITH INTERACTIVE SIGNS */}
+      {/* DESKTOP (md+): FULL-WIDTH PIXEL-ART FOREST STAGE + COMPACT HOUSES  */}
+      {/* Wide left/right forest clearings reserve open space for characters  */}
       {/* ═══════════════════════════════════════════════════════════════════ */}
-      <div className="relative hidden md:block w-full aspect-[1344/648] overflow-hidden select-none">
-        {/* Crisp 16-bit Pixel-Art Front-Facing Buildings (100% Locked Aspect Ratio) */}
+      <div className="relative hidden md:block w-full md:h-[310px] lg:h-[336px] overflow-hidden select-none bg-[#06150d]">
+        {/* Full-Width Ambient Forest Backdrop (fills left & right character clearings seamlessly) */}
         <img
           src="/images/study-hall-scene.jpg"
-          alt="Pixel-art medieval Study Hall lodge and Filter Scrolls kiosk in a night forest clearing"
-          className="h-full w-full object-fill"
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover object-bottom opacity-45 blur-[2px] brightness-75 saturate-90"
           style={{ imageRendering: 'pixelated' }}
         />
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_38%,rgba(4,16,9,0.72)_100%)]" />
 
-        {/* Subtle top canopy shading for header readability & smooth mossy fade into scrolls */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-[26%] bg-gradient-to-b from-[#041009]/90 via-[#06140c]/55 to-transparent" />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[14%] bg-gradient-to-t from-[#0b1f14] via-[#0b1f14]/45 to-transparent" />
-
-        {/* Animated Chimney Smoke, Lantern Glows & Forest Fireflies */}
+        {/* Ambient Forest Fireflies in Left & Right Side Clearings (Character Walk Zones) */}
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
-          <span
-            className="absolute left-[15.5%] top-[16%] h-6 w-6 rounded-full bg-slate-200/35 blur-md"
-            style={{ animation: 'sh-smoke-rise 4.4s ease-out infinite' }}
-          />
-          <span
-            className="absolute left-[18%] top-[12%] h-8 w-8 rounded-full bg-slate-100/25 blur-lg"
-            style={{ animation: 'sh-smoke-rise 5.2s ease-out 1.6s infinite' }}
-          />
-          {/* Lantern Glows */}
-          <span
-            className="absolute left-[4.2%] top-[61%] h-12 w-12 rounded-full bg-amber-300/35 blur-xl"
-            style={{ animation: 'sh-lantern-pulse 2.8s ease-in-out 0.4s infinite' }}
-          />
-          <span
-            className="absolute left-[52.8%] top-[61%] h-12 w-12 rounded-full bg-amber-300/35 blur-xl"
-            style={{ animation: 'sh-lantern-pulse 3.1s ease-in-out 0.9s infinite' }}
-          />
-          <span
-            className="absolute left-[58.5%] top-[66%] h-12 w-12 rounded-full bg-amber-300/35 blur-xl"
-            style={{ animation: 'sh-lantern-pulse 3.3s ease-in-out 0.2s infinite' }}
-          />
-          <span
-            className="absolute right-[7.2%] top-[22%] h-14 w-14 rounded-full bg-amber-400/35 blur-xl"
-            style={{ animation: 'sh-lantern-pulse 3.0s ease-in-out 0.7s infinite' }}
-          />
-          {/* Fireflies */}
           {[
-            { left: '10%', top: '22%', delay: '0s', dur: '4.5s' },
-            { left: '38%', top: '16%', delay: '1.2s', dur: '5.1s' },
-            { left: '57%', top: '34%', delay: '0.5s', dur: '4.2s' },
-            { left: '78%', top: '20%', delay: '1.9s', dur: '5.3s' },
+            { left: '4%', top: '34%', delay: '0.2s', dur: '4.6s' },
+            { left: '9%', top: '62%', delay: '1.5s', dur: '5.2s' },
+            { left: '14%', top: '48%', delay: '0.8s', dur: '4.3s' },
+            { left: '86%', top: '42%', delay: '1.1s', dur: '4.9s' },
+            { left: '91%', top: '64%', delay: '0.4s', dur: '5.0s' },
+            { left: '95%', top: '36%', delay: '1.8s', dur: '4.4s' },
           ].map((f, idx) => (
             <span
-              key={idx}
-              className="absolute h-1.5 w-1.5 rounded-full bg-amber-200 shadow-[0_0_8px_2px_rgba(253,224,71,0.85)]"
+              key={`side-firefly-${idx}`}
+              className="absolute h-1.5 w-1.5 rounded-full bg-amber-200/90 shadow-[0_0_8px_2px_rgba(253,224,71,0.75)]"
               style={{
                 left: f.left,
                 top: f.top,
@@ -270,8 +245,248 @@ export function StudyHallView({
           ))}
         </div>
 
-        {/* ── A. TOP HEADER OVER CANOPY (NO DUPLICATE BACK BUTTON) ── */}
-        <div className="absolute inset-x-0 top-0 z-20 flex flex-col items-center px-3 pt-2 text-center">
+        {/* Centered Front-Facing Buildings Diorama (Squeezed Vertically for 100%-Zoom Fit) */}
+        <div className="relative mx-auto h-full aspect-[1344/580] max-w-full">
+          {/* Crisp 16-bit Pixel-Art Front-Facing Buildings with Feathered Side Blend */}
+          <img
+            src="/images/study-hall-scene.jpg"
+            alt="Pixel-art medieval Study Hall lodge and Filter Scrolls kiosk in a night forest clearing"
+            className="h-full w-full object-fill"
+            style={{
+              imageRendering: 'pixelated',
+              maskImage: 'linear-gradient(to right, transparent 0%, black 5%, black 95%, transparent 100%)',
+              WebkitMaskImage: 'linear-gradient(to right, transparent 0%, black 5%, black 95%, transparent 100%)',
+            }}
+          />
+
+          {/* Animated Chimney Smoke, Lantern Glows & Forest Fireflies */}
+          <div className="pointer-events-none absolute inset-0 overflow-hidden">
+            <span
+              className="absolute left-[15.5%] top-[16%] h-6 w-6 rounded-full bg-slate-200/35 blur-md"
+              style={{ animation: 'sh-smoke-rise 4.4s ease-out infinite' }}
+            />
+            <span
+              className="absolute left-[18%] top-[12%] h-8 w-8 rounded-full bg-slate-100/25 blur-lg"
+              style={{ animation: 'sh-smoke-rise 5.2s ease-out 1.6s infinite' }}
+            />
+            {/* Lantern Glows */}
+            <span
+              className="absolute left-[4.2%] top-[61%] h-12 w-12 rounded-full bg-amber-300/35 blur-xl"
+              style={{ animation: 'sh-lantern-pulse 2.8s ease-in-out 0.4s infinite' }}
+            />
+            <span
+              className="absolute left-[52.8%] top-[61%] h-12 w-12 rounded-full bg-amber-300/35 blur-xl"
+              style={{ animation: 'sh-lantern-pulse 3.1s ease-in-out 0.9s infinite' }}
+            />
+            <span
+              className="absolute left-[58.5%] top-[66%] h-12 w-12 rounded-full bg-amber-300/35 blur-xl"
+              style={{ animation: 'sh-lantern-pulse 3.3s ease-in-out 0.2s infinite' }}
+            />
+            <span
+              className="absolute right-[7.2%] top-[22%] h-14 w-14 rounded-full bg-amber-400/35 blur-xl"
+              style={{ animation: 'sh-lantern-pulse 3.0s ease-in-out 0.7s infinite' }}
+            />
+            {/* Fireflies */}
+            {[
+              { left: '10%', top: '22%', delay: '0s', dur: '4.5s' },
+              { left: '38%', top: '16%', delay: '1.2s', dur: '5.1s' },
+              { left: '57%', top: '34%', delay: '0.5s', dur: '4.2s' },
+              { left: '78%', top: '20%', delay: '1.9s', dur: '5.3s' },
+            ].map((f, idx) => (
+              <span
+                key={idx}
+                className="absolute h-1.5 w-1.5 rounded-full bg-amber-200 shadow-[0_0_8px_2px_rgba(253,224,71,0.85)]"
+                style={{
+                  left: f.left,
+                  top: f.top,
+                  animation: `sh-firefly ${f.dur} ease-in-out ${f.delay} infinite`,
+                }}
+              />
+            ))}
+          </div>
+
+          {/* ── B1. LEFT BUILDING OVERLAY: STUDY HALL ARCHIVE (FRONT-FACING LODGE) ── */}
+          {/* Wooden Gable Sign Label */}
+          <div
+            className="pointer-events-none absolute z-20 flex items-center justify-center text-center"
+            style={{ left: '24.0%', top: '47.2%', width: '13.4%', height: '8.4%' }}
+          >
+            <span className="text-[8.5px] font-black uppercase leading-tight tracking-wider text-amber-100 drop-shadow-[0_1px_2px_rgba(0,0,0,0.98)] lg:text-[9.5px]">
+              STUDY HALL
+              <br />
+              ARCHIVE
+            </span>
+          </div>
+
+          {/* Wide Open Center Hall Info (Between the Two Reading Students — Zero Overlap!) */}
+          <div
+            className="absolute z-20 flex flex-col items-center justify-center px-1 text-center"
+            style={{ left: '19.6%', top: '61.0%', width: '22.2%', height: '21.5%' }}
+          >
+            <div className="flex flex-wrap items-center justify-center gap-1 text-[7.5px] font-black uppercase tracking-wider text-amber-200 drop-shadow-[0_2px_4px_rgba(0,0,0,1)] lg:text-[8.5px]">
+              <span>TERM ARCHIVE - WEEK-BY-WEEK</span>
+              <button
+                type="button"
+                onClick={() => setArchiveFilter('all')}
+                title="Show all unlocked weeks"
+                className="text-emerald-200 hover:text-amber-300"
+              >
+                [ {totalUnlocked} UNLOCKED ]
+              </button>
+            </div>
+            <p className="mt-0.5 text-[10px] font-black text-white drop-shadow-[0_2px_4px_rgba(0,0,0,1)] lg:text-[11px]">
+              Prelims &bull; Midterms &bull; Finals
+            </p>
+            <p className="mt-0.5 text-[7.5px] leading-tight text-amber-100/90 drop-shadow-[0_1px_3px_rgba(0,0,0,1)] lg:text-[8px]">
+              Review past weeks anytime without spoilers from future locked Realms.
+            </p>
+          </div>
+
+          {/* Wooden Step Buttons Flanking the Wide Stone Staircase */}
+          <div
+            className="absolute z-20 flex items-center justify-end gap-1"
+            style={{ left: '4.0%', top: '86.4%', width: '16.2%' }}
+          >
+            {(
+              [
+                { id: 'prelim', label: 'PRELIMS' },
+                { id: 'midterm', label: 'MIDTERMS' },
+              ] as const
+            ).map((btn) => {
+              const active = archiveFilter === btn.id;
+              return (
+                <button
+                  key={btn.id}
+                  type="button"
+                  onClick={() => toggleArchiveFilter(btn.id)}
+                  className={`whitespace-nowrap border-2 px-1.5 py-0.5 text-[7.5px] font-black uppercase tracking-wider shadow-[0_2px_0_#1a0f06] transition lg:px-2 lg:text-[8.5px] ${
+                    active
+                      ? 'border-amber-300 bg-gradient-to-b from-amber-400 to-amber-500 text-[#261404]'
+                      : 'border-[#b3894c] bg-gradient-to-b from-[#694624] to-[#432b14] text-amber-100 hover:border-amber-300 hover:brightness-110'
+                  }`}
+                >
+                  {btn.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div
+            className="absolute z-20 flex items-center justify-start gap-1"
+            style={{ left: '41.2%', top: '86.4%', width: '17.5%' }}
+          >
+            {(
+              [
+                { id: 'finals', label: 'FINALS' },
+                { id: 'past', label: 'PAST ARCHIVE' },
+              ] as const
+            ).map((btn) => {
+              const active = archiveFilter === btn.id;
+              return (
+                <button
+                  key={btn.id}
+                  type="button"
+                  onClick={() => toggleArchiveFilter(btn.id)}
+                  className={`whitespace-nowrap border-2 px-1.5 py-0.5 text-[7.5px] font-black uppercase tracking-wider shadow-[0_2px_0_#1a0f06] transition lg:px-2 lg:text-[8.5px] ${
+                    active
+                      ? 'border-amber-300 bg-gradient-to-b from-amber-400 to-amber-500 text-[#261404]'
+                      : 'border-[#b3894c] bg-gradient-to-b from-[#694624] to-[#432b14] text-amber-100 hover:border-amber-300 hover:brightness-110'
+                  }`}
+                >
+                  {btn.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* ── B2. RIGHT BUILDING OVERLAY: FILTER SCROLLS KIOSK (FRONT-FACING SHOP) ── */}
+          {/* Hanging Chain Sign Label on the Terracotta Roof */}
+          <div
+            className="pointer-events-none absolute z-20 flex items-center justify-center text-center"
+            style={{ left: '66.0%', top: '49.6%', width: '12.6%', height: '8.4%' }}
+          >
+            <span className="text-[9px] font-black uppercase tracking-wider text-amber-100 drop-shadow-[0_1px_2px_rgba(0,0,0,0.98)] lg:text-[10px]">
+              FILTER SCROLLS
+            </span>
+          </div>
+
+          {/* 2x2 Category Buttons Seated Cleanly Inside the Dark Recessed Display Panel */}
+          <div
+            className="absolute z-20 grid grid-cols-2 gap-1"
+            style={{ left: '63.6%', top: '67.0%', width: '17.8%' }}
+          >
+            <button
+              type="button"
+              onClick={() => setTypeFilter('all')}
+              className={`flex items-center justify-center gap-1 rounded-[3px] border-2 px-1 py-0.5 text-[7.5px] font-black uppercase tracking-wide shadow-[0_2px_0_#1a0f06] transition lg:text-[8.5px] ${
+                typeFilter === 'all'
+                  ? 'border-amber-300 bg-gradient-to-b from-[#9c6925] to-[#633f11] text-amber-50 ring-1 ring-amber-300/80'
+                  : 'border-[#8f6938] bg-[#362311]/95 text-amber-200 hover:border-amber-300'
+              }`}
+            >
+              <ScrollText size={9} className="shrink-0 text-amber-300" />
+              <span className="whitespace-nowrap">ALL ({countsByType.all})</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setTypeFilter('notes')}
+              className={`flex items-center justify-center gap-1 rounded-[3px] border-2 px-1 py-0.5 text-[7.5px] font-black uppercase tracking-wide shadow-[0_2px_0_#0b1a2e] transition lg:text-[8.5px] ${
+                typeFilter === 'notes'
+                  ? 'border-sky-300 bg-gradient-to-b from-[#2c70ba] to-[#1a477c] text-white ring-1 ring-sky-300/80'
+                  : 'border-[#386da8] bg-[#18395e]/95 text-sky-100 hover:border-sky-300'
+              }`}
+            >
+              <BookOpen size={9} className="shrink-0" />
+              <span className="whitespace-nowrap">NOTES</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setTypeFilter('videos')}
+              className={`flex items-center justify-center gap-1 rounded-[3px] border-2 px-1 py-0.5 text-[7.5px] font-black uppercase tracking-wide shadow-[0_2px_0_#08241b] transition lg:text-[8.5px] ${
+                typeFilter === 'videos'
+                  ? 'border-emerald-300 bg-gradient-to-b from-[#218568] to-[#125744] text-white ring-1 ring-emerald-300/80'
+                  : 'border-[#27705b] bg-[#124536]/95 text-emerald-100 hover:border-emerald-300'
+              }`}
+            >
+              <PlaySquare size={9} className="shrink-0" />
+              <span className="whitespace-nowrap">VIDEOS</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setTypeFilter('labs')}
+              className={`flex items-center justify-center gap-1 rounded-[3px] border-2 px-1 py-0.5 text-[7.5px] font-black uppercase tracking-wide shadow-[0_2px_0_#2b0a19] transition lg:text-[8.5px] ${
+                typeFilter === 'labs'
+                  ? 'border-rose-300 bg-gradient-to-b from-[#9e2c5f] to-[#68193d] text-white ring-1 ring-rose-300/80'
+                  : 'border-[#842e56] bg-[#521833]/95 text-rose-100 hover:border-rose-300'
+              }`}
+            >
+              <FlaskConical size={9} className="shrink-0" />
+              <span className="whitespace-nowrap">LABS</span>
+            </button>
+          </div>
+
+          {/* Parchment Plaque on the Kiosk Counter */}
+          <div
+            className="pointer-events-none absolute z-20 flex items-center justify-center"
+            style={{ left: '63.6%', top: '86.4%', width: '17.8%' }}
+          >
+            <div className="w-full rounded-[2px] border border-[#b58c4d] bg-[#f2e2be] px-1.5 py-0.5 text-center text-[8px] font-bold text-[#3b250e] shadow-inner lg:text-[8.5px]">
+              {typeFilter === 'all' && archiveFilter === 'all'
+                ? 'Filter study materials'
+                : `Showing ${displayedMaterials.length} scroll${displayedMaterials.length === 1 ? '' : 's'}`}
+            </div>
+          </div>
+        </div>
+
+        {/* Full-Width Top Canopy Shading & Smooth Bottom Mossy Fade */}
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[28%] bg-gradient-to-b from-[#041009]/90 via-[#06140c]/55 to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-[10%] bg-gradient-to-t from-[#0b1f14] via-[#0b1f14]/40 to-transparent" />
+
+        {/* ── A. TOP HEADER OVER CANOPY (FULL WIDTH, NO DUPLICATE BACK BUTTON) ── */}
+        <div className="absolute inset-x-0 top-0 z-30 flex flex-col items-center px-4 pt-1.5 text-center">
           <div className="flex flex-wrap items-center justify-center gap-1.5">
             <span className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-[0.12em] text-emerald-200 drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] lg:text-sm">
               <BookOpen size={14} className="text-amber-300" />
@@ -281,184 +496,9 @@ export function StudyHallView({
               {subjectCode} - {subjectName.toUpperCase()}
             </span>
           </div>
-          <p className="mx-auto mt-0.5 max-w-xl text-[10px] leading-3.5 text-emerald-100/90 drop-shadow-[0_1px_3px_rgba(0,0,0,0.98)]">
+          <p className="mx-auto mt-0.5 max-w-2xl text-[10px] leading-3.5 text-emerald-100/90 drop-shadow-[0_1px_3px_rgba(0,0,0,0.98)]">
             Review this week&apos;s Lecture Notes, Video Guides &amp; Lab Handouts before challenging a Realm. New weekly scrolls drop automatically every Sunday at 5:00 PM.
           </p>
-        </div>
-
-        {/* ── B1. LEFT BUILDING OVERLAY: STUDY HALL ARCHIVE (FRONT-FACING LODGE) ── */}
-        {/* Wooden Gable Sign Label */}
-        <div
-          className="pointer-events-none absolute z-20 flex items-center justify-center text-center"
-          style={{ left: '24.0%', top: '47.2%', width: '13.4%', height: '8.4%' }}
-        >
-          <span className="text-[9px] font-black uppercase leading-tight tracking-wider text-amber-100 drop-shadow-[0_1px_2px_rgba(0,0,0,0.98)] lg:text-[10.5px]">
-            STUDY HALL
-            <br />
-            ARCHIVE
-          </span>
-        </div>
-
-        {/* Wide Open Center Hall Info (Between the Two Reading Students — Zero Overlap!) */}
-        <div
-          className="absolute z-20 flex flex-col items-center justify-center px-1.5 text-center"
-          style={{ left: '19.8%', top: '61.5%', width: '21.8%', height: '21%' }}
-        >
-          <div className="flex flex-wrap items-center justify-center gap-1 text-[8px] font-black uppercase tracking-wider text-amber-200 drop-shadow-[0_2px_4px_rgba(0,0,0,1)] lg:text-[9px]">
-            <span>TERM ARCHIVE - WEEK-BY-WEEK</span>
-            <button
-              type="button"
-              onClick={() => setArchiveFilter('all')}
-              title="Show all unlocked weeks"
-              className="text-emerald-200 hover:text-amber-300"
-            >
-              [ {totalUnlocked} UNLOCKED ]
-            </button>
-          </div>
-          <p className="mt-0.5 text-[10.5px] font-black text-white drop-shadow-[0_2px_4px_rgba(0,0,0,1)] lg:text-xs">
-            Prelims &bull; Midterms &bull; Finals
-          </p>
-          <p className="mt-0.5 text-[8px] leading-tight text-amber-100/90 drop-shadow-[0_1px_3px_rgba(0,0,0,1)] lg:text-[8.5px]">
-            Review past weeks anytime without spoilers from future locked Realms.
-          </p>
-        </div>
-
-        {/* Wooden Step Buttons Flanking the Wide Stone Staircase */}
-        <div
-          className="absolute z-20 flex items-center justify-end gap-1"
-          style={{ left: '5.5%', top: '86.2%', width: '14.5%' }}
-        >
-          {(
-            [
-              { id: 'prelim', label: 'PRELIMS' },
-              { id: 'midterm', label: 'MIDTERMS' },
-            ] as const
-          ).map((btn) => {
-            const active = archiveFilter === btn.id;
-            return (
-              <button
-                key={btn.id}
-                type="button"
-                onClick={() => toggleArchiveFilter(btn.id)}
-                className={`border-2 px-2 py-0.5 text-[8.5px] font-black uppercase tracking-wider shadow-[0_2px_0_#1a0f06] transition lg:px-2.5 lg:py-1 lg:text-[9.5px] ${
-                  active
-                    ? 'border-amber-300 bg-gradient-to-b from-amber-400 to-amber-500 text-[#261404]'
-                    : 'border-[#b3894c] bg-gradient-to-b from-[#694624] to-[#432b14] text-amber-100 hover:border-amber-300 hover:brightness-110'
-                }`}
-              >
-                {btn.label}
-              </button>
-            );
-          })}
-        </div>
-
-        <div
-          className="absolute z-20 flex items-center justify-start gap-1"
-          style={{ left: '41.4%', top: '86.2%', width: '16.5%' }}
-        >
-          {(
-            [
-              { id: 'finals', label: 'FINALS' },
-              { id: 'past', label: 'PAST ARCHIVE' },
-            ] as const
-          ).map((btn) => {
-            const active = archiveFilter === btn.id;
-            return (
-              <button
-                key={btn.id}
-                type="button"
-                onClick={() => toggleArchiveFilter(btn.id)}
-                className={`border-2 px-2 py-0.5 text-[8.5px] font-black uppercase tracking-wider shadow-[0_2px_0_#1a0f06] transition lg:px-2.5 lg:py-1 lg:text-[9.5px] ${
-                  active
-                    ? 'border-amber-300 bg-gradient-to-b from-amber-400 to-amber-500 text-[#261404]'
-                    : 'border-[#b3894c] bg-gradient-to-b from-[#694624] to-[#432b14] text-amber-100 hover:border-amber-300 hover:brightness-110'
-                }`}
-              >
-                {btn.label}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* ── B2. RIGHT BUILDING OVERLAY: FILTER SCROLLS KIOSK (FRONT-FACING SHOP) ── */}
-        {/* Hanging Chain Sign Label on the Terracotta Roof */}
-        <div
-          className="pointer-events-none absolute z-20 flex items-center justify-center text-center"
-          style={{ left: '66.0%', top: '49.6%', width: '12.6%', height: '8.4%' }}
-        >
-          <span className="text-[9.5px] font-black uppercase tracking-wider text-amber-100 drop-shadow-[0_1px_2px_rgba(0,0,0,0.98)] lg:text-[11px]">
-            FILTER SCROLLS
-          </span>
-        </div>
-
-        {/* 2x2 Category Buttons Seated Cleanly Inside the Dark Recessed Display Panel */}
-        <div
-          className="absolute z-20 grid grid-cols-2 gap-1.5"
-          style={{ left: '64.6%', top: '68.0%', width: '16.0%' }}
-        >
-          <button
-            type="button"
-            onClick={() => setTypeFilter('all')}
-            className={`flex items-center justify-center gap-1 rounded-[3px] border-2 px-1.5 py-1 text-[8.5px] font-black uppercase tracking-wide shadow-[0_2px_0_#1a0f06] transition lg:text-[9.5px] ${
-              typeFilter === 'all'
-                ? 'border-amber-300 bg-gradient-to-b from-[#9c6925] to-[#633f11] text-amber-50 ring-1 ring-amber-300/80'
-                : 'border-[#8f6938] bg-[#362311]/95 text-amber-200 hover:border-amber-300'
-            }`}
-          >
-            <ScrollText size={10} className="shrink-0 text-amber-300" />
-            <span className="truncate">ALL ({countsByType.all})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setTypeFilter('notes')}
-            className={`flex items-center justify-center gap-1 rounded-[3px] border-2 px-1.5 py-1 text-[8.5px] font-black uppercase tracking-wide shadow-[0_2px_0_#0b1a2e] transition lg:text-[9.5px] ${
-              typeFilter === 'notes'
-                ? 'border-sky-300 bg-gradient-to-b from-[#2c70ba] to-[#1a477c] text-white ring-1 ring-sky-300/80'
-                : 'border-[#386da8] bg-[#18395e]/95 text-sky-100 hover:border-sky-300'
-            }`}
-          >
-            <BookOpen size={10} className="shrink-0" />
-            <span className="truncate">NOTES</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setTypeFilter('videos')}
-            className={`flex items-center justify-center gap-1 rounded-[3px] border-2 px-1.5 py-1 text-[8.5px] font-black uppercase tracking-wide shadow-[0_2px_0_#08241b] transition lg:text-[9.5px] ${
-              typeFilter === 'videos'
-                ? 'border-emerald-300 bg-gradient-to-b from-[#218568] to-[#125744] text-white ring-1 ring-emerald-300/80'
-                : 'border-[#27705b] bg-[#124536]/95 text-emerald-100 hover:border-emerald-300'
-            }`}
-          >
-            <PlaySquare size={10} className="shrink-0" />
-            <span className="truncate">VIDEOS</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setTypeFilter('labs')}
-            className={`flex items-center justify-center gap-1 rounded-[3px] border-2 px-1.5 py-1 text-[8.5px] font-black uppercase tracking-wide shadow-[0_2px_0_#2b0a19] transition lg:text-[9.5px] ${
-              typeFilter === 'labs'
-                ? 'border-rose-300 bg-gradient-to-b from-[#9e2c5f] to-[#68193d] text-white ring-1 ring-rose-300/80'
-                : 'border-[#842e56] bg-[#521833]/95 text-rose-100 hover:border-rose-300'
-            }`}
-          >
-            <FlaskConical size={10} className="shrink-0" />
-            <span className="truncate">LABS</span>
-          </button>
-        </div>
-
-        {/* Parchment Plaque on the Kiosk Counter */}
-        <div
-          className="pointer-events-none absolute z-20 flex items-center justify-center"
-          style={{ left: '64.6%', top: '86.4%', width: '16.0%' }}
-        >
-          <div className="w-full rounded-[2px] border border-[#b58c4d] bg-[#f2e2be] px-2 py-0.5 text-center text-[8.5px] font-bold text-[#3b250e] shadow-inner lg:text-[9px]">
-            {typeFilter === 'all' && archiveFilter === 'all'
-              ? 'Filter study materials'
-              : `Showing ${displayedMaterials.length} scroll${displayedMaterials.length === 1 ? '' : 's'}`}
-          </div>
         </div>
       </div>
 
@@ -545,9 +585,9 @@ export function StudyHallView({
       {/* ═══════════════════════════════════════════════════════════════════ */}
       {/* C. FOREGROUND PIXEL-ART PARCHMENT SCROLL CARDS                     */}
       {/* ═══════════════════════════════════════════════════════════════════ */}
-      <div className="relative z-20 space-y-2 bg-gradient-to-b from-[#0b1f14] via-[#091a11] to-[#06120c] px-3 pb-2.5 md:-mt-12 md:bg-transparent md:px-4 md:pb-3">
+      <div className="relative z-20 space-y-2 bg-gradient-to-b from-[#0b1f14] via-[#091a11] to-[#06120c] px-3 pb-2.5 pt-2 md:px-5 md:pb-3 md:pt-1.5">
         {displayedMaterials.length > 0 ? (
-          <div className="grid gap-2.5 md:grid-cols-3">
+          <div className="mx-auto grid max-w-[1040px] gap-3 md:grid-cols-3">
             {displayedMaterials.map((item, idx) => {
               const cat = getCategoryMeta(item);
               const CatIcon = cat.icon;
@@ -562,7 +602,7 @@ export function StudyHallView({
                   key={item.id}
                   type="button"
                   onClick={() => setSelectedScroll(item)}
-                  className="group relative aspect-[1054/674] w-full text-left transition duration-200 hover:-translate-y-1 focus:outline-none"
+                  className="group relative aspect-[1054/674] w-full text-left transition duration-200 hover:-translate-y-1 focus:outline-none md:aspect-auto md:h-[180px] lg:h-[192px]"
                 >
                   {/* Authentic Transparent 16-bit Pixel-Art Parchment Scroll Frame */}
                   <img
