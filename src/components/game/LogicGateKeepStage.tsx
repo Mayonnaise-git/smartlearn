@@ -437,25 +437,26 @@ export function LogicGateKeepStage({
               borderLeft: '2px solid #1e140c',
             }}
           />
-
-          {trapdoorOpen && showPitSplash && (
-            <img
-              key={splashKey}
-              src="/images/logic-gate-keep/vfx-water-splash.png"
-              alt="Moat Splash"
-              className="pointer-events-none absolute h-auto"
-              style={{
-                left: `${(anchors.trapdoor.splashX * 100).toFixed(2)}%`,
-                bottom: `${normYToBottomPct(anchors.trapdoor.splashBottomY).toFixed(2)}%`,
-                width: `${(anchors.trapdoor.splashWidthNorm * 100).toFixed(2)}%`,
-                imageRendering: 'pixelated',
-                filter: setting.splashFilter,
-                opacity: setting.splashOpacity,
-                animation: 'lgkMoatSplashOnce 720ms ease-out forwards',
-              }}
-            />
-          )}
         </div>
+
+        {/* Unclipped Moat Water Splash erupting UP out of the open trapdoor pit (Z-25) */}
+        {trapdoorOpen && showPitSplash && (
+          <img
+            key={splashKey}
+            src="/images/logic-gate-keep/vfx-water-splash.png"
+            alt="Moat Splash"
+            className="pointer-events-none absolute z-[25] h-auto"
+            style={{
+              left: `${(anchors.trapdoor.splashX * 100).toFixed(2)}%`,
+              bottom: `${normYToBottomPct(anchors.trapdoor.splashBottomY).toFixed(2)}%`,
+              width: `${Math.max(10.5, anchors.trapdoor.splashWidthNorm * 160).toFixed(2)}%`,
+              imageRendering: 'pixelated',
+              filter: setting.splashFilter,
+              opacity: setting.splashOpacity,
+              animation: 'lgkMoatSplashOnce 780ms ease-out forwards',
+            }}
+          />
+        )}
 
         {/* ── LAYER 8 (Z-26): ACTIVE BRIDGE ACTORS (NPCs, SPIES, 3x BOSSES, JUDGE, HERO) ── */}
         {bridgeLayer && (

@@ -760,13 +760,18 @@ export function LogicGateKeepGame({
           : currentEncounter?.question.spyLine ?? '';
 
     const stopX = isBoss
-      ? br.bossInspectX * 100
+      ? 45
       : currentEncounter?.kind === 'ally'
         ? br.npcInspectX * 100
         : br.enemyInspectX * 100;
 
+    // Ground the towering Final Boss firmly on the wide foreground stone approach road
+    const groundedBottomPct = isBoss
+      ? normYToBottomPct(0.865)
+      : normYToBottomPct(br.groundY);
+
     let leftPct: number = stopX;
-    let bottomPct: number = normYToBottomPct(br.groundY);
+    let bottomPct: number = groundedBottomPct;
     let opacity = 1;
     let scale = 1;
     let rotateDeg = 0;
@@ -782,7 +787,7 @@ export function LogicGateKeepGame({
         break;
       case 'approaching':
         leftPct = stopX;
-        motionClass = 'lgk-walk-stride';
+        motionClass = isBoss ? 'lgk-boss-stomp' : 'lgk-walk-stride';
         break;
       case 'inspecting':
       case 'ally_lever':
@@ -1155,8 +1160,39 @@ export function LogicGateKeepGame({
             transform: translateY(-2px);
           }
         }
+        @keyframes lgkBossStomp {
+          0%, 100% {
+            transform: translateY(0px) scaleY(1);
+          }
+          45% {
+            transform: translateY(2px) scaleY(0.97) rotate(1.1deg);
+          }
+          80% {
+            transform: translateY(0px) scaleY(1.01) rotate(-1.1deg);
+          }
+        }
+        @keyframes lgkDangerHeartbeat {
+          0%, 100% {
+            opacity: 0.48;
+          }
+          22% {
+            opacity: 0.92;
+          }
+          38% {
+            opacity: 0.56;
+          }
+          54% {
+            opacity: 0.96;
+          }
+          75% {
+            opacity: 0.45;
+          }
+        }
         :global(.lgk-walk-stride) {
           animation: lgkWalkStride 340ms ease-in-out infinite;
+        }
+        :global(.lgk-boss-stomp) {
+          animation: lgkBossStomp 480ms ease-in-out infinite;
         }
         :global(.lgk-idle-breathe) {
           animation: lgkIdleBreathe 1.9s ease-in-out infinite;
@@ -1276,7 +1312,11 @@ export function LogicGateKeepGame({
           activeLever={balconyHero.activeLever}
           shaking={screenShake}
           borderClassOverride={
-            currentEncounter.isBoss ? 'border-b-2 border-red-500 border-x-0 border-t-0' : 'border-b-2 border-slate-700 border-x-0 border-t-0'
+            shields === 1
+              ? 'border-b-2 border-red-500 border-x-0 border-t-0'
+              : currentEncounter.isBoss
+                ? 'border-b-2 border-red-500 border-x-0 border-t-0'
+                : 'border-b-2 border-slate-700 border-x-0 border-t-0'
           }
           balconyLayer={(metrics) => (
             <div
@@ -1304,6 +1344,7 @@ export function LogicGateKeepGame({
                   scale={metrics.heroScaleForNormHeight(metrics.anchors.balcony.avatarHeightNorm)}
                   hasSword={false}
                   hasStaff={balconyHero.showStaff}
+                  damageLevel={shields === 1 ? 3 : 0}
                 />
               </div>
             </div>
@@ -1363,10 +1404,21 @@ export function LogicGateKeepGame({
                   </div>
                 )}
 
+                {/* Grounded contact shadow so normal travelers & 3x Bosses never look like they float */}
+                <div
+                  className="pointer-events-none absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full"
+                  style={{
+                    width: travelerView.isBoss ? '78%' : '68%',
+                    height: travelerView.isBoss ? '12px' : '7px',
+                    background:
+                      'radial-gradient(ellipse at center, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.32) 55%, transparent 100%)',
+                  }}
+                />
+
                 <img
                   src={travelerView.spriteSrc}
                   alt={currentEncounter.traveler.name}
-                  className={`h-full w-auto max-w-none object-contain object-bottom ${travelerView.motionClass}`}
+                  className={`relative z-10 h-full w-auto max-w-none object-contain object-bottom ${travelerView.motionClass}`}
                   style={{ imageRendering: 'pixelated' }}
                 />
               </div>
@@ -1374,12 +1426,15 @@ export function LogicGateKeepGame({
           }
           vfxLayer={(metrics) => (
             <>
-              {/* 1-Shield Tension Crimson Pulse */}
+              {/* 1-Shield Critical Danger Heartbeat Crimson Vignette (unmistakable last-life warning!) */}
               {shields === 1 && (
                 <div
-                  className="pointer-events-none absolute inset-0 animate-pulse"
+                  className="pointer-events-none absolute inset-0"
                   style={{
-                    boxShadow: 'inset 0 0 38px rgba(220,38,38,0.42)',
+                    background:
+                      'radial-gradient(ellipse at center, rgba(185,28,28,0.08) 38%, rgba(220,38,38,0.46) 80%, rgba(127,29,29,0.78) 100%)',
+                    boxShadow: 'inset 0 0 65px rgba(239,68,68,0.85), inset 0 0 18px rgba(254,202,202,0.45)',
+                    animation: 'lgkDangerHeartbeat 1.35s ease-in-out infinite',
                   }}
                 />
               )}
@@ -1394,8 +1449,8 @@ export function LogicGateKeepGame({
                 <div
                   className="pointer-events-none absolute"
                   style={{
-                    left: `${(metrics.anchors.bridge.bossInspectX * 100).toFixed(2)}%`,
-                    bottom: `${normYToBottomPct(metrics.anchors.bridge.groundY - 0.1).toFixed(2)}%`,
+                    left: '45%',
+                    bottom: `${normYToBottomPct(0.75).toFixed(2)}%`,
                     width: '10%',
                     transform: 'translateX(-50%)',
                   }}
@@ -1430,8 +1485,8 @@ export function LogicGateKeepGame({
                     <line
                       x1={metrics.anchors.balcony.centerX * 100}
                       y1={(metrics.anchors.balcony.floorY - 0.12) * 100}
-                      x2={metrics.anchors.bridge.bossInspectX * 100}
-                      y2={(metrics.anchors.bridge.groundY - 0.22) * 100}
+                      x2={45}
+                      y2={64}
                       stroke="url(#staffBeamGrad)"
                       strokeWidth="3.5"
                       strokeLinecap="round"
@@ -1440,8 +1495,8 @@ export function LogicGateKeepGame({
                     <line
                       x1={metrics.anchors.balcony.centerX * 100}
                       y1={(metrics.anchors.balcony.floorY - 0.12) * 100}
-                      x2={metrics.anchors.bridge.bossInspectX * 100}
-                      y2={(metrics.anchors.bridge.groundY - 0.22) * 100}
+                      x2={45}
+                      y2={64}
                       stroke="#ffffff"
                       strokeWidth="1.3"
                       strokeLinecap="round"
@@ -1450,8 +1505,8 @@ export function LogicGateKeepGame({
                   <div
                     className="pointer-events-none absolute"
                     style={{
-                      left: `${(metrics.anchors.bridge.bossInspectX * 100).toFixed(2)}%`,
-                      bottom: `${normYToBottomPct(metrics.anchors.bridge.groundY - 0.08).toFixed(2)}%`,
+                      left: '45%',
+                      bottom: `${normYToBottomPct(0.76).toFixed(2)}%`,
                       width: '12%',
                       transform: 'translateX(-50%)',
                     }}
