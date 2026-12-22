@@ -167,7 +167,6 @@ export default function GameRealmPage() {
 
   // Active game session state (null = viewing realm selection)
   const [activeScenarioId, setActiveScenarioId] = useState<string | null>(null);
-  const [showStudyHall, setShowStudyHall] = useState(false);
   const [activeEntrancePass, setActiveEntrancePass] = useState<{
     topicId: Cp1TopicId;
     realmTitle: string;
@@ -906,19 +905,6 @@ export default function GameRealmPage() {
           }}
           onExit={() => setActiveEntrancePass(null)}
         />
-      ) : !activeScenario && showStudyHall ? (
-        /* ─────────────────────────────────────────────────────────────────── */
-        /* VIEW A-1: FULL-SCENE PIXEL-ART STUDY HALL TAB                       */
-        /* ─────────────────────────────────────────────────────────────────── */
-        <StudyHallView
-          subjectCode={selectedSubject?.code || 'CP1'}
-          subjectName={selectedSubject?.name || 'Computer Programming 1'}
-          activeWeek={learningNeedsReport.syllabusWindow.activeWeek}
-          materials={studyMaterials}
-          readScrollIds={readScrollIds}
-          onToggleRead={(scrollId, nextRead) => void handleToggleScrollRead(scrollId, nextRead)}
-          onBack={() => setShowStudyHall(false)}
-        />
       ) : !activeScenario ? (
         <>
           {/* Main Hero Header */}
@@ -980,76 +966,22 @@ export default function GameRealmPage() {
             </div>
           </header>
 
-          {/* Compact Living Study Hall Entry Banner (Opens the Full-Scene Pixel-Art Study Hall Tab) */}
-          {(() => {
-            const activeWeek = learningNeedsReport.syllabusWindow.activeWeek;
-            const unlockedScrolls = studyMaterials.filter((m) =>
-              isScrollVisibleToStudent(m, activeWeek)
-            );
-            const unreadTotal = unlockedScrolls.filter((m) => !readScrollIds.has(m.id)).length;
-            const completedTotal = unlockedScrolls.length - unreadTotal;
+          {/* Study Hall: Living 16-bit Pixel-Art Fantasy Interface Rendered Directly In Place */}
+          <StudyHallView
+            subjectCode={selectedSubject?.code || 'CP1'}
+            subjectName={selectedSubject?.name || 'Computer Programming 1'}
+            activeWeek={learningNeedsReport.syllabusWindow.activeWeek}
+            materials={studyMaterials}
+            readScrollIds={readScrollIds}
+            onToggleRead={(scrollId, nextRead) => void handleToggleScrollRead(scrollId, nextRead)}
+            inlineMode={true}
+            backLabel="GO TO REALMS"
+            onBack={() => {
+              document.getElementById('adventure-realms-section')?.scrollIntoView({ behavior: 'smooth' });
+            }}
+          />
 
-            return (
-              <section
-                onClick={() => setShowStudyHall(true)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') setShowStudyHall(true);
-                }}
-                className="group relative cursor-pointer overflow-hidden border-2 border-[#b78d4a] bg-[#0b1912] shadow-[0_6px_0_#050c08] transition hover:-translate-y-0.5 hover:border-amber-300"
-              >
-                <div
-                  className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-55 transition duration-500 group-hover:scale-[1.02] group-hover:opacity-65"
-                  style={{
-                    backgroundImage: "url('/images/study-hall-scene.jpg')",
-                    imageRendering: 'pixelated',
-                  }}
-                />
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#08150e]/95 via-[#0b1c13]/80 to-[#08150e]/90" />
-
-                <div className="relative z-10 flex flex-wrap items-center justify-between gap-4 px-5 py-4">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-[0.18em] text-amber-300">
-                        <BookOpen size={15} />
-                        <span>Study Hall · Prepare Before Entering the Realms</span>
-                      </span>
-                      <span className="border border-amber-400/70 bg-amber-950/85 px-2 py-0.5 text-[9px] font-black uppercase text-amber-200">
-                        WEEK {activeWeek} · {unlockedScrolls.length} SCROLLS
-                      </span>
-                      {unreadTotal > 0 ? (
-                        <span className="border border-emerald-400 bg-emerald-950 px-2 py-0.5 text-[9px] font-black uppercase text-emerald-200">
-                          {unreadTotal} NEW UNREAD
-                        </span>
-                      ) : (
-                        <span className="border border-emerald-600/70 bg-emerald-950/70 px-2 py-0.5 text-[9px] font-bold uppercase text-emerald-300">
-                          ALL READ ✓
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-1 text-xs text-emerald-100/85">
-                      Visit the Study Hall Archive &amp; Scroll Kiosk to read Week {activeWeek} Lecture Notes, Video Guides &amp; Lab Handouts ({completedTotal}/{unlockedScrolls.length} read · Next auto-drop: Sun 5:00 PM).
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setShowStudyHall(true);
-                    }}
-                    className="inline-flex shrink-0 items-center gap-2 border-2 border-amber-300 bg-gradient-to-b from-amber-400 to-amber-500 px-4 py-2.5 text-xs font-black uppercase tracking-wider text-amber-950 shadow-[0_3px_0_#78350f] transition group-hover:brightness-110"
-                  >
-                    <BookOpen size={14} />
-                    <span>Enter Study Hall →</span>
-                  </button>
-                </div>
-              </section>
-            );
-          })()}
-
-          <section className="space-y-4">
+          <section id="adventure-realms-section" className="scroll-mt-20 space-y-4">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
