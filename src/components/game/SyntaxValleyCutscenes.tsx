@@ -812,3 +812,322 @@ export function DefeatGrabEatCinematic({
     </div>
   );
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+ * 3. VICTORY SYNTAX INCANTATION & GEM PURIFICATION CUTSCENE
+ *
+ * PHASE 1 (0.0–1.3s): APPROACH   — Hero runs to the Syntax Gem altar on the bridge
+ * PHASE 2 (1.3–4.3s): INCANTATION — Hero raises Arcane Blade & chants 3 C++ syntax lines
+ *                                   charging the dormant Syntax Gem with cyan/gold runes
+ * PHASE 3 (4.3–5.5s): ACTIVATE   — Gem ignites in a purification shockwave (realm -> Dawn!)
+ * PHASE 4 (5.5–7.2s): DANCE      — Hero performs a joyful victory dance on the sunlit bridge!
+ * ═══════════════════════════════════════════════════════════════════════════ */
+export function VictoryIncantationCutscene({
+  characterConfig,
+  characterReady,
+  onPurify,
+  onComplete,
+  onSkip,
+}: {
+  characterConfig: CharacterConfig;
+  characterReady: boolean;
+  onPurify: () => void;
+  onComplete: () => void;
+  onSkip: () => void;
+}) {
+  const [t, setT] = useState(0);
+  const [particles, setParticles] = useState<CutsceneParticle[]>([]);
+  const onPurifyRef = useRef(onPurify);
+  const onCompleteRef = useRef(onComplete);
+  onPurifyRef.current = onPurify;
+  onCompleteRef.current = onComplete;
+
+  const firedRef = useRef({
+    chant1: false,
+    chant2: false,
+    chant3: false,
+    purified: false,
+    done: false,
+  });
+
+  useEffect(() => {
+    let raf = 0;
+    let last = performance.now();
+    let elapsed = 0;
+    let sparkTimer = 0;
+    let nextId = 1;
+    const localParticles: CutsceneParticle[] = [];
+
+    const spawn = (x: number, y: number, color: string, count: number, spread = 24, vyBase = 48) => {
+      for (let i = 0; i < count; i++) {
+        if (localParticles.length >= 40) localParticles.shift();
+        localParticles.push({
+          id: nextId++,
+          x: x + (Math.random() - 0.5) * 4,
+          y: y + Math.random() * 10,
+          vx: (Math.random() - 0.5) * spread,
+          vy: vyBase + Math.random() * 55,
+          size: 3 + Math.floor(Math.random() * 3),
+          color,
+          life: 0,
+          maxLife: 0.55 + Math.random() * 0.4,
+        });
+      }
+    };
+
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
+      last = now;
+      elapsed += dt;
+      sparkTimer += dt;
+
+      if (elapsed >= 1.35 && !firedRef.current.chant1) {
+        firedRef.current.chant1 = true;
+        pixelSfx.playHintScroll();
+        spawn(38, 52, '#38bdf8', 7, 18, 45);
+      }
+      if (elapsed >= 2.35 && !firedRef.current.chant2) {
+        firedRef.current.chant2 = true;
+        pixelSfx.playHintScroll();
+        spawn(46, 62, '#fde047', 8, 22, 55);
+      }
+      if (elapsed >= 3.35 && !firedRef.current.chant3) {
+        firedRef.current.chant3 = true;
+        pixelSfx.playSwordSlash();
+        spawn(52, 74, '#34d399', 10, 26, 65);
+      }
+      if (elapsed >= 4.35 && !firedRef.current.purified) {
+        firedRef.current.purified = true;
+        pixelSfx.playPurifyVictory();
+        onPurifyRef.current();
+        spawn(58, 76, '#fef08a', 14, 52, 80);
+        spawn(58, 76, '#34d399', 12, 48, 70);
+      }
+
+      // Stream arcane particles from hero toward the Syntax Gem during incantation
+      if (elapsed >= 1.3 && elapsed < 4.35 && sparkTimer >= 0.11) {
+        sparkTimer = 0;
+        const charge = (elapsed - 1.3) / 3.05;
+        spawn(36 + charge * 22, 44 + charge * 30, charge > 0.55 ? '#fde047' : '#38bdf8', 2, 12, 36);
+      }
+
+      // Celebratory confetti/sparkles during victory dance
+      if (elapsed >= 5.5 && sparkTimer >= 0.18) {
+        sparkTimer = 0;
+        spawn(36, 68, Math.random() > 0.5 ? '#fde047' : '#34d399', 3, 28, 48);
+      }
+
+      for (let i = localParticles.length - 1; i >= 0; i--) {
+        const p = localParticles[i];
+        p.life += dt;
+        if (p.life >= p.maxLife) {
+          localParticles.splice(i, 1);
+          continue;
+        }
+        p.x += p.vx * dt;
+        p.y = Math.max(0, p.y + p.vy * dt);
+        p.vy -= 90 * dt;
+      }
+
+      setT(elapsed);
+      setParticles(localParticles.slice());
+
+      if (elapsed >= 7.2 && !firedRef.current.done) {
+        firedRef.current.done = true;
+        onCompleteRef.current();
+        return;
+      }
+
+      raf = window.requestAnimationFrame(tick);
+    };
+
+    raf = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(raf);
+  }, []);
+
+  const isApproaching = t < 1.3;
+  const isChanting = t >= 1.3 && t < 4.35;
+  const isActivating = t >= 4.35 && t < 5.5;
+  const isDancing = t >= 5.5;
+
+  const heroX = isApproaching ? 18 + (t / 1.3) * 18 : 36;
+  const heroState: HeroAnimState = isApproaching
+    ? 'RUN'
+    : isDancing
+      ? 'DANCE'
+      : 'CHEER';
+  const heroFrame = isApproaching
+    ? Math.floor(t * 11) % 6
+    : isDancing
+      ? Math.floor(t * 5) % 4
+      : Math.floor(t * 3) % 2;
+
+  const incantationLine =
+    t < 1.3
+      ? null
+      : t < 2.35
+        ? '#include <dawn>'
+        : t < 3.35
+          ? 'bool cursed = false;'
+          : t < 4.35
+            ? 'purify(syntaxValley);'
+            : t < 5.5
+              ? 'SYNTAX GEM ACTIVATED!!'
+              : 'WE DID IT!! ♪';
+
+  const gemCharge = Math.min(1, Math.max(0, (t - 1.3) / 3.05));
+  const gemActivated = t >= 4.35;
+
+  return (
+    <div className="absolute inset-0 z-40 overflow-hidden">
+      {/* Top Banner + Skip Button */}
+      <div className="pointer-events-none absolute inset-x-0 top-3 z-50 flex items-center justify-center px-3">
+        <span
+          className="border-2 border-amber-300 bg-[#061c14]/90 px-3 py-1 text-[8px] sm:text-[9px] font-black uppercase tracking-wider text-amber-200 shadow-[0_3px_0_#000]"
+          style={{ fontFamily: "'Press Start 2P', monospace" }}
+        >
+          {isApproaching
+            ? 'APPROACHING THE SYNTAX GEM...'
+            : isChanting
+              ? 'CHANTING THE SYNTAX INCANTATION...'
+              : isActivating
+                ? 'PURIFYING SYNTAX VALLEY!'
+                : 'REALM PURIFIED — VICTORY!'}
+        </span>
+      </div>
+
+      <button
+        type="button"
+        onClick={onSkip}
+        className="absolute right-3 top-3 z-50 border border-emerald-400/80 bg-black/75 px-2.5 py-1 text-[9px] font-black uppercase text-emerald-200 hover:border-amber-300 hover:text-amber-200"
+      >
+        Skip &raquo;
+      </button>
+
+      {/* Rune Sparkle Particles */}
+      {particles.map((p) => (
+        <span
+          key={p.id}
+          className="pointer-events-none absolute z-30"
+          style={{
+            left: `${p.x}%`,
+            bottom: `calc(15.8% + ${Math.round(p.y)}px)`,
+            width: `${p.size}px`,
+            height: `${p.size}px`,
+            backgroundColor: p.color,
+            opacity: Math.max(0, 1 - p.life / p.maxLife),
+            boxShadow: `0 0 6px ${p.color}`,
+          }}
+        />
+      ))}
+
+      {/* Arcane Energy Beam from Hero's Raised Sword -> Syntax Gem during Incantation */}
+      {isChanting && (
+        <svg
+          viewBox="0 0 1000 256"
+          preserveAspectRatio="none"
+          className="pointer-events-none absolute inset-0 z-20 h-full w-full"
+          aria-hidden="true"
+        >
+          <line
+            x1="400"
+            y1="142"
+            x2="580"
+            y2="122"
+            stroke="#38bdf8"
+            strokeWidth={3 + gemCharge * 5}
+            strokeDasharray="10 8"
+            opacity={0.5 + gemCharge * 0.45}
+          />
+          <line
+            x1="400"
+            y1="142"
+            x2="580"
+            y2="122"
+            stroke="#fef08a"
+            strokeWidth={1.5 + gemCharge * 2.5}
+            opacity={0.75}
+          />
+        </svg>
+      )}
+
+      {/* Expanding Purification Shockwave Ring when Gem Activates */}
+      {isActivating && (
+        <div
+          className="pointer-events-none absolute z-30 flex items-center justify-center"
+          style={{ left: '58%', bottom: 'calc(15.8% + 48px)', transform: 'translate(-50%, 50%)' }}
+        >
+          <div className="purify-wave-anim h-36 w-36 rounded-full border-4 border-amber-300 bg-emerald-400/35 shadow-[0_0_60px_rgba(52,211,153,0.95)]" />
+        </div>
+      )}
+
+      {/* Ancient Stone Altar & Syntax Gem (Dormant -> Charging -> Radiant Active!) */}
+      <div
+        className="pointer-events-none absolute bottom-[15.8%] z-20 flex flex-col items-center"
+        style={{ left: '58%', transform: 'translateX(-50%)' }}
+      >
+        <div
+          className="mb-1 transition-all duration-300"
+          style={{
+            transform: `translateY(${Math.round(-4 - gemCharge * 10 - Math.sin(t * 6) * 3)}px) scale(${(0.9 + gemCharge * 0.28).toFixed(2)})`,
+            filter: gemActivated
+              ? 'drop-shadow(0 0 22px rgba(250,204,21,0.98)) brightness(1.35)'
+              : isChanting
+                ? `drop-shadow(0 0 ${Math.round(6 + gemCharge * 16)}px rgba(56,189,248,0.9)) brightness(${(0.75 + gemCharge * 0.55).toFixed(2)})`
+                : 'brightness(0.55) saturate(0.45)',
+          }}
+        >
+          <img
+            src="/images/syntax-valley/prop-syntax-relic.png"
+            alt="Syntax Gem"
+            draggable={false}
+            className="h-14 w-auto object-contain"
+            style={{ imageRendering: 'pixelated' }}
+          />
+        </div>
+        <div className="h-7 w-14 border-2 border-stone-500 bg-stone-700 shadow-[0_3px_0_#000] flex items-center justify-center">
+          <span
+            className={`h-2 w-6 ${
+              gemActivated
+                ? 'bg-amber-300 shadow-[0_0_8px_#fde047]'
+                : isChanting
+                  ? 'bg-sky-400 animate-pulse'
+                  : 'bg-stone-500'
+            }`}
+          />
+        </div>
+        <div className="h-2 w-16 border-t border-stone-500 bg-stone-800" />
+      </div>
+
+      {/* Hero Grounded on Bridge: Approaches -> Chants Syntax Incantation -> Victory Dance! */}
+      <div
+        className="absolute bottom-[15.8%] z-25 flex flex-col items-center"
+        style={{
+          left: `${heroX}%`,
+          transform: 'translateX(-50%)',
+        }}
+      >
+        {incantationLine && (
+          <div
+            className={`mb-1.5 whitespace-nowrap border-2 px-2.5 py-1 font-mono text-[10px] font-black shadow-[0_3px_0_#000] ${
+              gemActivated
+                ? 'border-amber-300 bg-emerald-950/95 text-amber-200'
+                : 'border-sky-400 bg-[#0b132b]/95 text-sky-200'
+            }`}
+          >
+            &ldquo;{incantationLine}&rdquo;
+          </div>
+        )}
+        {characterReady && (
+          <BattlePixelHero
+            config={characterConfig}
+            animState={heroState}
+            animFrame={heroFrame}
+            hasSword={!isDancing}
+            scale={2.05}
+          />
+        )}
+      </div>
+    </div>
+  );
+}

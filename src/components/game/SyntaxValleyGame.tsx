@@ -62,6 +62,7 @@ import {
 import {
   DefeatGrabEatCinematic,
   IntroCutsceneStage,
+  VictoryIncantationCutscene,
 } from './SyntaxValleyCutscenes';
 
 interface SyntaxValleyGameProps {
@@ -253,8 +254,10 @@ export function SyntaxValleyGame({
     Array<{ concept: string; cloCode: string; explanation: string; sampleSolution?: string }>
   >([]);
   const [victoryCutscenePhase, setVictoryCutscenePhase] = useState<
-    'none' | 'wave' | 'purified' | 'victory_overlay'
+    'none' | 'incantation' | 'purified' | 'victory_overlay'
   >('none');
+  const [victoryBackdropPurified, setVictoryBackdropPurified] = useState(false);
+  const victoryFinalScoreRef = useRef(0);
   const [remainingSeconds, setRemainingSeconds] = useState<number | null>(timerSeconds);
 
   const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
@@ -410,6 +413,7 @@ export function SyntaxValleyGame({
   const activeMonsterName = currentEncounter?.isBoss ? monsterMeta.bossName : monsterMeta.name;
   const isMapPurified =
     isAlreadyPurified ||
+    victoryBackdropPurified ||
     victoryCutscenePhase === 'purified' ||
     victoryCutscenePhase === 'victory_overlay';
 
@@ -568,9 +572,10 @@ export function SyntaxValleyGame({
     return 'border-emerald-600/80';
   }, [tier]);
 
-  /** Purification Victory Cutscene: Shockwave purifies the cursed valley into sunlit nature + Relic descends + Victory & Mistake Recap overlay! */
+  /** Purification Victory Cutscene: Hero chants the C++ Syntax Incantation to activate the Syntax Gem, purifies the realm into Dawn, and dances! */
   const playVictoryPurificationCutscene = (finalScore: number) => {
     clearScheduledTimers();
+    victoryFinalScoreRef.current = finalScore;
     setHeroEngaged(false);
     setHeroWalkingOff(false);
     setHeroJumpArc(false);
@@ -578,24 +583,9 @@ export function SyntaxValleyGame({
     setVfxType('none');
     setFloatingText(null);
     setHeroFloatingText(null);
-    setHeroPose('cheer');
-    physicsRef.current?.triggerHeroCheer();
-    setVictoryCutscenePhase('wave');
-    pixelSfx.playPurifyVictory();
-
-    // Beat 1 -> 2 (1.6s): Cursed valley visibly transforms into the sunlit Purified Valley with cheering villagers & Syntax Relic!
-    scheduleTimer(() => {
-      setVictoryCutscenePhase('purified');
-    }, 1600);
-
-    // Beat 2 -> 3 (4.2s): Show in-stage Victory & Mistake Recap overlay and persist completion!
-    scheduleTimer(() => {
-      setVictoryCutscenePhase('victory_overlay');
-      if (!endedRef.current) {
-        endedRef.current = true;
-        void onComplete(finalScore, encounters.length);
-      }
-    }, 4200);
+    setHeroBark(null);
+    setVictoryBackdropPurified(false);
+    setVictoryCutscenePhase('incantation');
   };
 
   /** Seamless road transition: hero keeps running grounded on the bridge while 3-layer parallax scrolls into the next encounter! */
@@ -992,6 +982,7 @@ export function SyntaxValleyGame({
     setBossWarningVisible(false);
     setMissedItems([]);
     setVictoryCutscenePhase('none');
+    setVictoryBackdropPurified(false);
     setRemainingSeconds(timerSeconds);
     setTabSwitches(0);
     setAntiCheatWarning(null);
@@ -1366,93 +1357,127 @@ export function SyntaxValleyGame({
             </div>
           )}
 
-          {/* PURIFICATION SHOCKWAVE & VICTORY CUTSCENE */}
-          {victoryCutscenePhase === 'wave' && (
-            <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center">
-              <div className="purify-wave-anim h-32 w-32 rounded-full border-4 border-amber-300 bg-emerald-400/35 shadow-[0_0_50px_rgba(52,211,153,0.95)]" />
-              <span
-                className="absolute top-4 border-2 border-amber-300 bg-emerald-950/95 px-3 py-1 text-[9px] font-black uppercase text-amber-200"
-                style={{ fontFamily: "'Press Start 2P', monospace" }}
-              >
-                PURIFYING SYNTAX VALLEY...
-              </span>
-            </div>
+          {/* SYNTAX INCANTATION & GEM ACTIVATION VICTORY CUTSCENE */}
+          {victoryCutscenePhase === 'incantation' && (
+            <VictoryIncantationCutscene
+              characterConfig={characterConfig}
+              characterReady={characterReady}
+              onPurify={() => {
+                setVictoryBackdropPurified(true);
+              }}
+              onComplete={() => {
+                setVictoryBackdropPurified(true);
+                setVictoryCutscenePhase('victory_overlay');
+                if (!endedRef.current) {
+                  endedRef.current = true;
+                  void onComplete(victoryFinalScoreRef.current, encounters.length);
+                }
+              }}
+              onSkip={() => {
+                clearScheduledTimers();
+                setVictoryBackdropPurified(true);
+                setVictoryCutscenePhase('victory_overlay');
+                if (!endedRef.current) {
+                  endedRef.current = true;
+                  void onComplete(victoryFinalScoreRef.current, encounters.length);
+                }
+              }}
+            />
           )}
 
-          {victoryCutscenePhase === 'purified' && (
-            <div className="pointer-events-none absolute inset-0 z-40 flex flex-col items-center justify-center gap-2">
-              <span
-                className="border-2 border-amber-300 bg-emerald-950/95 px-3 py-1 text-[9px] font-black uppercase text-amber-200 shadow"
-                style={{ fontFamily: "'Press Start 2P', monospace" }}
-              >
-                THE CURSE IS BROKEN! VALLEY PURIFIED!
-              </span>
-              <PixelSyntaxRelic />
-            </div>
-          )}
-
-          {/* IN-STAGE VICTORY & MISTAKE RECAP OVERLAY */}
+          {/* IN-STAGE VICTORY & MISTAKE RECAP OVERLAY (With dancing avatar celebrating visibly on the sunlit bridge!) */}
           {victoryCutscenePhase === 'victory_overlay' && (
-            <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-[#061c14]/92 px-5 py-5 text-center space-y-3 border-2 border-emerald-400/80 overflow-y-auto">
-              <div className="flex items-center gap-2 text-amber-300">
-                <Trophy size={28} />
-                <h2 className="text-lg sm:text-xl font-black uppercase tracking-wide text-emerald-100">
-                  Syntax Valley Purified!
-                </h2>
-              </div>
-              {survivalUnits === 4 && missedItems.length === 0 && (
-                <span className="inline-flex items-center gap-1.5 border border-amber-400 bg-amber-950/90 px-3 py-0.5 text-[10px] font-black uppercase tracking-wider text-amber-300">
-                  <Award size={13} /> FLAWLESS PURIFIER MEDAL!
+            <>
+              {/* Celebrating Avatar Dancing Live on the Purified Bridge in the Background! */}
+              <div
+                className="pointer-events-none absolute bottom-[15.8%] left-[10%] z-40 flex flex-col items-center"
+                style={{ transform: 'translateX(-50%)' }}
+              >
+                <span className="mb-1 whitespace-nowrap border-2 border-amber-300 bg-emerald-950/95 px-2 py-0.5 font-mono text-[8px] font-black uppercase text-amber-200 shadow-[0_2px_0_#000]">
+                  GREAT JOB! ♪
                 </span>
-              )}
-              <p className="text-xs font-mono text-amber-200">
-                Score: {score}/{encounters.length} · Best Streak: {maxStreak}x · Realm Permanently Purified!
-              </p>
-
-              {/* AI Study Coach Tip + Mistake Recap Card */}
-              <div className="w-full max-w-lg border border-emerald-700/70 bg-black/55 p-3 text-left space-y-1.5">
-                <p className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-sky-300">
-                  <Brain size={12} /> AI Study Coach:
-                </p>
-                <p className="text-[11px] leading-4 text-emerald-100/90">
-                  {missedItems.length === 0
-                    ? 'Outstanding mastery of CP1-CLO1! You are ready to challenge the next difficulty tier or advance to Logic Gate Keep.'
-                    : `Focus your next 5-minute review on ${Array.from(new Set(missedItems.map((m) => m.concept))).slice(0, 2).join(' & ')} so you can clear this tier with zero hits.`}
-                </p>
-                <p className="pt-1 text-[10px] font-black uppercase tracking-wider text-emerald-300">
-                  {missedItems.length === 0
-                    ? 'Flawless Run — Zero Mistakes!'
-                    : `Concepts to Review (${missedItems.length} missed):`}
-                </p>
-                {missedItems.length > 0 && (
-                  <ul className="max-h-24 overflow-y-auto space-y-1 text-[11px] text-stone-200">
-                    {missedItems.slice(0, 4).map((m, idx) => (
-                      <li key={`${m.concept}-${idx}`} className="border-l-2 border-amber-400 pl-2">
-                        <span className="font-bold text-amber-200">{m.concept}:</span>{' '}
-                        <span className="text-stone-300">{m.explanation}</span>
-                      </li>
-                    ))}
-                  </ul>
+                {characterReady && (
+                  <BattlePixelHero
+                    config={characterConfig}
+                    pose="dance"
+                    hasSword={false}
+                    scale={2.05}
+                  />
                 )}
               </div>
 
-              <div className="flex flex-wrap justify-center gap-3 pt-1">
-                <button
-                  type="button"
-                  onClick={handleRestart}
-                  className="inline-flex items-center gap-2 border-2 border-amber-400 bg-amber-400 px-4 py-2 text-xs font-black uppercase text-amber-950 hover:bg-amber-300"
-                >
-                  <RotateCcw size={14} /> Replay Purified Realm
-                </button>
-                <button
-                  type="button"
-                  onClick={onExit}
-                  className="inline-flex items-center gap-2 border border-emerald-500 bg-emerald-950 px-4 py-2 text-xs font-bold uppercase text-emerald-100 hover:border-amber-400"
-                >
-                  <LogOut size={14} /> Return to Realms
-                </button>
+              {/* Activated Radiant Syntax Gem Floating on the Right Side of the Bridge */}
+              <div
+                className="pointer-events-none absolute bottom-[22%] right-[10%] z-40 hidden sm:flex flex-col items-center"
+                style={{ transform: 'translateX(50%)' }}
+              >
+                <PixelSyntaxRelic />
               </div>
-            </div>
+
+              <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-[#061c14]/25 px-4 sm:px-16 py-4 text-center space-y-2.5 border-2 border-emerald-400/80 overflow-y-auto">
+                <div className="inline-flex flex-col items-center gap-1 rounded border border-emerald-400/70 bg-[#061c14]/85 px-4 py-1.5 shadow-[0_3px_0_rgba(0,0,0,0.7)]">
+                  <div className="flex items-center gap-2 text-amber-300">
+                    <Trophy size={22} />
+                    <h2 className="text-base sm:text-lg font-black uppercase tracking-wide text-emerald-100 drop-shadow-[0_2px_2px_#000]">
+                      Syntax Valley Purified!
+                    </h2>
+                  </div>
+                  <p className="text-[11px] font-mono font-bold text-amber-200">
+                    Score: {score}/{encounters.length} · Best Streak: {maxStreak}x · Realm Permanently Purified!
+                  </p>
+                </div>
+
+                {survivalUnits === 4 && missedItems.length === 0 && (
+                  <span className="inline-flex items-center gap-1.5 border border-amber-400 bg-amber-950/90 px-3 py-0.5 text-[10px] font-black uppercase tracking-wider text-amber-300">
+                    <Award size={13} /> FLAWLESS PURIFIER MEDAL!
+                  </span>
+                )}
+
+                {/* AI Study Coach Tip + Mistake Recap Card */}
+                <div className="w-full max-w-md border border-emerald-500/75 bg-[#04140e]/85 p-3 text-left space-y-1.5 shadow-lg">
+                  <p className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-sky-300">
+                    <Brain size={12} /> AI Study Coach:
+                  </p>
+                  <p className="text-[11px] leading-4 text-emerald-100/95">
+                    {missedItems.length === 0
+                      ? 'Outstanding mastery of CP1-CLO1! You are ready to challenge the next difficulty tier or advance to Logic Gate Keep.'
+                      : `Focus your next 5-minute review on ${Array.from(new Set(missedItems.map((m) => m.concept))).slice(0, 2).join(' & ')} so you can clear this tier with zero hits.`}
+                  </p>
+                  <p className="pt-1 text-[10px] font-black uppercase tracking-wider text-emerald-300">
+                    {missedItems.length === 0
+                      ? 'Flawless Run — Zero Mistakes!'
+                      : `Concepts to Review (${missedItems.length} missed):`}
+                  </p>
+                  {missedItems.length > 0 && (
+                    <ul className="max-h-24 overflow-y-auto space-y-1 text-[11px] text-stone-200">
+                      {missedItems.slice(0, 4).map((m, idx) => (
+                        <li key={`${m.concept}-${idx}`} className="border-l-2 border-amber-400 pl-2">
+                          <span className="font-bold text-amber-200">{m.concept}:</span>{' '}
+                          <span className="text-stone-300">{m.explanation}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap justify-center gap-3 pt-1">
+                  <button
+                    type="button"
+                    onClick={handleRestart}
+                    className="inline-flex items-center gap-2 border-2 border-amber-400 bg-amber-400 px-4 py-2 text-xs font-black uppercase text-amber-950 hover:bg-amber-300 shadow-[0_2px_0_#000]"
+                  >
+                    <RotateCcw size={14} /> Replay Purified Realm
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onExit}
+                    className="inline-flex items-center gap-2 border border-emerald-400 bg-emerald-950/95 px-4 py-2 text-xs font-bold uppercase text-emerald-100 hover:border-amber-400 shadow-[0_2px_0_#000]"
+                  >
+                    <LogOut size={14} /> Return to Realms
+                  </button>
+                </div>
+              </div>
+            </>
           )}
 
           {/* Seamless transitions rely on continuous 3-layer parallax scrolling — no abrupt black curtain! */}
@@ -1572,8 +1597,8 @@ export function SyntaxValleyGame({
                 />
               );
             })}
-            {/* Left Side: Physics-Driven Hero (Hidden while DefeatGrabEatCinematic takes over hero choreography!) */}
-            {!heroEaten && defeatCutscenePhase === 'none' && (
+            {/* Left Side: Physics-Driven Hero (Hidden while Defeat or Victory Cutscene takes over hero choreography!) */}
+            {!heroEaten && defeatCutscenePhase === 'none' && victoryCutscenePhase === 'none' && (
               <div
                 className={`absolute z-20 flex flex-col items-center ${
                   attackMotion === 'shocked' ? 'hero-anim-shocked' : ''
@@ -1653,6 +1678,7 @@ export function SyntaxValleyGame({
             )}
 
             {/* Right Side: Physics-Driven Monster OR Individualized NPC (+ Carriage/Crates OR 3 Bandits + Need Icon) */}
+            {victoryCutscenePhase === 'none' && (
             <div
               className={`absolute z-20 flex flex-col items-center ${
                 defeatCutscenePhase === 'flee' ||
@@ -1817,6 +1843,7 @@ export function SyntaxValleyGame({
                   )}
               </div>
             </div>
+            )}
           </div>
         </div>
 

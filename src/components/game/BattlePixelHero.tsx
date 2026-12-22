@@ -22,7 +22,8 @@ export type BattleHeroPose =
   | 'quick_slice'
   | 'hurt'
   | 'shocked'
-  | 'cheer';
+  | 'cheer'
+  | 'dance';
 
 const SKIN: Record<SkinTone, { base: string; shadow: string; highlight: string }> = {
   light:        { base: '#FDDBB4', shadow: '#D8A074', highlight: '#FFF0D8' },
@@ -276,6 +277,7 @@ function mapPoseToAnimState(pose: BattleHeroPose): HeroAnimState {
     case 'hurt': return 'HURT';
     case 'shocked': return 'SHOCKED';
     case 'cheer': return 'CHEER';
+    case 'dance': return 'DANCE';
     default: return 'IDLE';
   }
 }
@@ -337,6 +339,11 @@ function drawHeroFrame(
   } else if (isCrouch) {
     bob = 3;
     leanX = 1;
+  } else if (state === 'DANCE') {
+    // Joyful 4-frame victory dance: bounce, sway left/right, arm pumps!
+    const dStep = frame % 4;
+    bob = dStep === 1 || dStep === 3 ? -3 : 1;
+    leanX = dStep === 0 ? -2 : dStep === 2 ? 2 : 0;
   } else if (state === 'HURT' || state === 'KNOCKBACK') {
     leanX = -3;
     bob = 1;
@@ -403,6 +410,12 @@ function drawHeroFrame(
   } else if (state === 'CHEER') {
     buf.line(cx + 2, shoulderY + 2, cx + 8, shoulderY - 5, shirtShade, 2);
     buf.rect(cx + 8, shoulderY - 6, 2, 2, sk.shadow);
+  } else if (state === 'DANCE') {
+    const dStep = frame % 4;
+    const armY = dStep === 0 || dStep === 1 ? shoulderY - 6 : shoulderY + 2;
+    const armX = dStep === 0 ? cx + 9 : dStep === 2 ? cx + 6 : cx + 8;
+    buf.line(cx + 2, shoulderY + 2, armX, armY, shirtShade, 2);
+    buf.rect(armX, armY - 1, 2, 2, sk.shadow);
   } else if (state === 'SHOCKED' || state === 'HURT') {
     buf.line(cx + 2, shoulderY + 3, cx + 7, shoulderY + 1, shirtShade, 2);
     buf.rect(cx + 7, shoulderY, 2, 2, sk.shadow);
@@ -437,6 +450,20 @@ function drawHeroFrame(
     // Wide grounded combat lunge stance!
     drawJointedLeg(buf, cx - 2, hipY, cx - 6, hipY + 6, cx - 9, GROUND_Y - 1, oliveShade, oliveShade, shoeMain, shoeHi, isFemale, sk.shadow);
     drawJointedLeg(buf, cx + 2, hipY, cx + 6, hipY + 6, cx + 8, GROUND_Y - 1, oliveMid, oliveShade, shoeMain, shoeHi, isFemale, sk.base);
+  } else if (state === 'DANCE') {
+    // Alternating happy little dance hops & heel kicks!
+    const dStep = frame % 4;
+    if (dStep === 0) {
+      drawJointedLeg(buf, cx - 2, hipY, cx - 5, hipY + 5, cx - 7, GROUND_Y - 1, oliveShade, oliveShade, shoeMain, shoeHi, isFemale, sk.shadow);
+      drawJointedLeg(buf, cx + 2, hipY, cx + 5, hipY + 4, cx + 8, GROUND_Y - 3, oliveMid, oliveShade, shoeMain, shoeHi, isFemale, sk.base);
+    } else if (dStep === 2) {
+      drawJointedLeg(buf, cx - 2, hipY, cx - 5, hipY + 4, cx - 8, GROUND_Y - 3, oliveShade, oliveShade, shoeMain, shoeHi, isFemale, sk.shadow);
+      drawJointedLeg(buf, cx + 2, hipY, cx + 5, hipY + 5, cx + 7, GROUND_Y - 1, oliveMid, oliveShade, shoeMain, shoeHi, isFemale, sk.base);
+    } else {
+      // Mid-hop!
+      drawJointedLeg(buf, cx - 2, hipY, cx - 4, hipY + 5, cx - 5, GROUND_Y - 3, oliveShade, oliveShade, shoeMain, shoeHi, isFemale, sk.shadow);
+      drawJointedLeg(buf, cx + 2, hipY, cx + 4, hipY + 5, cx + 5, GROUND_Y - 3, oliveMid, oliveShade, shoeMain, shoeHi, isFemale, sk.base);
+    }
   } else if (state === 'CASUAL') {
     // Natural relaxed standing feet together
     drawJointedLeg(buf, cx - 2, hipY, cx - 2, hipY + 6, cx - 3, GROUND_Y - 1, oliveShade, oliveShade, shoeMain, shoeHi, isFemale, sk.shadow);
@@ -501,7 +528,7 @@ function drawHeroFrame(
     buf.rect(headX + 8, headY + 6, 3, 3, '#FFFFFF');
     buf.set(headX + 9, headY + 7, '#0F0A14');
     buf.rect(headX + 6, headY + 10, 3, 3, '#7F1D1D');
-  } else if (state === 'CHEER') {
+  } else if (state === 'CHEER' || state === 'DANCE') {
     // Happy curved eyes + bright grin
     buf.line(headX + 5, headY + 7, headX + 7, headY + 6, '#1A1208', 1);
     buf.line(headX + 8, headY + 6, headX + 10, headY + 7, '#1A1208', 1);
@@ -567,6 +594,12 @@ function drawHeroFrame(
       const wy = frame % 2 === 0 ? shoulderY - 3 : shoulderY - 1;
       buf.line(cx + 1, shoulderY + 3, cx + 8, wy, shirtHi, 2);
       buf.rect(cx + 8, wy - 1, 2, 2, sk.base);
+    } else if (state === 'DANCE') {
+      const dStep = frame % 4;
+      const wy = dStep === 2 || dStep === 3 ? shoulderY - 5 : shoulderY + 3;
+      const wx = dStep === 2 ? cx - 6 : cx + 8;
+      buf.line(cx, shoulderY + 3, wx, wy, shirtHi, 2);
+      buf.rect(wx, wy - 1, 2, 2, sk.base);
     } else if (state === 'JUMP') {
       buf.line(cx, shoulderY + 3, cx - 5, shoulderY + 7, shirtHi, 2);
       buf.rect(cx - 6, shoulderY + 7, 2, 2, sk.base);
@@ -647,6 +680,13 @@ function drawHeroFrame(
     buf.line(cx + 2, shoulderY + 3, hx, hy, shirtHi, 2);
     buf.rect(hx, hy, 2, 2, sk.base);
     drawArcaneSword(buf, hx, hy, 'cheer_up');
+  } else if (state === 'DANCE') {
+    const dStep = frame % 4;
+    const hx = dStep === 0 || dStep === 1 ? cx + 7 : cx + 5;
+    const hy = dStep === 1 || dStep === 3 ? shoulderY - 4 : shoulderY;
+    buf.line(cx + 2, shoulderY + 3, hx, hy, shirtHi, 2);
+    buf.rect(hx, hy, 2, 2, sk.base);
+    drawArcaneSword(buf, hx, hy, dStep % 2 === 0 ? 'cheer_up' : 'ready');
   } else {
     // Armed combat-ready breathing guard
     const hx = cx + 8;
@@ -716,14 +756,22 @@ function drawHeroFrame(
     ctx.fillRect(headX - 1, headY + 2, 2, 3);
   }
 
-  // Celebratory Cheer Sparkles
-  if (state === 'CHEER') {
+  // Celebratory Cheer & Dance Sparkles / Music Notes
+  if (state === 'CHEER' || state === 'DANCE') {
     const sp = frame % 2 === 0 ? 0 : -2;
     ctx.fillStyle = '#FEF08A';
     ctx.fillRect(cx - 11, headY + 2 + sp, 3, 1);
     ctx.fillRect(cx - 10, headY + 1 + sp, 1, 3);
     ctx.fillRect(cx + 15, headY - 2 - sp, 3, 1);
     ctx.fillRect(cx + 16, headY - 3 - sp, 1, 3);
+    if (state === 'DANCE') {
+      // Little pixel music note ♪ bobbing above dancer!
+      const ny = headY - 7 + (frame % 4 < 2 ? 0 : -2);
+      ctx.fillStyle = '#34D399';
+      ctx.fillRect(cx + 12, ny, 2, 4);
+      ctx.fillRect(cx + 12, ny, 4, 1);
+      ctx.fillRect(cx + 10, ny + 3, 3, 2);
+    }
   }
 }
 
@@ -779,9 +827,11 @@ export function BattlePixelHero({
         ? 95
         : resolvedState === 'WALK'
           ? 135
-          : resolvedState === 'SWING' || resolvedState === 'QUICK_SLICE'
-            ? 110
-            : 420;
+          : resolvedState === 'DANCE'
+            ? 210
+            : resolvedState === 'SWING' || resolvedState === 'QUICK_SLICE'
+              ? 110
+              : 420;
 
     const draw = () => {
       const canvas = canvasRef.current;

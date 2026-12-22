@@ -265,13 +265,14 @@ export function PixelForestStageBackdrop({
 
   const deepProgress = Math.min(1, Math.max(0, progressRatio));
 
-  // Velocity-driven parallax offsets (in % of the 200%-wide seamless tile track)
-  // 1000 logical units = 50% of the 200%-wide track (= 1 full viewport width).
-  // Keep the painted world backdrop intact (1.0x) so tall obelisks & pines NEVER split,
-  // and drive separate atmospheric sky (0.22x), mid-mist (0.55x), and foreground rim (1.25x) parallax layers!
+  // Velocity-driven seamless mirrored parallax:
+  // A 3-tile [normal, mirrored, normal] track (w-[300%]) guarantees right-edge == left-edge
+  // at every boundary, eliminating any vertical sky seam across all 4 realms!
+  // 2000 logical units = 2 full viewport widths = 66.6667% of the 300% track (exact seamless loop).
+  const wrap2000 = (val: number) => ((val % 2000) + 2000) % 2000;
+  const worldTrackShiftPct = (wrap2000(worldScrollX) / 3000) * 100;
   const baseTilePct = (worldScrollX / 1000) * 50;
   const wrapHalf = (val: number) => ((val % 50) + 50) % 50;
-  const worldShiftPct = wrapHalf(baseTilePct * 1.0);
   const skyCloudShiftPct = wrapHalf(baseTilePct * 0.22);
   const midMistShiftPct = wrapHalf(baseTilePct * 0.55);
   const fgShiftPct = wrapHalf(baseTilePct * 1.25);
@@ -283,16 +284,23 @@ export function PixelForestStageBackdrop({
       className="pointer-events-none absolute inset-0 overflow-hidden bg-[#0a0d16]"
       aria-hidden="true"
     >
-      {/* INTACT WORLD & STONE BRIDGE LAYER (1.00x parallax — uncut obelisks/trees, synced 1:1 to player stride!) */}
+      {/* INTACT WORLD & STONE BRIDGE LAYER (1.00x mirrored 3-tile track — zero vertical seam, synced 1:1 to stride!) */}
       <div
-        className="absolute inset-y-0 left-0 flex w-[200%]"
+        className="absolute inset-y-0 left-0 flex w-[300%]"
         style={{
-          transform: `translate3d(calc(${-worldShiftPct.toFixed(3)}% - ${(cameraOffsetX * 0.65).toFixed(1)}px), 0, 0)`,
+          transform: `translate3d(calc(${-worldTrackShiftPct.toFixed(3)}% - ${(cameraOffsetX * 0.65).toFixed(1)}px), 0, 0)`,
           willChange: 'transform',
         }}
       >
-        <img src={bgSrc} alt="" draggable={false} className="h-full w-1/2 shrink-0 object-fill" style={PIXEL_IMG_STYLE} />
-        <img src={bgSrc} alt="" draggable={false} className="h-full w-1/2 shrink-0 object-fill" style={PIXEL_IMG_STYLE} />
+        <img src={bgSrc} alt="" draggable={false} className="h-full w-1/3 shrink-0 object-fill" style={PIXEL_IMG_STYLE} />
+        <img
+          src={bgSrc}
+          alt=""
+          draggable={false}
+          className="-ml-px h-full w-1/3 shrink-0 object-fill"
+          style={{ ...PIXEL_IMG_STYLE, transform: 'scaleX(-1.003)' }}
+        />
+        <img src={bgSrc} alt="" draggable={false} className="-ml-px h-full w-1/3 shrink-0 object-fill" style={PIXEL_IMG_STYLE} />
       </div>
 
       {/* FAR SKY PARALLAX LAYER (0.22x — drifting pixel clouds / distant starlight) */}

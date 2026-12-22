@@ -275,21 +275,26 @@ export function AnimatedMonsterCanvas({
           );
         }
       } else if (tier === 'intermediate') {
-        // HORNED RIVER TROLL: Grounded feet, heavy chest breathing, independent club-arm heft & shield bob!
+        // HORNED RIVER TROLL: Flipped horizontally so it faces LEFT directly toward the player!
+        // Grounded feet, heavy chest breathing, independent club-arm heft & shield guard.
         const ox = Math.round((W - img.naturalWidth) / 2);
         const oy = H - img.naturalHeight - 4;
         const chestBob = [0, 2, 1, -1, 0, 1][step];
         const clubLift = [0, -3, -5, -2, 1, 0][step];
         const shieldBob = [0, 2, 1, -1, -2, 0][step];
 
+        ctx.save();
+        ctx.translate(W, 0);
+        ctx.scale(-1, 1);
         // 1) Legs/feet firmly planted on bridge
         ctx.drawImage(img, 24, 78, 74, 31, ox + 24, oy + 78, 74, 31);
         // 2) Torso & horned head breathing
         ctx.drawImage(img, 26, 0, 68, 82, ox + 26, oy + chestBob, 68, 82);
-        // 3) Right arm & heavy wooden club (left side of sprite) hefting!
+        // 3) Heavy wooden club arm hefting!
         ctx.drawImage(img, 0, 32, 42, 68, ox, oy + 32 + clubLift, 42, 68);
-        // 4) Left arm & round iron shield (right side of sprite) guarding!
+        // 4) Round iron shield arm guarding forward toward player!
         ctx.drawImage(img, 84, 24, 37, 74, ox + 84, oy + 24 + shieldBob, 37, 74);
+        ctx.restore();
       } else {
         // MIST-WRAITH STALKER: Supernatural hover + 8-strip billowing cloak hem + rising cyan wisps!
         const ox = Math.round((W - img.naturalWidth) / 2);

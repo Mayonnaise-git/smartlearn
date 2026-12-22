@@ -33,6 +33,7 @@ export type HeroAnimState =
   | 'KNOCKBACK'
   | 'SHOCKED'
   | 'CHEER'
+  | 'DANCE'
   | 'INTERACT'
   | 'PICKUP'
   | 'USE_ITEM';
@@ -212,6 +213,7 @@ const STATE_PRIORITY: Record<HeroAnimState, number> = {
   PICKUP: 4,
   USE_ITEM: 4,
   CHEER: 4,
+  DANCE: 4,
   SWING: 5,
   QUICK_SLICE: 5,
   JUMP_ATTACK: 5,
