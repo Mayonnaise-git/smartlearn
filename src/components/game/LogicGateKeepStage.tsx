@@ -505,14 +505,156 @@ function SettingAmbientOverlay({
   }
 
   if (effect === 'storm_rain') {
+    const rainDrops = [
+      { left: '4%', delay: '0s', dur: '0.62s', h: 22, op: 0.55 },
+      { left: '9%', delay: '0.31s', dur: '0.58s', h: 18, op: 0.45 },
+      { left: '14%', delay: '0.12s', dur: '0.66s', h: 26, op: 0.6 },
+      { left: '19%', delay: '0.45s', dur: '0.54s', h: 20, op: 0.5 },
+      { left: '24%', delay: '0.22s', dur: '0.64s', h: 24, op: 0.55 },
+      { left: '29%', delay: '0.52s', dur: '0.59s', h: 18, op: 0.45 },
+      { left: '34%', delay: '0.08s', dur: '0.68s', h: 25, op: 0.55 },
+      { left: '39%', delay: '0.37s', dur: '0.56s', h: 19, op: 0.48 },
+      { left: '44%', delay: '0.18s', dur: '0.63s', h: 23, op: 0.52 },
+      { left: '49%', delay: '0.49s', dur: '0.60s', h: 21, op: 0.5 },
+      { left: '54%', delay: '0.05s', dur: '0.65s', h: 25, op: 0.55 },
+      { left: '59%', delay: '0.33s', dur: '0.57s', h: 19, op: 0.48 },
+      { left: '64%', delay: '0.15s', dur: '0.67s', h: 26, op: 0.58 },
+      { left: '69%', delay: '0.42s', dur: '0.55s', h: 20, op: 0.48 },
+      { left: '74%', delay: '0.26s', dur: '0.62s', h: 24, op: 0.55 },
+      { left: '79%', delay: '0.55s', dur: '0.58s', h: 18, op: 0.45 },
+      { left: '84%', delay: '0.10s', dur: '0.66s', h: 25, op: 0.58 },
+      { left: '89%', delay: '0.39s', dur: '0.56s', h: 20, op: 0.5 },
+      { left: '94%', delay: '0.20s', dur: '0.64s', h: 24, op: 0.55 },
+      { left: '98%', delay: '0.47s', dur: '0.59s', h: 19, op: 0.45 },
+      // Secondary staggered layer for dense realistic rainfall
+      { left: '7%', delay: '0.19s', dur: '0.78s', h: 14, op: 0.32 },
+      { left: '17%', delay: '0.58s', dur: '0.74s', h: 15, op: 0.34 },
+      { left: '27%', delay: '0.34s', dur: '0.80s', h: 14, op: 0.3 },
+      { left: '37%', delay: '0.62s', dur: '0.76s', h: 16, op: 0.34 },
+      { left: '47%', delay: '0.25s', dur: '0.82s', h: 15, op: 0.32 },
+      { left: '57%', delay: '0.51s', dur: '0.75s', h: 14, op: 0.3 },
+      { left: '67%', delay: '0.29s', dur: '0.79s', h: 16, op: 0.35 },
+      { left: '77%', delay: '0.64s', dur: '0.74s', h: 15, op: 0.32 },
+      { left: '87%', delay: '0.16s', dur: '0.81s', h: 14, op: 0.3 },
+      { left: '96%', delay: '0.44s', dur: '0.77s', h: 15, op: 0.34 },
+    ];
+
     return (
-      <div
-        className="pointer-events-none absolute inset-0 z-[5] opacity-25"
-        style={{
-          backgroundImage:
-            'repeating-linear-gradient(108deg, transparent 0px, transparent 18px, rgba(196,181,253,0.45) 18px, rgba(196,181,253,0.45) 19px)',
-        }}
-      />
+      <div className="pointer-events-none absolute inset-0 z-[5] overflow-hidden">
+        <style jsx>{`
+          @keyframes lgkRainDropFall {
+            0% {
+              transform: translate3d(18px, -18%, 0) rotate(16deg);
+              opacity: 0;
+            }
+            12% {
+              opacity: 1;
+            }
+            88% {
+              opacity: 1;
+            }
+            100% {
+              transform: translate3d(-58px, 118%, 0) rotate(16deg);
+              opacity: 0;
+            }
+          }
+          @keyframes lgkLightningBoltLeft {
+            0%, 72%, 100% { opacity: 0; }
+            74% { opacity: 0.95; }
+            76% { opacity: 0.15; }
+            78% { opacity: 1; }
+            82% { opacity: 0; }
+          }
+          @keyframes lgkLightningBoltRight {
+            0%, 34%, 100% { opacity: 0; }
+            36% { opacity: 0.9; }
+            38% { opacity: 0.2; }
+            40% { opacity: 1; }
+            44% { opacity: 0; }
+          }
+          @keyframes lgkSkyFlash {
+            0%, 34%, 44%, 72%, 82%, 100% { opacity: 0; }
+            36%, 40% { opacity: 0.22; }
+            74%, 78% { opacity: 0.28; }
+          }
+        `}</style>
+
+        {/* Periodic storm sky flash synced with lightning strikes */}
+        <div
+          className="absolute inset-0 bg-gradient-to-b from-violet-200/80 via-purple-300/30 to-transparent"
+          style={{ animation: 'lgkSkyFlash 6.4s linear infinite' }}
+        />
+
+        {/* Animated jagged purple-white lightning bolt (left sky) */}
+        <svg
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          className="absolute left-[8%] top-0 h-[52%] w-[16%]"
+          style={{
+            animation: 'lgkLightningBoltLeft 6.4s linear infinite',
+            filter: 'drop-shadow(0 0 8px rgba(192,132,252,0.95)) drop-shadow(0 0 16px rgba(255,255,255,0.85))',
+          }}
+        >
+          <polyline
+            points="58,0 44,24 55,28 36,56 48,60 28,96"
+            fill="none"
+            stroke="#c084fc"
+            strokeWidth="5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <polyline
+            points="58,0 44,24 55,28 36,56 48,60 28,96"
+            fill="none"
+            stroke="#ffffff"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+
+        {/* Animated jagged purple-white lightning bolt (right sky) */}
+        <svg
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          className="absolute right-[5%] top-0 h-[48%] w-[14%]"
+          style={{
+            animation: 'lgkLightningBoltRight 6.4s linear infinite',
+            filter: 'drop-shadow(0 0 8px rgba(192,132,252,0.95)) drop-shadow(0 0 16px rgba(255,255,255,0.85))',
+          }}
+        >
+          <polyline
+            points="42,0 56,26 46,30 62,62 50,66 68,96"
+            fill="none"
+            stroke="#c084fc"
+            strokeWidth="4.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <polyline
+            points="42,0 56,26 46,30 62,62 50,66 68,96"
+            fill="none"
+            stroke="#ffffff"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+
+        {/* Continuously falling diagonal rain streaks */}
+        {rainDrops.map((d, i) => (
+          <span
+            key={`rain-${i}`}
+            className="absolute top-0 w-[1.5px] rounded-full bg-gradient-to-b from-transparent via-violet-200 to-sky-100"
+            style={{
+              left: d.left,
+              height: `${d.h}px`,
+              opacity: d.op,
+              animation: `lgkRainDropFall ${d.dur} linear ${d.delay} infinite`,
+            }}
+          />
+        ))}
+      </div>
     );
   }
 
