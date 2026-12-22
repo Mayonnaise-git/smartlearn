@@ -540,21 +540,23 @@ function SettingAmbientOverlay({
     ];
 
     return (
-      <div className="pointer-events-none absolute inset-0 z-[5] overflow-hidden">
+      <div className="pointer-events-none absolute inset-0 z-[28] overflow-hidden">
         <style jsx>{`
           @keyframes lgkRainDropFall {
             0% {
-              transform: translate3d(18px, -18%, 0) rotate(16deg);
+              top: -12%;
+              transform: translateX(24px) rotate(16deg);
               opacity: 0;
             }
-            12% {
+            8% {
               opacity: 1;
             }
-            88% {
+            90% {
               opacity: 1;
             }
             100% {
-              transform: translate3d(-58px, 118%, 0) rotate(16deg);
+              top: 108%;
+              transform: translateX(-76px) rotate(16deg);
               opacity: 0;
             }
           }
@@ -641,13 +643,14 @@ function SettingAmbientOverlay({
           />
         </svg>
 
-        {/* Continuously falling diagonal rain streaks */}
+        {/* Continuously falling diagonal rain streaks across the full stage */}
         {rainDrops.map((d, i) => (
           <span
             key={`rain-${i}`}
-            className="absolute top-0 w-[1.5px] rounded-full bg-gradient-to-b from-transparent via-violet-200 to-sky-100"
+            className="absolute w-[1.5px] rounded-full bg-gradient-to-b from-transparent via-violet-200 to-sky-100"
             style={{
               left: d.left,
+              top: '-12%',
               height: `${d.h}px`,
               opacity: d.op,
               animation: `lgkRainDropFall ${d.dur} linear ${d.delay} infinite`,
