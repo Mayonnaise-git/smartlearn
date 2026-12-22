@@ -19,6 +19,8 @@ import {
   Brain,
   Wand2,
   AlertTriangle,
+  DoorOpen,
+  ArrowDownToLine,
 } from 'lucide-react';
 import type { GameDifficultyTier } from '@/lib/game-engine/types';
 import type { CharacterConfig } from '@/components/character/PixelCharacter';
@@ -66,14 +68,38 @@ type GamePhase =
   | 'defeat_cutscene'
   | 'defeat';
 
+/**
+ * Controlled event-driven encounter state machine.
+ * Guarantees smooth walk-in -> idle inspection -> mechanical lever/portcullis/trapdoor ->
+ * complete exit/fall/breach animation -> portcullis/trapdoor close BEFORE next encounter!
+ */
 type EncounterMachineState =
+  | 'spawning'
   | 'approaching'
   | 'inspecting'
-  | 'ally_allow'
-  | 'spy_trapdoor'
-  | 'boss_blast'
-  | 'wrong_ally_dropped'
-  | 'wrong_gate_smash';
+  // Correct TRUE (Ally enters castle)
+  | 'ally_lever'
+  | 'ally_walking_in'
+  | 'ally_done'
+  // Correct FALSE (Spy falls into trapdoor pit)
+  | 'spy_lever'
+  | 'spy_falling'
+  | 'spy_done'
+  // Correct Final Boss (Arcane Staff Blast)
+  | 'boss_charging'
+  | 'boss_blasting'
+  | 'boss_done'
+  // WRONG ANSWER: Monster/Boss mistakenly allowed through the intact castle gate!
+  | 'wrong_monster_opening'
+  | 'wrong_monster_entering'
+  | 'wrong_monster_closing'
+  | 'wrong_monster_done'
+  // WRONG ANSWER: Innocent Ally mistakenly dropped into the trapdoor
+  | 'wrong_ally_lever'
+  | 'wrong_ally_falling'
+  | 'wrong_ally_done';
+
+const CPP_QUICK_CHIPS = ['if (', ') {', 'else {', '==', '!=', '>=', '&&', '||', '!', 'true', 'false', 'cout <<', ';'];
 
 function splitStarterCode(raw: string): { commentTip: string; editableCode: string } {
   const lines = String(raw || '').split('\n');
@@ -111,10 +137,7 @@ export function LogicGateKeepGame({
   onExit,
 }: LogicGateKeepGameProps) {
   const tierConfig = LOGIC_GATE_TIERS[tier];
-  const baseSettingId: LogicGateSettingId = settingIdForTier(tier);
-  // If replaying an already-purified realm, still let them experience the active tier setting;
-  // Eden is rendered for purification & victory (and can also be previewed when purified).
-  const activeSettingId: LogicGateSettingId = baseSettingId;
+  const activeSettingId: LogicGateSettingId = settingIdForTier(tier);
   const activeSetting = LOGIC_GATE_SETTINGS[activeSettingId];
 
   // Randomized run encounters
@@ -137,19 +160,40 @@ export function LogicGateKeepGame({
   const [sfxMuted, setSfxMuted] = useState(false);
   const [bgmOn, setBgmOn] = useState(true);
 
-  // Encounter state machine
-  const [machineState, setMachineState] = useState<EncounterMachineState>('approaching');
+  // Encounter state machine & synchronized mechanical states
+  const [machineState, setMachineState] = useState<EncounterMachineState>('spawning');
+  const [portcullisOpen, setPortcullisOpen] = useState(false);
+  const [trapdoorOpen, setTrapdoorOpen] = useState(false);
+  const [showPitSplash, setShowPitSplash] = useState(false);
+  const [splashKey, setSplashKey] = useState(0);
   const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
   const [codingInput, setCodingInput] = useState('');
   const [answerResolved, setAnswerResolved] = useState(false);
+  const [resolutionComplete, setResolutionComplete] = useState(false);
   const [lastWasCorrect, setLastWasCorrect] = useState<boolean | null>(null);
   const [feedbackText, setFeedbackText] = useState('');
   const [screenShake, setScreenShake] = useState(false);
-  const [bossBlastFrame, setBossBlastFrame] = useState<0 | 1 | 2>(0);
-  const [showMoatSplash, setShowMoatSplash] = useState(false);
 
   const resolvingRef = useRef(false);
+  const timersRef = useRef<number[]>([]);
   const currentEncounter = encounters[currentIdx] ?? encounters[0];
+
+  const clearScheduledTimers = useCallback(() => {
+    for (const id of timersRef.current) {
+      window.clearTimeout(id);
+    }
+    timersRef.current = [];
+  }, []);
+
+  const schedule = useCallback((fn: () => void, ms: number) => {
+    const id = window.setTimeout(fn, ms);
+    timersRef.current.push(id);
+    return id;
+  }, []);
+
+  useEffect(() => {
+    return () => clearScheduledTimers();
+  }, [clearScheduledTimers]);
 
   // Sync BGM with phase & Boss presence
   useEffect(() => {
@@ -169,17 +213,20 @@ export function LogicGateKeepGame({
     };
   }, [phase, currentEncounter?.isBoss, sfxMuted, bgmOn]);
 
-  // Reset encounter UI & animate walk-in whenever currentIdx changes
+  // Cleanly initialize each encounter: spawn off-screen left -> walk naturally onto bridge -> idle inspection
   useEffect(() => {
     if (phase !== 'playing' || !currentEncounter) return;
+    clearScheduledTimers();
     resolvingRef.current = false;
     setSelectedOptionId(null);
     setAnswerResolved(false);
+    setResolutionComplete(false);
     setLastWasCorrect(null);
     setFeedbackText('');
-    setBossBlastFrame(0);
-    setShowMoatSplash(false);
-    setMachineState('approaching');
+    setPortcullisOpen(false);
+    setTrapdoorOpen(false);
+    setShowPitSplash(false);
+    setMachineState('spawning');
 
     const { editableCode } = splitStarterCode(currentEncounter.question.codingChallenge.starterCode);
     setCodingInput(editableCode);
@@ -188,12 +235,17 @@ export function LogicGateKeepGame({
       pixelSfx.playBossWarning();
     }
 
-    const arriveTimer = window.setTimeout(() => {
-      setMachineState('inspecting');
-    }, 600);
+    // Wait 1 frame at off-screen spawn position so CSS transition always walks naturally from left -> stop position
+    schedule(() => {
+      setMachineState('approaching');
+    }, 40);
 
-    return () => window.clearTimeout(arriveTimer);
-  }, [currentIdx, phase, currentEncounter]);
+    schedule(() => {
+      setMachineState('inspecting');
+    }, 920);
+
+    return () => clearScheduledTimers();
+  }, [currentIdx, phase, currentEncounter, clearScheduledTimers, schedule]);
 
   // Countdown timer during active gameplay
   useEffect(() => {
@@ -215,14 +267,17 @@ export function LogicGateKeepGame({
 
   const triggerShake = useCallback(() => {
     setScreenShake(true);
-    window.setTimeout(() => setScreenShake(false), 450);
-  }, []);
+    schedule(() => setScreenShake(false), 420);
+  }, [schedule]);
 
   const handleResolveOutcome = useCallback(
     (isCorrect: boolean, customFeedback?: string) => {
-      if (resolvingRef.current || answerResolved || !currentEncounter) return;
+      if (resolvingRef.current || answerResolved || !currentEncounter || machineState !== 'inspecting') {
+        return;
+      }
       resolvingRef.current = true;
       setAnswerResolved(true);
+      setResolutionComplete(false);
       setLastWasCorrect(isCorrect);
 
       const q = currentEncounter.question;
@@ -235,59 +290,174 @@ export function LogicGateKeepGame({
 
         if (currentEncounter.isBoss) {
           // FINAL BOSS TWIST: Arcane Logic Staff Blast!
-          setMachineState('boss_blast');
-          setBossBlastFrame(1);
+          setMachineState('boss_charging');
           pixelSfx.playHintScroll();
-          window.setTimeout(() => {
-            setBossBlastFrame(2);
+
+          schedule(() => {
+            setMachineState('boss_blasting');
             pixelSfx.playCriticalSlash();
             triggerShake();
-          }, 520);
+          }, 560);
+
+          schedule(() => {
+            setMachineState('boss_done');
+            setResolutionComplete(true);
+          }, 1450);
         } else if (currentEncounter.kind === 'ally') {
-          setMachineState('ally_allow');
+          // TRUE -> Golden Lever -> Portcullis opens -> Ally walks through archway -> Portcullis closes
+          setMachineState('ally_lever');
+          setPortcullisOpen(true);
           pixelSfx.playNpcHelp();
+
+          schedule(() => {
+            setMachineState('ally_walking_in');
+          }, 420);
+
+          schedule(() => {
+            setPortcullisOpen(false);
+            setMachineState('ally_done');
+          }, 1420);
+
+          schedule(() => {
+            setResolutionComplete(true);
+          }, 2050);
         } else {
-          setMachineState('spy_trapdoor');
+          // FALSE -> Red Lever -> Trapdoor opens -> Spy falls into pit -> Anchored Splash -> Trapdoor closes
+          setMachineState('spy_lever');
+          setTrapdoorOpen(true);
           pixelSfx.playStampCorrect();
-          window.setTimeout(() => setShowMoatSplash(true), 240);
+
+          schedule(() => {
+            setMachineState('spy_falling');
+          }, 260);
+
+          schedule(() => {
+            setSplashKey((k) => k + 1);
+            setShowPitSplash(true);
+          }, 560);
+
+          schedule(() => {
+            setShowPitSplash(false);
+            setTrapdoorOpen(false);
+            setMachineState('spy_done');
+            setResolutionComplete(true);
+          }, 1360);
         }
       } else {
+        // INCORRECT DECISION
         const nextShields = Math.max(0, shields - 1);
-        setShields(nextShields);
         setStreak(0);
         setMissedConcepts((prev) => (prev.includes(q.concept) ? prev : [...prev, q.concept]));
-        setFeedbackText(customFeedback || q.explanation);
-        triggerShake();
 
         if (currentEncounter.kind === 'ally') {
-          setMachineState('wrong_ally_dropped');
+          // Mistakenly dropped an innocent ally into the trapdoor
+          setFeedbackText(
+            customFeedback ||
+              `Wrong decision! You mistakenly dropped ${currentEncounter.traveler.name} into the moat trapdoor. ${q.explanation}`
+          );
+          setMachineState('wrong_ally_lever');
+          setTrapdoorOpen(true);
           pixelSfx.playNpcFail();
-          window.setTimeout(() => setShowMoatSplash(true), 240);
-        } else {
-          setMachineState('wrong_gate_smash');
-          pixelSfx.playShieldBreak();
-        }
 
-        if (nextShields <= 0) {
-          window.setTimeout(() => {
-            setFailReason('hearts');
-            setPhase('defeat_cutscene');
-            void onFailed(correctCount, encounters.length, 'hearts');
-          }, 1500);
+          schedule(() => {
+            setMachineState('wrong_ally_falling');
+          }, 260);
+
+          schedule(() => {
+            setSplashKey((k) => k + 1);
+            setShowPitSplash(true);
+          }, 560);
+
+          schedule(() => {
+            setShowPitSplash(false);
+            setTrapdoorOpen(false);
+            setShields(nextShields);
+            setMachineState('wrong_ally_done');
+            if (nextShields <= 0) {
+              schedule(() => {
+                setFailReason('hearts');
+                setPhase('defeat_cutscene');
+                void onFailed(correctCount, encounters.length, 'hearts');
+              }, 700);
+            } else {
+              setResolutionComplete(true);
+            }
+          }, 1380);
+        } else {
+          // CRITICAL WRONG-ANSWER MONSTER FLOW:
+          // The gate stays 100% INTACT. The avatar mistakenly opens the portcullis,
+          // the monster stays ALIVE and walks straight through the open gateway into the castle,
+          // then the portcullis closes, the shield penalty is applied, and execution triggers ONLY if shields reach 0!
+          setFeedbackText(
+            customFeedback ||
+              `Gate Breach! Your faulty logic opened the gate and allowed ${currentEncounter.traveler.name} inside the castle! ${q.explanation}`
+          );
+          setMachineState('wrong_monster_opening');
+          setPortcullisOpen(true);
+          pixelSfx.playShieldBreak();
+
+          schedule(() => {
+            setMachineState('wrong_monster_entering');
+          }, 480);
+
+          schedule(() => {
+            setPortcullisOpen(false);
+            setMachineState('wrong_monster_closing');
+            setShields(nextShields);
+          }, 1600);
+
+          schedule(() => {
+            setMachineState('wrong_monster_done');
+            if (nextShields <= 0) {
+              setFailReason('hearts');
+              setPhase('defeat_cutscene');
+              void onFailed(correctCount, encounters.length, 'hearts');
+            } else {
+              setResolutionComplete(true);
+            }
+          }, 2280);
         }
       }
     },
-    [answerResolved, currentEncounter, correctCount, shields, triggerShake, onFailed, encounters.length]
+    [
+      answerResolved,
+      currentEncounter,
+      machineState,
+      correctCount,
+      shields,
+      triggerShake,
+      onFailed,
+      encounters.length,
+      schedule,
+    ]
   );
 
   const handleSelectOption = (optionId: string, isCorrect: boolean) => {
-    if (answerResolved || machineState === 'approaching') return;
+    if (answerResolved || machineState !== 'inspecting') return;
     setSelectedOptionId(optionId);
     handleResolveOutcome(isCorrect);
   };
 
+  // Quick-Tap TRUE / FALSE conditional decision control (no tedious manual boilerplate typing required!)
+  const handleQuickTapConditional = (chooseAllowGate: boolean) => {
+    if (answerResolved || machineState !== 'inspecting' || !currentEncounter) return;
+    const isCorrect = chooseAllowGate === currentEncounter.question.shouldAllowAlly;
+    // Populate the terminal preview with the selected conditional branch so the student sees the C++ logic
+    setCodingInput(
+      chooseAllowGate
+        ? `${currentEncounter.question.codingChallenge.sampleSolution}`
+        : `// Chose FALSE branch -> Trigger Trapdoor\nif (!(condition)) { triggerTrapdoor(); }`
+    );
+    handleResolveOutcome(
+      isCorrect,
+      isCorrect
+        ? `Condition evaluated accurately! ${currentEncounter.question.explanation}`
+        : undefined
+    );
+  };
+
   const handleSubmitCoding = () => {
-    if (answerResolved || machineState === 'approaching' || !currentEncounter) return;
+    if (answerResolved || machineState !== 'inspecting' || !currentEncounter) return;
     const result = evaluateLogicCodingAnswer(currentEncounter.question, codingInput);
     handleResolveOutcome(
       result.passed,
@@ -295,8 +465,16 @@ export function LogicGateKeepGame({
     );
   };
 
+  const handleAppendChip = (chip: string) => {
+    if (answerResolved) return;
+    setCodingInput((prev) => {
+      const needsSpace = prev.length > 0 && !prev.endsWith(' ') && !prev.endsWith('\n') && chip !== ';';
+      return `${prev}${needsSpace ? ' ' : ''}${chip}`;
+    });
+  };
+
   const handleNextEncounter = () => {
-    if (shields <= 0) return;
+    if (shields <= 0 || !resolutionComplete) return;
     if (currentIdx + 1 >= encounters.length) {
       setPhase('victory_cutscene');
       void onComplete(correctCount, encounters.length);
@@ -306,6 +484,7 @@ export function LogicGateKeepGame({
   };
 
   const handleRestart = () => {
+    clearScheduledTimers();
     setEncounters(generateLogicGateKeepRun(tier));
     setCurrentIdx(0);
     setShields(3);
@@ -316,7 +495,7 @@ export function LogicGateKeepGame({
     setPhase('intro');
   };
 
-  // Compute Balcony Hero position (strictly BEHIND railing mask!), pose, and active lever
+  // Compute Balcony Student Avatar position (grounded behind railing mask!), pose, and active lever
   const balconyHero = useMemo((): {
     leftPct: number;
     pose: BattleHeroPose;
@@ -324,7 +503,7 @@ export function LogicGateKeepGame({
     showStaff: boolean;
     activeLever: 'none' | 'golden' | 'red';
   } => {
-    if (machineState === 'boss_blast') {
+    if (machineState === 'boss_charging' || machineState === 'boss_blasting') {
       return {
         leftPct: GATEHOUSE_ANCHORS.balconyCenterX - 3,
         pose: 'cheer',
@@ -333,16 +512,34 @@ export function LogicGateKeepGame({
         activeLever: 'none',
       };
     }
-    if (machineState === 'ally_allow') {
+    if (machineState === 'ally_lever' || machineState === 'ally_walking_in') {
       return {
         leftPct: GATEHOUSE_ANCHORS.balconyGoldenLeverX,
-        pose: 'cheer',
+        pose: 'swing',
         facing: -1,
         showStaff: false,
         activeLever: 'golden',
       };
     }
-    if (machineState === 'spy_trapdoor' || machineState === 'wrong_ally_dropped') {
+    if (
+      machineState === 'wrong_monster_opening' ||
+      machineState === 'wrong_monster_entering'
+    ) {
+      // Avatar mistakenly pulled the golden lever, opening the gate to the monster!
+      return {
+        leftPct: GATEHOUSE_ANCHORS.balconyGoldenLeverX,
+        pose: machineState === 'wrong_monster_entering' ? 'shocked' : 'swing',
+        facing: -1,
+        showStaff: false,
+        activeLever: 'golden',
+      };
+    }
+    if (
+      machineState === 'spy_lever' ||
+      machineState === 'spy_falling' ||
+      machineState === 'wrong_ally_lever' ||
+      machineState === 'wrong_ally_falling'
+    ) {
       return {
         leftPct: GATEHOUSE_ANCHORS.balconyRedLeverX,
         pose: 'swing',
@@ -351,7 +548,7 @@ export function LogicGateKeepGame({
         activeLever: 'red',
       };
     }
-    if (machineState === 'wrong_gate_smash') {
+    if (machineState === 'wrong_monster_closing' || machineState === 'wrong_monster_done') {
       return {
         leftPct: GATEHOUSE_ANCHORS.balconyCenterX,
         pose: 'hurt',
@@ -369,49 +566,93 @@ export function LogicGateKeepGame({
     };
   }, [machineState, currentEncounter?.isBoss]);
 
-  // Compute Traveler / Spy / 3x Boss animation coordinates
+  // Compute Traveler / Spy / 3x Boss position, sprite, visibility, and movement animation (ZERO teleport!)
   const travelerView = useMemo(() => {
     const isBoss = currentEncounter?.isBoss ?? false;
+    const isUnmasked =
+      machineState === 'spy_lever' ||
+      machineState === 'spy_falling' ||
+      machineState === 'spy_done' ||
+      machineState === 'wrong_monster_opening' ||
+      machineState === 'wrong_monster_entering' ||
+      machineState === 'wrong_monster_closing' ||
+      machineState === 'wrong_monster_done';
+
     const isCloakedSpy =
-      currentEncounter?.kind === 'spy' &&
-      currentEncounter.startsCloaked &&
-      machineState !== 'spy_trapdoor' &&
-      machineState !== 'wrong_gate_smash';
+      currentEncounter?.kind === 'spy' && currentEncounter.startsCloaked && !isUnmasked;
 
     const spriteSrc = isCloakedSpy
       ? '/images/logic-gate-keep/spy-cloaked.png'
       : currentEncounter?.traveler.spritePath || '/images/logic-gate-keep/ally-merchant.png';
 
-    let leftPct: number = isBoss
-      ? GATEHOUSE_ANCHORS.bossStopXPct
-      : GATEHOUSE_ANCHORS.travelerStopXPct;
+    const stopX = isBoss ? GATEHOUSE_ANCHORS.bossStopXPct : GATEHOUSE_ANCHORS.travelerStopXPct;
+
+    let leftPct: number = stopX;
     let bottomPct: number = GATEHOUSE_ANCHORS.bridgeGroundBottomPct;
     let opacity = 1;
-    let transform = 'translateX(-50%)';
+    let scale = 1;
+    let rotateDeg = 0;
+    let transitionCss = 'left 850ms linear, bottom 850ms ease-in-out, opacity 350ms ease, transform 450ms ease';
+    let motionClass = '';
+    let hidden = false;
 
-    if (machineState === 'approaching') {
-      leftPct = -6;
-    } else if (machineState === 'ally_allow') {
-      // Walk into the open dark castle archway
-      leftPct = 63.5;
-      bottomPct = 21;
-      opacity = 0;
-      transform = 'translateX(-50%) scale(0.82)';
-    } else if (machineState === 'spy_trapdoor' || machineState === 'wrong_ally_dropped') {
-      // Drop straight through the double-leaf wooden trapdoor into the moat
-      leftPct = GATEHOUSE_ANCHORS.travelerStopXPct;
-      bottomPct = -18;
-      opacity = 0;
-      transform = 'translateX(-50%) rotate(22deg) scale(0.84)';
-    } else if (machineState === 'wrong_gate_smash') {
-      leftPct = isBoss ? 44 : 58;
-      transform = 'translateX(-50%) scale(1.08)';
-    } else if (machineState === 'boss_blast') {
-      leftPct = GATEHOUSE_ANCHORS.bossStopXPct;
-      if (bossBlastFrame === 2) {
+    switch (machineState) {
+      case 'spawning':
+        leftPct = -10;
+        transitionCss = 'none';
+        break;
+      case 'approaching':
+        leftPct = stopX;
+        motionClass = 'lgk-walk-stride';
+        break;
+      case 'inspecting':
+      case 'ally_lever':
+      case 'spy_lever':
+      case 'boss_charging':
+      case 'wrong_monster_opening':
+      case 'wrong_ally_lever':
+        leftPct = stopX;
+        motionClass = 'lgk-idle-breathe';
+        break;
+      case 'ally_walking_in':
+      case 'wrong_monster_entering':
+        // Walk continuously right through the open portcullis and vanish naturally inside the dark doorway
+        leftPct = GATEHOUSE_ANCHORS.gatewayEnterXPct;
+        bottomPct = GATEHOUSE_ANCHORS.gatewayEnterBottomPct;
+        scale = isBoss ? 0.56 : 0.76;
         opacity = 0;
-        transform = 'translateX(-50%) scale(1.22) rotate(-8deg)';
-      }
+        transitionCss =
+          'left 950ms linear, bottom 950ms ease-in-out, transform 950ms ease-in-out, opacity 350ms ease 680ms';
+        motionClass = 'lgk-walk-stride';
+        break;
+      case 'ally_done':
+      case 'wrong_monster_closing':
+      case 'wrong_monster_done':
+        hidden = true;
+        break;
+      case 'spy_falling':
+      case 'wrong_ally_falling':
+        leftPct = stopX;
+        bottomPct = -8;
+        scale = 0.78;
+        rotateDeg = 16;
+        opacity = 0;
+        transitionCss = 'bottom 420ms ease-in, transform 420ms ease-in, opacity 240ms ease-in 200ms';
+        break;
+      case 'spy_done':
+      case 'wrong_ally_done':
+        hidden = true;
+        break;
+      case 'boss_blasting':
+        leftPct = stopX;
+        scale = 1.12;
+        rotateDeg = -6;
+        opacity = 0;
+        transitionCss = 'transform 650ms ease-out, opacity 550ms ease-out 200ms';
+        break;
+      case 'boss_done':
+        hidden = true;
+        break;
     }
 
     return {
@@ -421,9 +662,12 @@ export function LogicGateKeepGame({
       leftPct,
       bottomPct,
       opacity,
-      transform,
+      transform: `translateX(-50%) scale(${scale}) rotate(${rotateDeg}deg)`,
+      transitionCss,
+      motionClass,
+      hidden,
     };
-  }, [currentEncounter, machineState, bossBlastFrame]);
+  }, [currentEncounter, machineState]);
 
   // ── CUTSCENE PHASES ─────────────────────────────────────────────────────────
   if (phase === 'intro') {
@@ -465,15 +709,14 @@ export function LogicGateKeepGame({
     const edenSetting = LOGIC_GATE_SETTINGS.eden;
 
     return (
-      <div className="space-y-3">
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-3">
         <LogicGateKeepStage
           settingId="eden"
           portcullisOpen
           bridgeLayer={
             <>
-              {/* Activated Logic Gate Gem hovering above the sunlit bridge */}
               <div
-                className="absolute animate-bounce"
+                className="absolute animate-pulse"
                 style={{
                   left: '58%',
                   bottom: '22%',
@@ -486,12 +729,11 @@ export function LogicGateKeepGame({
                 <img
                   src="/images/logic-gate-keep/relic-royal-gem.png"
                   alt="Activated Logic Gate Gem"
-                  className="w-full h-auto"
+                  className="h-auto w-full"
                   style={{ imageRendering: 'pixelated' }}
                 />
               </div>
 
-              {/* Celebrating Dancing Player Avatar clearly visible in Eden */}
               <div
                 className="absolute"
                 style={{
@@ -527,9 +769,8 @@ export function LogicGateKeepGame({
           }
         />
 
-        {/* Compact Score & Action Bar cleanly below Eden stage */}
-        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2 rounded-sm border-2 border-amber-400/70 bg-[#07131e] px-4 py-2.5">
-          <div className="flex flex-wrap items-center gap-4 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-sm border-2 border-amber-400/70 bg-[#07131e] px-4 py-3">
+          <div className="flex flex-wrap items-center gap-4 text-xs sm:text-sm">
             <span className="font-black text-amber-300">
               {'★'.repeat(stars)}
               {'☆'.repeat(3 - stars)}
@@ -545,33 +786,32 @@ export function LogicGateKeepGame({
             <button
               type="button"
               onClick={handleRestart}
-              className="inline-flex items-center gap-1.5 border border-sky-400/70 bg-sky-950/80 px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-sky-200 hover:bg-sky-400 hover:text-sky-950 transition"
+              className="inline-flex items-center gap-1.5 border border-sky-400/70 bg-sky-950/80 px-3 py-1.5 text-xs font-black uppercase tracking-wider text-sky-200 hover:bg-sky-400 hover:text-sky-950 transition"
             >
-              <RotateCcw size={12} /> Replay
+              <RotateCcw size={13} /> Replay
             </button>
             <button
               type="button"
               onClick={onExit}
-              className="inline-flex items-center gap-1.5 border border-amber-400 bg-amber-400 px-3.5 py-1.5 text-[10px] font-black uppercase tracking-wider text-amber-950 hover:bg-amber-300 transition"
+              className="inline-flex items-center gap-1.5 border border-amber-400 bg-amber-400 px-3.5 py-1.5 text-xs font-black uppercase tracking-wider text-amber-950 hover:bg-amber-300 transition"
             >
-              <LogOut size={12} /> Return to Map
+              <LogOut size={13} /> Return to Map
             </button>
           </div>
         </div>
 
-        {/* AI Study Coach Card */}
-        <div className="mx-auto max-w-4xl rounded-sm border border-emerald-700/80 bg-[#0b1f18] p-3.5">
+        <div className="rounded-sm border border-emerald-700/80 bg-[#0b1f18] p-4">
           <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-emerald-300">
             <Brain size={15} /> AI Study Coach · CP1-CLO2 Control Structures Debrief
           </div>
           {missedConcepts.length === 0 ? (
-            <p className="mt-1.5 text-xs text-emerald-100/90 leading-relaxed">
+            <p className="mt-1.5 text-xs sm:text-sm text-emerald-100/90 leading-relaxed">
               Flawless gatekeeping! You mastered every C++ branching condition (`if / else`, logical
               operators, and `switch`) and obliterated <strong>{tierConfig.boss.name}</strong> with
               the Arcane Logic Staff.
             </p>
           ) : (
-            <div className="mt-1.5 space-y-1.5 text-xs text-amber-100/90">
+            <div className="mt-1.5 space-y-1.5 text-xs sm:text-sm text-amber-100/90">
               <p>
                 Great victory! To push toward 100% mastery in CP1 Control Structures, review these
                 concepts you missed during this shift:
@@ -580,7 +820,7 @@ export function LogicGateKeepGame({
                 {missedConcepts.map((c) => (
                   <span
                     key={c}
-                    className="rounded-sm border border-amber-500/60 bg-amber-950/70 px-2 py-0.5 text-[10px] font-bold text-amber-200"
+                    className="rounded-sm border border-amber-500/60 bg-amber-950/70 px-2.5 py-0.5 text-[11px] font-bold text-amber-200"
                   >
                     {c}
                   </span>
@@ -596,35 +836,35 @@ export function LogicGateKeepGame({
   // ── DEFEAT SUMMARY ──────────────────────────────────────────────────────────
   if (phase === 'defeat') {
     return (
-      <div className="mx-auto max-w-2xl rounded-sm border-2 border-red-600 bg-[#18070b] p-6 text-center shadow-[0_8px_0_#090204]">
-        <div className="mx-auto w-24">
+      <div className="mx-auto max-w-3xl rounded-sm border-2 border-red-600 bg-[#18070b] p-6 text-center shadow-[0_8px_0_#090204]">
+        <div className="mx-auto w-28">
           <img
             src="/images/logic-gate-keep/npc-citadel-judge.png"
             alt="Grand Citadel Judge"
-            className="w-full h-auto drop-shadow-[0_6px_12px_rgba(239,68,68,0.5)]"
+            className="h-auto w-full drop-shadow-[0_6px_12px_rgba(239,68,68,0.5)]"
             style={{ imageRendering: 'pixelated' }}
           />
         </div>
         <h2 className="mt-3 text-xl font-black uppercase tracking-widest text-red-300">
           Sentenced by the Grand Citadel Judge
         </h2>
-        <p className="mx-auto mt-2 max-w-lg text-xs text-red-100/80 leading-relaxed">
+        <p className="mx-auto mt-2 max-w-lg text-xs sm:text-sm text-red-100/85 leading-relaxed">
           {failReason === 'timeout'
             ? `Time ran out before ${activeSetting.name} was secured.`
-            : `All 3 Castle Shields shattered when faulty C++ logic breached ${activeSetting.name}.`}{' '}
+            : `Faulty C++ logic allowed threats inside ${activeSetting.name}, costing all 3 Castle Shields.`}{' '}
           You cleared <strong>{correctCount}</strong> of <strong>{encounters.length}</strong>{' '}
           inspections.
         </p>
         {missedConcepts.length > 0 && (
-          <div className="mx-auto mt-4 max-w-lg rounded-sm border border-red-800/80 bg-black/40 p-3 text-left">
-            <p className="text-[10px] font-black uppercase tracking-wider text-amber-300">
+          <div className="mx-auto mt-4 max-w-lg rounded-sm border border-red-800/80 bg-black/40 p-3.5 text-left">
+            <p className="text-[11px] font-black uppercase tracking-wider text-amber-300">
               Focus Areas Before Your Next Shift:
             </p>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {missedConcepts.map((c) => (
                 <span
                   key={c}
-                  className="rounded-sm border border-red-500/50 bg-red-950/80 px-2 py-0.5 text-[10px] font-bold text-red-200"
+                  className="rounded-sm border border-red-500/50 bg-red-950/80 px-2.5 py-0.5 text-[11px] font-bold text-red-200"
                 >
                   {c}
                 </span>
@@ -652,17 +892,82 @@ export function LogicGateKeepGame({
     );
   }
 
-  // ── ACTIVE GAMEPLAY VIEW ────────────────────────────────────────────────────
+  // ── ACTIVE GAMEPLAY VIEW (UNIFIED ORIGINAL SMARTLEARN PROPORTIONS) ──────────
   const { commentTip } = splitStarterCode(currentEncounter.question.codingChallenge.starterCode);
-  const trapdoorOpen =
-    machineState === 'spy_trapdoor' || machineState === 'wrong_ally_dropped';
-  const portcullisOpen = machineState === 'ally_allow';
+  const canInteract = !answerResolved && machineState === 'inspecting';
+
+  const statusRune = (() => {
+    if (machineState === 'ally_lever' || machineState === 'ally_walking_in') {
+      return {
+        label: 'TRUE · GATE OPEN',
+        cls: 'border-emerald-300 bg-emerald-950/92 text-emerald-300',
+      };
+    }
+    if (machineState === 'spy_lever' || machineState === 'spy_falling') {
+      return {
+        label: 'FALSE · TRAPDOOR!',
+        cls: 'border-red-400 bg-red-950/95 text-red-200',
+      };
+    }
+    if (machineState === 'boss_charging' || machineState === 'boss_blasting') {
+      return {
+        label: 'ARCANE STAFF BLAST!',
+        cls: 'border-sky-300 bg-indigo-950/95 text-sky-200',
+      };
+    }
+    if (
+      machineState === 'wrong_monster_opening' ||
+      machineState === 'wrong_monster_entering' ||
+      machineState === 'wrong_monster_closing'
+    ) {
+      return {
+        label: 'BREACH! MONSTER ENTERED · -1 SHIELD',
+        cls: 'border-red-400 bg-red-950/95 text-red-200',
+      };
+    }
+    if (machineState === 'wrong_ally_lever' || machineState === 'wrong_ally_falling') {
+      return {
+        label: 'WRONG CALL! ALLY DROPPED · -1 SHIELD',
+        cls: 'border-red-400 bg-red-950/95 text-red-200',
+      };
+    }
+    return null;
+  })();
 
   return (
-    <div className="space-y-2.5">
-      {/* ── COMPACT TOP HUD BAR ── */}
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-3">
+      {/* Scoped subtle walk-stride & idle-breathe animations synchronized with movement */}
+      <style jsx>{`
+        @keyframes lgkWalkStride {
+          0%, 100% {
+            transform: translateY(0px) rotate(0deg);
+          }
+          25% {
+            transform: translateY(-4px) rotate(1.8deg);
+          }
+          75% {
+            transform: translateY(-2px) rotate(-1.8deg);
+          }
+        }
+        @keyframes lgkIdleBreathe {
+          0%, 100% {
+            transform: translateY(0px);
+          }
+          50% {
+            transform: translateY(-2px);
+          }
+        }
+        :global(.lgk-walk-stride) {
+          animation: lgkWalkStride 340ms ease-in-out infinite;
+        }
+        :global(.lgk-idle-breathe) {
+          animation: lgkIdleBreathe 1.9s ease-in-out infinite;
+        }
+      `}</style>
+
+      {/* ── TOP HUD BAR (MATCHES ORIGINAL SMARTLEARN DENSITY) ── */}
       <div
-        className={`flex flex-wrap items-center justify-between gap-2 rounded-sm border-2 ${activeSetting.hudBorderClass} ${activeSetting.hudBgClass} px-3.5 py-1.5 shadow-[0_4px_0_#050811]`}
+        className={`flex flex-wrap items-center justify-between gap-2 rounded-sm border-2 ${activeSetting.hudBorderClass} ${activeSetting.hudBgClass} px-4 py-2 shadow-[0_4px_0_#050811]`}
       >
         <div className="flex items-center gap-3">
           {/* Castle Shields */}
@@ -670,7 +975,7 @@ export function LogicGateKeepGame({
             {[0, 1, 2].map((i) => (
               <Shield
                 key={i}
-                size={17}
+                size={18}
                 className={
                   i < shields
                     ? 'fill-sky-400 text-sky-200 drop-shadow-[0_0_6px_rgba(56,189,248,0.7)]'
@@ -682,9 +987,8 @@ export function LogicGateKeepGame({
 
           <div className="h-4 w-px bg-slate-700" />
 
-          <div className="text-xs font-black uppercase tracking-wider text-amber-200">
-            Logic Gate Keep ·{' '}
-            <span className="text-amber-400">{activeSetting.name}</span> ·{' '}
+          <div className="text-xs sm:text-sm font-black uppercase tracking-wider text-amber-200">
+            Logic Gate Keep · <span className="text-amber-400">{activeSetting.name}</span> ·{' '}
             <span className="text-sky-300">
               {currentEncounter.isBoss
                 ? 'FINAL BOSS'
@@ -700,13 +1004,13 @@ export function LogicGateKeepGame({
         </div>
 
         <div className="flex items-center gap-1.5">
-          <span className="inline-flex items-center gap-1 rounded-sm border border-slate-700 bg-slate-900 px-2 py-0.5 font-mono text-xs font-bold text-amber-200">
+          <span className="inline-flex items-center gap-1 rounded-sm border border-slate-700 bg-slate-900 px-2.5 py-1 font-mono text-xs font-bold text-amber-200">
             <Clock size={12} className="text-amber-400" /> {formatClock(timeLeft)}
           </span>
           <button
             type="button"
             onClick={() => setSfxMuted((m) => !m)}
-            className="rounded-sm border border-slate-700 bg-slate-900 p-1 text-slate-300 hover:border-amber-400 hover:text-amber-300"
+            className="rounded-sm border border-slate-700 bg-slate-900 p-1.5 text-slate-300 hover:border-amber-400 hover:text-amber-300"
             title={sfxMuted ? 'Unmute SFX' : 'Mute SFX'}
           >
             {sfxMuted ? <VolumeX size={14} /> : <Volume2 size={14} />}
@@ -714,7 +1018,7 @@ export function LogicGateKeepGame({
           <button
             type="button"
             onClick={() => setBgmOn((b) => !b)}
-            className={`rounded-sm border p-1 ${
+            className={`rounded-sm border p-1.5 ${
               bgmOn
                 ? 'border-amber-500/70 bg-amber-950/60 text-amber-300'
                 : 'border-slate-700 bg-slate-900 text-slate-500'
@@ -726,117 +1030,129 @@ export function LogicGateKeepGame({
           <button
             type="button"
             onClick={onExit}
-            className="inline-flex items-center gap-1 rounded-sm border border-red-800 bg-red-950/60 px-2.5 py-0.5 text-[10px] font-black uppercase text-red-200 hover:bg-red-800"
+            className="inline-flex items-center gap-1 rounded-sm border border-red-800 bg-red-950/60 px-2.5 py-1 text-[11px] font-black uppercase text-red-200 hover:bg-red-800"
           >
             <LogOut size={12} /> Exit
           </button>
         </div>
       </div>
 
-      {/* ── SHARED 16:9 ROYAL GATEHOUSE STAGE (DUSK / DREAD / BLIGHT / EDEN) ── */}
-      <LogicGateKeepStage
-        settingId={activeSettingId}
-        portcullisOpen={portcullisOpen}
-        trapdoorOpen={trapdoorOpen}
-        activeLever={balconyHero.activeLever}
-        shaking={screenShake}
-        borderClassOverride={
-          currentEncounter.isBoss
-            ? 'border-red-500 shadow-[0_6px_0_#2b070c]'
-            : undefined
-        }
-        balconyLayer={
-          <div
-            className="absolute transition-all duration-500"
-            style={{
-              left: `${balconyHero.leftPct}%`,
-              bottom: `${GATEHOUSE_ANCHORS.balconyFloorBottomPct}%`,
-              transform: 'translateX(-50%)',
-            }}
-          >
-            <div className="relative">
-              <BattlePixelHero
-                config={characterConfig}
-                pose={balconyHero.pose}
-                facing={balconyHero.facing}
-                scale={1.06}
-                hasSword={false}
-              />
-              {balconyHero.showStaff && (
-                <img
-                  src="/images/logic-gate-keep/prop-arcane-staff.png"
-                  alt="Arcane Logic Staff"
-                  className={`pointer-events-none absolute -left-6 -top-4 w-9 h-auto -rotate-12 transition-transform duration-300 ${
-                    bossBlastFrame >= 1 ? 'scale-125' : ''
-                  }`}
-                  style={{
-                    imageRendering: 'pixelated',
-                    filter:
-                      bossBlastFrame >= 1
-                        ? 'drop-shadow(0 0 18px rgba(56,189,248,1)) drop-shadow(0 0 30px rgba(168,85,247,0.95))'
-                        : 'drop-shadow(0 0 10px rgba(56,189,248,0.85))',
-                  }}
+      {/* ── UNIFIED GAME FRAME: 16:9 GATEHOUSE STAGE + DIALOGUE + C++ TERMINAL ── */}
+      <div className="flex flex-col overflow-hidden rounded-sm border-2 border-slate-700 bg-[#0b1220] shadow-[0_6px_0_#05080f]">
+        <LogicGateKeepStage
+          settingId={activeSettingId}
+          portcullisOpen={portcullisOpen}
+          trapdoorOpen={trapdoorOpen}
+          showPitSplash={showPitSplash}
+          splashKey={splashKey}
+          activeLever={balconyHero.activeLever}
+          shaking={screenShake}
+          borderClassOverride={
+            currentEncounter.isBoss ? 'border-b-2 border-red-500 border-x-0 border-t-0' : 'border-b-2 border-slate-700 border-x-0 border-t-0'
+          }
+          balconyLayer={
+            <div
+              className="absolute transition-all duration-300 ease-out"
+              style={{
+                left: `${balconyHero.leftPct}%`,
+                bottom: `${GATEHOUSE_ANCHORS.balconyFloorBottomPct}%`,
+                transform: 'translateX(-50%)',
+              }}
+            >
+              <div className="relative">
+                <BattlePixelHero
+                  config={characterConfig}
+                  pose={balconyHero.pose}
+                  facing={balconyHero.facing}
+                  scale={1.12}
+                  hasSword={false}
                 />
-              )}
-            </div>
-          </div>
-        }
-        bridgeLayer={
-          <div
-            className="absolute transition-all duration-700 ease-in-out flex items-end justify-center"
-            style={{
-              left: `${travelerView.leftPct}%`,
-              bottom: `${travelerView.bottomPct}%`,
-              // Final Boss is 3x the size of normal NPCs/monsters!
-              height: travelerView.isBoss ? '50%' : '18.5%',
-              minWidth: travelerView.isBoss ? '110px' : '46px',
-              opacity: travelerView.opacity,
-              transform: travelerView.transform,
-              filter: activeSetting.spriteFilter,
-            }}
-          >
-            {/* Floating Parchment Variable Badge above Traveler while inspecting */}
-            {machineState === 'inspecting' && (
-              <div className="pointer-events-none absolute -top-11 left-1/2 z-30 -translate-x-1/2 whitespace-nowrap rounded-sm border border-amber-400/90 bg-[#140f08]/95 px-2.5 py-1 shadow-lg">
-                <div className="flex items-center gap-1.5">
+                {balconyHero.showStaff && (
                   <img
-                    src={
-                      currentEncounter.kind === 'ally'
-                        ? '/images/logic-gate-keep/icon-checkmark-seal.png'
-                        : '/images/logic-gate-keep/icon-forged-pass.png'
-                    }
-                    alt="Pass Seal"
-                    className="h-4 w-4 object-contain"
-                    style={{ imageRendering: 'pixelated' }}
+                    src="/images/logic-gate-keep/prop-arcane-staff.png"
+                    alt="Arcane Logic Staff"
+                    className={`pointer-events-none absolute -left-6 -top-4 h-auto w-9 -rotate-12 transition-transform duration-300 ${
+                      machineState === 'boss_charging' || machineState === 'boss_blasting'
+                        ? 'scale-125'
+                        : ''
+                    }`}
+                    style={{
+                      imageRendering: 'pixelated',
+                      filter:
+                        machineState === 'boss_charging' || machineState === 'boss_blasting'
+                          ? 'drop-shadow(0 0 18px rgba(56,189,248,1)) drop-shadow(0 0 30px rgba(168,85,247,0.95))'
+                          : 'drop-shadow(0 0 10px rgba(56,189,248,0.85))',
+                    }}
                   />
-                  <span className="font-mono text-[10px] font-bold text-amber-100">
-                    {currentEncounter.question.travelerVars
-                      .map((v) => `${v.key} = ${v.value}`)
-                      .join(' · ')}
-                  </span>
-                </div>
+                )}
               </div>
-            )}
+            </div>
+          }
+          bridgeLayer={
+            !travelerView.hidden ? (
+              <div
+                key={`actor-${currentIdx}-${currentEncounter.traveler.id}`}
+                className="absolute flex items-end justify-center overflow-visible"
+                style={{
+                  left: `${travelerView.leftPct}%`,
+                  bottom: `${travelerView.bottomPct}%`,
+                  // Consistent full-body scaling (zero cropping!) — Final Boss towers at ~2x-3x presence
+                  height: travelerView.isBoss ? '48%' : '24%',
+                  minWidth: travelerView.isBoss ? '120px' : '56px',
+                  opacity: travelerView.opacity,
+                  transform: travelerView.transform,
+                  transition: travelerView.transitionCss,
+                  filter: activeSetting.spriteFilter,
+                }}
+              >
+                {/* Floating Parchment Variable Badge above Traveler while inspecting */}
+                {machineState === 'inspecting' && (
+                  <div className="pointer-events-none absolute -top-11 left-1/2 z-30 -translate-x-1/2 whitespace-nowrap rounded-sm border border-amber-400/90 bg-[#140f08]/95 px-2.5 py-1 shadow-lg">
+                    <div className="flex items-center gap-1.5">
+                      <img
+                        src={
+                          currentEncounter.kind === 'ally'
+                            ? '/images/logic-gate-keep/icon-checkmark-seal.png'
+                            : '/images/logic-gate-keep/icon-forged-pass.png'
+                        }
+                        alt="Pass Seal"
+                        className="h-4 w-4 object-contain"
+                        style={{ imageRendering: 'pixelated' }}
+                      />
+                      <span className="font-mono text-[11px] font-bold text-amber-100">
+                        {currentEncounter.question.travelerVars
+                          .map((v) => `${v.key} = ${v.value}`)
+                          .join(' · ')}
+                      </span>
+                    </div>
+                  </div>
+                )}
 
-            {/* Cloaked Spy unmasking callout */}
-            {machineState === 'spy_trapdoor' && (
-              <div className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-sm bg-red-600 px-1.5 py-0.5 text-[10px] font-black text-white shadow">
-                !! UNMASKED!
+                {/* Spy unmasking callout on trapdoor drop OR wrong-answer castle breach */}
+                {(machineState === 'spy_lever' || machineState === 'spy_falling') && (
+                  <div className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-sm bg-red-600 px-2 py-0.5 text-[10px] font-black text-white shadow">
+                    !! UNMASKED!
+                  </div>
+                )}
+                {(machineState === 'wrong_monster_opening' ||
+                  machineState === 'wrong_monster_entering') && (
+                  <div className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-sm border border-red-300 bg-red-800 px-2 py-0.5 text-[10px] font-black text-white shadow">
+                    BREACHING GATE!
+                  </div>
+                )}
+
+                <img
+                  src={travelerView.spriteSrc}
+                  alt={currentEncounter.traveler.name}
+                  className={`h-full w-auto max-w-none object-contain ${travelerView.motionClass}`}
+                  style={{ imageRendering: 'pixelated' }}
+                />
               </div>
-            )}
-
-            <img
-              src={travelerView.spriteSrc}
-              alt={currentEncounter.traveler.name}
-              className="h-full w-auto max-w-none object-contain"
-              style={{ imageRendering: 'pixelated' }}
-            />
-          </div>
-        }
-        vfxLayer={
-          <>
-            {/* Arcane Logic Staff Diagonal Beam Blast (FINAL BOSS TWIST) */}
-            {machineState === 'boss_blast' && bossBlastFrame === 2 && (
+            ) : null
+          }
+          vfxLayer={
+            /* Arcane Logic Staff Diagonal Beam Blast (FINAL BOSS TWIST ONLY — NO gate damage VFX!) */
+            machineState === 'boss_blasting' ? (
               <>
                 <svg
                   className="pointer-events-none absolute inset-0 h-full w-full"
@@ -858,7 +1174,7 @@ export function LogicGateKeepGame({
                     stroke="url(#staffBeamGrad)"
                     strokeWidth="6.5"
                     strokeLinecap="round"
-                    opacity="0.75"
+                    opacity="0.78"
                   />
                   <line
                     x1="57"
@@ -871,7 +1187,7 @@ export function LogicGateKeepGame({
                   />
                 </svg>
                 <div
-                  className="pointer-events-none absolute animate-ping"
+                  className="pointer-events-none absolute"
                   style={{
                     left: '34%',
                     bottom: '18%',
@@ -882,269 +1198,314 @@ export function LogicGateKeepGame({
                   <img
                     src="/images/logic-gate-keep/vfx-impact-smash.png"
                     alt="Arcane Staff Blast Impact"
-                    className="w-full h-auto mix-blend-screen"
+                    className="h-auto w-full"
                     style={{
                       imageRendering: 'pixelated',
-                      filter: 'hue-rotate(190deg) brightness(1.3)',
+                      filter: 'hue-rotate(190deg) brightness(1.25)',
                     }}
                   />
                 </div>
               </>
-            )}
-
-            {/* Moat Water Splash positioned directly in the river arch below the trapdoor */}
-            {showMoatSplash && trapdoorOpen && (
-              <div
-                className="pointer-events-none absolute animate-bounce"
-                style={{
-                  left: `${GATEHOUSE_ANCHORS.moatSplashXPct}%`,
-                  bottom: `${GATEHOUSE_ANCHORS.moatSplashBottomPct}%`,
-                  width: '13%',
-                  transform: 'translateX(-50%)',
-                }}
-              >
-                <img
-                  src="/images/logic-gate-keep/vfx-water-splash.png"
-                  alt="Moat Splash"
-                  className="w-full h-auto"
-                  style={{
-                    imageRendering: 'pixelated',
-                    filter: activeSetting.splashFilter,
-                  }}
-                />
-              </div>
-            )}
-
-            {/* Gate Impact Starburst VFX when a spy/boss hits the Castle Gate */}
-            {machineState === 'wrong_gate_smash' && (
-              <div
-                className="pointer-events-none absolute animate-ping"
-                style={{
-                  left: '63%',
-                  bottom: '22%',
-                  width: '15%',
-                  transform: 'translateX(-50%)',
-                }}
-              >
-                <img
-                  src="/images/logic-gate-keep/vfx-impact-smash.png"
-                  alt="Gate Impact"
-                  className="w-full h-auto mix-blend-screen"
-                  style={{
-                    imageRendering: 'pixelated',
-                    filter: activeSetting.impactFilter,
-                  }}
-                />
-              </div>
-            )}
-          </>
-        }
-        overlayLayer={
-          <>
-            {/* Final Boss Warning Banner */}
-            {currentEncounter.isBoss && (
-              <div className="pointer-events-none absolute inset-x-0 top-2 flex justify-center px-3">
-                <div className="inline-flex items-center gap-2 rounded-sm border-2 border-red-500 bg-[#2a060b]/95 px-3 py-0.5 text-[10px] sm:text-xs font-black uppercase tracking-[0.16em] text-red-200 shadow-lg">
-                  <AlertTriangle size={13} className="text-amber-300 animate-pulse" />
-                  <span>
-                    FINAL BOSS: {currentEncounter.traveler.name} · USE ARCANE LOGIC STAFF!
-                  </span>
-                  <Wand2 size={13} className="text-sky-300" />
+            ) : null
+          }
+          overlayLayer={
+            <>
+              {/* Final Boss Warning Banner */}
+              {currentEncounter.isBoss && (
+                <div className="pointer-events-none absolute inset-x-0 top-2.5 flex justify-center px-3">
+                  <div className="inline-flex items-center gap-2 rounded-sm border-2 border-red-500 bg-[#2a060b]/95 px-3.5 py-1 text-[10px] sm:text-xs font-black uppercase tracking-[0.16em] text-red-200 shadow-lg">
+                    <AlertTriangle size={13} className="animate-pulse text-amber-300" />
+                    <span>
+                      FINAL BOSS: {currentEncounter.traveler.name} · USE ARCANE LOGIC STAFF!
+                    </span>
+                    <Wand2 size={13} className="text-sky-300" />
+                  </div>
                 </div>
-              </div>
-            )}
-
-            {/* Glowing Rune Status Indicator above the Portcullis Arch */}
-            {(machineState === 'ally_allow' ||
-              machineState === 'spy_trapdoor' ||
-              machineState === 'boss_blast' ||
-              machineState === 'wrong_gate_smash' ||
-              machineState === 'wrong_ally_dropped') && (
-              <div
-                className="pointer-events-none absolute -translate-x-1/2"
-                style={{ left: '63.5%', top: '46%' }}
-              >
-                <div
-                  className={`whitespace-nowrap rounded-sm border-2 px-2.5 py-0.5 text-[10px] sm:text-xs font-black uppercase tracking-widest shadow-lg ${
-                    machineState === 'ally_allow'
-                      ? 'border-emerald-300 bg-emerald-950/90 text-emerald-300'
-                      : machineState === 'boss_blast'
-                        ? 'border-sky-300 bg-indigo-950/95 text-sky-200'
-                        : 'border-red-400 bg-red-950/95 text-red-200'
-                  }`}
-                >
-                  {machineState === 'ally_allow'
-                    ? 'TRUE · GATE OPEN'
-                    : machineState === 'spy_trapdoor'
-                      ? 'FALSE · TRAPDOOR!'
-                      : machineState === 'boss_blast'
-                        ? 'ARCANE STAFF BLAST!'
-                        : 'LOGIC BREACH! -1 SHIELD'}
-                </div>
-              </div>
-            )}
-          </>
-        }
-      />
-
-      {/* ── TRAVELER DIALOGUE BAR (CLEANLY BELOW THE STAGE — NEVER COVERS MOAT!) ── */}
-      <div className="flex items-center justify-between gap-3 rounded-sm border border-slate-700/90 bg-[#080e1a] px-3.5 py-2">
-        <div className="min-w-0">
-          <span
-            className={`text-[10px] font-black uppercase tracking-wider ${
-              currentEncounter.isBoss
-                ? 'text-red-400'
-                : travelerView.isCloakedSpy
-                  ? 'text-purple-300'
-                  : 'text-amber-300'
-            }`}
-          >
-            {travelerView.isCloakedSpy
-              ? 'Hooded Traveler (Suspicious)'
-              : `${currentEncounter.traveler.name} · ${currentEncounter.traveler.role}`}
-          </span>
-          <p className="truncate text-xs text-slate-100">
-            &ldquo;
-            {currentEncounter.isBoss
-              ? currentEncounter.question.bossLine
-              : currentEncounter.kind === 'ally'
-                ? currentEncounter.question.allyLine
-                : currentEncounter.question.spyLine}
-            &rdquo;
-          </p>
-        </div>
-        <span className="shrink-0 rounded-sm border border-sky-700/70 bg-sky-950/70 px-2 py-0.5 text-[10px] font-bold text-sky-200">
-          {currentEncounter.question.concept}
-        </span>
-      </div>
-
-      {/* ── COMPACT C++ CONTROL-STRUCTURE TERMINAL (FITS IN VIEWPORT!) ── */}
-      <div className="rounded-sm border-2 border-slate-700 bg-[#0b1220] p-3.5 shadow-[0_5px_0_#05080f]">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-amber-300">
-            <Code2 size={14} />
-            <span>
-              {currentEncounter.mode === 'coding'
-                ? 'Live C++ Gate Control Terminal'
-                : 'Evaluate C++ Gate Condition'}
-            </span>
-          </div>
-          <span className="text-[10px] font-mono text-slate-400">
-            {currentEncounter.isBoss
-              ? 'Solve to fire the Arcane Logic Staff!'
-              : currentEncounter.kind === 'ally'
-                ? 'Correct logic operates the Golden Gate Lever'
-                : 'Correct logic triggers the Crimson Trapdoor'}
-          </span>
-        </div>
-
-        <p className="mt-1.5 text-xs sm:text-sm font-bold text-slate-100">
-          {currentEncounter.mode === 'coding'
-            ? currentEncounter.question.codingChallenge.instruction
-            : currentEncounter.question.prompt}
-        </p>
-
-        {currentEncounter.mode === 'multiple_choice' && (
-          <pre className="mt-2 overflow-x-auto rounded-sm border border-slate-700/80 bg-[#050912] px-3 py-2 font-mono text-xs text-emerald-300 leading-snug">
-            {currentEncounter.question.code}
-          </pre>
-        )}
-
-        {currentEncounter.mode === 'multiple_choice' ? (
-          <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-3">
-            {currentEncounter.shuffledOptions.map((opt) => {
-              const isSelected = selectedOptionId === opt.id;
-              let btnClass =
-                'border-slate-700 bg-[#121c30] text-slate-100 hover:border-amber-400 hover:bg-[#192640]';
-              if (answerResolved) {
-                if (opt.isCorrect) {
-                  btnClass = 'border-emerald-400 bg-emerald-950/90 text-emerald-200';
-                } else if (isSelected && !opt.isCorrect) {
-                  btnClass = 'border-red-500 bg-red-950/90 text-red-200';
-                } else {
-                  btnClass = 'border-slate-800 bg-slate-900/50 text-slate-500';
-                }
-              }
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  disabled={answerResolved || machineState === 'approaching'}
-                  onClick={() => handleSelectOption(opt.id, opt.isCorrect)}
-                  className={`rounded-sm border-2 px-3 py-2 text-left font-mono text-xs font-bold transition ${btnClass}`}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="mt-2.5 space-y-2">
-            {commentTip && <p className="font-mono text-[11px] text-sky-300/90">{commentTip}</p>}
-            <textarea
-              value={codingInput}
-              onChange={(e) => setCodingInput(e.target.value)}
-              disabled={answerResolved}
-              rows={2}
-              spellCheck={false}
-              placeholder="Write your C++ if / else / switch statement here..."
-              className="w-full rounded-sm border-2 border-slate-700 bg-[#050912] p-2.5 font-mono text-xs text-emerald-200 focus:border-amber-400 focus:outline-none"
-            />
-            {!answerResolved && (
-              <button
-                type="button"
-                disabled={machineState === 'approaching'}
-                onClick={handleSubmitCoding}
-                className="inline-flex items-center gap-2 rounded-sm border border-amber-400 bg-amber-400 px-4 py-1.5 text-xs font-black uppercase tracking-wider text-amber-950 hover:bg-amber-300 transition"
-              >
-                {currentEncounter.isBoss ? (
-                  <>
-                    <Wand2 size={14} /> Cast Arcane Logic Blast
-                  </>
-                ) : (
-                  <>
-                    <Sparkles size={14} /> Execute Gate Logic
-                  </>
-                )}
-              </button>
-            )}
-          </div>
-        )}
-
-        {/* Feedback + Next Button */}
-        {answerResolved && (
-          <div
-            className={`mt-2.5 flex flex-wrap items-center justify-between gap-2.5 rounded-sm border px-3 py-2 ${
-              lastWasCorrect
-                ? 'border-emerald-500/80 bg-emerald-950/70 text-emerald-100'
-                : 'border-red-500/80 bg-red-950/70 text-red-100'
-            }`}
-          >
-            <div className="flex items-start gap-2 text-xs leading-snug">
-              {lastWasCorrect ? (
-                <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-400" />
-              ) : (
-                <XCircle size={15} className="mt-0.5 shrink-0 text-red-400" />
               )}
-              <span>{feedbackText}</span>
+
+              {/* Glowing Rune Status Indicator above the Portcullis Arch */}
+              {statusRune && (
+                <div
+                  className="pointer-events-none absolute -translate-x-1/2"
+                  style={{ left: '63.8%', top: '44%' }}
+                >
+                  <div
+                    className={`whitespace-nowrap rounded-sm border-2 px-3 py-1 text-[10px] sm:text-xs font-black uppercase tracking-widest shadow-lg ${statusRune.cls}`}
+                  >
+                    {statusRune.label}
+                  </div>
+                </div>
+              )}
+            </>
+          }
+        />
+
+        {/* ── RPG DIALOGUE & C++ CONTROL-STRUCTURE PANEL (ZERO OVERFLOW, NATURAL WRAPPING!) ── */}
+        <div className="space-y-3.5 p-4 sm:p-5">
+          {/* Traveler Dialogue Box — full multi-line wrapping, generous padding, zero clipping! */}
+          <div className="rounded-sm border border-slate-700/90 bg-[#070d18] px-4 py-3 space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span
+                className={`text-[11px] font-black uppercase tracking-wider ${
+                  currentEncounter.isBoss
+                    ? 'text-red-400'
+                    : travelerView.isCloakedSpy
+                      ? 'text-purple-300'
+                      : 'text-amber-300'
+                }`}
+              >
+                {travelerView.isCloakedSpy
+                  ? 'Hooded Traveler (Suspicious)'
+                  : `${currentEncounter.traveler.name} · ${currentEncounter.traveler.role}`}
+              </span>
+              <span className="shrink-0 rounded-sm border border-sky-700/70 bg-sky-950/70 px-2.5 py-0.5 text-[10px] font-bold text-sky-200">
+                {currentEncounter.question.cloCode} · {currentEncounter.question.concept}
+              </span>
+            </div>
+            <p className="whitespace-normal break-words text-xs sm:text-sm italic leading-relaxed text-amber-100/95">
+              &ldquo;
+              {currentEncounter.isBoss
+                ? currentEncounter.question.bossLine
+                : currentEncounter.kind === 'ally'
+                  ? currentEncounter.question.allyLine
+                  : currentEncounter.question.spyLine}
+              &rdquo;
+            </p>
+          </div>
+
+          {/* C++ Conditional Gate Terminal */}
+          <div className="space-y-3 rounded-sm border border-slate-700/80 bg-[#060b14] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-amber-300">
+                <Code2 size={15} />
+                <span>
+                  {currentEncounter.mode === 'coding'
+                    ? 'C++ Gate Control Terminal · Quick-Tap or Live Code'
+                    : 'Evaluate C++ Gate Condition'}
+                </span>
+              </div>
+              <span className="text-[11px] font-mono text-slate-400">
+                {currentEncounter.isBoss
+                  ? 'Solve to fire the Arcane Logic Staff!'
+                  : 'TRUE -> Golden Lever (Open Gate) · FALSE -> Red Lever (Trapdoor)'}
+              </span>
             </div>
 
-            {shields > 0 && (
-              <button
-                type="button"
-                onClick={handleNextEncounter}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-sm border border-amber-400 bg-amber-400 px-3.5 py-1.5 text-xs font-black uppercase tracking-wider text-amber-950 hover:bg-amber-300 transition"
+            <p className="whitespace-normal break-words text-xs sm:text-sm font-bold leading-relaxed text-slate-100">
+              {currentEncounter.mode === 'coding'
+                ? currentEncounter.question.codingChallenge.instruction
+                : currentEncounter.question.prompt}
+            </p>
+
+            {/* Always show the live C++ conditional snippet so students read the actual if/else rule */}
+            <pre className="overflow-x-auto rounded-sm border border-slate-700/80 bg-[#03070f] px-3.5 py-2.5 font-mono text-xs sm:text-[13px] leading-relaxed text-emerald-300">
+              <code>{currentEncounter.question.code}</code>
+            </pre>
+
+            {currentEncounter.mode === 'multiple_choice' ? (
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                {currentEncounter.shuffledOptions.map((opt, idx) => {
+                  const isSelected = selectedOptionId === opt.id;
+                  const letter = ['A', 'B', 'C'][idx] ?? '•';
+                  let btnClass =
+                    'border-slate-700 bg-[#111b2e] text-slate-100 hover:border-amber-400 hover:bg-[#182640]';
+                  if (answerResolved) {
+                    if (opt.isCorrect) {
+                      btnClass = 'border-emerald-400 bg-emerald-950/90 text-emerald-200';
+                    } else if (isSelected && !opt.isCorrect) {
+                      btnClass = 'border-red-500 bg-red-950/90 text-red-200';
+                    } else {
+                      btnClass = 'border-slate-800 bg-slate-900/50 text-slate-500';
+                    }
+                  }
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      disabled={!canInteract}
+                      onClick={() => handleSelectOption(opt.id, opt.isCorrect)}
+                      className={`rounded-sm border-2 px-3.5 py-2.5 text-left font-mono text-xs sm:text-sm font-bold transition disabled:cursor-not-allowed ${btnClass}`}
+                    >
+                      <span className="mr-2 inline-block border border-amber-400/60 px-1.5 py-0.5 text-[10px] font-black text-amber-300">
+                        {letter}
+                      </span>
+                      <span>{opt.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {/* RESTORED QUICK-TAP TRUE / FALSE CONDITIONAL CONTROLS */}
+                <div className="rounded-sm border border-amber-500/40 bg-[#0b1426] p-3 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-black uppercase tracking-wider text-amber-300">
+                    <span>Quick-Tap C++ Conditional Decision</span>
+                    <span className="font-mono text-[10px] text-slate-400">
+                      if (condition) &#123; TRUE &#125; else &#123; FALSE &#125;
+                    </span>
+                  </div>
+                  {currentEncounter.isBoss ? (
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                      {currentEncounter.shuffledOptions.map((opt, idx) => {
+                        const letter = ['A', 'B', 'C'][idx] ?? '•';
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            disabled={!canInteract}
+                            onClick={() => handleSelectOption(opt.id, opt.isCorrect)}
+                            className="rounded-sm border-2 border-sky-500/70 bg-indigo-950/80 px-3 py-2 text-left font-mono text-xs font-bold text-sky-100 hover:border-amber-400 hover:bg-indigo-900/90 transition disabled:opacity-50"
+                          >
+                            <span className="mr-2 inline-block border border-sky-400/60 px-1.5 py-0.5 text-[10px] font-black text-amber-300">
+                              {letter}
+                            </span>
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      <button
+                        type="button"
+                        disabled={!canInteract}
+                        onClick={() => handleQuickTapConditional(true)}
+                        className="flex items-center justify-between gap-2 rounded-sm border-2 border-amber-400/80 bg-amber-950/55 px-3.5 py-2.5 text-left transition hover:bg-amber-900/70 disabled:opacity-50"
+                      >
+                        <div className="flex items-center gap-2">
+                          <DoorOpen size={16} className="shrink-0 text-amber-300" />
+                          <div>
+                            <div className="font-mono text-xs font-black text-amber-200">
+                              TRUE · Golden Lever
+                            </div>
+                            <div className="text-[11px] text-amber-100/80">
+                              Condition is true — Open Portcullis
+                            </div>
+                          </div>
+                        </div>
+                        <span className="font-mono text-[10px] font-bold text-emerald-300">
+                          if (true)
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={!canInteract}
+                        onClick={() => handleQuickTapConditional(false)}
+                        className="flex items-center justify-between gap-2 rounded-sm border-2 border-red-500/80 bg-red-950/55 px-3.5 py-2.5 text-left transition hover:bg-red-900/70 disabled:opacity-50"
+                      >
+                        <div className="flex items-center gap-2">
+                          <ArrowDownToLine size={16} className="shrink-0 text-red-300" />
+                          <div>
+                            <div className="font-mono text-xs font-black text-red-200">
+                              FALSE · Red Lever
+                            </div>
+                            <div className="text-[11px] text-red-100/80">
+                              Condition is false — Trigger Trapdoor
+                            </div>
+                          </div>
+                        </div>
+                        <span className="font-mono text-[10px] font-bold text-red-300">
+                          else
+                        </span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Optional Direct C++ Terminal + Quick-Insert Chips */}
+                <div className="space-y-2">
+                  {commentTip && (
+                    <p className="font-mono text-[11px] text-sky-300/90">{commentTip}</p>
+                  )}
+                  <textarea
+                    value={codingInput}
+                    onChange={(e) => setCodingInput(e.target.value)}
+                    disabled={answerResolved}
+                    rows={2}
+                    spellCheck={false}
+                    placeholder="Or type your C++ if / else / switch statement directly..."
+                    className="w-full rounded-sm border-2 border-slate-700 bg-[#040812] p-2.5 font-mono text-xs text-emerald-200 focus:border-amber-400 focus:outline-none disabled:opacity-60"
+                  />
+                  {!answerResolved && (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1">
+                        <span className="mr-1 text-[10px] font-bold uppercase text-slate-400">
+                          Quick Insert:
+                        </span>
+                        {CPP_QUICK_CHIPS.map((chip) => (
+                          <button
+                            key={chip}
+                            type="button"
+                            disabled={!canInteract}
+                            onClick={() => handleAppendChip(chip)}
+                            className="border border-slate-700 bg-[#0d1628] px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-300 hover:border-amber-400 hover:text-amber-200 disabled:opacity-40"
+                          >
+                            {chip}
+                          </button>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        disabled={!canInteract || !codingInput.trim()}
+                        onClick={handleSubmitCoding}
+                        className="inline-flex items-center gap-2 rounded-sm border border-amber-400 bg-amber-400 px-4 py-1.5 text-xs font-black uppercase tracking-wider text-amber-950 hover:bg-amber-300 transition disabled:opacity-50"
+                      >
+                        {currentEncounter.isBoss ? (
+                          <>
+                            <Wand2 size={14} /> Cast Arcane Blast
+                          </>
+                        ) : (
+                          <>
+                            <Sparkles size={14} /> Run C++ Logic
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Feedback + Synchronized Next Button (enabled ONLY after full visual resolution completes!) */}
+            {answerResolved && (
+              <div
+                className={`flex flex-wrap items-center justify-between gap-3 rounded-sm border-2 px-4 py-3 ${
+                  lastWasCorrect
+                    ? 'border-emerald-500/80 bg-emerald-950/75 text-emerald-100'
+                    : 'border-red-500/80 bg-red-950/75 text-red-100'
+                }`}
               >
-                <span>
-                  {currentIdx + 1 >= encounters.length
-                    ? 'Claim Logic Gate Gem'
-                    : 'Next Traveler'}
-                </span>
-                <ArrowRight size={14} />
-              </button>
+                <div className="flex min-w-0 flex-1 items-start gap-2.5 text-xs sm:text-sm leading-relaxed">
+                  {lastWasCorrect ? (
+                    <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-400" />
+                  ) : (
+                    <XCircle size={16} className="mt-0.5 shrink-0 text-red-400" />
+                  )}
+                  <span className="whitespace-normal break-words">{feedbackText}</span>
+                </div>
+
+                {shields > 0 && (
+                  <button
+                    type="button"
+                    disabled={!resolutionComplete}
+                    onClick={handleNextEncounter}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-sm border border-amber-400 bg-amber-400 px-4 py-2 text-xs font-black uppercase tracking-wider text-amber-950 hover:bg-amber-300 transition disabled:cursor-wait disabled:opacity-50"
+                  >
+                    <span>
+                      {!resolutionComplete
+                        ? 'Resolving...'
+                        : currentIdx + 1 >= encounters.length
+                          ? 'Claim Logic Gate Gem'
+                          : 'Next Traveler'}
+                    </span>
+                    <ArrowRight size={14} />
+                  </button>
+                )}
+              </div>
             )}
           </div>
-        )}
+        </div>
       </div>
     </div>
   );

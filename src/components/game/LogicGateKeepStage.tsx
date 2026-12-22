@@ -9,35 +9,50 @@ import {
 
 interface LogicGateKeepStageProps {
   settingId: LogicGateSettingId;
-  /** Portcullis state: slides iron grate smoothly UP when true, DOWN when false */
+  /** Portcullis state: slides the real iron portcullis sprite smoothly UP when true, DOWN when false */
   portcullisOpen?: boolean;
-  /** Trapdoor state: swings double wooden leaves open when true */
+  /** Trapdoor state: swings embedded perspective wooden double doors open downward when true */
   trapdoorOpen?: boolean;
-  /** Highlight & tilt the Golden (TRUE) or Crimson (FALSE) lever on the balcony */
+  /** Anchored one-shot water splash inside the open trapdoor pit (never bounces, never on closed doors) */
+  showPitSplash?: boolean;
+  /** Unique key to replay the one-shot splash cleanly per encounter */
+  splashKey?: number;
+  /** Highlight & rotate the Golden (TRUE) or Crimson (FALSE) balcony lever around its base pivot */
   activeLever?: 'none' | 'golden' | 'red';
-  /** Screen shake on gate smash or boss blast */
+  /** Screen shake on boss blast or citadel verdict */
   shaking?: boolean;
   /** Optional custom border override (e.g. Boss red border) */
   borderClassOverride?: string;
-  /** Balcony actors (rendered BEHIND the pixel-exact setting balustrade mask!) */
+  /** Layer 5: Student Avatar on balcony (rendered BEHIND the pixel-exact stone railing mask) */
   balconyLayer?: React.ReactNode;
-  /** Bridge actors (travelers, bosses, judge, descending hero) */
+  /** Layer 8: Active NPC, spy, 3x boss, judge, or descending hero on the bridge */
   bridgeLayer?: React.ReactNode;
-  /** Transparent VFX layer (moat water splash, impact starburst, arcane beam) */
+  /** Layer 9: Environmental VFX (arcane beam, judgment strike) */
   vfxLayer?: React.ReactNode;
-  /** Floating badges, rune banners, skip buttons */
+  /** Layer 10: Floating gameplay status indicators, banners, skip buttons */
   overlayLayer?: React.ReactNode;
 }
 
 /**
- * Shared 16:9 Gatehouse Stage Renderer for ALL 4 settings (Dusk, Dread, Blight, Eden).
- * Enforces responsive viewport sizing, strict Z-index layering, pixel-exact balcony railing masking,
- * animated portcullis & wooden trapdoor, lever feedback, and per-setting atmosphere.
+ * Shared 16:9 Royal Gatehouse Stage Renderer for ALL 4 settings (Dusk, Dread, Blight, Eden).
+ * Implements the strict 10-layer back-to-front rendering stack:
+ *   1. Castle background (z-0) + setting ambient atmosphere (z-5/z-6)
+ *   2. Dark gateway interior (z-10)
+ *   3. Sliding iron portcullis sprite (z-11)
+ *   4. Balcony levers (z-14)
+ *   5. Student Avatar (z-18)
+ *   6. Balcony railing foreground mask (z-22)
+ *   7. Embedded perspective bridge trapdoor + anchored pit splash (z-24)
+ *   8. Active NPC or enemy (z-26)
+ *   9. Environmental VFX (z-30)
+ *  10. Floating gameplay status indicators (z-35)
  */
 export function LogicGateKeepStage({
   settingId,
   portcullisOpen = false,
   trapdoorOpen = false,
+  showPitSplash = false,
+  splashKey = 0,
   activeLever = 'none',
   shaking = false,
   borderClassOverride,
@@ -50,16 +65,34 @@ export function LogicGateKeepStage({
 
   return (
     <div
-      className={`relative mx-auto w-full overflow-hidden rounded-sm border-2 bg-[#070a12] ${
+      className={`relative w-full overflow-hidden border-2 bg-[#070a12] ${
         borderClassOverride ?? setting.stageBorderClass
       } ${shaking ? 'animate-[shake_0.35s_ease-in-out_1]' : ''}`}
-      style={{
-        // Responsive viewport cap so HUD + Stage + Dialogue + C++ Terminal fit cleanly on desktop screens
-        maxWidth: 'min(100%, calc(52vh * 16 / 9))',
-      }}
     >
+      {/* Inline scoped keyframes for restrained one-shot anchored moat splash (zero bouncing!) */}
+      <style jsx>{`
+        @keyframes lgkMoatSplashOnce {
+          0% {
+            opacity: 0;
+            transform: translate(-50%, 35%) scale(0.82);
+          }
+          22% {
+            opacity: 1;
+            transform: translate(-50%, 0%) scale(1);
+          }
+          68% {
+            opacity: 0.95;
+            transform: translate(-50%, -4%) scale(1.03);
+          }
+          100% {
+            opacity: 0;
+            transform: translate(-50%, 8%) scale(0.96);
+          }
+        }
+      `}</style>
+
       <div className="relative aspect-[16/9] w-full overflow-hidden select-none">
-        {/* ── Z-0: SETTING BACKGROUND ARTWORK (1344x756 exact 16:9) ── */}
+        {/* ── LAYER 1 (Z-0): SETTING BACKGROUND ARTWORK (1344x756 exact 16:9) ── */}
         <img
           src={setting.bgPath}
           alt={setting.subtitle}
@@ -67,7 +100,7 @@ export function LogicGateKeepStage({
           style={{ imageRendering: 'pixelated' }}
         />
 
-        {/* ── Z-5: SETTING-SPECIFIC AMBIENT ATMOSPHERE ── */}
+        {/* Setting-specific ambient atmosphere (fireflies / storm rain / embers / golden motes) */}
         <SettingAmbientOverlay effect={setting.ambientEffect} />
 
         {/* Subtle setting-tuned vignette */}
@@ -76,7 +109,7 @@ export function LogicGateKeepStage({
           style={{ background: setting.vignetteCss }}
         />
 
-        {/* ── Z-10: ANIMATED PORTCULLIS ARCHWAY (OPENS & CLOSES SMOOTHLY) ── */}
+        {/* ── LAYER 2 (Z-10) & LAYER 3 (Z-11): DARK GATEWAY INTERIOR + SLIDING IRON PORTCULLIS ── */}
         <div
           className="pointer-events-none absolute z-10 overflow-hidden"
           style={{
@@ -84,127 +117,82 @@ export function LogicGateKeepStage({
             bottom: `${GATEHOUSE_ANCHORS.portcullis.bottomPct}%`,
             width: `${GATEHOUSE_ANCHORS.portcullis.widthPct}%`,
             height: `${GATEHOUSE_ANCHORS.portcullis.heightPct}%`,
-            borderRadius: '50% 50% 2px 2px / 30% 30% 2px 2px',
+            borderRadius: '50% 50% 0 0 / 28% 28% 0 0',
           }}
         >
-          {/* Dark castle interior tunnel revealed when portcullis lifts */}
+          {/* Layer 2: Dark castle doorway interior behind the iron grate (NO teal rectangle!) */}
           <div
-            className="absolute inset-0 transition-opacity duration-500"
+            className="absolute inset-0"
             style={{
               background: setting.archTunnelBg,
-              boxShadow: portcullisOpen ? setting.archInnerGlow : 'none',
-              opacity: portcullisOpen ? 1 : 0,
             }}
           />
-          {/* Sliding iron portcullis bars */}
-          <div
-            className="absolute inset-0 transition-transform duration-700 ease-in-out"
+
+          {/* Layer 3: Actual extracted iron portcullis sprite sliding smoothly upward */}
+          <img
+            src="/images/logic-gate-keep/prop-portcullis.png"
+            alt=""
+            aria-hidden="true"
+            className="absolute inset-0 z-[11] h-full w-full object-fill"
             style={{
-              transform: portcullisOpen ? 'translateY(-88%)' : 'translateY(0%)',
-              opacity: portcullisOpen ? 0.95 : 0,
-              backgroundImage:
-                'repeating-linear-gradient(90deg, rgba(15,23,42,0.92) 0px, rgba(15,23,42,0.92) 3px, rgba(71,85,105,0.7) 3px, rgba(71,85,105,0.7) 5px, transparent 5px, transparent 13px), repeating-linear-gradient(0deg, rgba(15,23,42,0.92) 0px, rgba(15,23,42,0.92) 3px, rgba(71,85,105,0.65) 3px, rgba(71,85,105,0.65) 5px, transparent 5px, transparent 16px)',
-              borderBottom: '3px solid #1e293b',
+              imageRendering: 'pixelated',
+              transition: 'transform 600ms ease-in-out',
+              transform: portcullisOpen ? 'translateY(-90%)' : 'translateY(0%)',
             }}
           />
         </div>
 
-        {/* ── Z-12: ANIMATED DOUBLE-LEAF WOODEN TRAPDOOR ── */}
+        {/* ── LAYER 4 (Z-14): ANIMATED BALCONY LEVERS (GOLDEN LEFT & RED RIGHT) ── */}
+        {/* Golden Lever (TRUE / OPEN GATE) — rotates downward around its base pivot */}
         <div
-          className="pointer-events-none absolute z-[12] overflow-hidden"
+          className="pointer-events-none absolute z-[14]"
           style={{
-            left: `${GATEHOUSE_ANCHORS.trapdoor.leftPct}%`,
-            bottom: `${GATEHOUSE_ANCHORS.trapdoor.bottomPct}%`,
-            width: `${GATEHOUSE_ANCHORS.trapdoor.widthPct}%`,
-            height: `${GATEHOUSE_ANCHORS.trapdoor.heightPct}%`,
-          }}
-        >
-          {/* Dark moat drop pit revealed when leaves swing open */}
-          <div
-            className="absolute inset-0 transition-opacity duration-300"
-            style={{
-              opacity: trapdoorOpen ? 1 : 0,
-              background:
-                'linear-gradient(180deg, rgba(3,7,18,0.96) 0%, rgba(12,24,38,0.92) 100%)',
-              boxShadow: 'inset 0 4px 10px rgba(0,0,0,0.95)',
-              border: '1px solid rgba(120,53,15,0.85)',
-            }}
-          />
-          {/* Left hinged wooden trapdoor leaf */}
-          <div
-            className="absolute inset-y-0 left-0 w-1/2 origin-left transition-all duration-300"
-            style={{
-              opacity: trapdoorOpen ? 1 : 0,
-              transform: trapdoorOpen ? 'scaleX(0.24) skewY(16deg)' : 'scaleX(1)',
-              background: 'linear-gradient(90deg, #5c3a21 0%, #7c4f2b 75%, #3f2614 100%)',
-              borderRight: '2px solid #1f2937',
-              borderTop: '2px solid #92400e',
-            }}
-          />
-          {/* Right hinged wooden trapdoor leaf */}
-          <div
-            className="absolute inset-y-0 right-0 w-1/2 origin-right transition-all duration-300"
-            style={{
-              opacity: trapdoorOpen ? 1 : 0,
-              transform: trapdoorOpen ? 'scaleX(0.24) skewY(-16deg)' : 'scaleX(1)',
-              background: 'linear-gradient(270deg, #5c3a21 0%, #7c4f2b 75%, #3f2614 100%)',
-              borderLeft: '2px solid #1f2937',
-              borderTop: '2px solid #92400e',
-            }}
-          />
-        </div>
-
-        {/* ── Z-14: ANIMATED GOLDEN & RED LEVER INDICATORS ON BALCONY ── */}
-        {/* Golden Lever (TRUE / OPEN GATE) */}
-        <div
-          className="pointer-events-none absolute z-[14] transition-all duration-300"
-          style={{
-            left: '51.6%',
-            bottom: '66.8%',
-            width: '2.4%',
-            height: '6.5%',
+            left: '51.9%',
+            bottom: '69.8%',
+            width: '1.8%',
+            height: '4.6%',
           }}
         >
           <div
-            className="h-full w-full origin-bottom transition-transform duration-300"
+            className="h-full w-full origin-bottom transition-transform duration-300 ease-out"
             style={{
-              transform: activeLever === 'golden' ? 'rotate(48deg) scale(1.12)' : 'rotate(-18deg)',
+              transform: activeLever === 'golden' ? 'rotate(46deg)' : 'rotate(-16deg)',
               opacity: activeLever === 'golden' ? 1 : 0,
             }}
           >
-            <div className="mx-auto h-full w-1 rounded-full bg-amber-300 shadow-[0_0_12px_rgba(251,191,36,1)]" />
-            <div className="absolute -top-1 left-1/2 h-2.5 w-2.5 -translate-x-1/2 rounded-full border border-amber-900 bg-amber-300 shadow-[0_0_14px_rgba(251,191,36,1)]" />
+            <div className="mx-auto h-full w-1 rounded-full bg-amber-300 shadow-[0_0_10px_rgba(251,191,36,0.95)]" />
+            <div className="absolute -top-1 left-1/2 h-2.5 w-2.5 -translate-x-1/2 rounded-full border border-amber-900 bg-amber-300 shadow-[0_0_12px_rgba(251,191,36,1)]" />
           </div>
         </div>
 
-        {/* Red Lever (FALSE / TRAPDOOR) */}
+        {/* Red Lever (FALSE / TRAPDOOR) — slams downward around its base pivot */}
         <div
-          className="pointer-events-none absolute z-[14] transition-all duration-300"
+          className="pointer-events-none absolute z-[14]"
           style={{
-            left: '70.8%',
-            bottom: '66.8%',
-            width: '2.4%',
-            height: '6.5%',
+            left: '71.5%',
+            bottom: '68.8%',
+            width: '1.8%',
+            height: '4.6%',
           }}
         >
           <div
-            className="h-full w-full origin-bottom transition-transform duration-300"
+            className="h-full w-full origin-bottom transition-transform duration-300 ease-out"
             style={{
-              transform: activeLever === 'red' ? 'rotate(-48deg) scale(1.12)' : 'rotate(18deg)',
+              transform: activeLever === 'red' ? 'rotate(-46deg)' : 'rotate(16deg)',
               opacity: activeLever === 'red' ? 1 : 0,
             }}
           >
-            <div className="mx-auto h-full w-1 rounded-full bg-red-400 shadow-[0_0_12px_rgba(248,113,113,1)]" />
-            <div className="absolute -top-1 left-1/2 h-2.5 w-2.5 -translate-x-1/2 rounded-full border border-red-950 bg-red-400 shadow-[0_0_14px_rgba(248,113,113,1)]" />
+            <div className="mx-auto h-full w-1 rounded-full bg-red-400 shadow-[0_0_10px_rgba(248,113,113,0.95)]" />
+            <div className="absolute -top-1 left-1/2 h-2.5 w-2.5 -translate-x-1/2 rounded-full border border-red-950 bg-red-400 shadow-[0_0_12px_rgba(248,113,113,1)]" />
           </div>
         </div>
 
-        {/* ── Z-18: BALCONY AVATAR LAYER (BEHIND RAILING MASK) ── */}
+        {/* ── LAYER 5 (Z-18): STUDENT AVATAR ON BALCONY (BEHIND RAILING MASK) ── */}
         {balconyLayer && (
           <div className="pointer-events-none absolute inset-0 z-[18]">{balconyLayer}</div>
         )}
 
-        {/* ── Z-22: PIXEL-EXACT FOREGROUND BALCONY RAILING MASK (ALL 4 SETTINGS!) ── */}
+        {/* ── LAYER 6 (Z-22): PIXEL-EXACT FOREGROUND BALCONY RAILING MASK (ALL 4 SETTINGS!) ── */}
         <img
           src={setting.bgPath}
           alt=""
@@ -216,17 +204,91 @@ export function LogicGateKeepStage({
           }}
         />
 
-        {/* ── Z-25: BRIDGE ACTORS LAYER (TRAVELERS, 3x BOSSES, JUDGE, HERO) ── */}
+        {/* ── LAYER 7 (Z-24): EMBEDDED PERSPECTIVE BRIDGE TRAPDOOR + ANCHORED PIT SPLASH ── */}
+        {/* Strictly clipped to the bridge's exact perspective trapdoor polygon — ZERO exposed corners! */}
+        <div
+          className="pointer-events-none absolute inset-0 z-[24]"
+          style={{
+            clipPath: GATEHOUSE_ANCHORS.trapdoorClipPolygon,
+          }}
+        >
+          {/* Dark moat drop pit revealed strictly inside the stone/iron frame when open */}
+          <div
+            className="absolute inset-0 transition-opacity duration-200"
+            style={{
+              opacity: trapdoorOpen ? 1 : 0,
+              background:
+                'linear-gradient(180deg, rgba(2,6,14,0.98) 0%, rgba(8,18,30,0.95) 68%, rgba(14,34,52,0.92) 100%)',
+              boxShadow: 'inset 0 6px 14px rgba(0,0,0,0.98)',
+            }}
+          />
+
+          {/* Hinged left wooden trapdoor leaf swinging downward into the pit */}
+          <div
+            className="absolute transition-all duration-300 ease-in"
+            style={{
+              left: `${GATEHOUSE_ANCHORS.trapdoorPitBox.leftPct}%`,
+              top: `${GATEHOUSE_ANCHORS.trapdoorPitBox.topPct}%`,
+              width: `${GATEHOUSE_ANCHORS.trapdoorPitBox.widthPct / 2}%`,
+              height: `${GATEHOUSE_ANCHORS.trapdoorPitBox.heightPct}%`,
+              transformOrigin: 'left center',
+              opacity: trapdoorOpen ? 1 : 0,
+              transform: trapdoorOpen ? 'scaleX(0.18) skewY(18deg)' : 'scaleX(1)',
+              background: setting.trapdoorLeafBg,
+              borderRight: '2px solid #1e140c',
+            }}
+          />
+
+          {/* Hinged right wooden trapdoor leaf swinging downward into the pit */}
+          <div
+            className="absolute transition-all duration-300 ease-in"
+            style={{
+              left: `${
+                GATEHOUSE_ANCHORS.trapdoorPitBox.leftPct +
+                GATEHOUSE_ANCHORS.trapdoorPitBox.widthPct / 2
+              }%`,
+              top: `${GATEHOUSE_ANCHORS.trapdoorPitBox.topPct}%`,
+              width: `${GATEHOUSE_ANCHORS.trapdoorPitBox.widthPct / 2}%`,
+              height: `${GATEHOUSE_ANCHORS.trapdoorPitBox.heightPct}%`,
+              transformOrigin: 'right center',
+              opacity: trapdoorOpen ? 1 : 0,
+              transform: trapdoorOpen ? 'scaleX(0.18) skewY(-18deg)' : 'scaleX(1)',
+              background: setting.trapdoorLeafBg,
+              borderLeft: '2px solid #1e140c',
+            }}
+          />
+
+          {/* Anchored Water Splash VFX strictly inside the open trapdoor pit (ZERO bounce, clean alpha!) */}
+          {trapdoorOpen && showPitSplash && (
+            <img
+              key={splashKey}
+              src="/images/logic-gate-keep/vfx-water-splash.png"
+              alt="Moat Splash"
+              className="pointer-events-none absolute h-auto"
+              style={{
+                left: '52.2%',
+                bottom: '8.2%',
+                width: '10.5%',
+                imageRendering: 'pixelated',
+                filter: setting.splashFilter,
+                opacity: setting.splashOpacity,
+                animation: 'lgkMoatSplashOnce 720ms ease-out forwards',
+              }}
+            />
+          )}
+        </div>
+
+        {/* ── LAYER 8 (Z-26): ACTIVE BRIDGE ACTORS (NPCs, SPIES, 3x BOSSES, JUDGE, HERO) ── */}
         {bridgeLayer && (
-          <div className="pointer-events-none absolute inset-0 z-[25]">{bridgeLayer}</div>
+          <div className="pointer-events-none absolute inset-0 z-[26]">{bridgeLayer}</div>
         )}
 
-        {/* ── Z-30: TRANSPARENT VFX LAYER ── */}
+        {/* ── LAYER 9 (Z-30): TRANSPARENT ENVIRONMENTAL VFX LAYER ── */}
         {vfxLayer && (
           <div className="pointer-events-none absolute inset-0 z-[30]">{vfxLayer}</div>
         )}
 
-        {/* ── Z-35: FLOATING OVERLAYS (RUNES, BOSS BANNER, SKIP BUTTONS) ── */}
+        {/* ── LAYER 10 (Z-35): FLOATING GAMEPLAY STATUS INDICATORS & CONTROLS ── */}
         {overlayLayer && <div className="absolute inset-0 z-[35]">{overlayLayer}</div>}
       </div>
     </div>
