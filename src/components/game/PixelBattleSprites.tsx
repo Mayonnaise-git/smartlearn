@@ -265,13 +265,16 @@ export function PixelForestStageBackdrop({
 
   const deepProgress = Math.min(1, Math.max(0, progressRatio));
 
-  // Velocity-driven 3-layer parallax offsets (in % of the 200%-wide seamless tile track)
+  // Velocity-driven parallax offsets (in % of the 200%-wide seamless tile track)
   // 1000 logical units = 50% of the 200%-wide track (= 1 full viewport width).
+  // Keep the painted world backdrop intact (1.0x) so tall obelisks & pines NEVER split,
+  // and drive separate atmospheric sky (0.22x), mid-mist (0.55x), and foreground rim (1.25x) parallax layers!
   const baseTilePct = (worldScrollX / 1000) * 50;
   const wrapHalf = (val: number) => ((val % 50) + 50) % 50;
-  const skyShiftPct = wrapHalf(baseTilePct * 0.18);
-  const midShiftPct = wrapHalf(baseTilePct * 0.5);
-  const bridgeShiftPct = wrapHalf(baseTilePct * 1.0);
+  const worldShiftPct = wrapHalf(baseTilePct * 1.0);
+  const skyCloudShiftPct = wrapHalf(baseTilePct * 0.22);
+  const midMistShiftPct = wrapHalf(baseTilePct * 0.55);
+  const fgShiftPct = wrapHalf(baseTilePct * 1.25);
 
   const showWindStreaks = scrolling && scrollSpeed > 180;
 
@@ -280,54 +283,98 @@ export function PixelForestStageBackdrop({
       className="pointer-events-none absolute inset-0 overflow-hidden bg-[#0a0d16]"
       aria-hidden="true"
     >
-      {/* LAYER 1: Distant Sky, Moon/Sun & Far Mountains (0.18x parallax) */}
+      {/* INTACT WORLD & STONE BRIDGE LAYER (1.00x parallax — uncut obelisks/trees, synced 1:1 to player stride!) */}
       <div
-        className="absolute inset-0"
-        style={{ clipPath: 'inset(0% 0% 62% 0%)' }}
+        className="absolute inset-y-0 left-0 flex w-[200%]"
+        style={{
+          transform: `translate3d(calc(${-worldShiftPct.toFixed(3)}% - ${(cameraOffsetX * 0.65).toFixed(1)}px), 0, 0)`,
+          willChange: 'transform',
+        }}
+      >
+        <img src={bgSrc} alt="" draggable={false} className="h-full w-1/2 shrink-0 object-fill" style={PIXEL_IMG_STYLE} />
+        <img src={bgSrc} alt="" draggable={false} className="h-full w-1/2 shrink-0 object-fill" style={PIXEL_IMG_STYLE} />
+      </div>
+
+      {/* FAR SKY PARALLAX LAYER (0.22x — drifting pixel clouds / distant starlight) */}
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 h-[34%] overflow-hidden opacity-45"
       >
         <div
-          className="absolute inset-y-0 left-0 flex w-[200%]"
+          className="flex h-full w-[200%]"
           style={{
-            transform: `translate3d(calc(${-skyShiftPct.toFixed(3)}% - ${(cameraOffsetX * 0.15).toFixed(1)}px), 0, 0)`,
+            transform: `translate3d(${-skyCloudShiftPct.toFixed(3)}%, 0, 0)`,
             willChange: 'transform',
           }}
         >
-          <img src={bgSrc} alt="" draggable={false} className="h-full w-1/2 shrink-0 object-fill" style={PIXEL_IMG_STYLE} />
-          <img src={bgSrc} alt="" draggable={false} className="h-full w-1/2 shrink-0 object-fill" style={PIXEL_IMG_STYLE} />
+          {[0, 1].map((tile) => (
+            <div key={`sky-tile-${tile}`} className="relative h-full w-1/2 shrink-0">
+              <div
+                className="absolute left-[14%] top-[18%] h-3 w-16"
+                style={{ backgroundColor: purified ? 'rgba(255,255,255,0.45)' : 'rgba(148,163,184,0.16)' }}
+              />
+              <div
+                className="absolute left-[56%] top-[10%] h-2.5 w-20"
+                style={{ backgroundColor: purified ? 'rgba(255,255,255,0.4)' : 'rgba(148,163,184,0.14)' }}
+              />
+              <div
+                className="absolute left-[82%] top-[28%] h-2 w-12"
+                style={{ backgroundColor: purified ? 'rgba(255,255,255,0.35)' : 'rgba(148,163,184,0.12)' }}
+              />
+            </div>
+          ))}
         </div>
       </div>
 
-      {/* LAYER 2: Mid-Ground Forest, Pines & Twin Rune Obelisks (0.50x parallax) */}
+      {/* MID-GROUND ATMOSPHERIC PARALLAX LAYER (0.55x — soft depth haze gliding behind bridge) */}
       <div
-        className="absolute inset-0"
-        style={{ clipPath: 'inset(37% 0% 27% 0%)' }}
+        className="pointer-events-none absolute inset-x-0 bottom-[22%] h-14 overflow-hidden opacity-40"
       >
         <div
-          className="absolute inset-y-0 left-0 flex w-[200%]"
+          className="flex h-full w-[200%]"
           style={{
-            transform: `translate3d(calc(${-midShiftPct.toFixed(3)}% - ${(cameraOffsetX * 0.45).toFixed(1)}px), 0, 0)`,
+            transform: `translate3d(${-midMistShiftPct.toFixed(3)}%, 0, 0)`,
             willChange: 'transform',
           }}
         >
-          <img src={bgSrc} alt="" draggable={false} className="h-full w-1/2 shrink-0 object-fill" style={PIXEL_IMG_STYLE} />
-          <img src={bgSrc} alt="" draggable={false} className="h-full w-1/2 shrink-0 object-fill" style={PIXEL_IMG_STYLE} />
+          {[0, 1].map((tile) => (
+            <div
+              key={`mist-tile-${tile}`}
+              className="h-full w-1/2 shrink-0"
+              style={{
+                background: purified
+                  ? 'radial-gradient(ellipse 35% 60% at 30% 60%, rgba(254,249,195,0.22), transparent 70%), radial-gradient(ellipse 30% 55% at 75% 55%, rgba(167,243,208,0.18), transparent 70%)'
+                  : 'radial-gradient(ellipse 35% 60% at 28% 60%, rgba(167,139,250,0.22), transparent 70%), radial-gradient(ellipse 32% 55% at 74% 55%, rgba(129,140,248,0.18), transparent 70%)',
+              }}
+            />
+          ))}
         </div>
       </div>
 
-      {/* LAYER 3: Foreground Stone Bridge & Walkable Deck (1.00x parallax — synced 1:1 to player stride!) */}
+      {/* FOREGROUND DEPTH RIM PARALLAX (1.25x — subtle fast-moving foreground tufts at very bottom edge) */}
       <div
-        className="absolute inset-0"
-        style={{ clipPath: 'inset(71% 0% 0% 0%)' }}
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-3 overflow-hidden opacity-55"
       >
         <div
-          className="absolute inset-y-0 left-0 flex w-[200%]"
+          className="flex h-full w-[200%]"
           style={{
-            transform: `translate3d(calc(${-bridgeShiftPct.toFixed(3)}% - ${(cameraOffsetX * 0.85).toFixed(1)}px), 0, 0)`,
+            transform: `translate3d(${-fgShiftPct.toFixed(3)}%, 0, 0)`,
             willChange: 'transform',
           }}
         >
-          <img src={bgSrc} alt="" draggable={false} className="h-full w-1/2 shrink-0 object-fill" style={PIXEL_IMG_STYLE} />
-          <img src={bgSrc} alt="" draggable={false} className="h-full w-1/2 shrink-0 object-fill" style={PIXEL_IMG_STYLE} />
+          {[0, 1].map((tile) => (
+            <div key={`fg-tile-${tile}`} className="relative h-full w-1/2 shrink-0">
+              {[8, 29, 51, 74, 92].map((lp) => (
+                <span
+                  key={`tuft-${tile}-${lp}`}
+                  className="absolute bottom-0 h-2 w-4"
+                  style={{
+                    left: `${lp}%`,
+                    backgroundColor: purified ? 'rgba(21,128,61,0.55)' : 'rgba(15,23,42,0.65)',
+                  }}
+                />
+              ))}
+            </div>
+          ))}
         </div>
       </div>
 
