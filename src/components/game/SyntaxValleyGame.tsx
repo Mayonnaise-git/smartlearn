@@ -291,6 +291,8 @@ export function SyntaxValleyGame({
   const [floatingText, setFloatingText] = useState<{ text: string; color: string; id: number } | null>(null);
   const [heroFloatingText, setHeroFloatingText] = useState<{ text: string; color: string; id: number } | null>(null);
   const [hitFlash, setHitFlash] = useState(false);
+  const [enemyDefeated, setEnemyDefeated] = useState(false);
+  const [npcHelpedVisual, setNpcHelpedVisual] = useState(false);
   const attackCycleRef = useRef(0);
   const npcActCycleRef = useRef(0);
   const npcFailCycleRef = useRef(0);
@@ -455,6 +457,8 @@ export function SyntaxValleyGame({
     setSelectedOptionId(null);
     setFeedback(null);
     setHitFlash(false);
+    setEnemyDefeated(false);
+    setNpcHelpedVisual(false);
     setVfxType('none');
     setFloatingText(null);
     setHeroFloatingText(null);
@@ -814,6 +818,7 @@ export function SyntaxValleyGame({
             setAttackMotion(chosenAttack.pose);
             setVfxType('attack');
             setHitFlash(true);
+            setEnemyDefeated(true);
             physicsRef.current?.triggerEnemyKnockback(isCritical);
             if (isCritical) {
               pixelSfx.playCriticalSlash();
@@ -849,6 +854,7 @@ export function SyntaxValleyGame({
             setVfxType('attack');
             setBanditsSlain(true);
             setHitFlash(true);
+            setNpcHelpedVisual(true);
             setNpcMood('happy');
             physicsRef.current?.addShake(7);
             pixelSfx.playBanditBlitz();
@@ -880,6 +886,7 @@ export function SyntaxValleyGame({
             setVfxType(currentNpcScenario === 'crates' ? 'pick_up' : 'heal');
             if (currentNpcScenario === 'crates') setCratesLoaded(true);
             setHitFlash(true);
+            setNpcHelpedVisual(true);
             setNpcMood('happy');
             pixelSfx.playNpcHelp();
             if (chosenNpcHelpedLine) setNpcBubbleText(chosenNpcHelpedLine);
@@ -1014,6 +1021,8 @@ export function SyntaxValleyGame({
     setAntiCheatWarning(null);
     setRunEnded('none');
     setFeedback(null);
+    setEnemyDefeated(false);
+    setNpcHelpedVisual(false);
     setScenePhase('active');
     setHeroEngaged(false);
     setHeroWalkingOff(false);
@@ -1076,22 +1085,22 @@ export function SyntaxValleyGame({
           <PixelForestStageBackdrop tier={tier} purified={isAlreadyPurified} scrolling={cutsceneStep === 0} />
 
           {cutsceneStep === 0 && (
-            <div className="relative z-10 flex h-full w-full items-end justify-between px-6 sm:px-20 pb-3">
+            <div className="relative z-10 flex h-full w-full items-end justify-between px-6 sm:px-20 pb-[14%]">
               <GiantAbominationSprite />
               <div className="relative flex items-end">
                 <span className="pixel-dust absolute -left-3 bottom-3 h-2.5 w-2.5 bg-amber-200/75" />
                 <span className="pixel-dust absolute -left-7 bottom-2 h-2 w-2 bg-stone-300/65" style={{ animationDelay: '0.25s' }} />
                 {characterReady && (
-                  <BattlePixelHero config={characterConfig} pose="run" hasSword={false} scale={2.2} />
+                  <BattlePixelHero config={characterConfig} pose="run" hasSword={false} scale={2.0} />
                 )}
               </div>
             </div>
           )}
 
           {cutsceneStep === 1 && (
-            <div className="relative z-10 flex h-full w-full items-end justify-center gap-4 pb-4">
+            <div className="relative z-10 flex h-full w-full items-end justify-center gap-4 pb-[14%]">
               {characterReady && (
-                <BattlePixelHero config={characterConfig} pose="idle" hasSword={false} scale={2.3} />
+                <BattlePixelHero config={characterConfig} pose="idle" hasSword={false} scale={2.05} />
               )}
               <div className="flex flex-col items-center mb-1">
                 <PixelArcaneBlade className="h-14 w-14 pixel-sword-draw" />
@@ -1101,11 +1110,11 @@ export function SyntaxValleyGame({
           )}
 
           {cutsceneStep === 2 && (
-            <div className="relative z-10 flex h-full w-full items-end justify-between px-10 sm:px-24 pb-4">
+            <div className="relative z-10 flex h-full w-full items-end justify-between px-10 sm:px-24 pb-[14%]">
               {characterReady && (
-                <BattlePixelHero config={characterConfig} pose="idle" hasSword={true} scale={2.3} />
+                <BattlePixelHero config={characterConfig} pose="idle" hasSword={true} scale={2.05} />
               )}
-              <AnimePixelSprite kind="monster" tier={tier} hitFlash={false} />
+              <AnimePixelSprite kind="monster" tier={tier} hitFlash={false} purified={isAlreadyPurified} />
             </div>
           )}
         </div>
@@ -1180,8 +1189,9 @@ export function SyntaxValleyGame({
 
   const isLowTime = remainingSeconds !== null && remainingSeconds <= 60;
   const isMidTime = remainingSeconds !== null && remainingSeconds <= 120 && remainingSeconds > 60;
-  const enemyHpCurrent = feedback?.isCorrect ? 0 : monsterMaxHp;
-  const npcTrustCurrent = feedback?.isCorrect ? 100 : 25;
+  // HP & Trust ONLY update on the synchronized active-hit / help frame, never early!
+  const enemyHpCurrent = enemyDefeated ? 0 : monsterMaxHp;
+  const npcTrustCurrent = npcHelpedVisual ? 100 : 25;
 
   const heroMotionClass =
     attackMotion === 'swing'
@@ -1610,7 +1620,7 @@ export function SyntaxValleyGame({
                   className="pointer-events-none absolute z-30"
                   style={{
                     left: `${(pt.x / STAGE_LOGICAL_WIDTH) * 100}%`,
-                    bottom: `${16 + pt.y * 0.24}px`,
+                    bottom: `calc(14.5% + ${Math.round(pt.y * 0.24)}px)`,
                     width: `${pt.size}px`,
                     height: `${pt.size}px`,
                     backgroundColor: pt.color,
@@ -1623,7 +1633,7 @@ export function SyntaxValleyGame({
             {/* DEFEAT CUTSCENE: Giant Shadow Abomination stalks in, grabs, bites (pixel blood!), and swallows the player! */}
             {defeatCutscenePhase !== 'none' && (
               <div
-                className={`absolute bottom-[10px] left-2 z-30 flex items-end transition-all duration-500 ${
+                className={`absolute bottom-[14.5%] left-2 z-30 flex items-end transition-all duration-500 ${
                   defeatCutscenePhase === 'bite'
                     ? 'abomination-bite'
                     : defeatCutscenePhase === 'swallow'
@@ -1687,8 +1697,8 @@ export function SyntaxValleyGame({
                           : `${(phys.heroX / STAGE_LOGICAL_WIDTH) * 100}%`,
                   bottom:
                     defeatCutscenePhase !== 'none'
-                      ? '14px'
-                      : `${14 + phys.heroY * 0.24}px`,
+                      ? '14.5%'
+                      : `calc(14.5% + ${Math.round(phys.heroY * 0.24)}px)`,
                   transform:
                     defeatCutscenePhase === 'grab'
                       ? 'translateX(-50%) translateY(-36px) rotate(-14deg)'
@@ -1788,7 +1798,7 @@ export function SyntaxValleyGame({
               }`}
               style={{
                 left: `${(phys.enemyX / STAGE_LOGICAL_WIDTH) * 100}%`,
-                bottom: `${14 + phys.enemyY * 0.24}px`,
+                bottom: `calc(14.5% + ${Math.round(phys.enemyY * 0.24)}px)`,
                 opacity: scenePhase === 'active' && defeatCutscenePhase === 'none' ? phys.enemyOpacity : undefined,
                 transform:
                   scenePhase === 'active' && defeatCutscenePhase === 'none'
@@ -1876,16 +1886,18 @@ export function SyntaxValleyGame({
                         : ''
                 }`}
               >
-                {/* BANDIT AMBUSH SCENARIO: 2 Bandits flanking front-left of the civilian */}
+                {/* BANDIT AMBUSH SCENARIO: 2 Individual Bandits flanking front-left of the civilian */}
                 {currentEncounter.kind === 'npc' && currentNpcScenario === 'bandits' && (
                   <div className="flex items-end -mr-3">
                     <PixelBanditSprite
+                      banditIndex={0}
                       facing="left"
                       slashed={banditsSlain}
                       scared={defeatCutscenePhase !== 'none'}
                     />
-                    <div className="-ml-6 mb-1">
+                    <div className="-ml-5">
                       <PixelBanditSprite
+                        banditIndex={1}
                         facing="right"
                         slashed={banditsSlain}
                         scared={defeatCutscenePhase !== 'none'}
@@ -1901,14 +1913,16 @@ export function SyntaxValleyGame({
                     hitFlash={hitFlash || phys.enemyHitFlash}
                     npcMood={npcMood}
                     npcName={currentEncounter.npcName}
+                    purified={isMapPurified}
                     scared={defeatCutscenePhase !== 'none'}
                   />
                 </div>
 
-                {/* BANDIT AMBUSH SCENARIO: 3rd Bandit cornering civilian from behind! */}
+                {/* BANDIT AMBUSH SCENARIO: 3rd Individual Bandit cornering civilian from behind! */}
                 {currentEncounter.kind === 'npc' && currentNpcScenario === 'bandits' && (
                   <div className="-ml-3">
                     <PixelBanditSprite
+                      banditIndex={2}
                       facing="left"
                       slashed={banditsSlain}
                       scared={defeatCutscenePhase !== 'none'}

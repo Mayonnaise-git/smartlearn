@@ -50,10 +50,10 @@ const EYES: Record<EyeColor, { iris: string; shine: string }> = {
   violet:  { iris: '#8A2BE2', shine: '#F9F0FF' },
 };
 
-// Consistent 16-bit pixel canvas with fixed ground anchor so feet NEVER jitter!
+// Consistent 16-bit pixel canvas with fixed ground anchor flush at bottom so feet NEVER float!
 const CW = 66;
 const CH = 60;
-const GROUND_Y = 55;
+const GROUND_Y = 58;
 
 class PixelBuffer {
   grid: (string | null)[][];

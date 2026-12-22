@@ -2,6 +2,12 @@
 
 import React from 'react';
 import type { GameDifficultyTier } from '@/lib/game-engine/types';
+import {
+  AnimatedAbominationCanvas,
+  AnimatedBanditCanvas,
+  AnimatedMonsterCanvas,
+  AnimatedNpcCanvas,
+} from './AnimatedPixelEntities';
 
 /**
  * High-craft 16-bit fantasy pixel-art sprites, VFX bursts, props, and
@@ -137,30 +143,6 @@ export function PixelSlashVfx({
   );
 }
 
-function resolveNpcSpriteSrc(npcName?: string): { src: string; heightClass: string } {
-  const lower = (npcName || '').toLowerCase();
-  if (lower.includes('marco') || lower.includes('elder')) {
-    return { src: '/images/syntax-valley/npc-elder-marco.png', heightClass: 'h-[98px]' };
-  }
-  if (lower.includes('mira')) {
-    return { src: '/images/syntax-valley/npc-mira.png', heightClass: 'h-[100px]' };
-  }
-  if (lower.includes('toby') || lower.includes('sera')) {
-    return { src: '/images/syntax-valley/npc-child.png', heightClass: 'h-[86px]' };
-  }
-  if (lower.includes('dante')) {
-    return { src: '/images/syntax-valley/npc-dante.png', heightClass: 'h-[102px]' };
-  }
-  return { src: '/images/syntax-valley/npc-dante.png', heightClass: 'h-[100px]' };
-}
-
-/**
- * High-Craft 16-Bit Pixel-Art Enemy & Individualized Villager NPC Sprites:
- * - Distinct NPCs: Elder Marco, Mira, Toby/Sera, Dante (each with unique silhouette & idle life)
- * - Easy: Forest Slime (glossy bouncy ooze)
- * - Intermediate: Horned River Troll (towering armored brute with club & shield)
- * - Advanced: Mist-Wraith Stalker (levitating glowing-eyed shadow phantom)
- */
 export function AnimePixelSprite({
   kind,
   tier,
@@ -168,6 +150,7 @@ export function AnimePixelSprite({
   npcMood = 'neutral',
   scared = false,
   npcName,
+  purified = false,
 }: {
   kind: 'monster' | 'npc';
   tier: GameDifficultyTier;
@@ -175,21 +158,17 @@ export function AnimePixelSprite({
   npcMood?: NpcMood;
   scared?: boolean;
   npcName?: string;
+  purified?: boolean;
 }) {
   if (kind === 'npc') {
-    const npc = resolveNpcSpriteSrc(npcName);
-    const effectiveMood = scared ? 'scared' : npcMood;
+    const effectiveMood: NpcMood = scared ? 'scared' : npcMood;
 
     return (
-      <div
-        className={`relative flex flex-col items-center justify-end ${
-          scared ? 'hero-anim-shocked' : 'pixel-idle-breathe'
-        }`}
-      >
+      <div className="relative flex flex-col items-center justify-end">
         {/* Crisp pixel mood reaction emote above NPC */}
         {effectiveMood === 'happy' && (
           <span
-            className="pixel-float-text pointer-events-none absolute -top-5 text-[11px] font-black text-emerald-300 drop-shadow-[0_2px_0_#000]"
+            className="pixel-float-text pointer-events-none absolute -top-4 text-[11px] font-black text-emerald-300 drop-shadow-[0_2px_0_#000]"
             aria-hidden="true"
           >
             ♥
@@ -197,7 +176,7 @@ export function AnimePixelSprite({
         )}
         {effectiveMood === 'mad' && (
           <span
-            className="pointer-events-none absolute -top-4 right-0 text-[10px] font-black text-rose-400 drop-shadow-[0_2px_0_#000]"
+            className="pointer-events-none absolute -top-3 right-0 text-[10px] font-black text-rose-400 drop-shadow-[0_2px_0_#000]"
             aria-hidden="true"
           >
             💢
@@ -205,7 +184,7 @@ export function AnimePixelSprite({
         )}
         {(effectiveMood === 'sad' || effectiveMood === 'disappointed') && (
           <span
-            className="pointer-events-none absolute -top-4 right-1 text-[10px] font-black text-sky-300 drop-shadow-[0_2px_0_#000]"
+            className="pointer-events-none absolute -top-3 right-1 text-[10px] font-black text-sky-300 drop-shadow-[0_2px_0_#000]"
             aria-hidden="true"
           >
             💧
@@ -213,104 +192,38 @@ export function AnimePixelSprite({
         )}
         {effectiveMood === 'scared' && (
           <span
-            className="pointer-events-none absolute -top-5 text-[12px] font-black text-amber-300 drop-shadow-[0_2px_0_#000]"
+            className="pointer-events-none absolute -top-4 text-[12px] font-black text-amber-300 drop-shadow-[0_2px_0_#000]"
             aria-hidden="true"
           >
             !!
           </span>
         )}
 
-        <img
-          src={npc.src}
-          alt={npcName || 'Syntax Valley Villager'}
-          draggable={false}
-          className={`${npc.heightClass} w-auto object-contain drop-shadow-[0_4px_2px_rgba(0,0,0,0.65)] ${
-            hitFlash ? 'brightness-125' : ''
-          }`}
-          style={{
-            ...PIXEL_IMG_STYLE,
-            transform: 'scaleX(-1)', // Face left toward the approaching hero
-          }}
-        />
-        {/* Grounded contact shadow */}
-        <div className="-mt-1.5 h-2 w-14 rounded-full bg-black/50" />
+        <AnimatedNpcCanvas npcName={npcName} mood={effectiveMood} purified={purified} />
       </div>
     );
   }
 
-  // Monsters by tier
-  const monsterMeta =
-    tier === 'easy'
-      ? {
-          src: '/images/syntax-valley/monster-slime.png',
-          sizeClass: 'h-[74px]',
-          idleClass: 'sv-slime-breathe',
-          shadowW: 'w-16',
-          flip: false,
-        }
-      : tier === 'intermediate'
-        ? {
-            src: '/images/syntax-valley/monster-troll.png',
-            sizeClass: 'h-[112px]',
-            idleClass: 'sv-troll-breathe',
-            shadowW: 'w-20',
-            flip: false,
-          }
-        : {
-            src: '/images/syntax-valley/monster-wraith.png',
-            sizeClass: 'h-[116px]',
-            idleClass: 'pixel-idle-float',
-            shadowW: 'w-14',
-            flip: false,
-          };
-
   return (
-    <div
-      className={`relative flex flex-col items-center justify-end ${
-        hitFlash ? 'pixel-hit-anim' : monsterMeta.idleClass
-      }`}
-    >
+    <div className={`relative flex flex-col items-center justify-end ${hitFlash ? 'pixel-hit-anim' : ''}`}>
       {scared && (
         <span
-          className="pointer-events-none absolute -top-5 text-[12px] font-black text-amber-300 drop-shadow-[0_2px_0_#000]"
+          className="pointer-events-none absolute -top-4 text-[12px] font-black text-amber-300 drop-shadow-[0_2px_0_#000]"
           aria-hidden="true"
         >
           !!
         </span>
       )}
-      <img
-        src={monsterMeta.src}
-        alt="Syntax Valley Monster"
-        draggable={false}
-        className={`${monsterMeta.sizeClass} w-auto object-contain transition-[filter] duration-100 ${
-          hitFlash
-            ? 'brightness-[2.2] saturate-50 drop-shadow-[0_0_16px_rgba(255,255,255,0.95)]'
-            : tier === 'advanced'
-              ? 'drop-shadow-[0_0_14px_rgba(56,189,248,0.45)]'
-              : 'drop-shadow-[0_4px_3px_rgba(0,0,0,0.7)]'
-        }`}
-        style={{
-          ...PIXEL_IMG_STYLE,
-          transform: monsterMeta.flip ? 'scaleX(-1)' : undefined,
-        }}
-      />
-      <div className={`-mt-1.5 h-2 ${monsterMeta.shadowW} rounded-full bg-black/55`} />
+      <AnimatedMonsterCanvas tier={tier} hitFlash={hitFlash} scared={scared} />
     </div>
   );
 }
 
-/** Massive Crimson-Spined Giant Shadow Abomination (Intro Chase & Defeat Cutscene) */
+/** Massive Crimson-Spined Giant Shadow Abomination (6-frame animated quadruped!) */
 export function GiantAbominationSprite() {
   return (
-    <div className="pixel-stalk-lunge relative flex flex-col items-center justify-end">
-      <img
-        src="/images/syntax-valley/monster-abomination.png"
-        alt="Giant Shadow Abomination"
-        draggable={false}
-        className="h-[126px] sm:h-[138px] w-auto object-contain drop-shadow-[0_6px_10px_rgba(159,18,57,0.55)]"
-        style={PIXEL_IMG_STYLE}
-      />
-      <div className="-mt-2 h-2.5 w-44 rounded-full bg-black/60" />
+    <div className="relative flex flex-col items-center justify-end drop-shadow-[0_6px_10px_rgba(159,18,57,0.55)]">
+      <AnimatedAbominationCanvas />
     </div>
   );
 }
@@ -380,21 +293,22 @@ export function PixelForestStageBackdrop({
         }}
       />
 
-      {/* Flickering Stone-Bridge Lantern / Brazier Halos */}
-      {[12, 42, 77].map((leftPct, idx) => (
-        <div
-          key={`lantern-${leftPct}`}
-          className="realm-torch-flicker absolute top-[69%] h-10 w-10 rounded-full"
-          style={{
-            left: `${leftPct}%`,
-            animationDelay: `${idx * 0.55}s`,
-            background:
-              tier === 'advanced' && !purified
-                ? 'radial-gradient(circle, rgba(251,113,133,0.45) 0%, rgba(245,158,11,0.2) 48%, transparent 75%)'
-                : 'radial-gradient(circle, rgba(253,224,71,0.42) 0%, rgba(245,158,11,0.16) 50%, transparent 75%)',
-          }}
-        />
-      ))}
+      {/* Flickering Stone-Bridge Lantern / Brazier Halos — ONLY lit at night/cursed, NEVER in sunlit Dawn! */}
+      {!purified &&
+        [12, 42, 77].map((leftPct, idx) => (
+          <div
+            key={`lantern-${leftPct}`}
+            className="realm-torch-flicker absolute top-[69%] h-10 w-10 rounded-full"
+            style={{
+              left: `${leftPct}%`,
+              animationDelay: `${idx * 0.55}s`,
+              background:
+                tier === 'advanced'
+                  ? 'radial-gradient(circle, rgba(251,113,133,0.45) 0%, rgba(245,158,11,0.2) 48%, transparent 75%)'
+                  : 'radial-gradient(circle, rgba(253,224,71,0.42) 0%, rgba(245,158,11,0.16) 50%, transparent 75%)',
+            }}
+          />
+        ))}
 
       {/* MOOD A: Easy — Moonlit Dusk Forest Mist & Twilight Fireflies */}
       {!purified && tier === 'easy' && (
@@ -574,35 +488,52 @@ export function PixelCarriageAndCrates({ loaded }: { loaded: boolean }) {
   );
 }
 
-/** Menacing 16-Bit Pixel-Art Road Bandit (Idle vs. Slashed mid-air recoil!) */
+/** Individualized 16-Bit Animated Road Bandit (Non-synced poses, distinct panic & staggered slash reactions!) */
+const BANDIT_HIT_BARKS = ['GAH!!', 'WHOA—!', 'RETREAT!!'] as const;
+const BANDIT_FEAR_BARKS = ['WHAT IS THAT?!', 'FORGET THE LOOT!', 'RUN FOR IT!!'] as const;
+
 export function PixelBanditSprite({
+  banditIndex = 0,
   facing = 'left',
   slashed = false,
   scared = false,
 }: {
+  banditIndex?: 0 | 1 | 2;
   facing?: 'left' | 'right';
   slashed?: boolean;
   scared?: boolean;
 }) {
   return (
-    <div className="relative flex flex-col items-center justify-end">
-      <img
-        src={
-          slashed
-            ? '/images/syntax-valley/bandit-slashed.png'
-            : '/images/syntax-valley/bandit-idle.png'
-        }
-        alt="Road Bandit"
-        draggable={false}
-        className={`h-[86px] w-auto object-contain drop-shadow-[0_4px_2px_rgba(0,0,0,0.65)] ${
-          slashed ? 'bandit-slashed' : scared ? 'hero-anim-shocked' : 'pixel-idle-breathe'
-        }`}
-        style={{
-          ...PIXEL_IMG_STYLE,
-          transform: facing === 'left' ? 'scaleX(-1)' : undefined,
-        }}
+    <div
+      className={`relative flex flex-col items-center justify-end ${
+        slashed ? 'bandit-slashed' : ''
+      }`}
+      style={{
+        animationDelay: slashed ? `${banditIndex * 95}ms` : undefined,
+      }}
+    >
+      {slashed && (
+        <span
+          className="pixel-float-text pointer-events-none absolute -top-4 whitespace-nowrap border border-rose-400/80 bg-black/85 px-1 text-[7px] font-black uppercase text-amber-300"
+          style={{ animationDelay: `${banditIndex * 95}ms` }}
+        >
+          {BANDIT_HIT_BARKS[banditIndex]}
+        </span>
+      )}
+      {!slashed && scared && (
+        <span
+          className="pointer-events-none absolute -top-4 whitespace-nowrap border border-rose-500 bg-rose-950/95 px-1 text-[7px] font-black uppercase text-rose-200"
+          style={{ animationDelay: `${banditIndex * 110}ms` }}
+        >
+          {BANDIT_FEAR_BARKS[banditIndex]}
+        </span>
+      )}
+      <AnimatedBanditCanvas
+        banditIndex={banditIndex}
+        facing={facing}
+        slashed={slashed}
+        scared={scared}
       />
-      {!slashed && <div className="-mt-1.5 h-2 w-12 rounded-full bg-black/45" />}
     </div>
   );
 }
