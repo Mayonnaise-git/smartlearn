@@ -345,6 +345,10 @@ export function SyntaxValleyGame({
       lastTime = now;
       const engine = physicsRef.current;
       if (engine) {
+        if (defeatCutscenePhase === 'flee') {
+          engine.worldScrollX += 215 * Math.min(0.05, Math.max(0.001, dt));
+          engine.scrollSpeed = 215;
+        }
         setPhys(engine.step(dt));
       }
       rafId = window.requestAnimationFrame(tick);
@@ -594,7 +598,7 @@ export function SyntaxValleyGame({
     }, 4200);
   };
 
-  /** Smooth road transition: hero sprints off-screen right, old encounter slides away left, then new scene enters cleanly! */
+  /** Seamless road transition: hero keeps running grounded on the bridge while 3-layer parallax scrolls into the next encounter! */
   const transitionToNextEncounter = (nextScoreValue: number) => {
     const nextIdx = currentIndex + 1;
     if (nextIdx >= encounters.length) {
@@ -602,24 +606,28 @@ export function SyntaxValleyGame({
       return;
     }
 
+    const nextEnc = encounters[nextIdx];
+    const nextMaxHp = nextEnc?.isBoss ? baseMonsterHp * 2 : baseMonsterHp;
+
     setScenePhase('exiting');
     setHeroPose('run');
     setHeroWalkingOff(true);
-    physicsRef.current?.triggerHeroWalkOff();
 
-    // Swap encounter once old scene has completely passed & faded out
-    scheduleTimer(() => {
-      setCurrentIndex(nextIdx);
-      setScenePhase('entering');
-      setHeroPose('run');
-    }, 680);
-
-    // Settle hero & new encounter cleanly into active scene
-    scheduleTimer(() => {
-      setScenePhase('active');
-      const nextEnc = encounters[nextIdx];
-      setHeroPose(nextEnc?.kind === 'npc' ? 'casual' : 'idle');
-    }, 1150);
+    physicsRef.current?.startSeamlessTransition(
+      () => {
+        setCurrentIndex(nextIdx);
+        setScenePhase('entering');
+        return {
+          isNpc: nextEnc?.kind === 'npc',
+          maxHp: nextMaxHp,
+        };
+      },
+      () => {
+        setHeroWalkingOff(false);
+        setScenePhase('active');
+        setHeroPose(nextEnc?.kind === 'npc' ? 'casual' : 'idle');
+      }
+    );
   };
 
   /** Event-Driven 6-Phase Grab & Eat Defeat Cinematic (Detection -> Pursuit -> Grab -> Lift/Pull -> Eat/Chomp -> Aftermath) */
@@ -775,7 +783,7 @@ export function SyntaxValleyGame({
           meleeTargetX,
           monsterMaxHp,
           (remainingHp) => {
-            // Synchronized Active-Frame Hit Trigger — HP ONLY drops after hitbox overlap is confirmed!
+            // Synchronized Active-Frame AABB Hit Trigger — HP ONLY drops after sword hitbox overlaps monster hurtbox!
             setHeroPose(chosenAttack.pose);
             setAttackMotion(chosenAttack.pose);
             setVfxType('attack');
@@ -799,7 +807,11 @@ export function SyntaxValleyGame({
             setHeroJumpArc(false);
             setAttackMotion('none');
             setVfxType('none');
-            scheduleTimer(() => transitionToNextEncounter(nextScore), 220);
+          },
+          () => {
+            // Event-driven Encounter Completion: fires ONLY AFTER monster death animation finishes!
+            setVfxType('none');
+            transitionToNextEncounter(nextScore);
           }
         );
       } else if (currentNpcScenario === 'bandits') {
@@ -1127,8 +1139,8 @@ export function SyntaxValleyGame({
 
   const isLowTime = remainingSeconds !== null && remainingSeconds <= 60;
   const isMidTime = remainingSeconds !== null && remainingSeconds <= 120 && remainingSeconds > 60;
-  // Authoritative HP driven directly by physics engine's active-frame hit detection!
-  const enemyHpCurrent = enemyDefeated ? 0 : phys.enemyHp;
+  // Authoritative HP driven strictly by physics engine's active-frame AABB hit detection!
+  const enemyHpCurrent = phys.enemyHp;
   const npcTrustCurrent = npcHelpedVisual ? 100 : 25;
 
   const heroMotionClass =
@@ -1333,11 +1345,12 @@ export function SyntaxValleyGame({
             purified={isMapPurified}
             progressRatio={encounters.length > 1 ? currentIndex / (encounters.length - 1) : 0}
             cameraOffsetX={phys.cameraOffsetX}
+            worldScrollX={phys.worldScrollX}
+            scrollSpeed={phys.scrollSpeed}
             scrolling={
               victoryCutscenePhase === 'none' &&
               (defeatCutscenePhase === 'flee' ||
-                (defeatCutscenePhase === 'none' &&
-                  (phys.scrollSpeed > 25 || scenePhase !== 'active')))
+                (defeatCutscenePhase === 'none' && phys.scrollSpeed > 18))
             }
           />
 
@@ -1442,12 +1455,7 @@ export function SyntaxValleyGame({
             </div>
           )}
 
-          {/* Smooth Cinematic Scene-Pass Transition Overlay */}
-          <div
-            className={`pointer-events-none absolute inset-0 z-40 bg-[#050b08] transition-opacity duration-300 ${
-              scenePhase === 'exiting' ? 'opacity-75' : 'opacity-0'
-            }`}
-          />
+          {/* Seamless transitions rely on continuous 3-layer parallax scrolling — no abrupt black curtain! */}
 
           {/* 6-PHASE EVENT-DRIVEN GRAB & EAT DEFEAT CINEMATIC (Detection -> Pursuit -> Grab -> Lift/Pull -> Eat -> Aftermath) */}
           {defeatCutscenePhase !== 'none' && defeatCutscenePhase !== 'eaten_overlay' && (
@@ -1652,18 +1660,14 @@ export function SyntaxValleyGame({
                 defeatCutscenePhase === 'bite' ||
                 defeatCutscenePhase === 'swallow'
                   ? 'entity-flee-fear'
-                  : scenePhase === 'exiting'
-                    ? 'transition-all duration-500 ease-in -translate-x-40 opacity-0'
-                    : scenePhase === 'entering'
-                      ? 'transition-all duration-500 ease-out translate-x-28 opacity-0'
-                      : ''
+                  : ''
               }`}
               style={{
                 left: `${(phys.enemyX / STAGE_LOGICAL_WIDTH) * 100}%`,
                 bottom: `calc(15.8% + ${Math.round(phys.enemyY * 0.24)}px)`,
-                opacity: scenePhase === 'active' && defeatCutscenePhase === 'none' ? phys.enemyOpacity : undefined,
+                opacity: defeatCutscenePhase === 'none' ? phys.enemyOpacity : undefined,
                 transform:
-                  scenePhase === 'active' && defeatCutscenePhase === 'none'
+                  defeatCutscenePhase === 'none'
                     ? `translateX(-50%) scaleX(${phys.enemyScaleX.toFixed(3)}) scaleY(${phys.enemyScaleY.toFixed(3)}) rotate(${phys.enemyTiltDeg.toFixed(2)}deg)`
                     : 'translateX(-50%)',
                 transformOrigin: 'bottom center',

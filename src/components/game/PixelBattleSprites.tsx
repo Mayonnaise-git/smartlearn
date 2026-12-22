@@ -242,12 +242,18 @@ export function PixelForestStageBackdrop({
   purified = false,
   progressRatio = 0,
   cameraOffsetX = 0,
+  worldScrollX = 0,
+  scrollSpeed = 0,
 }: {
   tier: GameDifficultyTier;
   scrolling?: boolean;
   purified?: boolean;
   progressRatio?: number;
   cameraOffsetX?: number;
+  /** Cumulative camera world scroll in logical stage units (1000 = 1 full backdrop tile) */
+  worldScrollX?: number;
+  /** Instantaneous horizontal scroll speed in logical units/sec */
+  scrollSpeed?: number;
 }) {
   const bgSrc = purified
     ? '/images/syntax-valley/bg-purified-dawn.png'
@@ -259,57 +265,83 @@ export function PixelForestStageBackdrop({
 
   const deepProgress = Math.min(1, Math.max(0, progressRatio));
 
+  // Velocity-driven 3-layer parallax offsets (in % of the 200%-wide seamless tile track)
+  // 1000 logical units = 50% of the 200%-wide track (= 1 full viewport width).
+  const baseTilePct = (worldScrollX / 1000) * 50;
+  const wrapHalf = (val: number) => ((val % 50) + 50) % 50;
+  const skyShiftPct = wrapHalf(baseTilePct * 0.18);
+  const midShiftPct = wrapHalf(baseTilePct * 0.5);
+  const bridgeShiftPct = wrapHalf(baseTilePct * 1.0);
+
+  const showWindStreaks = scrolling && scrollSpeed > 180;
+
   return (
     <div
       className="pointer-events-none absolute inset-0 overflow-hidden bg-[#0a0d16]"
       aria-hidden="true"
     >
-      {/* Main 16-bit Pixel-Art Arena Layer — seamless double-wide scrolling track during chases & traversal! */}
-      {scrolling ? (
-        <div className="sv-bg-traverse absolute inset-y-0 left-0 flex w-[200%]">
-          <img
-            src={bgSrc}
-            alt=""
-            draggable={false}
-            className="h-full w-1/2 shrink-0 object-fill"
-            style={PIXEL_IMG_STYLE}
-          />
-          <img
-            src={bgSrc}
-            alt=""
-            draggable={false}
-            className="h-full w-1/2 shrink-0 object-fill"
-            style={PIXEL_IMG_STYLE}
-          />
-        </div>
-      ) : (
+      {/* LAYER 1: Distant Sky, Moon/Sun & Far Mountains (0.18x parallax) */}
+      <div
+        className="absolute inset-0"
+        style={{ clipPath: 'inset(0% 0% 62% 0%)' }}
+      >
         <div
-          className="absolute inset-y-0 -inset-x-6 transition-transform duration-150 ease-out"
+          className="absolute inset-y-0 left-0 flex w-[200%]"
           style={{
-            transform: `translate3d(${-cameraOffsetX}px, 0, 0)`,
+            transform: `translate3d(calc(${-skyShiftPct.toFixed(3)}% - ${(cameraOffsetX * 0.15).toFixed(1)}px), 0, 0)`,
+            willChange: 'transform',
           }}
         >
-          <img
-            src={bgSrc}
-            alt=""
-            draggable={false}
-            className="h-full w-full object-fill"
-            style={PIXEL_IMG_STYLE}
-          />
+          <img src={bgSrc} alt="" draggable={false} className="h-full w-1/2 shrink-0 object-fill" style={PIXEL_IMG_STYLE} />
+          <img src={bgSrc} alt="" draggable={false} className="h-full w-1/2 shrink-0 object-fill" style={PIXEL_IMG_STYLE} />
         </div>
-      )}
+      </div>
 
-      {/* High-Speed Chase Wind / Motion Streaks when sprinting across the bridge */}
-      {scrolling && (
-        <div className="pointer-events-none absolute inset-0 overflow-hidden">
-          {[22, 44, 62, 76].map((topPct, idx) => (
+      {/* LAYER 2: Mid-Ground Forest, Pines & Twin Rune Obelisks (0.50x parallax) */}
+      <div
+        className="absolute inset-0"
+        style={{ clipPath: 'inset(37% 0% 27% 0%)' }}
+      >
+        <div
+          className="absolute inset-y-0 left-0 flex w-[200%]"
+          style={{
+            transform: `translate3d(calc(${-midShiftPct.toFixed(3)}% - ${(cameraOffsetX * 0.45).toFixed(1)}px), 0, 0)`,
+            willChange: 'transform',
+          }}
+        >
+          <img src={bgSrc} alt="" draggable={false} className="h-full w-1/2 shrink-0 object-fill" style={PIXEL_IMG_STYLE} />
+          <img src={bgSrc} alt="" draggable={false} className="h-full w-1/2 shrink-0 object-fill" style={PIXEL_IMG_STYLE} />
+        </div>
+      </div>
+
+      {/* LAYER 3: Foreground Stone Bridge & Walkable Deck (1.00x parallax — synced 1:1 to player stride!) */}
+      <div
+        className="absolute inset-0"
+        style={{ clipPath: 'inset(71% 0% 0% 0%)' }}
+      >
+        <div
+          className="absolute inset-y-0 left-0 flex w-[200%]"
+          style={{
+            transform: `translate3d(calc(${-bridgeShiftPct.toFixed(3)}% - ${(cameraOffsetX * 0.85).toFixed(1)}px), 0, 0)`,
+            willChange: 'transform',
+          }}
+        >
+          <img src={bgSrc} alt="" draggable={false} className="h-full w-1/2 shrink-0 object-fill" style={PIXEL_IMG_STYLE} />
+          <img src={bgSrc} alt="" draggable={false} className="h-full w-1/2 shrink-0 object-fill" style={PIXEL_IMG_STYLE} />
+        </div>
+      </div>
+
+      {/* Subtle Motion Streaks ONLY during high-speed chases/sprinting */}
+      {showWindStreaks && (
+        <div className="pointer-events-none absolute inset-0 overflow-hidden opacity-55">
+          {[24, 48, 66].map((topPct, idx) => (
             <span
               key={`zip-${topPct}`}
-              className="sv-speed-line absolute h-[2px] w-24 bg-gradient-to-r from-transparent via-white/70 to-transparent"
+              className="sv-speed-line absolute h-[2px] w-20 bg-gradient-to-r from-transparent via-white/60 to-transparent"
               style={{
                 top: `${topPct}%`,
-                left: `${idx * 18}%`,
-                animationDelay: `${idx * 0.17}s`,
+                left: `${idx * 22}%`,
+                animationDelay: `${idx * 0.24}s`,
               }}
             />
           ))}

@@ -189,9 +189,19 @@ export function IntroCutsceneStage({
     }
   }
 
+  // Velocity-driven world scroll during Scene 0 (THE CHASE) — matched 1:1 to hero's sprinting stride!
+  const chaseScrollSpeed = step === 0 ? 225 : 0;
+  const chaseWorldScrollX = step === 0 ? t * chaseScrollSpeed : 0;
+
   return (
     <div className="relative h-64 w-full overflow-hidden">
-      <PixelForestStageBackdrop tier={tier} purified={purified} scrolling={step === 0} />
+      <PixelForestStageBackdrop
+        tier={tier}
+        purified={purified}
+        scrolling={step === 0}
+        worldScrollX={chaseWorldScrollX}
+        scrollSpeed={chaseScrollSpeed}
+      />
 
       {/* Grounded Pixel Dust & Arcane Spark Particles */}
       {particles.map((p) => (

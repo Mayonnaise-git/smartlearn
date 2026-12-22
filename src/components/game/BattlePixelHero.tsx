@@ -314,8 +314,13 @@ function drawHeroFrame(
   const isWalking = state === 'WALK';
   const isRunning = state === 'RUN';
   const isAirborne = state === 'JUMP' || state === 'FALL' || state === 'JUMP_ATTACK';
-  const isCrouch = state === 'JUMP_ANTICIPATION' || state === 'LAND';
-  const isAttack = state === 'SWING' || state === 'QUICK_SLICE' || state === 'JUMP_ATTACK' || state === 'COMBO';
+  const isCrouch = state === 'JUMP_ANTICIPATION' || state === 'JUMP_PREPARATION' || state === 'LAND';
+  const isAttack =
+    state === 'SWING' ||
+    state === 'QUICK_SLICE' ||
+    state === 'JUMP_ATTACK' ||
+    state === 'ATTACK_IMPACT' ||
+    state === 'COMBO';
   const attackPhaseIdx = Math.min(4, Math.max(0, frame));
 
   // Kinematic body offset (strictly anchored to GROUND_Y = 55!)
@@ -576,6 +581,20 @@ function drawHeroFrame(
       buf.line(cx + 1, shoulderY + 3, cx + 8, shoulderY + 5, shirtHi, 2);
       buf.rect(cx + 8, shoulderY + 5, 2, 2, sk.base);
     }
+  } else if (state === 'JUMP_PREPARATION') {
+    // Phase 1 Anticipation: knees bent, sword coiled back ready to launch upward!
+    const hx = cx - 4;
+    const hy = shoulderY + 4;
+    buf.line(cx, shoulderY + 3, hx, hy, shirtHi, 2);
+    buf.rect(hx, hy, 2, 2, sk.base);
+    drawArcaneSword(buf, hx, hy, 'coil_back');
+  } else if (state === 'JUMP') {
+    // Phase 2 Takeoff: sword raised high during upward leap!
+    const hx = cx + 5;
+    const hy = shoulderY - 3;
+    buf.line(cx + 1, shoulderY + 3, hx, hy, shirtHi, 2);
+    buf.rect(hx, hy, 2, 2, sk.base);
+    drawArcaneSword(buf, hx, hy, 'high_up');
   } else if (isAttack) {
     // 5-PHASE SWORD ATTACK: Anticipation -> Windup -> Active -> Follow-Through -> Recovery
     let handX = cx + 8;
@@ -588,8 +607,15 @@ function drawHeroFrame(
       else if (attackPhaseIdx === 2) { handX = cx + 11; handY = shoulderY + 4; swAngle = 'thrust'; }
       else if (attackPhaseIdx === 3) { handX = cx + 10; handY = shoulderY + 6; swAngle = 'cleave_mid'; }
       else { handX = cx + 8; handY = shoulderY + 6; swAngle = 'ready'; }
+    } else if (state === 'JUMP_ATTACK') {
+      // Dedicated aerial diagonal downward cleave!
+      if (attackPhaseIdx === 0) { handX = cx + 3; handY = shoulderY - 5; swAngle = 'high_up'; }
+      else if (attackPhaseIdx === 1) { handX = cx + 11; handY = shoulderY + 1; swAngle = 'cleave_mid'; }
+      else if (attackPhaseIdx === 2) { handX = cx + 12; handY = shoulderY + 7; swAngle = 'cleave_low'; }
+      else if (attackPhaseIdx === 3) { handX = cx + 10; handY = shoulderY + 10; swAngle = 'cleave_low'; }
+      else { handX = cx + 8; handY = shoulderY + 6; swAngle = 'ready'; }
     } else {
-      // SWING & JUMP_ATTACK
+      // Ground SWING
       if (attackPhaseIdx === 0) { handX = cx - 3; handY = shoulderY + 2; swAngle = 'coil_back'; }
       else if (attackPhaseIdx === 1) { handX = cx + 4; handY = shoulderY - 3; swAngle = 'high_up'; }
       else if (attackPhaseIdx === 2) { handX = cx + 11; handY = shoulderY + 4; swAngle = 'cleave_mid'; }
@@ -635,16 +661,29 @@ function drawHeroFrame(
   buf.renderTo(ctx, '#0E0A14');
 
   // ── 8. INTEGRATED PIXEL WEAPON TRAIL ON ACTIVE ATTACK PHASE! ──
-  if (hasSword && isAttack && (attackPhaseIdx === 2 || attackPhaseIdx === 3)) {
-    ctx.fillStyle = '#38BDF8';
-    if (state === 'QUICK_SLICE') {
+  if (hasSword && isAttack && (attackPhaseIdx === 1 || attackPhaseIdx === 2 || attackPhaseIdx === 3)) {
+    if (state === 'JUMP_ATTACK') {
+      // Bold diagonal downward aerial cleave crescent arc!
+      const aerialPts = [
+        [cx + 6, shoulderY - 14], [cx + 12, shoulderY - 12], [cx + 18, shoulderY - 7],
+        [cx + 22, shoulderY - 1], [cx + 24, shoulderY + 6], [cx + 23, shoulderY + 13],
+        [cx + 19, shoulderY + 18], [cx + 13, shoulderY + 21],
+      ];
+      for (const [ax, ay] of aerialPts) {
+        ctx.fillStyle = '#38BDF8';
+        ctx.fillRect(ax - 1, ay - 1, 4, 4);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(ax, ay, 2, 2);
+      }
+    } else if (attackPhaseIdx >= 2 && state === 'QUICK_SLICE') {
+      ctx.fillStyle = '#38BDF8';
       ctx.fillRect(cx + 12, shoulderY + 2, 16, 2);
       ctx.fillStyle = '#FFFFFF';
       ctx.fillRect(cx + 16, shoulderY + 3, 14, 1);
       ctx.fillStyle = '#FEF08A';
       ctx.fillRect(cx - 10, shoulderY + 5, 8, 1);
       ctx.fillRect(cx - 14, shoulderY + 8, 6, 1);
-    } else {
+    } else if (attackPhaseIdx >= 2) {
       // Crescent sword swing arc following the blade motion!
       const arcPts = [
         [cx + 10, shoulderY - 12], [cx + 15, shoulderY - 10], [cx + 19, shoulderY - 6],
