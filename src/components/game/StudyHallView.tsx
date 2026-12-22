@@ -287,9 +287,9 @@ export function StudyHallView({
           {/* Wooden Gable Sign Label */}
           <div
             className="pointer-events-none absolute z-20 flex items-center justify-center text-center"
-            style={{ left: '24.0%', top: '47.2%', width: '13.4%', height: '8.4%' }}
+            style={{ left: '24.0%', top: '46.6%', width: '13.4%', height: '8.8%' }}
           >
-            <span className="text-[8.5px] font-black uppercase leading-tight tracking-wider text-amber-100 drop-shadow-[0_1px_2px_rgba(0,0,0,0.98)] lg:text-[9.5px]">
+            <span className="text-[8.5px] font-black uppercase leading-[1.08] tracking-wider text-amber-100 drop-shadow-[0_1px_2px_rgba(0,0,0,0.98)] lg:text-[9.5px]">
               STUDY HALL
               <br />
               ARCHIVE
@@ -299,23 +299,23 @@ export function StudyHallView({
           {/* Wide Open Center Hall Info (Between the Two Reading Students — Zero Overlap!) */}
           <div
             className="absolute z-20 flex flex-col items-center justify-center px-1 text-center"
-            style={{ left: '19.6%', top: '61.0%', width: '22.2%', height: '21.5%' }}
+            style={{ left: '20.4%', top: '59.2%', width: '20.8%', height: '22.5%' }}
           >
-            <div className="flex flex-wrap items-center justify-center gap-1 text-[7.5px] font-black uppercase tracking-wider text-amber-200 drop-shadow-[0_2px_4px_rgba(0,0,0,1)] lg:text-[8.5px]">
-              <span>TERM ARCHIVE - WEEK-BY-WEEK</span>
+            <div className="flex flex-col items-center justify-center leading-tight text-[7px] font-black uppercase tracking-wider text-amber-200 drop-shadow-[0_2px_4px_rgba(0,0,0,1)] lg:text-[8px]">
+              <span className="whitespace-nowrap">TERM ARCHIVE - WEEK-BY-WEEK</span>
               <button
                 type="button"
                 onClick={() => setArchiveFilter('all')}
                 title="Show all unlocked weeks"
-                className="text-emerald-200 hover:text-amber-300"
+                className="mt-0.5 text-emerald-200 hover:text-amber-300"
               >
                 [ {totalUnlocked} UNLOCKED ]
               </button>
             </div>
-            <p className="mt-0.5 text-[10px] font-black text-white drop-shadow-[0_2px_4px_rgba(0,0,0,1)] lg:text-[11px]">
+            <p className="mt-1 whitespace-nowrap text-[9.5px] font-black text-white drop-shadow-[0_2px_4px_rgba(0,0,0,1)] lg:text-[10.5px]">
               Prelims &bull; Midterms &bull; Finals
             </p>
-            <p className="mt-0.5 text-[7.5px] leading-tight text-amber-100/90 drop-shadow-[0_1px_3px_rgba(0,0,0,1)] lg:text-[8px]">
+            <p className="mt-0.5 text-[7px] leading-[1.2] text-amber-100/90 drop-shadow-[0_1px_3px_rgba(0,0,0,1)] lg:text-[7.5px]">
               Review past weeks anytime without spoilers from future locked Realms.
             </p>
           </div>
@@ -323,7 +323,7 @@ export function StudyHallView({
           {/* Wooden Step Buttons Flanking the Wide Stone Staircase */}
           <div
             className="absolute z-30 flex items-center justify-end gap-1"
-            style={{ left: '4.0%', top: '86.4%', width: '16.2%' }}
+            style={{ left: '5.2%', top: '86.0%', width: '15.2%' }}
           >
             {(
               [
@@ -337,7 +337,7 @@ export function StudyHallView({
                   key={btn.id}
                   type="button"
                   onClick={() => toggleArchiveFilter(btn.id)}
-                  className={`whitespace-nowrap border-2 px-1.5 py-0.5 text-[7.5px] font-black uppercase tracking-wider shadow-[0_2px_0_#1a0f06] transition lg:px-2 lg:text-[8.5px] ${
+                  className={`whitespace-nowrap border-2 px-1.5 py-0.5 text-[7.5px] font-black uppercase tracking-wider shadow-[0_2px_0_#1a0f06] transition lg:px-2 lg:text-[8px] ${
                     active
                       ? 'border-amber-300 bg-gradient-to-b from-amber-400 to-amber-500 text-[#261404]'
                       : 'border-[#b3894c] bg-gradient-to-b from-[#694624] to-[#432b14] text-amber-100 hover:border-amber-300 hover:brightness-110'
@@ -351,7 +351,7 @@ export function StudyHallView({
 
           <div
             className="absolute z-30 flex items-center justify-start gap-1"
-            style={{ left: '41.2%', top: '86.4%', width: '17.5%' }}
+            style={{ left: '41.2%', top: '86.0%', width: '17.6%' }}
           >
             {(
               [
@@ -365,7 +365,7 @@ export function StudyHallView({
                   key={btn.id}
                   type="button"
                   onClick={() => toggleArchiveFilter(btn.id)}
-                  className={`whitespace-nowrap border-2 px-1.5 py-0.5 text-[7.5px] font-black uppercase tracking-wider shadow-[0_2px_0_#1a0f06] transition lg:px-2 lg:text-[8.5px] ${
+                  className={`whitespace-nowrap border-2 px-1.5 py-0.5 text-[7.5px] font-black uppercase tracking-wider shadow-[0_2px_0_#1a0f06] transition lg:px-2 lg:text-[8px] ${
                     active
                       ? 'border-amber-300 bg-gradient-to-b from-amber-400 to-amber-500 text-[#261404]'
                       : 'border-[#b3894c] bg-gradient-to-b from-[#694624] to-[#432b14] text-amber-100 hover:border-amber-300 hover:brightness-110'
@@ -381,9 +381,9 @@ export function StudyHallView({
           {/* Hanging Chain Sign Label on the Terracotta Roof */}
           <div
             className="pointer-events-none absolute z-20 flex items-center justify-center text-center"
-            style={{ left: '66.0%', top: '49.6%', width: '12.6%', height: '8.4%' }}
+            style={{ left: '66.0%', top: '49.1%', width: '12.6%', height: '8.4%' }}
           >
-            <span className="text-[9px] font-black uppercase tracking-wider text-amber-100 drop-shadow-[0_1px_2px_rgba(0,0,0,0.98)] lg:text-[10px]">
+            <span className="text-[8.5px] font-black uppercase tracking-wider text-amber-100 drop-shadow-[0_1px_2px_rgba(0,0,0,0.98)] lg:text-[9.5px]">
               FILTER SCROLLS
             </span>
           </div>
@@ -391,57 +391,57 @@ export function StudyHallView({
           {/* 2x2 Category Buttons Seated Cleanly Inside the Dark Recessed Display Panel */}
           <div
             className="absolute z-30 grid grid-cols-2 gap-1"
-            style={{ left: '63.6%', top: '67.0%', width: '17.8%' }}
+            style={{ left: '64.6%', top: '67.4%', width: '16.0%' }}
           >
             <button
               type="button"
               onClick={() => setTypeFilter('all')}
-              className={`flex items-center justify-center gap-1 rounded-[3px] border-2 px-1 py-0.5 text-[7.5px] font-black uppercase tracking-wide shadow-[0_2px_0_#1a0f06] transition lg:text-[8.5px] ${
+              className={`flex items-center justify-center gap-0.5 rounded-[3px] border-2 px-1 py-[3px] text-[7px] font-black uppercase tracking-tight shadow-[0_2px_0_#1a0f06] transition lg:text-[8px] ${
                 typeFilter === 'all'
                   ? 'border-amber-300 bg-gradient-to-b from-[#9c6925] to-[#633f11] text-amber-50 ring-1 ring-amber-300/80'
                   : 'border-[#8f6938] bg-[#362311]/95 text-amber-200 hover:border-amber-300'
               }`}
             >
-              <ScrollText size={9} className="shrink-0 text-amber-300" />
+              <ScrollText size={8} className="shrink-0 text-amber-300" />
               <span className="whitespace-nowrap">ALL ({countsByType.all})</span>
             </button>
 
             <button
               type="button"
               onClick={() => setTypeFilter('notes')}
-              className={`flex items-center justify-center gap-1 rounded-[3px] border-2 px-1 py-0.5 text-[7.5px] font-black uppercase tracking-wide shadow-[0_2px_0_#0b1a2e] transition lg:text-[8.5px] ${
+              className={`flex items-center justify-center gap-0.5 rounded-[3px] border-2 px-1 py-[3px] text-[7px] font-black uppercase tracking-tight shadow-[0_2px_0_#0b1a2e] transition lg:text-[8px] ${
                 typeFilter === 'notes'
                   ? 'border-sky-300 bg-gradient-to-b from-[#2c70ba] to-[#1a477c] text-white ring-1 ring-sky-300/80'
                   : 'border-[#386da8] bg-[#18395e]/95 text-sky-100 hover:border-sky-300'
               }`}
             >
-              <BookOpen size={9} className="shrink-0" />
+              <BookOpen size={8} className="shrink-0" />
               <span className="whitespace-nowrap">NOTES</span>
             </button>
 
             <button
               type="button"
               onClick={() => setTypeFilter('videos')}
-              className={`flex items-center justify-center gap-1 rounded-[3px] border-2 px-1 py-0.5 text-[7.5px] font-black uppercase tracking-wide shadow-[0_2px_0_#08241b] transition lg:text-[8.5px] ${
+              className={`flex items-center justify-center gap-0.5 rounded-[3px] border-2 px-1 py-[3px] text-[7px] font-black uppercase tracking-tight shadow-[0_2px_0_#08241b] transition lg:text-[8px] ${
                 typeFilter === 'videos'
                   ? 'border-emerald-300 bg-gradient-to-b from-[#218568] to-[#125744] text-white ring-1 ring-emerald-300/80'
                   : 'border-[#27705b] bg-[#124536]/95 text-emerald-100 hover:border-emerald-300'
               }`}
             >
-              <PlaySquare size={9} className="shrink-0" />
+              <PlaySquare size={8} className="shrink-0" />
               <span className="whitespace-nowrap">VIDEOS</span>
             </button>
 
             <button
               type="button"
               onClick={() => setTypeFilter('labs')}
-              className={`flex items-center justify-center gap-1 rounded-[3px] border-2 px-1 py-0.5 text-[7.5px] font-black uppercase tracking-wide shadow-[0_2px_0_#2b0a19] transition lg:text-[8.5px] ${
+              className={`flex items-center justify-center gap-0.5 rounded-[3px] border-2 px-1 py-[3px] text-[7px] font-black uppercase tracking-tight shadow-[0_2px_0_#2b0a19] transition lg:text-[8px] ${
                 typeFilter === 'labs'
                   ? 'border-rose-300 bg-gradient-to-b from-[#9e2c5f] to-[#68193d] text-white ring-1 ring-rose-300/80'
                   : 'border-[#842e56] bg-[#521833]/95 text-rose-100 hover:border-rose-300'
               }`}
             >
-              <FlaskConical size={9} className="shrink-0" />
+              <FlaskConical size={8} className="shrink-0" />
               <span className="whitespace-nowrap">LABS</span>
             </button>
           </div>
@@ -449,9 +449,9 @@ export function StudyHallView({
           {/* Parchment Plaque on the Kiosk Counter */}
           <div
             className="pointer-events-none absolute z-20 flex items-center justify-center"
-            style={{ left: '63.6%', top: '86.4%', width: '17.8%' }}
+            style={{ left: '64.6%', top: '86.2%', width: '16.0%' }}
           >
-            <div className="w-full rounded-[2px] border border-[#b58c4d] bg-[#f2e2be] px-1.5 py-0.5 text-center text-[8px] font-bold text-[#3b250e] shadow-inner lg:text-[8.5px]">
+            <div className="w-full rounded-[2px] border border-[#b58c4d] bg-[#f2e2be] px-1.5 py-0.5 text-center text-[7.5px] font-bold text-[#3b250e] shadow-inner lg:text-[8px]">
               {typeFilter === 'all' && archiveFilter === 'all'
                 ? 'Filter study materials'
                 : `Showing ${displayedMaterials.length} scroll${displayedMaterials.length === 1 ? '' : 's'}`}
@@ -511,7 +511,7 @@ export function StudyHallView({
               {subjectCode} - {subjectName.toUpperCase()}
             </span>
           </div>
-          <p className="mx-auto mt-0.5 max-w-2xl text-[10px] leading-3.5 text-emerald-100/90 drop-shadow-[0_1px_3px_rgba(0,0,0,0.98)]">
+          <p className="mx-auto mt-0.5 max-w-4xl text-[10px] leading-3.5 text-emerald-100/90 drop-shadow-[0_1px_3px_rgba(0,0,0,0.98)]">
             Review this week&apos;s Lecture Notes, Video Guides &amp; Lab Handouts before challenging a Realm. New weekly scrolls drop automatically every Sunday at 5:00 PM.
           </p>
         </div>
@@ -629,18 +629,18 @@ export function StudyHallView({
                   />
 
                   {/* Dynamic Study Material Content Seated Inside the Cream Parchment Area */}
-                  <div className="relative z-10 flex h-full w-full flex-col justify-between px-[15%] pb-[17.5%] pt-[18.5%] text-[#26180b]">
+                  <div className="relative z-10 flex h-full w-full flex-col justify-between px-[14.5%] pb-[20.5%] pt-[16.5%] text-[#26180b]">
                     <div>
                       {/* Top Row: Category Badge + Status + Duration */}
                       <div className="flex items-start justify-between gap-1">
                         <span
-                          className={`inline-flex shrink-0 items-center gap-1 rounded-[3px] border px-1.5 py-0.5 text-[7.5px] font-black uppercase tracking-wider shadow-sm lg:text-[8px] ${cat.pillClass}`}
+                          className={`inline-flex shrink-0 items-center gap-1 rounded-[3px] border px-1.5 py-0.5 text-[7px] font-black uppercase tracking-wider shadow-sm lg:text-[7.5px] ${cat.pillClass}`}
                         >
-                          <CatIcon size={9} />
+                          <CatIcon size={8} />
                           <span>{cat.label}</span>
                         </span>
 
-                        <div className="flex flex-col items-end gap-0.5 text-[7.5px] font-extrabold leading-none">
+                        <div className="flex flex-col items-end gap-0.5 text-[7px] font-extrabold leading-none">
                           <span
                             className={`rounded-[2px] border px-1 py-0.5 uppercase ${
                               isRead
@@ -651,25 +651,25 @@ export function StudyHallView({
                             {isRead ? 'READ ✓' : `W${week} · UNREAD`}
                           </span>
                           <span className="inline-flex items-center gap-0.5 pt-0.5 text-[#6b4f2e]">
-                            <Clock size={8} />
+                            <Clock size={7.5} />
                             {estMin} min
                           </span>
                         </div>
                       </div>
 
                       {/* Title */}
-                      <h4 className="mt-1 line-clamp-2 text-[11px] font-black leading-tight text-[#221509] group-hover:text-[#7c3a04] lg:text-[11.5px]">
+                      <h4 className="mt-1 line-clamp-2 text-[10.5px] font-black leading-[13px] text-[#221509] group-hover:text-[#7c3a04] lg:text-[11px] lg:leading-[13.5px]">
                         {numPrefix}. {item.title}
                       </h4>
 
                       {/* Short Description */}
-                      <p className="mt-0.5 line-clamp-2 text-[9px] leading-[12.5px] text-[#4a3620] lg:text-[9.5px]">
+                      <p className="mt-0.5 line-clamp-2 text-[8.5px] leading-[11.5px] text-[#4a3620] lg:text-[9px] lg:leading-[12px]">
                         {cleanSummary}
                       </p>
                     </div>
 
-                    {/* Centered Click Prompt */}
-                    <div className="text-center text-[8.5px] lg:text-[9px]">
+                    {/* Centered Click Prompt (Clear Above the Bottom Wooden Roller) */}
+                    <div className="text-center text-[8px] leading-none lg:text-[8.5px]">
                       <span className="italic text-[#6b5030] group-hover:text-[#231407]">
                         ( Click scroll to open )
                       </span>

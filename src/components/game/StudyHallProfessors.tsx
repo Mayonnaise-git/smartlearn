@@ -76,7 +76,7 @@ const INITIAL_PROFS: ProfRuntime[] = [
     shortName: 'Wizard',
     fullName: 'Archmage Wizard',
     x: 9,
-    y: 2.2,
+    y: 1.0,
     targetX: 9,
     facing: -1,
     state: 'action',
@@ -93,7 +93,7 @@ const INITIAL_PROFS: ProfRuntime[] = [
     shortName: 'Scholar',
     fullName: 'Grand Archivist',
     x: 24,
-    y: 1.4,
+    y: 0.5,
     targetX: 24,
     facing: 1,
     state: 'idle',
@@ -110,7 +110,7 @@ const INITIAL_PROFS: ProfRuntime[] = [
     shortName: 'Judge',
     fullName: 'Citadel Judge',
     x: 56,
-    y: 2.4,
+    y: 1.1,
     targetX: 56,
     facing: -1,
     state: 'idle',
@@ -127,7 +127,7 @@ const INITIAL_PROFS: ProfRuntime[] = [
     shortName: 'Chrono',
     fullName: 'Chronomancer',
     x: 76,
-    y: 2.6,
+    y: 1.2,
     targetX: 76,
     facing: -1,
     state: 'action',
@@ -144,7 +144,7 @@ const INITIAL_PROFS: ProfRuntime[] = [
     shortName: 'Runesmith',
     fullName: 'Master Runesmith',
     x: 89.5,
-    y: 1.8,
+    y: 0.8,
     targetX: 89.5,
     facing: 1,
     state: 'action',
@@ -182,7 +182,7 @@ export function StudyHallProfessors() {
   const [profs, setProfs] = useState<ProfRuntime[]>(INITIAL_PROFS);
   const [anvilPos, setAnvilPos] = useState<{ x: number; y: number; carried: boolean }>({
     x: 90.5,
-    y: 1.8,
+    y: 0.8,
     carried: false,
   });
 
@@ -720,7 +720,7 @@ export function StudyHallProfessors() {
               <img
                 src={spriteSrc}
                 alt={p.fullName}
-                className="h-12 w-auto object-contain drop-shadow-[0_3px_4px_rgba(0,0,0,0.85)] lg:h-[54px]"
+                className="h-10 w-auto object-contain drop-shadow-[0_3px_4px_rgba(0,0,0,0.85)] lg:h-[46px]"
                 style={{
                   imageRendering: 'pixelated',
                   transform: p.facing === -1 ? 'scaleX(-1)' : 'scaleX(1)',
