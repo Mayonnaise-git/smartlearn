@@ -1,10 +1,12 @@
 /**
- * Syntax Valley — Delta-Time 2D Physics, Movement & Animation State Engine
+ * Syntax Valley — Authoritative Delta-Time 2D Physics, Combat Hit-Detection,
+ * Monster AI & Independent Bandit Emotion Engine.
  *
- * Drives natural momentum-based movement (acceleration, deceleration, weight transfer),
- * parabolic gravity jumping with anticipation & landing compression, multi-phase sword
- * attacks with synchronized active-frame hit triggers, enemy physics & knockback,
- * subtle camera tracking/shake, and a lightweight pixel particle pool.
+ * - Single source of truth for hero/enemy ground positions, velocity, gravity & collisions.
+ * - Authoritative monster HP: damage ONLY applies on the active attack frame after hitbox
+ *   overlap is verified, with single-hit locking and proper death state transitions.
+ * - Independent per-bandit AI states, emotions, pacing, witness reactions, and staggered
+ *   knockback / panic behaviors (never synchronized clones).
  */
 
 export type HeroAnimState =
@@ -37,10 +39,60 @@ export type AttackPhase =
   | 'follow_through'
   | 'recovery';
 
+export type EnemyAiState =
+  | 'IDLE'
+  | 'PATROL'
+  | 'OBSERVE'
+  | 'PREPARE_ATTACK'
+  | 'ATTACK'
+  | 'RECOVER'
+  | 'HURT'
+  | 'STAGGER'
+  | 'DEAD';
+
+export type BanditAiState =
+  | 'IDLE'
+  | 'PATROL'
+  | 'OBSERVE'
+  | 'ALERT'
+  | 'APPROACH'
+  | 'DEFEND'
+  | 'RETREAT'
+  | 'STAGGER'
+  | 'HURT'
+  | 'DEFEATED';
+
+export type BanditEmotion =
+  | 'CALM'
+  | 'ALERT'
+  | 'SUSPICIOUS'
+  | 'SURPRISED'
+  | 'AFRAID'
+  | 'ANGRY'
+  | 'AGGRESSIVE'
+  | 'INJURED'
+  | 'STUNNED'
+  | 'RETREATING'
+  | 'DEFEATED';
+
+export interface BanditAgentSnapshot {
+  id: 0 | 1 | 2;
+  aiState: BanditAiState;
+  emotion: BanditEmotion;
+  offsetX: number;
+  y: number;
+  facing: 1 | -1;
+  slashed: boolean;
+  scared: boolean;
+  bark: string | null;
+  opacity: number;
+  tiltDeg: number;
+}
+
 export interface PixelParticle {
   id: number;
   x: number;
-  y: number; // height above ground
+  y: number; // height above bridge deck
   vx: number;
   vy: number;
   size: number;
@@ -51,7 +103,7 @@ export interface PixelParticle {
 }
 
 export interface StagePhysicsSnapshot {
-  // Hero physical state (stage coordinate system: 0..1000 logical width, y >= 0 height above bridge)
+  // Hero physical state (logical 0..1000 width, y >= 0 above stone bridge deck)
   heroX: number;
   heroY: number;
   heroVx: number;
@@ -59,24 +111,30 @@ export interface StagePhysicsSnapshot {
   heroFacing: 1 | -1;
   heroState: HeroAnimState;
   heroStateTime: number;
-  heroAnimFrame: number; // discrete pixel frame index
+  heroAnimFrame: number;
   heroAttackPhase: AttackPhase;
   heroSquashX: number;
   heroSquashY: number;
   heroTiltDeg: number;
   heroGrounded: boolean;
 
-  // Enemy / NPC physical state
+  // Authoritative Enemy / NPC physical & combat state
   enemyX: number;
   enemyY: number;
   enemyVx: number;
   enemyVy: number;
   enemyFacing: 1 | -1;
+  enemyHp: number;
+  enemyMaxHp: number;
+  enemyAiState: EnemyAiState;
   enemyScaleX: number;
   enemyScaleY: number;
   enemyTiltDeg: number;
   enemyOpacity: number;
   enemyHitFlash: boolean;
+
+  // 3 Independent Bandit AI Agents
+  bandits: [BanditAgentSnapshot, BanditAgentSnapshot, BanditAgentSnapshot];
 
   // Camera & Juice
   cameraOffsetX: number;
@@ -85,17 +143,17 @@ export interface StagePhysicsSnapshot {
   hitStopTimer: number;
   scrollSpeed: number;
 
-  // Lightweight pixel dust & impact particles
+  // Lightweight pixel dust & combat spark particles
   particles: PixelParticle[];
 }
 
 export const STAGE_LOGICAL_WIDTH = 1000;
-export const HERO_HOME_X = 145;
-export const ENEMY_HOME_X = 815;
+export const HERO_HOME_X = 155;
+export const ENEMY_HOME_X = 810;
 export const HERO_COLLISION_HALF_W = 34;
 export const ENEMY_COLLISION_HALF_W = 46;
 
-const GRAVITY = 1650; // logical px/s^2
+const GRAVITY = 1650;
 const MAX_WALK_SPEED = 145;
 const MAX_RUN_SPEED = 430;
 const GROUND_ACCEL = 1650;
@@ -139,13 +197,13 @@ export function getAttackPhase(state: HeroAnimState, stateTime: number, duration
 }
 
 interface PendingAction {
-  kind: 'engage_attack' | 'engage_help' | 'walk_off' | 'enter_stage' | 'return_home';
+  kind: 'engage_attack' | 'engage_help' | 'walk_off' | 'enter_stage';
   targetX: number;
   attackStyle?: 'SWING' | 'JUMP_ATTACK' | 'QUICK_SLICE';
+  damage?: number;
   helpState?: 'PICKUP' | 'USE_ITEM' | 'CHEER';
-  onActiveHit?: () => void;
+  onActiveHit?: (remainingHp: number) => void;
   onComplete?: () => void;
-  hitFired?: boolean;
   jumped?: boolean;
 }
 
@@ -157,6 +215,92 @@ interface MonsterAttackScript {
   returning: boolean;
   onHit?: () => void;
   onComplete?: () => void;
+}
+
+interface InternalBanditAgent {
+  id: 0 | 1 | 2;
+  aiState: BanditAiState;
+  emotion: BanditEmotion;
+  offsetX: number;
+  y: number;
+  vx: number;
+  vy: number;
+  facing: 1 | -1;
+  slashed: boolean;
+  scared: boolean;
+  bark: string | null;
+  opacity: number;
+  tiltDeg: number;
+  clock: number;
+  slashDelay: number;
+  fleeDelay: number;
+  pendingSlash: boolean;
+  pendingFlee: boolean;
+}
+
+function createInitialBandits(): [InternalBanditAgent, InternalBanditAgent, InternalBanditAgent] {
+  return [
+    {
+      id: 0,
+      aiState: 'APPROACH',
+      emotion: 'AGGRESSIVE',
+      offsetX: 0,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      facing: -1,
+      slashed: false,
+      scared: false,
+      bark: null,
+      opacity: 1,
+      tiltDeg: 0,
+      clock: 0.2,
+      slashDelay: 0,
+      fleeDelay: 0.45,
+      pendingSlash: false,
+      pendingFlee: false,
+    },
+    {
+      id: 1,
+      aiState: 'OBSERVE',
+      emotion: 'SUSPICIOUS',
+      offsetX: 0,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      facing: 1,
+      slashed: false,
+      scared: false,
+      bark: null,
+      opacity: 1,
+      tiltDeg: 0,
+      clock: 1.4,
+      slashDelay: 0.14,
+      fleeDelay: 0.12,
+      pendingSlash: false,
+      pendingFlee: false,
+    },
+    {
+      id: 2,
+      aiState: 'PATROL',
+      emotion: 'ALERT',
+      offsetX: 0,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      facing: -1,
+      slashed: false,
+      scared: false,
+      bark: null,
+      opacity: 1,
+      tiltDeg: 0,
+      clock: 2.7,
+      slashDelay: 0.28,
+      fleeDelay: 0.02,
+      pendingSlash: false,
+      pendingFlee: false,
+    },
+  ];
 }
 
 export class SyntaxValleyPhysicsEngine {
@@ -173,28 +317,38 @@ export class SyntaxValleyPhysicsEngine {
   heroTiltDeg = 0;
   defaultRestState: 'IDLE' | 'CASUAL' = 'IDLE';
 
-  // State duration tracking
+  // Authoritative combat & animation timers
   private lockedStateDuration = 0;
-  private attackHitCallback: (() => void) | null = null;
+  private attackDamage = 0;
+  private attackHitCallback: ((remainingHp: number) => void) | null = null;
   private attackHitFired = false;
   private attackCompleteCallback: (() => void) | null = null;
   private walkCycleClock = 0;
   private dustCooldown = 0;
 
-  // Enemy physics
+  // Authoritative Enemy state
   enemyX = ENEMY_HOME_X;
+  enemyBaseX = ENEMY_HOME_X;
   enemyY = 0;
   enemyVx = 0;
   enemyVy = 0;
   enemyFacing: 1 | -1 = -1;
+  enemyHp = 100;
+  enemyMaxHp = 100;
+  enemyAiState: EnemyAiState = 'IDLE';
+  enemyAiClock = 0;
   enemyScaleX = 1;
   enemyScaleY = 1;
   enemyTiltDeg = 0;
   enemyOpacity = 1;
   enemyHitFlashTimer = 0;
-  enemyBaseX = ENEMY_HOME_X;
+  private enemyDeathTimer = 0;
 
-  // Scripted choreography & player free-move input
+  // Independent Bandit AI trio
+  private bandits: [InternalBanditAgent, InternalBanditAgent, InternalBanditAgent] =
+    createInitialBandits();
+
+  // Scripted choreography & player keyboard controls
   private pendingAction: PendingAction | null = null;
   private monsterScript: MonsterAttackScript | null = null;
   private inputLeft = false;
@@ -209,17 +363,18 @@ export class SyntaxValleyPhysicsEngine {
   hitStopTimer = 0;
   scrollSpeed = 0;
 
-  // Particles
+  // Lightweight particle pool
   particles: PixelParticle[] = [];
   private nextParticleId = 1;
 
-  resetForEncounter(isNpc: boolean, entrance = false) {
+  resetForEncounter(isNpc: boolean, entrance = false, maxHp = 100) {
     this.defaultRestState = isNpc ? 'CASUAL' : 'IDLE';
     this.pendingAction = null;
     this.monsterScript = null;
     this.attackHitCallback = null;
     this.attackCompleteCallback = null;
     this.attackHitFired = false;
+    this.attackDamage = 0;
     this.lockedStateDuration = 0;
     this.hitStopTimer = 0;
     this.shakeTrauma = 0;
@@ -237,15 +392,21 @@ export class SyntaxValleyPhysicsEngine {
     this.enemyVx = 0;
     this.enemyVy = 0;
     this.enemyFacing = -1;
+    this.enemyHp = maxHp;
+    this.enemyMaxHp = maxHp;
+    this.enemyAiState = isNpc ? 'IDLE' : 'PATROL';
+    this.enemyAiClock = 0;
     this.enemyScaleX = 1;
     this.enemyScaleY = 1;
     this.enemyTiltDeg = 0;
     this.enemyOpacity = 1;
     this.enemyHitFlashTimer = 0;
+    this.enemyDeathTimer = 0;
+    this.bandits = createInitialBandits();
     this.particles = [];
 
     if (entrance) {
-      this.heroX = -60;
+      this.heroX = -55;
       this.heroVx = 310;
       this.setHeroState('RUN', true);
       this.pendingAction = {
@@ -277,16 +438,17 @@ export class SyntaxValleyPhysicsEngine {
   triggerHeroAttack(
     style: 'SWING' | 'JUMP_ATTACK' | 'QUICK_SLICE',
     targetX: number,
-    onActiveHit?: () => void,
+    damage: number,
+    onActiveHit?: (remainingHp: number) => void,
     onComplete?: () => void
   ) {
     this.pendingAction = {
       kind: 'engage_attack',
       targetX,
       attackStyle: style,
+      damage,
       onActiveHit,
       onComplete,
-      hitFired: false,
       jumped: false,
     };
     this.heroFacing = targetX >= this.heroX ? 1 : -1;
@@ -303,9 +465,8 @@ export class SyntaxValleyPhysicsEngine {
       kind: 'engage_help',
       targetX,
       helpState,
-      onActiveHit,
+      onActiveHit: onActiveHit ? () => onActiveHit() : undefined,
       onComplete,
-      hitFired: false,
     };
     this.heroFacing = targetX >= this.heroX ? 1 : -1;
     this.setHeroState('RUN', true);
@@ -334,21 +495,69 @@ export class SyntaxValleyPhysicsEngine {
   triggerHeroCheer() {
     this.pendingAction = null;
     this.heroVx = 0;
-    this.heroVy = 260;
+    this.heroVy = 250;
     this.setHeroState('CHEER', true);
     this.lockedStateDuration = 1.4;
     this.spawnBurst(this.heroX, 46, '#fde047', 10);
   }
 
+  triggerBanditsSlashed() {
+    // Independent staggered slash reactions: Bandit 0 hit first, Bandit 1 reacts in alarm, Bandit 2 tries to retreat!
+    this.bandits[0].pendingSlash = true;
+    this.bandits[0].slashDelay = 0;
+
+    this.bandits[1].pendingSlash = true;
+    this.bandits[1].slashDelay = 0.14;
+    this.bandits[1].aiState = 'ALERT';
+    this.bandits[1].emotion = 'SURPRISED';
+    this.bandits[1].bark = 'HEY—WAIT!';
+
+    this.bandits[2].pendingSlash = true;
+    this.bandits[2].slashDelay = 0.28;
+    this.bandits[2].aiState = 'RETREAT';
+    this.bandits[2].emotion = 'AFRAID';
+    this.bandits[2].facing = 1;
+    this.bandits[2].bark = "NOPE, I'M OUT!";
+  }
+
+  triggerBanditsAbominationPanic() {
+    // Each bandit reacts with distinct emotion & timing when the Giant Shadow Abomination appears!
+    // Bandit 0: Initially raises weapon defensively in anger, then panics after 0.45s
+    this.bandits[0].aiState = 'DEFEND';
+    this.bandits[0].emotion = 'ANGRY';
+    this.bandits[0].scared = true;
+    this.bandits[0].bark = 'STAY BACK!!';
+    this.bandits[0].pendingFlee = true;
+    this.bandits[0].fleeDelay = 0.48;
+
+    // Bandit 1: Immediately terrified and panicking
+    this.bandits[1].aiState = 'RETREAT';
+    this.bandits[1].emotion = 'AFRAID';
+    this.bandits[1].scared = true;
+    this.bandits[1].facing = 1;
+    this.bandits[1].bark = 'WHAT IS THAT?!';
+    this.bandits[1].pendingFlee = true;
+    this.bandits[1].fleeDelay = 0.14;
+
+    // Bandit 2: Cautious lookout bolts first!
+    this.bandits[2].aiState = 'RETREAT';
+    this.bandits[2].emotion = 'RETREATING';
+    this.bandits[2].scared = true;
+    this.bandits[2].facing = 1;
+    this.bandits[2].bark = 'FORGET THE LOOT!!';
+    this.bandits[2].pendingFlee = true;
+    this.bandits[2].fleeDelay = 0.0;
+  }
+
   triggerEnemyKnockback(isCritical = false) {
-    this.enemyVx = isCritical ? 320 : 215;
-    this.enemyVy = isCritical ? 210 : 135;
+    this.enemyVx = isCritical ? 310 : 210;
+    this.enemyVy = isCritical ? 195 : 125;
     this.enemyHitFlashTimer = 0.24;
     this.enemyTiltDeg = 12;
     this.enemyScaleX = 0.86;
     this.enemyScaleY = 1.15;
     this.hitStopTimer = isCritical ? 0.065 : 0.04;
-    this.addShake(isCritical ? 11 : 5.5);
+    this.addShake(isCritical ? 10 : 5.5);
     this.spawnBurst(this.enemyX - 18, 42, isCritical ? '#fde047' : '#38bdf8', isCritical ? 12 : 8);
     this.spawnDust(this.enemyX, 5, -1);
   }
@@ -358,6 +567,8 @@ export class SyntaxValleyPhysicsEngine {
     onHit?: () => void,
     onComplete?: () => void
   ) {
+    if (this.enemyAiState === 'DEAD' || this.enemyHp <= 0) return;
+    this.enemyAiState = 'ATTACK';
     this.monsterScript = {
       kind,
       elapsed: 0,
@@ -423,7 +634,6 @@ export class SyntaxValleyPhysicsEngine {
   step(rawDt: number): StagePhysicsSnapshot {
     const dt = Math.min(0.05, Math.max(0.001, rawDt));
 
-    // Hit-stop freeze frame for crunchy combat impact!
     if (this.hitStopTimer > 0) {
       this.hitStopTimer = Math.max(0, this.hitStopTimer - dt);
       this.updateShake(dt);
@@ -438,6 +648,7 @@ export class SyntaxValleyPhysicsEngine {
 
     this.updateHero(dt);
     this.updateEnemy(dt);
+    this.updateBandits(dt);
     this.updateParticles(dt);
     this.updateCamera(dt);
     this.updateShake(dt);
@@ -448,7 +659,6 @@ export class SyntaxValleyPhysicsEngine {
   private updateHero(dt: number) {
     const prevY = this.heroY;
 
-    // 1) Process scripted choreography (dash-to-attack, jump-attack, walk-off, entrance)
     if (this.pendingAction) {
       const act = this.pendingAction;
       const dx = act.targetX - this.heroX;
@@ -456,7 +666,6 @@ export class SyntaxValleyPhysicsEngine {
       const dir: 1 | -1 = dx >= 0 ? 1 : -1;
 
       if (act.kind === 'engage_attack') {
-        // For JUMP_ATTACK, launch into a real parabolic leap ~175px before the target!
         if (act.attackStyle === 'JUMP_ATTACK' && !act.jumped && dist < 210) {
           act.jumped = true;
           this.heroVy = JUMP_ATTACK_IMPULSE;
@@ -466,6 +675,7 @@ export class SyntaxValleyPhysicsEngine {
           this.spawnDust(this.heroX, 5, -dir as 1 | -1);
           this.setHeroState('JUMP_ATTACK', true);
           this.lockedStateDuration = 0.64;
+          this.attackDamage = act.damage ?? 0;
           this.attackHitCallback = act.onActiveHit ?? null;
           this.attackCompleteCallback = act.onComplete ?? null;
           this.attackHitFired = false;
@@ -476,12 +686,12 @@ export class SyntaxValleyPhysicsEngine {
           this.heroVx += (dir * targetSpd - this.heroVx) * Math.min(1, dt * 14);
           this.setHeroState(Math.abs(this.heroVx) > 130 ? 'RUN' : 'WALK', true);
         } else {
-          // Arrived at melee distance -> execute multi-phase sword strike!
           this.heroX = act.targetX;
-          this.heroVx = dir * 65; // slight forward lunge momentum
+          this.heroVx = dir * 65;
           const st = act.attackStyle ?? 'SWING';
           this.setHeroState(st, true);
           this.lockedStateDuration = st === 'QUICK_SLICE' ? 0.54 : 0.62;
+          this.attackDamage = act.damage ?? 0;
           this.attackHitCallback = act.onActiveHit ?? null;
           this.attackCompleteCallback = act.onComplete ?? null;
           this.attackHitFired = false;
@@ -498,7 +708,7 @@ export class SyntaxValleyPhysicsEngine {
           const st = act.helpState ?? 'CHEER';
           this.setHeroState(st, true);
           this.lockedStateDuration = 0.72;
-          act.onActiveHit?.();
+          act.onActiveHit?.(this.enemyHp);
           this.attackCompleteCallback = act.onComplete ?? null;
           this.pendingAction = null;
         }
@@ -514,7 +724,6 @@ export class SyntaxValleyPhysicsEngine {
       } else if (act.kind === 'enter_stage') {
         this.heroFacing = 1;
         if (dist > 14) {
-          // Smooth deceleration as hero arrives at home position!
           const desired = Math.min(340, Math.max(85, dist * 2.8));
           this.heroVx += (desired - this.heroVx) * Math.min(1, dt * 11);
           this.setHeroState(Math.abs(this.heroVx) > 135 ? 'RUN' : 'WALK', true);
@@ -526,7 +735,6 @@ export class SyntaxValleyPhysicsEngine {
         }
       }
     } else if (this.heroState === 'JUMP_ANTICIPATION') {
-      // Crouch anticipation before takeoff
       this.heroVx *= Math.max(0, 1 - dt * 8);
       if (this.lockedStateDuration <= 0) {
         this.heroVy = JUMP_IMPULSE;
@@ -541,22 +749,35 @@ export class SyntaxValleyPhysicsEngine {
       this.heroState === 'JUMP_ATTACK' ||
       this.heroState === 'COMBO'
     ) {
-      // Attack phase progression + synchronized active-frame hit detection!
       const dur = this.heroState === 'QUICK_SLICE' ? 0.54 : this.heroState === 'JUMP_ATTACK' ? 0.64 : 0.62;
       const phase = getAttackPhase(this.heroState, this.heroStateTime, dur);
 
-      // Gentle deceleration during ground follow-through
       if (this.heroY <= 0) {
         this.heroVx *= Math.max(0, 1 - dt * 10);
       } else {
         this.heroVx *= Math.max(0, 1 - dt * 2.2);
       }
 
+      // AUTHORITATIVE ACTIVE-FRAME HITBOX CHECK + SINGLE-HIT DAMAGE APPLICATION
       if (phase === 'active' && !this.attackHitFired) {
-        this.attackHitFired = true;
-        const cb = this.attackHitCallback;
-        this.attackHitCallback = null;
-        cb?.();
+        const hitDistance = Math.abs(this.enemyX - this.heroX);
+        const reachThreshold = HERO_COLLISION_HALF_W + ENEMY_COLLISION_HALF_W + 95;
+        if (hitDistance <= reachThreshold) {
+          this.attackHitFired = true;
+          if (this.attackDamage > 0 && this.enemyHp > 0) {
+            this.enemyHp = Math.max(0, this.enemyHp - this.attackDamage);
+            if (this.enemyHp === 0) {
+              this.enemyAiState = 'DEAD';
+              this.monsterScript = null;
+              this.enemyDeathTimer = 0.001;
+            } else {
+              this.enemyAiState = 'HURT';
+            }
+          }
+          const cb = this.attackHitCallback;
+          this.attackHitCallback = null;
+          cb?.(this.enemyHp);
+        }
       }
 
       if (this.lockedStateDuration <= 0 && this.heroY <= 0) {
@@ -580,7 +801,6 @@ export class SyntaxValleyPhysicsEngine {
         doneCb?.();
       }
     } else {
-      // Free keyboard movement (optional playground walk/run/turn/stop on the bridge!)
       const moveDir = (this.inputRight ? 1 : 0) - (this.inputLeft ? 1 : 0);
       if (moveDir !== 0) {
         const maxSpd = this.inputSprint ? MAX_RUN_SPEED : MAX_WALK_SPEED;
@@ -594,7 +814,6 @@ export class SyntaxValleyPhysicsEngine {
           this.heroVx = Math.sign(this.heroVx) * maxSpd;
         }
       } else {
-        // Natural friction deceleration
         if (Math.abs(this.heroVx) <= GROUND_FRICTION * dt) {
           this.heroVx = 0;
         } else {
@@ -602,7 +821,6 @@ export class SyntaxValleyPhysicsEngine {
         }
       }
 
-      // Grounded locomotion state selection
       if (this.heroY <= 0) {
         if (this.heroState === 'LAND' && this.lockedStateDuration > 0) {
           // Hold brief landing compression
@@ -616,7 +834,7 @@ export class SyntaxValleyPhysicsEngine {
       }
     }
 
-    // 2) Integrate position & gravity
+    // Integrate position & gravity
     this.heroX += this.heroVx * dt;
     if (this.heroY > 0 || this.heroVy > 0) {
       this.heroVy -= GRAVITY * dt;
@@ -626,10 +844,9 @@ export class SyntaxValleyPhysicsEngine {
       }
     }
 
-    // 3) Ground collision & landing impact physics!
+    // Ground collision & landing impact physics
     if (this.heroY <= 0) {
       if (prevY > 0.5 && this.heroVy < -60) {
-        // Landed from jump/fall -> absorb impact with squash + landing dust!
         const impactStrength = Math.min(1, Math.abs(this.heroVy) / 560);
         this.heroSquashX = 1 + 0.2 * impactStrength;
         this.heroSquashY = 1 - 0.18 * impactStrength;
@@ -643,7 +860,7 @@ export class SyntaxValleyPhysicsEngine {
       this.heroVy = 0;
     }
 
-    // 4) Stage & entity boundary collision (when not entering/exiting)
+    // Bridge boundary & combatant collision box
     if (!this.pendingAction || (this.pendingAction.kind !== 'walk_off' && this.pendingAction.kind !== 'enter_stage')) {
       const minX = 48;
       const maxEnemyStop = this.enemyX - HERO_COLLISION_HALF_W - ENEMY_COLLISION_HALF_W;
@@ -657,7 +874,7 @@ export class SyntaxValleyPhysicsEngine {
       }
     }
 
-    // 5) Secondary motion: elastic squash/stretch recovery, forward acceleration lean, footstep dust
+    // Secondary motion
     this.heroSquashX += (1 - this.heroSquashX) * Math.min(1, dt * 14);
     this.heroSquashY += (1 - this.heroSquashY) * Math.min(1, dt * 14);
 
@@ -671,7 +888,6 @@ export class SyntaxValleyPhysicsEngine {
             : 0;
     this.heroTiltDeg += (targetTilt - this.heroTiltDeg) * Math.min(1, dt * 12);
 
-    // Advance walk/run cycle proportional to real ground velocity so feet NEVER slide!
     if (this.heroState === 'RUN' || this.heroState === 'WALK') {
       const speedFactor = Math.max(0.65, Math.abs(this.heroVx) / 140);
       this.walkCycleClock += dt * speedFactor * 4.2;
@@ -683,7 +899,6 @@ export class SyntaxValleyPhysicsEngine {
       this.walkCycleClock = 0;
     }
 
-    // Background parallax scroll speed tied to actual hero run speed when traversing
     const isTraversing =
       this.pendingAction?.kind === 'walk_off' || this.pendingAction?.kind === 'enter_stage';
     const targetScroll = isTraversing ? Math.abs(this.heroVx) * 0.45 : 0;
@@ -691,8 +906,23 @@ export class SyntaxValleyPhysicsEngine {
   }
 
   private updateEnemy(dt: number) {
+    this.enemyAiClock += dt;
     if (this.enemyHitFlashTimer > 0) {
       this.enemyHitFlashTimer = Math.max(0, this.enemyHitFlashTimer - dt);
+    }
+
+    // Authoritative Death Sequence (stops AI permanently, plays knockback & dissolve!)
+    if (this.enemyAiState === 'DEAD') {
+      this.enemyDeathTimer += dt;
+      this.enemyVx *= Math.max(0, 1 - dt * 5);
+      this.enemyTiltDeg = Math.min(36, this.enemyTiltDeg + dt * 95);
+      this.enemyOpacity = Math.max(0, 1 - Math.max(0, this.enemyDeathTimer - 0.18) / 0.55);
+      this.enemyX += this.enemyVx * dt;
+      if (this.enemyY > 0 || this.enemyVy > 0) {
+        this.enemyVy -= GRAVITY * dt;
+        this.enemyY = Math.max(0, this.enemyY + this.enemyVy * dt);
+      }
+      return;
     }
 
     if (this.monsterScript) {
@@ -702,7 +932,6 @@ export class SyntaxValleyPhysicsEngine {
 
       if (sc.kind === 'slime_hops') {
         if (!sc.returning) {
-          // 3 cute physical parabolic hops toward the hero!
           if (this.enemyY <= 0 && sc.hopCount < 3) {
             sc.hopCount += 1;
             const remainingDist = Math.max(40, this.enemyX - targetX);
@@ -717,16 +946,14 @@ export class SyntaxValleyPhysicsEngine {
             sc.hitFired = true;
             sc.onHit?.();
           }
-          if (sc.elapsed >= 0.92) {
-            sc.returning = true;
-          }
+          if (sc.elapsed >= 0.92) sc.returning = true;
         } else {
-          // Hop cleanly back to home spot
           const dx = this.enemyBaseX - this.enemyX;
           this.enemyVx += (Math.min(420, dx * 4) - this.enemyVx) * Math.min(1, dt * 10);
           if (Math.abs(dx) < 12) {
             this.enemyX = this.enemyBaseX;
             this.enemyVx = 0;
+            this.enemyAiState = 'PATROL';
             const cb = sc.onComplete;
             this.monsterScript = null;
             cb?.();
@@ -734,7 +961,6 @@ export class SyntaxValleyPhysicsEngine {
         }
       } else if (sc.kind === 'troll_crazy') {
         if (!sc.returning) {
-          // Heavy accelerating stomp-charge toward hero!
           const dx = targetX - this.enemyX;
           if (Math.abs(dx) > 16) {
             this.enemyVx += (-640 - this.enemyVx) * Math.min(1, dt * 8);
@@ -753,9 +979,7 @@ export class SyntaxValleyPhysicsEngine {
             this.addShake(7.5);
             sc.onHit?.();
           }
-          if (sc.elapsed >= 0.96) {
-            sc.returning = true;
-          }
+          if (sc.elapsed >= 0.96) sc.returning = true;
         } else {
           const dx = this.enemyBaseX - this.enemyX;
           this.enemyVx += (Math.min(460, dx * 4.2) - this.enemyVx) * Math.min(1, dt * 10);
@@ -763,13 +987,13 @@ export class SyntaxValleyPhysicsEngine {
             this.enemyX = this.enemyBaseX;
             this.enemyVx = 0;
             this.enemyTiltDeg = 0;
+            this.enemyAiState = 'PATROL';
             const cb = sc.onComplete;
             this.monsterScript = null;
             cb?.();
           }
         }
       } else if (sc.kind === 'wraith_scare') {
-        // Phase-vanish -> blink right in front of hero -> jumpscare -> vanish back!
         if (sc.elapsed < 0.24) {
           this.enemyOpacity = Math.max(0, 1 - sc.elapsed / 0.22);
         } else if (sc.elapsed < 0.34) {
@@ -791,20 +1015,23 @@ export class SyntaxValleyPhysicsEngine {
           this.enemyOpacity = 1;
           this.enemyScaleX = 1;
           this.enemyScaleY = 1;
+          this.enemyAiState = 'PATROL';
           const cb = sc.onComplete;
           this.monsterScript = null;
           cb?.();
         }
       }
     } else {
-      // Knockback friction & gentle return to home X
+      // Autonomous subtle monster patrol / alert pacing while alive
       this.enemyVx *= Math.max(0, 1 - dt * 6.5);
-      if (Math.abs(this.enemyVx) < 14 && Math.abs(this.enemyX - this.enemyBaseX) > 2) {
-        this.enemyX += (this.enemyBaseX - this.enemyX) * Math.min(1, dt * 4);
+      const patrolOffset =
+        this.enemyAiState === 'PATROL' ? Math.sin(this.enemyAiClock * 1.45) * 14 : 0;
+      const desiredX = this.enemyBaseX + patrolOffset;
+      if (Math.abs(this.enemyVx) < 14 && Math.abs(this.enemyX - desiredX) > 1.5) {
+        this.enemyX += (desiredX - this.enemyX) * Math.min(1, dt * 3.5);
       }
     }
 
-    // Integrate enemy position & gravity
     this.enemyX += this.enemyVx * dt;
     if (this.enemyY > 0 || this.enemyVy > 0) {
       this.enemyVy -= GRAVITY * dt;
@@ -822,6 +1049,63 @@ export class SyntaxValleyPhysicsEngine {
     this.enemyTiltDeg += (0 - this.enemyTiltDeg) * Math.min(1, dt * 9);
   }
 
+  private updateBandits(dt: number) {
+    const slashBarks = ['GAH!!', 'WHOA—!', 'RETREAT!!'] as const;
+    for (const bd of this.bandits) {
+      bd.clock += dt;
+
+      if (bd.pendingSlash && !bd.slashed) {
+        bd.slashDelay -= dt;
+        if (bd.slashDelay <= 0) {
+          bd.slashed = true;
+          bd.pendingSlash = false;
+          bd.aiState = 'DEFEATED';
+          bd.emotion = 'DEFEATED';
+          bd.bark = slashBarks[bd.id];
+          bd.vx = 115 + bd.id * 48;
+          bd.vy = 210 + bd.id * 35;
+          bd.tiltDeg = 18 + bd.id * 9;
+        }
+      }
+
+      if (bd.pendingFlee && !bd.slashed) {
+        bd.fleeDelay -= dt;
+        if (bd.fleeDelay <= 0) {
+          bd.aiState = 'RETREAT';
+          bd.emotion = 'RETREATING';
+          bd.facing = 1;
+          bd.vx = 190 + bd.id * 55;
+        }
+      }
+
+      if (bd.slashed) {
+        bd.offsetX += bd.vx * dt;
+        bd.vy -= GRAVITY * dt;
+        bd.y = Math.max(0, bd.y + bd.vy * dt);
+        bd.tiltDeg += dt * (85 + bd.id * 25);
+        bd.opacity = Math.max(0, bd.opacity - dt * 1.45);
+      } else if (bd.aiState === 'RETREAT' && bd.vx > 0) {
+        bd.offsetX += bd.vx * dt;
+        bd.y = Math.abs(Math.sin(bd.clock * 14)) * 14;
+        bd.tiltDeg = Math.sin(bd.clock * 16) * 8;
+        if (bd.offsetX > 220) bd.opacity = Math.max(0, bd.opacity - dt * 2.2);
+      } else {
+        // Independent non-synced idle AI behaviors!
+        if (bd.id === 0) {
+          // Bandit 0: Aggressive front scout pacing forward/back
+          bd.offsetX = Math.sin(bd.clock * 2.1) * 7;
+        } else if (bd.id === 1) {
+          // Bandit 1: Suspicious flanker glancing between hero and villager
+          bd.facing = Math.sin(bd.clock * 1.2) > 0 ? 1 : -1;
+          bd.offsetX = Math.cos(bd.clock * 1.5) * 4;
+        } else {
+          // Bandit 2: Alert rear lookout shifting weight nervously
+          bd.offsetX = Math.sin(bd.clock * 1.7 + 1.2) * 6;
+        }
+      }
+    }
+  }
+
   private updateParticles(dt: number) {
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
@@ -837,7 +1121,6 @@ export class SyntaxValleyPhysicsEngine {
   }
 
   private updateCamera(dt: number) {
-    // Subtle camera lead that tracks hero movement without jarring zooms
     const normalizedHero = (this.heroX - HERO_HOME_X) / (STAGE_LOGICAL_WIDTH * 0.6);
     const targetCamX = Math.max(-18, Math.min(26, normalizedHero * 22));
     this.cameraOffsetX += (targetCamX - this.cameraOffsetX) * Math.min(1, dt * 5.5);
@@ -902,11 +1185,55 @@ export class SyntaxValleyPhysicsEngine {
       enemyVx: this.enemyVx,
       enemyVy: this.enemyVy,
       enemyFacing: this.enemyFacing,
+      enemyHp: this.enemyHp,
+      enemyMaxHp: this.enemyMaxHp,
+      enemyAiState: this.enemyAiState,
       enemyScaleX: this.enemyScaleX,
       enemyScaleY: this.enemyScaleY,
       enemyTiltDeg: this.enemyTiltDeg,
       enemyOpacity: this.enemyOpacity,
       enemyHitFlash: this.enemyHitFlashTimer > 0,
+      bandits: [
+        {
+          id: this.bandits[0].id,
+          aiState: this.bandits[0].aiState,
+          emotion: this.bandits[0].emotion,
+          offsetX: this.bandits[0].offsetX,
+          y: this.bandits[0].y,
+          facing: this.bandits[0].facing,
+          slashed: this.bandits[0].slashed,
+          scared: this.bandits[0].scared,
+          bark: this.bandits[0].bark,
+          opacity: this.bandits[0].opacity,
+          tiltDeg: this.bandits[0].tiltDeg,
+        },
+        {
+          id: this.bandits[1].id,
+          aiState: this.bandits[1].aiState,
+          emotion: this.bandits[1].emotion,
+          offsetX: this.bandits[1].offsetX,
+          y: this.bandits[1].y,
+          facing: this.bandits[1].facing,
+          slashed: this.bandits[1].slashed,
+          scared: this.bandits[1].scared,
+          bark: this.bandits[1].bark,
+          opacity: this.bandits[1].opacity,
+          tiltDeg: this.bandits[1].tiltDeg,
+        },
+        {
+          id: this.bandits[2].id,
+          aiState: this.bandits[2].aiState,
+          emotion: this.bandits[2].emotion,
+          offsetX: this.bandits[2].offsetX,
+          y: this.bandits[2].y,
+          facing: this.bandits[2].facing,
+          slashed: this.bandits[2].slashed,
+          scared: this.bandits[2].scared,
+          bark: this.bandits[2].bark,
+          opacity: this.bandits[2].opacity,
+          tiltDeg: this.bandits[2].tiltDeg,
+        },
+      ],
       cameraOffsetX: this.cameraOffsetX,
       shakeX: this.shakeX,
       shakeY: this.shakeY,

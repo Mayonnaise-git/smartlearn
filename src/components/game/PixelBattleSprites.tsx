@@ -2,6 +2,7 @@
 
 import React from 'react';
 import type { GameDifficultyTier } from '@/lib/game-engine/types';
+import type { BanditAgentSnapshot } from '@/lib/game-engine/syntax-valley-physics';
 import {
   AnimatedAbominationCanvas,
   AnimatedBanditCanvas,
@@ -263,7 +264,7 @@ export function PixelForestStageBackdrop({
       className="pointer-events-none absolute inset-0 overflow-hidden bg-[#0a0d16]"
       aria-hidden="true"
     >
-      {/* Main 16-bit Pixel-Art Arena Layer with subtle camera parallax */}
+      {/* Main 16-bit Pixel-Art Arena Layer — exact 100% height fill so stone bridge deck stays locked at bottom: 15.8% across ALL viewports! */}
       <div
         className={`absolute inset-y-0 -inset-x-6 transition-transform duration-150 ease-out ${
           scrolling ? 'sv-bg-traverse' : ''
@@ -276,7 +277,7 @@ export function PixelForestStageBackdrop({
           src={bgSrc}
           alt=""
           draggable={false}
-          className="h-full w-full object-cover object-bottom"
+          className="h-full w-full object-fill"
           style={PIXEL_IMG_STYLE}
         />
       </div>
@@ -488,51 +489,55 @@ export function PixelCarriageAndCrates({ loaded }: { loaded: boolean }) {
   );
 }
 
-/** Individualized 16-Bit Animated Road Bandit (Non-synced poses, distinct panic & staggered slash reactions!) */
-const BANDIT_HIT_BARKS = ['GAH!!', 'WHOA—!', 'RETREAT!!'] as const;
-const BANDIT_FEAR_BARKS = ['WHAT IS THAT?!', 'FORGET THE LOOT!', 'RUN FOR IT!!'] as const;
-
+/** Individualized 16-Bit Animated Road Bandit (Driven by independent BanditAgentSnapshot AI & emotions!) */
 export function PixelBanditSprite({
   banditIndex = 0,
   facing = 'left',
   slashed = false,
   scared = false,
+  agent,
 }: {
   banditIndex?: 0 | 1 | 2;
   facing?: 'left' | 'right';
   slashed?: boolean;
   scared?: boolean;
+  agent?: BanditAgentSnapshot;
 }) {
+  const isSlashed = agent ? agent.slashed : slashed;
+  const isScared = agent ? agent.scared : scared;
+  const bark = agent ? agent.bark : null;
+  const offsetX = agent ? agent.offsetX : 0;
+  const jumpY = agent ? agent.y * 0.24 : 0;
+  const opacity = agent ? agent.opacity : 1;
+  const tiltDeg = agent ? agent.tiltDeg : 0;
+
   return (
     <div
-      className={`relative flex flex-col items-center justify-end ${
-        slashed ? 'bandit-slashed' : ''
-      }`}
+      className="relative flex flex-col items-center justify-end"
       style={{
-        animationDelay: slashed ? `${banditIndex * 95}ms` : undefined,
+        transform: `translate3d(${offsetX.toFixed(1)}px, ${(-jumpY).toFixed(1)}px, 0) rotate(${tiltDeg.toFixed(1)}deg)`,
+        opacity,
       }}
     >
-      {slashed && (
+      {bark && (
         <span
-          className="pixel-float-text pointer-events-none absolute -top-4 whitespace-nowrap border border-rose-400/80 bg-black/85 px-1 text-[7px] font-black uppercase text-amber-300"
-          style={{ animationDelay: `${banditIndex * 95}ms` }}
+          className={`pointer-events-none absolute -top-4 whitespace-nowrap border px-1.5 py-0.5 text-[7px] font-black uppercase shadow ${
+            isSlashed
+              ? 'border-amber-400 bg-black/90 text-amber-300'
+              : agent?.emotion === 'ANGRY'
+                ? 'border-orange-500 bg-orange-950/95 text-orange-200'
+                : 'border-rose-500 bg-rose-950/95 text-rose-200'
+          }`}
         >
-          {BANDIT_HIT_BARKS[banditIndex]}
-        </span>
-      )}
-      {!slashed && scared && (
-        <span
-          className="pointer-events-none absolute -top-4 whitespace-nowrap border border-rose-500 bg-rose-950/95 px-1 text-[7px] font-black uppercase text-rose-200"
-          style={{ animationDelay: `${banditIndex * 110}ms` }}
-        >
-          {BANDIT_FEAR_BARKS[banditIndex]}
+          {bark}
         </span>
       )}
       <AnimatedBanditCanvas
         banditIndex={banditIndex}
         facing={facing}
-        slashed={slashed}
-        scared={scared}
+        slashed={isSlashed}
+        scared={isScared}
+        agent={agent}
       />
     </div>
   );

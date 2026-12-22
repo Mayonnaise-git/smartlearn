@@ -476,7 +476,11 @@ export function SyntaxValleyGame({
     setActiveHintText(null);
     setEliminatedOptionId(null);
     setHeroPose(currentEncounter?.kind === 'npc' ? 'casual' : 'idle');
-    physicsRef.current?.resetForEncounter(currentEncounter?.kind === 'npc', currentIndex > 0);
+    physicsRef.current?.resetForEncounter(
+      currentEncounter?.kind === 'npc',
+      currentIndex > 0,
+      monsterMaxHp
+    );
 
     // Trigger Boss Warning banner & siren when reaching the Final Stage Boss!
     if (cutsceneStep >= 3 && currentEncounter?.isBoss) {
@@ -628,6 +632,7 @@ export function SyntaxValleyGame({
     setHeroFloatingText(null);
     setHeroEaten(false);
     setDefeatCutscenePhase('abomination_enter');
+    physicsRef.current?.triggerBanditsAbominationPanic();
     setHeroPose('shocked');
     setAttackMotion('shocked');
     setHeroBark('Uh oh... not again!!');
@@ -812,13 +817,14 @@ export function SyntaxValleyGame({
         physicsRef.current?.triggerHeroAttack(
           chosenAttack.physStyle,
           meleeTargetX,
-          () => {
-            // Synchronized Active-Frame Hit Trigger!
+          monsterMaxHp,
+          (remainingHp) => {
+            // Synchronized Active-Frame Hit Trigger — HP ONLY drops after hitbox overlap is confirmed!
             setHeroPose(chosenAttack.pose);
             setAttackMotion(chosenAttack.pose);
             setVfxType('attack');
             setHitFlash(true);
-            setEnemyDefeated(true);
+            if (remainingHp <= 0) setEnemyDefeated(true);
             physicsRef.current?.triggerEnemyKnockback(isCritical);
             if (isCritical) {
               pixelSfx.playCriticalSlash();
@@ -848,11 +854,13 @@ export function SyntaxValleyGame({
         physicsRef.current?.triggerHeroAttack(
           'QUICK_SLICE',
           meleeTargetX - 24,
+          0,
           () => {
             setHeroPose('quick_slice');
             setAttackMotion('quick_slice');
             setVfxType('attack');
             setBanditsSlain(true);
+            physicsRef.current?.triggerBanditsSlashed();
             setHitFlash(true);
             setNpcHelpedVisual(true);
             setNpcMood('happy');
@@ -1037,7 +1045,11 @@ export function SyntaxValleyGame({
     setNpcMood('neutral');
     setNpcBubbleText(null);
     setHeroPose(freshRun[0]?.kind === 'npc' ? 'casual' : 'idle');
-    physicsRef.current?.resetForEncounter(freshRun[0]?.kind === 'npc', false);
+    physicsRef.current?.resetForEncounter(
+      freshRun[0]?.kind === 'npc',
+      false,
+      freshRun[0]?.isBoss ? baseMonsterHp * 2 : baseMonsterHp
+    );
     setAttackMotion('none');
     setVfxType('none');
   };
@@ -1189,8 +1201,8 @@ export function SyntaxValleyGame({
 
   const isLowTime = remainingSeconds !== null && remainingSeconds <= 60;
   const isMidTime = remainingSeconds !== null && remainingSeconds <= 120 && remainingSeconds > 60;
-  // HP & Trust ONLY update on the synchronized active-hit / help frame, never early!
-  const enemyHpCurrent = enemyDefeated ? 0 : monsterMaxHp;
+  // Authoritative HP driven directly by physics engine's active-frame hit detection!
+  const enemyHpCurrent = enemyDefeated ? 0 : phys.enemyHp;
   const npcTrustCurrent = npcHelpedVisual ? 100 : 25;
 
   const heroMotionClass =
@@ -1620,7 +1632,7 @@ export function SyntaxValleyGame({
                   className="pointer-events-none absolute z-30"
                   style={{
                     left: `${(pt.x / STAGE_LOGICAL_WIDTH) * 100}%`,
-                    bottom: `calc(14.5% + ${Math.round(pt.y * 0.24)}px)`,
+                    bottom: `calc(15.8% + ${Math.round(pt.y * 0.24)}px)`,
                     width: `${pt.size}px`,
                     height: `${pt.size}px`,
                     backgroundColor: pt.color,
@@ -1633,7 +1645,7 @@ export function SyntaxValleyGame({
             {/* DEFEAT CUTSCENE: Giant Shadow Abomination stalks in, grabs, bites (pixel blood!), and swallows the player! */}
             {defeatCutscenePhase !== 'none' && (
               <div
-                className={`absolute bottom-[14.5%] left-2 z-30 flex items-end transition-all duration-500 ${
+                className={`absolute bottom-[15.8%] left-2 z-30 flex items-end transition-all duration-500 ${
                   defeatCutscenePhase === 'bite'
                     ? 'abomination-bite'
                     : defeatCutscenePhase === 'swallow'
@@ -1697,8 +1709,8 @@ export function SyntaxValleyGame({
                           : `${(phys.heroX / STAGE_LOGICAL_WIDTH) * 100}%`,
                   bottom:
                     defeatCutscenePhase !== 'none'
-                      ? '14.5%'
-                      : `calc(14.5% + ${Math.round(phys.heroY * 0.24)}px)`,
+                      ? '15.8%'
+                      : `calc(15.8% + ${Math.round(phys.heroY * 0.24)}px)`,
                   transform:
                     defeatCutscenePhase === 'grab'
                       ? 'translateX(-50%) translateY(-36px) rotate(-14deg)'
@@ -1798,7 +1810,7 @@ export function SyntaxValleyGame({
               }`}
               style={{
                 left: `${(phys.enemyX / STAGE_LOGICAL_WIDTH) * 100}%`,
-                bottom: `calc(14.5% + ${Math.round(phys.enemyY * 0.24)}px)`,
+                bottom: `calc(15.8% + ${Math.round(phys.enemyY * 0.24)}px)`,
                 opacity: scenePhase === 'active' && defeatCutscenePhase === 'none' ? phys.enemyOpacity : undefined,
                 transform:
                   scenePhase === 'active' && defeatCutscenePhase === 'none'
@@ -1886,7 +1898,7 @@ export function SyntaxValleyGame({
                         : ''
                 }`}
               >
-                {/* BANDIT AMBUSH SCENARIO: 2 Individual Bandits flanking front-left of the civilian */}
+                {/* BANDIT AMBUSH SCENARIO: 2 Independent AI Bandits flanking front-left of the civilian */}
                 {currentEncounter.kind === 'npc' && currentNpcScenario === 'bandits' && (
                   <div className="flex items-end -mr-3">
                     <PixelBanditSprite
@@ -1894,6 +1906,7 @@ export function SyntaxValleyGame({
                       facing="left"
                       slashed={banditsSlain}
                       scared={defeatCutscenePhase !== 'none'}
+                      agent={phys.bandits[0]}
                     />
                     <div className="-ml-5">
                       <PixelBanditSprite
@@ -1901,6 +1914,7 @@ export function SyntaxValleyGame({
                         facing="right"
                         slashed={banditsSlain}
                         scared={defeatCutscenePhase !== 'none'}
+                        agent={phys.bandits[1]}
                       />
                     </div>
                   </div>
@@ -1918,7 +1932,7 @@ export function SyntaxValleyGame({
                   />
                 </div>
 
-                {/* BANDIT AMBUSH SCENARIO: 3rd Individual Bandit cornering civilian from behind! */}
+                {/* BANDIT AMBUSH SCENARIO: 3rd Independent AI Bandit cornering civilian from behind! */}
                 {currentEncounter.kind === 'npc' && currentNpcScenario === 'bandits' && (
                   <div className="-ml-3">
                     <PixelBanditSprite
@@ -1926,6 +1940,7 @@ export function SyntaxValleyGame({
                       facing="left"
                       slashed={banditsSlain}
                       scared={defeatCutscenePhase !== 'none'}
+                      agent={phys.bandits[2]}
                     />
                   </div>
                 )}
