@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { FastForward, Sparkles, Scale, ShieldAlert } from 'lucide-react';
 import type { GameDifficultyTier } from '@/lib/game-engine/types';
 import type { CharacterConfig } from '@/components/character/PixelCharacter';
@@ -14,7 +14,72 @@ import {
 import { LogicGateKeepStage } from '@/components/game/LogicGateKeepStage';
 import { pixelSfx } from '@/lib/game-engine/pixel-sfx';
 
-// ── 1. INTRO CUTSCENE: GRAND CITADEL JUDGE HANDS OVER THE ARCANE LOGIC STAFF ──
+/** Shared responsive 1820x512 cutscene stage frame matching LogicGateKeepStage proportions */
+export function LogicGateCutsceneBackdrop({
+  bgPath,
+  alt,
+  borderClass = 'border-amber-500/80 shadow-[0_6px_0_#070b14]',
+  shaking = false,
+  children,
+}: {
+  bgPath: string;
+  alt: string;
+  borderClass?: string;
+  shaking?: boolean;
+  children: (heroScaleForNormHeight: (heightNorm: number) => number) => React.ReactNode;
+}) {
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  const [renderedHeight, setRenderedHeight] = useState(290);
+
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    const update = () => {
+      const rect = el.getBoundingClientRect();
+      if (rect.height > 0) setRenderedHeight(rect.height);
+    };
+    update();
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(update);
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, []);
+
+  const heroScaleForNormHeight = (heightNorm: number) => {
+    const raw = (renderedHeight * heightNorm) / 60;
+    return Math.max(0.75, Math.min(2.6, Number(raw.toFixed(2))));
+  };
+
+  return (
+    <div
+      className={`relative flex w-full justify-center overflow-hidden border-2 bg-[#060911] ${borderClass} ${
+        shaking ? 'animate-[shake_0.35s_ease-in-out_1]' : ''
+      }`}
+    >
+      <div
+        ref={boxRef}
+        className="relative w-full overflow-hidden select-none"
+        style={{
+          aspectRatio: `${1820 / 512}`,
+          maxHeight: 'clamp(255px, 42vh, 360px)',
+        }}
+      >
+        <img
+          src={bgPath}
+          alt={alt}
+          className="absolute inset-0 z-0 h-full w-full object-fill"
+          style={{ imageRendering: 'pixelated' }}
+        />
+        {children(heroScaleForNormHeight)}
+      </div>
+    </div>
+  );
+}
+
+// ── 1. INTRO CUTSCENE: GRAND CITADEL TRIBUNAL COURTYARD + ARCANE LOGIC STAFF ──
 
 interface LogicGateIntroCutsceneProps {
   tier: GameDifficultyTier;
@@ -54,97 +119,38 @@ export function LogicGateIntroCutscene({
   const captions = [
     `Grand Citadel Judge: "Gatekeeper! Disguised spies march toward Logic Gate Keep (${setting.name})."`,
     'Grand Citadel Judge: "Take this Arcane Logic Staff! Use the levers for travelers—and BLAST the towering Final Boss with this Staff!"',
-    `You ascend behind the Guardhouse Balcony railing. Protect ${setting.name} from ${tierInfo.boss.name} with flawless C++ logic!`,
+    `You ascend behind the Guardhouse Balcony railing with your Arcane Logic Staff. Protect ${setting.name} from ${tierInfo.boss.name}!`,
   ];
 
   return (
     <div className="flex w-full flex-col gap-2.5">
-      <LogicGateKeepStage
-        settingId={settingId}
-        balconyLayer={(metrics) =>
-          step === 2 ? (
-            <div
-              className="absolute transition-all duration-700"
-              style={{
-                left: `${(metrics.anchors.balcony.centerX * 100).toFixed(2)}%`,
-                bottom: `${normYToBottomPct(metrics.anchors.balcony.floorY).toFixed(2)}%`,
-                transform: 'translateX(-50%)',
-                transformOrigin: 'bottom center',
-              }}
-            >
-              <div className="relative">
-                <BattlePixelHero
-                  config={characterConfig}
-                  pose="cheer"
-                  facing={-1}
-                  scale={metrics.heroScaleForNormHeight(metrics.anchors.balcony.avatarHeightNorm)}
-                  hasSword={false}
-                />
-                <img
-                  src="/images/logic-gate-keep/prop-arcane-staff.png"
-                  alt="Arcane Logic Staff"
-                  className="pointer-events-none absolute -right-4 -top-3 h-auto w-7 rotate-12"
-                  style={{
-                    imageRendering: 'pixelated',
-                    filter: 'drop-shadow(0 0 12px rgba(56,189,248,0.95))',
-                  }}
-                />
-              </div>
-            </div>
-          ) : null
-        }
-        bridgeLayer={(metrics) =>
-          step < 2 ? (
+      {step < 2 ? (
+        <LogicGateCutsceneBackdrop
+          bgPath="/images/logic-gate-keep/bg-cutscene-intro.png"
+          alt="Grand Citadel Tribunal Courtyard"
+          borderClass="border-amber-500/85 shadow-[0_6px_0_#070b14]"
+        >
+          {(heroScale) => (
             <>
+              {/* Subtle golden sunrise vignette */}
               <div
-                className="absolute transition-all duration-700"
+                className="pointer-events-none absolute inset-0 z-[5]"
                 style={{
-                  left: `${((metrics.anchors.bridge.heroCutsceneX + (step === 1 ? 0.025 : 0)) * 100).toFixed(2)}%`,
-                  bottom: `${normYToBottomPct(metrics.anchors.bridge.groundY).toFixed(2)}%`,
+                  background:
+                    'radial-gradient(circle at 50% 45%, transparent 62%, rgba(10,8,20,0.34) 100%)',
+                }}
+              />
+
+              {/* New Grand Citadel Judge standing in front of the Tribunal Podium */}
+              <div
+                className="absolute z-20 transition-all duration-700"
+                style={{
+                  left: '38%',
+                  bottom: '10%',
+                  height: '46%',
                   transform: 'translateX(-50%)',
                   transformOrigin: 'bottom center',
-                  filter: setting.spriteFilter,
-                }}
-              >
-                <BattlePixelHero
-                  config={characterConfig}
-                  pose={step === 1 ? 'cheer' : 'idle'}
-                  facing={1}
-                  scale={metrics.heroScaleForNormHeight(metrics.anchors.bridge.heroCutsceneHeightNorm)}
-                  hasSword={false}
-                />
-              </div>
-
-              <div
-                className="absolute transition-all duration-1000 ease-out"
-                style={{
-                  left: `${(((step === 0 ? 0.535 : 0.468)) * 100).toFixed(2)}%`,
-                  bottom: `${normYToBottomPct(metrics.anchors.bridge.groundY - (step === 0 ? 0.06 : 0.09)).toFixed(2)}%`,
-                  width: '4.2%',
-                  transform: step === 0 ? 'rotate(-18deg) scale(0.95)' : 'rotate(12deg) scale(1.12)',
-                  filter:
-                    step === 1
-                      ? 'drop-shadow(0 0 16px rgba(56,189,248,1)) drop-shadow(0 0 28px rgba(168,85,247,0.85))'
-                      : 'drop-shadow(0 0 8px rgba(56,189,248,0.7))',
-                }}
-              >
-                <img
-                  src="/images/logic-gate-keep/prop-arcane-staff.png"
-                  alt="Arcane Logic Staff"
-                  className="h-auto w-full animate-pulse"
-                  style={{ imageRendering: 'pixelated' }}
-                />
-              </div>
-
-              <div
-                className="absolute transition-all duration-700"
-                style={{
-                  left: `${(metrics.anchors.bridge.judgeCutsceneX * 100).toFixed(2)}%`,
-                  bottom: `${normYToBottomPct(metrics.anchors.bridge.groundY).toFixed(2)}%`,
-                  height: `${(metrics.anchors.bridge.judgeHeightNorm * 100).toFixed(2)}%`,
-                  transform: 'translateX(-50%)',
-                  transformOrigin: 'bottom center',
-                  filter: setting.spriteFilter,
+                  filter: 'drop-shadow(0 6px 8px rgba(0,0,0,0.75))',
                 }}
               >
                 <img
@@ -154,33 +160,110 @@ export function LogicGateIntroCutscene({
                   style={{ imageRendering: 'pixelated' }}
                 />
               </div>
-            </>
-          ) : null
-        }
-        overlayLayer={
-          <>
-            <div className="absolute left-3 top-3 flex items-center gap-2 border border-amber-400/75 bg-black/80 px-3 py-1 text-[11px] font-black uppercase tracking-[0.18em] text-amber-200">
-              <Sparkles size={13} className="text-amber-300" />
-              <span>
-                {setting.name} ·{' '}
-                {step === 0
-                  ? 'ACT I · THE CITADEL SUMMONS'
-                  : step === 1
-                    ? 'ACT II · THE ARCANE LOGIC STAFF'
-                    : 'ACT III · MAN THE GATEHOUSE'}
-              </span>
-            </div>
 
-            <button
-              type="button"
-              onClick={onDone}
-              className="absolute right-3 top-3 inline-flex items-center gap-1.5 border border-amber-400/80 bg-black/85 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-amber-200 hover:bg-amber-400 hover:text-amber-950 transition"
+              {/* Arcane Logic Staff offered by the Judge in Act I before equipping in Act II */}
+              {step === 0 && (
+                <div
+                  className="pointer-events-none absolute z-25 transition-all duration-700"
+                  style={{
+                    left: '46.5%',
+                    bottom: '22%',
+                    width: '4.4%',
+                    transform: 'translateX(-50%) rotate(14deg)',
+                    filter:
+                      'drop-shadow(0 0 14px rgba(56,189,248,0.95)) drop-shadow(0 0 24px rgba(251,191,36,0.65))',
+                  }}
+                >
+                  <img
+                    src="/images/logic-gate-keep/prop-arcane-staff.png"
+                    alt="Arcane Logic Staff"
+                    className="h-auto w-full animate-pulse"
+                    style={{ imageRendering: 'pixelated' }}
+                  />
+                </div>
+              )}
+
+              {/* Student Adventurer facing the Judge, equipping the Arcane Logic Staff in hand in Act II */}
+              <div
+                className="absolute z-20 transition-all duration-700"
+                style={{
+                  left: step === 0 ? '57%' : '53%',
+                  bottom: '10%',
+                  transform: 'translateX(-50%)',
+                  transformOrigin: 'bottom center',
+                  filter: 'drop-shadow(0 6px 8px rgba(0,0,0,0.72))',
+                }}
+              >
+                <BattlePixelHero
+                  config={characterConfig}
+                  pose={step === 1 ? 'cheer' : 'idle'}
+                  facing={-1}
+                  scale={heroScale(0.35)}
+                  hasSword={false}
+                  hasStaff={step === 1}
+                />
+              </div>
+
+              {/* Header Badge + Skip Button */}
+              <div className="absolute left-3 top-3 z-30 flex items-center gap-2 border border-amber-400/75 bg-black/80 px-3 py-1 text-[11px] font-black uppercase tracking-[0.18em] text-amber-200">
+                <Sparkles size={13} className="text-amber-300" />
+                <span>
+                  {setting.name} ·{' '}
+                  {step === 0 ? 'ACT I · THE CITADEL SUMMONS' : 'ACT II · THE ARCANE LOGIC STAFF'}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={onDone}
+                className="absolute right-3 top-3 z-30 inline-flex items-center gap-1.5 border border-amber-400/80 bg-black/85 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-amber-200 hover:bg-amber-400 hover:text-amber-950 transition"
+              >
+                <FastForward size={12} /> Skip Intro
+              </button>
+            </>
+          )}
+        </LogicGateCutsceneBackdrop>
+      ) : (
+        <LogicGateKeepStage
+          settingId={settingId}
+          balconyLayer={(metrics) => (
+            <div
+              className="absolute transition-all duration-700"
+              style={{
+                left: `${(metrics.anchors.balcony.centerX * 100).toFixed(2)}%`,
+                bottom: `${normYToBottomPct(metrics.anchors.balcony.floorY).toFixed(2)}%`,
+                transform: 'translateX(-50%)',
+                transformOrigin: 'bottom center',
+              }}
             >
-              <FastForward size={12} /> Skip Intro
-            </button>
-          </>
-        }
-      />
+              <BattlePixelHero
+                config={characterConfig}
+                pose="cheer"
+                facing={-1}
+                scale={metrics.heroScaleForNormHeight(metrics.anchors.balcony.avatarHeightNorm)}
+                hasSword={false}
+                hasStaff
+              />
+            </div>
+          )}
+          overlayLayer={
+            <>
+              <div className="absolute left-3 top-3 flex items-center gap-2 border border-amber-400/75 bg-black/80 px-3 py-1 text-[11px] font-black uppercase tracking-[0.18em] text-amber-200">
+                <Sparkles size={13} className="text-amber-300" />
+                <span>{setting.name} · ACT III · MAN THE GATEHOUSE</span>
+              </div>
+
+              <button
+                type="button"
+                onClick={onDone}
+                className="absolute right-3 top-3 inline-flex items-center gap-1.5 border border-amber-400/80 bg-black/85 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-amber-200 hover:bg-amber-400 hover:text-amber-950 transition"
+              >
+                <FastForward size={12} /> Skip Intro
+              </button>
+            </>
+          }
+        />
+      )}
 
       <div className="w-full rounded-sm border-2 border-amber-500/60 bg-[#0b101d] px-5 py-3.5 text-center shadow-lg">
         <p className="whitespace-normal break-words text-xs sm:text-sm font-bold text-amber-100 leading-relaxed">
@@ -201,7 +284,7 @@ export function LogicGateIntroCutscene({
   );
 }
 
-// ── 2. DEFEAT CUTSCENE: GRAND CITADEL JUDGE SENTENCES PLAYER TO DEATH ─────────
+// ── 2. DEFEAT CUTSCENE: EXECUTION COURTYARD — GRAND CITADEL JUDGE VERDICT ────
 
 interface LogicGateDefeatCutsceneProps {
   tier: GameDifficultyTier;
@@ -224,7 +307,7 @@ export function LogicGateDefeatCutscene({
     const t1 = window.setTimeout(() => {
       setPhase(1);
       pixelSfx.playBossWarning();
-    }, 2400);
+    }, 2200);
     const t2 = window.setTimeout(() => {
       setPhase(2);
       pixelSfx.playShieldBreak();
@@ -246,60 +329,97 @@ export function LogicGateDefeatCutscene({
 
   return (
     <div className="flex w-full flex-col gap-2.5">
-      <LogicGateKeepStage
-        settingId={settingId}
-        shaking={phase === 2}
-        borderClassOverride="border-red-600 shadow-[0_6px_0_#090204]"
-        bridgeLayer={(metrics) =>
-          phase >= 1 ? (
+      {phase === 0 ? (
+        <LogicGateKeepStage
+          settingId={settingId}
+          borderClassOverride="border-red-600 shadow-[0_6px_0_#090204]"
+          overlayLayer={
             <>
-              <div className="pointer-events-none absolute inset-0 bg-[#120307]/60" />
+              <div className="absolute left-3 top-3 flex items-center gap-2 border border-red-500/80 bg-red-950/90 px-3 py-1 text-[11px] font-black uppercase tracking-[0.18em] text-red-200">
+                <Scale size={13} className="text-amber-300" />
+                <span>{setting.name} · KINGDOM BREACHED</span>
+              </div>
 
+              <button
+                type="button"
+                onClick={onDone}
+                className="absolute right-3 top-3 inline-flex items-center gap-1.5 border border-red-400/70 bg-black/85 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-red-200 hover:bg-red-600 hover:text-white transition"
+              >
+                <FastForward size={12} /> Skip
+              </button>
+
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/65 px-6 text-center">
+                <ShieldAlert size={44} className="text-red-500" />
+                <p className="mt-2 text-base sm:text-xl font-black uppercase tracking-widest text-red-300 drop-shadow-[0_3px_0_#000]">
+                  {reasonText}
+                </p>
+                <p className="mt-1.5 font-mono text-xs text-red-100/85">
+                  Escorting you to the Citadel Execution Courtyard...
+                </p>
+              </div>
+            </>
+          }
+        />
+      ) : (
+        <LogicGateCutsceneBackdrop
+          bgPath="/images/logic-gate-keep/bg-cutscene-defeat.png"
+          alt="Grand Citadel Execution Courtyard"
+          borderClass="border-red-600 shadow-[0_6px_0_#090204]"
+          shaking={phase === 2}
+        >
+          {(heroScale) => (
+            <>
+              {/* Crimson dramatic spotlight on the wooden execution scaffold */}
               <div
-                className="pointer-events-none absolute bottom-0 top-0 w-[16%] bg-gradient-to-b from-red-500/25 via-red-600/12 to-transparent"
+                className="pointer-events-none absolute inset-0 z-[5]"
                 style={{
-                  left: `${((metrics.anchors.bridge.heroCutsceneX - 0.08) * 100).toFixed(2)}%`,
+                  background:
+                    phase === 2
+                      ? 'radial-gradient(circle at 50% 55%, rgba(220,38,38,0.22) 0%, rgba(10,2,4,0.58) 100%)'
+                      : 'radial-gradient(circle at 50% 55%, transparent 45%, rgba(8,2,5,0.48) 100%)',
                 }}
               />
 
+              {/* Defeated Student Adventurer standing on the execution scaffold */}
               <div
-                className="absolute transition-all duration-500"
+                className="absolute z-20 transition-all duration-500"
                 style={{
-                  left: `${(metrics.anchors.bridge.heroCutsceneX * 100).toFixed(2)}%`,
-                  bottom: `${normYToBottomPct(metrics.anchors.bridge.groundY).toFixed(2)}%`,
+                  left: '44.5%',
+                  bottom: '28%',
                   transform: 'translateX(-50%)',
                   transformOrigin: 'bottom center',
                   opacity: phase === 2 ? 0.55 : 1,
                   filter:
                     phase === 2
-                      ? 'grayscale(0.75) brightness(0.68)'
-                      : setting.spriteFilter,
+                      ? 'grayscale(0.75) brightness(0.65)'
+                      : 'drop-shadow(0 6px 8px rgba(0,0,0,0.9))',
                 }}
               >
                 <BattlePixelHero
                   config={characterConfig}
                   pose={phase === 2 ? 'hurt' : 'shocked'}
                   facing={1}
-                  scale={metrics.heroScaleForNormHeight(metrics.anchors.bridge.heroCutsceneHeightNorm)}
+                  scale={heroScale(0.32)}
                   hasSword={false}
                 />
               </div>
 
+              {/* New Grand Citadel Judge standing on the scaffold pronouncing the Death Sentence */}
               <div
-                className="absolute transition-all duration-500"
+                className="absolute z-20 transition-all duration-500"
                 style={{
-                  left: `${(metrics.anchors.bridge.judgeCutsceneX * 100).toFixed(2)}%`,
-                  bottom: `${normYToBottomPct(metrics.anchors.bridge.groundY).toFixed(2)}%`,
-                  height: `${(metrics.anchors.bridge.judgeHeightNorm * 100).toFixed(2)}%`,
+                  left: '58.5%',
+                  bottom: '28%',
+                  height: '44%',
                   transform:
                     phase === 2
-                      ? 'translateX(-50%) scale(1.06) translateY(-2px)'
+                      ? 'translateX(-50%) scale(1.07) translateY(-2px)'
                       : 'translateX(-50%) scale(1)',
                   transformOrigin: 'bottom center',
                   filter:
                     phase === 2
-                      ? 'drop-shadow(0 0 18px rgba(239,68,68,0.95))'
-                      : setting.spriteFilter,
+                      ? 'drop-shadow(0 0 18px rgba(239,68,68,0.95)) drop-shadow(0 6px 8px rgba(0,0,0,0.9))'
+                      : 'drop-shadow(0 6px 8px rgba(0,0,0,0.9))',
                 }}
               >
                 <img
@@ -309,78 +429,59 @@ export function LogicGateDefeatCutscene({
                   style={{ imageRendering: 'pixelated' }}
                 />
               </div>
-            </>
-          ) : null
-        }
-        vfxLayer={(metrics) =>
-          phase === 2 ? (
-            <>
-              <div
-                className="pointer-events-none absolute"
-                style={{
-                  left: `${(metrics.anchors.bridge.heroCutsceneX * 100).toFixed(2)}%`,
-                  bottom: `${normYToBottomPct(metrics.anchors.bridge.groundY - 0.05).toFixed(2)}%`,
-                  width: '9%',
-                  transform: 'translateX(-50%)',
-                }}
+
+              {/* Verdict Impact Strike VFX */}
+              {phase === 2 && (
+                <>
+                  <div
+                    className="pointer-events-none absolute z-30"
+                    style={{
+                      left: '44.5%',
+                      bottom: '34%',
+                      width: '9.5%',
+                      transform: 'translateX(-50%)',
+                    }}
+                  >
+                    <img
+                      src="/images/logic-gate-keep/vfx-impact-smash.png"
+                      alt="Judgment Strike"
+                      className="h-auto w-full"
+                      style={{
+                        imageRendering: 'pixelated',
+                        filter: 'drop-shadow(0 0 16px rgba(239,68,68,0.95))',
+                      }}
+                    />
+                  </div>
+                  <div className="pointer-events-none absolute inset-0 z-25 animate-pulse bg-red-600/18" />
+                </>
+              )}
+
+              {/* Header Badge + Skip Button */}
+              <div className="absolute left-3 top-3 z-30 flex items-center gap-2 border border-red-500/80 bg-red-950/90 px-3 py-1 text-[11px] font-black uppercase tracking-[0.18em] text-red-200">
+                <Scale size={13} className="text-amber-300" />
+                <span>
+                  {phase === 1 ? 'GRAND CITADEL TRIBUNAL' : 'VERDICT: DEATH SENTENCE'}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={onDone}
+                className="absolute right-3 top-3 z-30 inline-flex items-center gap-1.5 border border-red-400/70 bg-black/85 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-red-200 hover:bg-red-600 hover:text-white transition"
               >
-                <img
-                  src="/images/logic-gate-keep/vfx-impact-smash.png"
-                  alt="Judgment Strike"
-                  className="h-auto w-full"
-                  style={{
-                    imageRendering: 'pixelated',
-                    filter: setting.impactFilter,
-                  }}
-                />
-              </div>
-              <div className="pointer-events-none absolute inset-0 animate-pulse bg-red-600/18" />
+                <FastForward size={12} /> Skip
+              </button>
             </>
-          ) : null
-        }
-        overlayLayer={
-          <>
-            <div className="absolute left-3 top-3 flex items-center gap-2 border border-red-500/80 bg-red-950/90 px-3 py-1 text-[11px] font-black uppercase tracking-[0.18em] text-red-200">
-              <Scale size={13} className="text-amber-300" />
-              <span>
-                {setting.name} ·{' '}
-                {phase === 0
-                  ? 'KINGDOM BREACHED'
-                  : phase === 1
-                    ? 'GRAND CITADEL TRIBUNAL'
-                    : 'VERDICT: DEATH SENTENCE'}
-              </span>
-            </div>
-
-            <button
-              type="button"
-              onClick={onDone}
-              className="absolute right-3 top-3 inline-flex items-center gap-1.5 border border-red-400/70 bg-black/85 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-red-200 hover:bg-red-600 hover:text-white transition"
-            >
-              <FastForward size={12} /> Skip
-            </button>
-
-            {phase === 0 && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/65 px-6 text-center">
-                <ShieldAlert size={44} className="text-red-500" />
-                <p className="mt-2 text-base sm:text-xl font-black uppercase tracking-widest text-red-300 drop-shadow-[0_3px_0_#000]">
-                  {reasonText}
-                </p>
-                <p className="mt-1.5 font-mono text-xs text-red-100/85">
-                  Summoning the Grand Citadel Judge...
-                </p>
-              </div>
-            )}
-          </>
-        }
-      />
+          )}
+        </LogicGateCutsceneBackdrop>
+      )}
 
       <div className="w-full rounded-sm border-2 border-red-500/80 bg-[#1a050a] px-5 py-3.5 text-center shadow-lg">
         <p className="whitespace-normal break-words text-xs sm:text-sm font-black text-red-100 leading-relaxed">
           {phase === 0 &&
-            `The defenses of ${setting.name} have failed! Monsters slipped past your watch, and the Grand Citadel Judge arrives...`}
+            `The defenses of ${setting.name} have failed! Monsters slipped past your watch, and the Grand Citadel Judge summons you...`}
           {phase === 1 &&
-            'Grand Citadel Judge: "You swore to guard the Keep by the Laws of Control Structures, yet you let monsters walk straight inside!"'}
+            'Grand Citadel Judge: "You swore to guard Logic Gate Keep by the Laws of Control Structures, yet you let threats walk straight inside!"'}
           {phase === 2 &&
             'Grand Citadel Judge: "GUILTY OF BROKEN LOGIC! BY GRAND CITADEL DECREE — YOU ARE SENTENCED TO DEATH!"'}
         </p>
@@ -389,7 +490,7 @@ export function LogicGateDefeatCutscene({
   );
 }
 
-// ── 3. VICTORY CUTSCENE: DESCEND FOR THE GEM, LOGIC GATE INCANTATION & EDEN ───
+// ── 3. VICTORY CUTSCENE: DESCEND FOR THE GEM, INCANTATION & ROYAL CELEBRATION ─
 
 interface LogicGateVictoryCutsceneProps {
   tier: GameDifficultyTier;
@@ -413,8 +514,7 @@ export function LogicGateVictoryCutscene({
   );
   const startSettingId = settingIdForTier(tier);
   const isPurified = phase === 'purified';
-  const activeSettingId = isPurified ? 'eden' : startSettingId;
-  const activeSetting = LOGIC_GATE_SETTINGS[activeSettingId];
+  const activeSetting = LOGIC_GATE_SETTINGS[startSettingId];
 
   useEffect(() => {
     const t1 = window.setTimeout(() => {
@@ -435,7 +535,7 @@ export function LogicGateVictoryCutscene({
     }, 8000);
     const t5 = window.setTimeout(() => {
       onDone();
-    }, 11500);
+    }, 11800);
 
     return () => {
       window.clearTimeout(t1);
@@ -451,124 +551,170 @@ export function LogicGateVictoryCutscene({
 
   return (
     <div className="flex w-full flex-col gap-2.5">
-      <LogicGateKeepStage
-        settingId={activeSettingId}
-        portcullisOpen={isPurified}
-        balconyLayer={(metrics) =>
-          phase === 'descend' ? (
-            <div
-              className="absolute transition-all duration-700"
-              style={{
-                left: `${(metrics.anchors.balcony.centerX * 100).toFixed(2)}%`,
-                bottom: `${normYToBottomPct(metrics.anchors.balcony.floorY).toFixed(2)}%`,
-                transform: 'translateX(-50%)',
-                transformOrigin: 'bottom center',
-              }}
-            >
-              <BattlePixelHero
-                config={characterConfig}
-                pose="run"
-                facing={1}
-                scale={metrics.heroScaleForNormHeight(metrics.anchors.balcony.avatarHeightNorm)}
-                hasSword={false}
-              />
-            </div>
-          ) : null
-        }
-        bridgeLayer={(metrics) => (
-          <>
-            <div
-              className="absolute transition-all duration-700"
-              style={{
-                left: `${(metrics.anchors.bridge.gemX * 100).toFixed(2)}%`,
-                bottom: `${normYToBottomPct(
-                  isPurified ? metrics.anchors.bridge.gemY - 0.04 : metrics.anchors.bridge.gemY
-                ).toFixed(2)}%`,
-                width: isPurified ? '5.2%' : '4.4%',
-                transform: 'translateX(-50%)',
-                filter: isPurified
-                  ? 'drop-shadow(0 0 22px rgba(56,189,248,1)) drop-shadow(0 0 36px rgba(251,191,36,0.95))'
-                  : chantIndex >= 0
-                    ? 'drop-shadow(0 0 14px rgba(56,189,248,0.85))'
-                    : 'brightness(0.8)',
-              }}
-            >
-              <img
-                src="/images/logic-gate-keep/relic-royal-gem.png"
-                alt="Logic Gate Keep Gem"
-                className="h-auto w-full animate-pulse"
-                style={{ imageRendering: 'pixelated' }}
-              />
-            </div>
-
-            {phase !== 'descend' && (
+      {!isPurified ? (
+        <LogicGateKeepStage
+          settingId={startSettingId}
+          balconyLayer={(metrics) =>
+            phase === 'descend' ? (
               <div
                 className="absolute transition-all duration-700"
                 style={{
-                  left: `${(metrics.anchors.bridge.heroCutsceneX * 100).toFixed(2)}%`,
-                  bottom: `${normYToBottomPct(metrics.anchors.bridge.groundY).toFixed(2)}%`,
+                  left: `${(metrics.anchors.balcony.centerX * 100).toFixed(2)}%`,
+                  bottom: `${normYToBottomPct(metrics.anchors.balcony.floorY).toFixed(2)}%`,
                   transform: 'translateX(-50%)',
                   transformOrigin: 'bottom center',
-                  filter: activeSetting.spriteFilter,
                 }}
               >
-                <div className="relative">
+                <BattlePixelHero
+                  config={characterConfig}
+                  pose="run"
+                  facing={1}
+                  scale={metrics.heroScaleForNormHeight(metrics.anchors.balcony.avatarHeightNorm)}
+                  hasSword={false}
+                  hasStaff
+                />
+              </div>
+            ) : null
+          }
+          bridgeLayer={(metrics) => (
+            <>
+              <div
+                className="absolute transition-all duration-700"
+                style={{
+                  left: `${(metrics.anchors.bridge.gemX * 100).toFixed(2)}%`,
+                  bottom: `${normYToBottomPct(metrics.anchors.bridge.gemY).toFixed(2)}%`,
+                  width: '4.4%',
+                  transform: 'translateX(-50%)',
+                  filter:
+                    chantIndex >= 0
+                      ? 'drop-shadow(0 0 16px rgba(56,189,248,0.95))'
+                      : 'brightness(0.85)',
+                }}
+              >
+                <img
+                  src="/images/logic-gate-keep/relic-royal-gem.png"
+                  alt="Logic Gate Keep Gem"
+                  className="h-auto w-full animate-pulse"
+                  style={{ imageRendering: 'pixelated' }}
+                />
+              </div>
+
+              {phase !== 'descend' && (
+                <div
+                  className="absolute transition-all duration-700"
+                  style={{
+                    left: `${(metrics.anchors.bridge.heroCutsceneX * 100).toFixed(2)}%`,
+                    bottom: `${normYToBottomPct(metrics.anchors.bridge.groundY).toFixed(2)}%`,
+                    transform: 'translateX(-50%)',
+                    transformOrigin: 'bottom center',
+                    filter: activeSetting.spriteFilter,
+                  }}
+                >
                   <BattlePixelHero
                     config={characterConfig}
-                    pose={isPurified ? 'dance' : 'cheer'}
+                    pose="cheer"
                     facing={1}
                     scale={metrics.heroScaleForNormHeight(metrics.anchors.bridge.heroCutsceneHeightNorm)}
                     hasSword={false}
+                    hasStaff
                   />
-                  {!isPurified && (
-                    <img
-                      src="/images/logic-gate-keep/prop-arcane-staff.png"
-                      alt="Arcane Logic Staff"
-                      className="pointer-events-none absolute -right-6 -top-4 h-auto w-8 rotate-12"
-                      style={{
-                        imageRendering: 'pixelated',
-                        filter: 'drop-shadow(0 0 16px rgba(56,189,248,0.95))',
-                      }}
-                    />
-                  )}
-                  {isPurified && (
-                    <div className="pointer-events-none absolute -top-7 left-1/2 w-max -translate-x-1/2 whitespace-nowrap rounded-sm border border-amber-300 bg-amber-950/95 px-2.5 py-0.5 text-[10px] font-black text-amber-200 shadow">
-                      GREAT JOB! ♪
-                    </div>
-                  )}
+                </div>
+              )}
+            </>
+          )}
+          overlayLayer={
+            <>
+              <div className="absolute left-3 top-3 flex items-center gap-2 border border-amber-400/80 bg-black/80 px-3 py-1 text-[11px] font-black uppercase tracking-[0.18em] text-amber-200">
+                <Sparkles size={13} className="text-sky-300" />
+                <span>
+                  {phase === 'descend'
+                    ? 'DESCENDING TO THE LOGIC GEM'
+                    : 'INCANTATION OF LOGIC GATE KEEP'}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={onDone}
+                className="absolute right-3 top-3 inline-flex items-center gap-1.5 border border-amber-400/80 bg-black/85 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-amber-200 hover:bg-amber-400 hover:text-amber-950 transition"
+              >
+                <FastForward size={12} /> Skip
+              </button>
+            </>
+          }
+        />
+      ) : (
+        <LogicGateCutsceneBackdrop
+          bgPath="/images/logic-gate-keep/bg-cutscene-victory.png"
+          alt="Royal Celebration Courtyard Victory"
+          borderClass="border-amber-400 shadow-[0_6px_0_#0b1d28]"
+        >
+          {(heroScale) => (
+            <>
+              {/* Golden celebration glow */}
+              <div className="pointer-events-none absolute inset-0 z-[5] animate-pulse bg-gradient-to-t from-amber-300/12 via-transparent to-sky-200/10" />
+
+              {/* Activated Royal Logic Gate Gem floating beside the victorious hero */}
+              <div
+                className="absolute z-20 animate-pulse"
+                style={{
+                  left: '55.5%',
+                  bottom: '22%',
+                  width: '5.2%',
+                  transform: 'translateX(-50%)',
+                  filter:
+                    'drop-shadow(0 0 22px rgba(56,189,248,1)) drop-shadow(0 0 36px rgba(251,191,36,0.95))',
+                }}
+              >
+                <img
+                  src="/images/logic-gate-keep/relic-royal-gem.png"
+                  alt="Activated Logic Gate Gem"
+                  className="h-auto w-full"
+                  style={{ imageRendering: 'pixelated' }}
+                />
+              </div>
+
+              {/* Victorious Dancing Student Avatar in the Royal Celebration Courtyard */}
+              <div
+                className="absolute z-20"
+                style={{
+                  left: '46%',
+                  bottom: '11%',
+                  transform: 'translateX(-50%)',
+                  transformOrigin: 'bottom center',
+                  filter: 'drop-shadow(0 5px 6px rgba(15,23,42,0.72))',
+                }}
+              >
+                <div className="relative">
+                  <div className="pointer-events-none absolute -top-7 left-1/2 w-max -translate-x-1/2 whitespace-nowrap rounded-sm border border-amber-300 bg-amber-950/95 px-2.5 py-0.5 text-[10px] font-black text-amber-200 shadow">
+                    GREAT JOB! ♪
+                  </div>
+                  <BattlePixelHero
+                    config={characterConfig}
+                    pose="dance"
+                    facing={1}
+                    scale={heroScale(0.35)}
+                    hasSword={false}
+                  />
                 </div>
               </div>
-            )}
-          </>
-        )}
-        vfxLayer={
-          isPurified ? (
-            <div className="pointer-events-none absolute inset-0 animate-pulse bg-gradient-to-t from-amber-300/15 via-sky-200/10 to-amber-100/20" />
-          ) : null
-        }
-        overlayLayer={
-          <>
-            <div className="absolute left-3 top-3 flex items-center gap-2 border border-amber-400/80 bg-black/80 px-3 py-1 text-[11px] font-black uppercase tracking-[0.18em] text-amber-200">
-              <Sparkles size={13} className="text-sky-300" />
-              <span>
-                {phase === 'descend'
-                  ? 'DESCENDING TO THE LOGIC GEM'
-                  : isPurified
-                    ? 'EDEN · LOGIC GATE KEEP PURIFIED!'
-                    : 'INCANTATION OF LOGIC GATE KEEP'}
-              </span>
-            </div>
 
-            <button
-              type="button"
-              onClick={onDone}
-              className="absolute right-3 top-3 inline-flex items-center gap-1.5 border border-amber-400/80 bg-black/85 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-amber-200 hover:bg-amber-400 hover:text-amber-950 transition"
-            >
-              <FastForward size={12} /> Skip
-            </button>
-          </>
-        }
-      />
+              <div className="absolute left-3 top-3 z-30 flex items-center gap-2 border border-amber-400/80 bg-black/80 px-3 py-1 text-[11px] font-black uppercase tracking-[0.18em] text-amber-200">
+                <Sparkles size={13} className="text-sky-300" />
+                <span>ROYAL CELEBRATION · LOGIC GATE KEEP PURIFIED!</span>
+              </div>
+
+              <button
+                type="button"
+                onClick={onDone}
+                className="absolute right-3 top-3 z-30 inline-flex items-center gap-1.5 border border-amber-400/80 bg-black/85 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-amber-200 hover:bg-amber-400 hover:text-amber-950 transition"
+              >
+                <FastForward size={12} /> Skip
+              </button>
+            </>
+          )}
+        </LogicGateCutsceneBackdrop>
+      )}
 
       <div className="w-full rounded-sm border-2 border-sky-400/70 bg-[#081221] px-5 py-3.5 text-center shadow-lg">
         {phase === 'descend' && (
@@ -588,7 +734,7 @@ export function LogicGateVictoryCutscene({
         )}
         {isPurified && (
           <p className="whitespace-normal break-words text-xs sm:text-sm font-black text-emerald-200 leading-relaxed">
-            Eden Dawn breaks over Logic Gate Keep! Every branch is balanced, every gate stands true! ♪
+            The Citadel erupts in celebration! Every branch is balanced, every gate stands true! ♪
           </p>
         )}
       </div>

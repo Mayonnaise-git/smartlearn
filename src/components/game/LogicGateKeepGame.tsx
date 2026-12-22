@@ -38,6 +38,7 @@ import {
 } from '@/lib/game-engine/logic-gate-keep-settings';
 import { LogicGateKeepStage } from '@/components/game/LogicGateKeepStage';
 import {
+  LogicGateCutsceneBackdrop,
   LogicGateDefeatCutscene,
   LogicGateIntroCutscene,
   LogicGateVictoryCutscene,
@@ -737,26 +738,27 @@ export function LogicGateKeepGame({
     );
   }
 
-  // ── VICTORY SUMMARY (EDEN PURIFIED STAGE + DANCING AVATAR VISIBLE!) ─────────
+  // ── VICTORY SUMMARY (ROYAL CELEBRATION COURTYARD + DANCING AVATAR VISIBLE!) ──
   if (phase === 'victory') {
     const accuracy =
       encounters.length > 0 ? Math.round((correctCount / encounters.length) * 100) : 100;
     const stars = accuracy >= 90 ? 3 : accuracy >= 70 ? 2 : 1;
-    const edenSetting = LOGIC_GATE_SETTINGS.eden;
 
     return (
       <div className="flex w-full flex-col gap-3">
-        <LogicGateKeepStage
-          settingId="eden"
-          portcullisOpen
-          bridgeLayer={(metrics) => (
+        <LogicGateCutsceneBackdrop
+          bgPath="/images/logic-gate-keep/bg-cutscene-victory.png"
+          alt="Royal Celebration Courtyard Victory"
+          borderClass="border-amber-400 shadow-[0_6px_0_#0b1d28]"
+        >
+          {(heroScale) => (
             <>
               <div
-                className="absolute animate-pulse"
+                className="absolute z-20 animate-pulse"
                 style={{
-                  left: `${(metrics.anchors.bridge.gemX * 100).toFixed(2)}%`,
-                  bottom: `${normYToBottomPct(metrics.anchors.bridge.gemY).toFixed(2)}%`,
-                  width: '4.8%',
+                  left: '55.5%',
+                  bottom: '22%',
+                  width: '5.2%',
                   transform: 'translateX(-50%)',
                   filter:
                     'drop-shadow(0 0 20px rgba(56,189,248,0.95)) drop-shadow(0 0 32px rgba(251,191,36,0.9))',
@@ -771,13 +773,13 @@ export function LogicGateKeepGame({
               </div>
 
               <div
-                className="absolute"
+                className="absolute z-20"
                 style={{
-                  left: `${(metrics.anchors.bridge.heroCutsceneX * 100).toFixed(2)}%`,
-                  bottom: `${normYToBottomPct(metrics.anchors.bridge.groundY).toFixed(2)}%`,
+                  left: '46%',
+                  bottom: '11%',
                   transform: 'translateX(-50%)',
                   transformOrigin: 'bottom center',
-                  filter: edenSetting.spriteFilter,
+                  filter: 'drop-shadow(0 5px 6px rgba(15,23,42,0.72))',
                 }}
               >
                 <div className="relative">
@@ -788,23 +790,22 @@ export function LogicGateKeepGame({
                     config={characterConfig}
                     pose="dance"
                     facing={1}
-                    scale={metrics.heroScaleForNormHeight(metrics.anchors.bridge.heroCutsceneHeightNorm)}
+                    scale={heroScale(0.35)}
                     hasSword={false}
                   />
                 </div>
               </div>
+
+              <div className="absolute inset-x-0 top-3 z-30 flex justify-center">
+                <div className="inline-flex items-center gap-2 border-2 border-amber-300 bg-[#0b1e2d]/90 px-4 py-1 text-xs sm:text-sm font-black uppercase tracking-[0.2em] text-amber-200 shadow-lg">
+                  <Trophy size={15} className="text-amber-300" />
+                  <span>Logic Gate Keep Purified!</span>
+                  <Sparkles size={15} className="text-sky-300" />
+                </div>
+              </div>
             </>
           )}
-          overlayLayer={
-            <div className="absolute inset-x-0 top-3 flex justify-center">
-              <div className="inline-flex items-center gap-2 border-2 border-amber-300 bg-[#0b1e2d]/90 px-4 py-1 text-xs sm:text-sm font-black uppercase tracking-[0.2em] text-amber-200 shadow-lg">
-                <Trophy size={15} className="text-amber-300" />
-                <span>Eden · Logic Gate Keep Purified!</span>
-                <Sparkles size={15} className="text-sky-300" />
-              </div>
-            </div>
-          }
-        />
+        </LogicGateCutsceneBackdrop>
 
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-sm border-2 border-amber-400/70 bg-[#07131e] px-4 py-3">
           <div className="flex flex-wrap items-center gap-4 text-xs sm:text-sm">

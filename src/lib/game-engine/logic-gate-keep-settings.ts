@@ -37,6 +37,19 @@ export interface SceneChainAnchor {
   linkedTo: 'portcullis' | 'trapdoor';
 }
 
+export interface SceneGearAnchor {
+  /** Normalized center X [0..1] */
+  x: number;
+  /** Normalized center Y [0..1] */
+  y: number;
+  /** Circular diameter as a fraction of scenery height so it remains a true circle */
+  diameterNormY: number;
+  spritePath: string;
+  /** 1 = clockwise, -1 = counter-clockwise when mechanism opens */
+  direction: 1 | -1;
+  linkedTo: 'portcullis' | 'trapdoor' | 'both';
+}
+
 export interface SceneAnchorsConfig {
   /** Fallback natural dimensions; automatically superseded at runtime by img.naturalWidth/Height */
   defaultNaturalWidth: number;
@@ -111,6 +124,8 @@ export interface SceneAnchorsConfig {
   };
   /** Per-setting connected chains that move with the portcullis & trapdoor */
   chains: SceneChainAnchor[];
+  /** Per-setting interlocking gears that spin when the portcullis or trapdoor operates */
+  gears: SceneGearAnchor[];
 }
 
 export interface LogicGateSettingConfig {
@@ -176,6 +191,7 @@ function createPanoramicAnchors(overrides?: {
   goldenPivotY?: number;
   redPivotY?: number;
   chains?: SceneChainAnchor[];
+  gears?: SceneGearAnchor[];
 }): SceneAnchorsConfig {
   const railingTop = overrides?.railingTop ?? 0.272;
   const railingBottom = overrides?.railingBottom ?? 0.658;
@@ -253,6 +269,7 @@ function createPanoramicAnchors(overrides?: {
       { x: 0.458, topY: 0.46, height: 0.22, linkedTo: 'trapdoor' },
       { x: 0.542, topY: 0.46, height: 0.22, linkedTo: 'trapdoor' },
     ],
+    gears: overrides?.gears ?? [],
   };
 }
 
@@ -284,6 +301,12 @@ export const LOGIC_GATE_SETTINGS: Record<LogicGateSettingId, LogicGateSettingCon
       chains: [
         { x: 0.394, topY: 0.32, height: 0.31, linkedTo: 'portcullis' },
         { x: 0.606, topY: 0.32, height: 0.31, linkedTo: 'portcullis' },
+      ],
+      gears: [
+        { x: 0.396, y: 0.203, diameterNormY: 0.098, spritePath: '/images/logic-gate-keep/gear-dusk.png', direction: 1, linkedTo: 'both' },
+        { x: 0.409, y: 0.162, diameterNormY: 0.058, spritePath: '/images/logic-gate-keep/gear-dusk.png', direction: -1, linkedTo: 'both' },
+        { x: 0.604, y: 0.203, diameterNormY: 0.098, spritePath: '/images/logic-gate-keep/gear-dusk.png', direction: -1, linkedTo: 'both' },
+        { x: 0.591, y: 0.162, diameterNormY: 0.058, spritePath: '/images/logic-gate-keep/gear-dusk.png', direction: 1, linkedTo: 'both' },
       ],
     }),
   },
@@ -319,6 +342,12 @@ export const LOGIC_GATE_SETTINGS: Record<LogicGateSettingId, LogicGateSettingCon
         { x: 0.352, topY: 0.38, height: 0.25, linkedTo: 'trapdoor' },
         { x: 0.648, topY: 0.38, height: 0.25, linkedTo: 'trapdoor' },
       ],
+      gears: [
+        { x: 0.394, y: 0.312, diameterNormY: 0.088, spritePath: '/images/logic-gate-keep/gear-dread.png', direction: 1, linkedTo: 'both' },
+        { x: 0.348, y: 0.312, diameterNormY: 0.072, spritePath: '/images/logic-gate-keep/gear-dread.png', direction: -1, linkedTo: 'both' },
+        { x: 0.606, y: 0.312, diameterNormY: 0.088, spritePath: '/images/logic-gate-keep/gear-dread.png', direction: -1, linkedTo: 'both' },
+        { x: 0.652, y: 0.312, diameterNormY: 0.072, spritePath: '/images/logic-gate-keep/gear-dread.png', direction: 1, linkedTo: 'both' },
+      ],
     }),
   },
   blight: {
@@ -351,6 +380,12 @@ export const LOGIC_GATE_SETTINGS: Record<LogicGateSettingId, LogicGateSettingCon
         { x: 0.445, topY: 0.47, height: 0.2, linkedTo: 'portcullis' },
         { x: 0.555, topY: 0.47, height: 0.2, linkedTo: 'portcullis' },
       ],
+      gears: [
+        { x: 0.409, y: 0.256, diameterNormY: 0.105, spritePath: '/images/logic-gate-keep/gear-blight.png', direction: 1, linkedTo: 'both' },
+        { x: 0.398, y: 0.200, diameterNormY: 0.056, spritePath: '/images/logic-gate-keep/gear-blight.png', direction: -1, linkedTo: 'both' },
+        { x: 0.591, y: 0.256, diameterNormY: 0.105, spritePath: '/images/logic-gate-keep/gear-blight.png', direction: -1, linkedTo: 'both' },
+        { x: 0.602, y: 0.200, diameterNormY: 0.056, spritePath: '/images/logic-gate-keep/gear-blight.png', direction: 1, linkedTo: 'both' },
+      ],
     }),
   },
   eden: {
@@ -381,6 +416,12 @@ export const LOGIC_GATE_SETTINGS: Record<LogicGateSettingId, LogicGateSettingCon
       chains: [
         { x: 0.459, topY: 0.46, height: 0.21, linkedTo: 'portcullis' },
         { x: 0.541, topY: 0.46, height: 0.21, linkedTo: 'portcullis' },
+      ],
+      gears: [
+        { x: 0.432, y: 0.431, diameterNormY: 0.082, spritePath: '/images/logic-gate-keep/gear-eden.png', direction: 1, linkedTo: 'both' },
+        { x: 0.432, y: 0.282, diameterNormY: 0.072, spritePath: '/images/logic-gate-keep/gear-eden.png', direction: -1, linkedTo: 'both' },
+        { x: 0.568, y: 0.431, diameterNormY: 0.082, spritePath: '/images/logic-gate-keep/gear-eden.png', direction: -1, linkedTo: 'both' },
+        { x: 0.568, y: 0.282, diameterNormY: 0.072, spritePath: '/images/logic-gate-keep/gear-eden.png', direction: 1, linkedTo: 'both' },
       ],
     }),
   },

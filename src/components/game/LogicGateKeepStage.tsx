@@ -230,6 +230,39 @@ export function LogicGateKeepStage({
           })}
         </div>
 
+        {/* ── CONNECTED INTERLOCKING GEARS (ROTATE WITH PORTCULLIS & TRAPDOOR, Z-9) ── */}
+        {anchors.gears.length > 0 && (
+          <div className="pointer-events-none absolute inset-0 z-[9]">
+            {anchors.gears.map((gear, idx) => {
+              const active =
+                gear.linkedTo === 'both'
+                  ? portcullisOpen || trapdoorOpen
+                  : gear.linkedTo === 'portcullis'
+                    ? portcullisOpen
+                    : trapdoorOpen;
+              const angle = active ? gear.direction * 180 : 0;
+              return (
+                <img
+                  key={`gear-${settingId}-${idx}`}
+                  src={gear.spritePath}
+                  alt=""
+                  aria-hidden="true"
+                  className="absolute aspect-square rounded-full"
+                  style={{
+                    left: `${(gear.x * 100).toFixed(2)}%`,
+                    top: `${(gear.y * 100).toFixed(2)}%`,
+                    height: `${(gear.diameterNormY * 100).toFixed(2)}%`,
+                    width: 'auto',
+                    imageRendering: 'pixelated',
+                    transform: `translate(-50%, -50%) rotate(${angle}deg)`,
+                    transition: 'transform 680ms cubic-bezier(0.4, 0, 0.2, 1)',
+                  }}
+                />
+              );
+            })}
+          </div>
+        )}
+
         {/* ── LAYER 2 (Z-10) & LAYER 3 (Z-11): DARK GATEWAY INTERIOR + SLIDING IRON PORTCULLIS ── */}
         <div
           className="pointer-events-none absolute z-10 overflow-hidden"
