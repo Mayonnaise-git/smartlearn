@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Shield,
+  Heart,
   Clock,
   Code2,
   CheckCircle2,
@@ -1028,7 +1028,7 @@ export function LogicGateKeepGame({
         <p className="mx-auto mt-2 max-w-lg text-xs sm:text-sm text-red-100/85 leading-relaxed">
           {failReason === 'timeout'
             ? `Time ran out before ${activeSetting.name} was secured.`
-            : `Faulty C++ logic allowed threats inside ${activeSetting.name}, costing all 3 Castle Shields.`}{' '}
+            : `Faulty C++ logic allowed threats inside ${activeSetting.name}, costing all 3 Lives.`}{' '}
           You cleared <strong>{correctCount}</strong> of <strong>{encounters.length}</strong>{' '}
           inspections.
         </p>
@@ -1124,13 +1124,13 @@ export function LogicGateKeepGame({
       machineState === 'wrong_monster_closing'
     ) {
       return {
-        label: 'BREACH! MONSTER ENTERED · -1 SHIELD',
+        label: 'BREACH! MONSTER ENTERED · -1 LIFE',
         cls: 'border-red-400 bg-red-950/95 text-red-200',
       };
     }
     if (machineState === 'wrong_ally_lever' || machineState === 'wrong_ally_falling') {
       return {
-        label: 'WRONG CALL! ALLY DROPPED · -1 SHIELD',
+        label: 'WRONG CALL! ALLY DROPPED · -1 LIFE',
         cls: 'border-red-400 bg-red-950/95 text-red-200',
       };
     }
@@ -1204,15 +1204,17 @@ export function LogicGateKeepGame({
         className={`flex flex-wrap items-center justify-between gap-2 rounded-sm border-2 ${activeSetting.hudBorderClass} ${activeSetting.hudBgClass} px-3.5 py-1.5 shadow-[0_3px_0_#050811]`}
       >
         <div className="flex items-center gap-3">
-          {/* Castle Shields */}
-          <div className="flex items-center gap-1" title="Castle Shields">
+          {/* Player Lives (Hearts) */}
+          <div className="flex items-center gap-1" title="Lives">
             {[0, 1, 2].map((i) => (
-              <Shield
+              <Heart
                 key={i}
                 size={18}
                 className={
                   i < shields
-                    ? 'fill-sky-400 text-sky-200 drop-shadow-[0_0_6px_rgba(56,189,248,0.7)]'
+                    ? `fill-red-500 text-red-300 drop-shadow-[0_0_6px_rgba(239,68,68,0.8)] ${
+                        shields === 1 ? 'animate-pulse' : ''
+                      }`
                     : 'text-slate-700'
                 }
               />
@@ -1238,7 +1240,7 @@ export function LogicGateKeepGame({
 
           {shields === 1 && (
             <span className="inline-flex animate-pulse items-center gap-1 rounded-sm border border-red-500 bg-red-950/90 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-red-200">
-              <AlertTriangle size={11} className="text-red-400" /> Last Shield · Judge Watching
+              <AlertTriangle size={11} className="text-red-400" /> Last Life · Judge Watching
             </span>
           )}
         </div>

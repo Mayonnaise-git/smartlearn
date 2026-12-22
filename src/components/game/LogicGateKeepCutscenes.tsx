@@ -325,7 +325,7 @@ export function LogicGateDefeatCutscene({
   const reasonText =
     reason === 'timeout'
       ? 'TIME EXPIRED — THE KEEP FELL BEFORE DAWN!'
-      : 'THE CASTLE WAS BREACHED — ALL SHIELDS LOST!';
+      : 'THE CASTLE WAS BREACHED — ALL LIVES LOST!';
 
   return (
     <div className="flex w-full flex-col gap-2.5">
@@ -693,67 +693,20 @@ export function LogicGateVictoryCelebrationStage({
   centerBanner?: React.ReactNode;
   onSkip?: () => void;
 }) {
-  const cheeringNpcs = [
-    {
-      id: 'crowd-left-far',
-      src: '/images/logic-gate-keep/ally-courier.png',
-      alt: 'Cheering Guard',
-      left: '16.5%',
-      bottom: '13%',
-      height: '25%',
-      delay: '0.15s',
-      dur: '0.72s',
-      flip: false,
-      callout: 'CHEERS!',
-    },
-    {
-      id: 'crowd-merchant',
-      src: '/images/logic-gate-keep/ally-merchant.png',
-      alt: 'Merchant Bram cheering',
-      left: '25%',
-      bottom: '9.5%',
-      height: '30%',
-      delay: '0s',
-      dur: '0.68s',
-      flip: false,
-      callout: 'HUZZAH!',
-    },
-    {
-      id: 'crowd-herbalist',
-      src: '/images/logic-gate-keep/ally-herbalist.png',
-      alt: 'Lyra cheering',
-      left: '34%',
-      bottom: '11.5%',
-      height: '28%',
-      delay: '0.28s',
-      dur: '0.64s',
-      flip: false,
-      callout: 'OUR HERO!',
-    },
-    {
-      id: 'crowd-courier',
-      src: '/images/logic-gate-keep/ally-courier.png',
-      alt: 'Sir Aldric cheering',
-      left: '72.5%',
-      bottom: '10.5%',
-      height: '30%',
-      delay: '0.12s',
-      dur: '0.70s',
-      flip: true,
-      callout: 'BRAVO!',
-    },
-    {
-      id: 'crowd-right-far',
-      src: '/images/logic-gate-keep/ally-herbalist.png',
-      alt: 'Cheering Citizen',
-      left: '81.5%',
-      bottom: '13%',
-      height: '25%',
-      delay: '0.35s',
-      dur: '0.66s',
-      flip: true,
-      callout: '♪ VICTORY!',
-    },
+  // Animated slices of the ACTUAL painted bystander crowds in bg-cutscene-victory.png
+  // so the real townspeople on both sides jump and cheer for the adventurer!
+  const crowdSlices = [
+    { id: 'crowd-l1', inset: 'inset(64% 82% 0% 0%)', delay: '0s', dur: '0.68s' },
+    { id: 'crowd-l2', inset: 'inset(62% 65% 0% 17%)', delay: '0.24s', dur: '0.64s' },
+    { id: 'crowd-r1', inset: 'inset(62% 17% 0% 65%)', delay: '0.12s', dur: '0.66s' },
+    { id: 'crowd-r2', inset: 'inset(64% 0% 0% 82%)', delay: '0.32s', dur: '0.70s' },
+  ];
+
+  const crowdCheers = [
+    { id: 'ch-1', left: '10%', bottom: '32%', text: 'HUZZAH!', delay: '0s' },
+    { id: 'ch-2', left: '24%', bottom: '36%', text: 'OUR HERO! ♪', delay: '0.35s' },
+    { id: 'ch-3', left: '75%', bottom: '35%', text: 'BRAVO!', delay: '0.18s' },
+    { id: 'ch-4', left: '89%', bottom: '31%', text: 'CHEERS! ♪', delay: '0.48s' },
   ];
 
   return (
@@ -765,18 +718,25 @@ export function LogicGateVictoryCelebrationStage({
       {(heroScale) => (
         <>
           <style jsx>{`
-            @keyframes lgkNpcCheerJump {
+            @keyframes lgkBystanderCrowdJump {
               0%, 100% {
-                transform: translateX(-50%) translateY(0px) scaleY(1);
+                transform: translateY(0px);
               }
-              15% {
-                transform: translateX(-50%) translateY(2px) scaleY(0.95);
+              42% {
+                transform: translateY(-7px);
               }
-              45% {
-                transform: translateX(-50%) translateY(-13px) scaleY(1.03);
+              78% {
+                transform: translateY(1px);
               }
-              75% {
-                transform: translateX(-50%) translateY(0px) scaleY(0.97);
+            }
+            @keyframes lgkCheerBubbleBob {
+              0%, 100% {
+                transform: translateX(-50%) translateY(0px);
+                opacity: 0.92;
+              }
+              50% {
+                transform: translateX(-50%) translateY(-6px);
+                opacity: 1;
               }
             }
             @keyframes lgkJudgeChuckle {
@@ -795,32 +755,34 @@ export function LogicGateVictoryCelebrationStage({
           {/* Golden celebration glow */}
           <div className="pointer-events-none absolute inset-0 z-[5] animate-pulse bg-gradient-to-t from-amber-300/12 via-transparent to-sky-200/10" />
 
-          {/* Joyful jumping & cheering NPCs across the crowd promenade */}
-          {cheeringNpcs.map((npc) => (
-            <div
-              key={npc.id}
-              className="pointer-events-none absolute z-[18] flex items-end justify-center"
+          {/* Jumping bystander crowd slices from the actual victory courtyard artwork */}
+          {crowdSlices.map((slice) => (
+            <img
+              key={slice.id}
+              src="/images/logic-gate-keep/bg-cutscene-victory.png"
+              alt=""
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 z-[16] h-full w-full object-fill"
               style={{
-                left: npc.left,
-                bottom: npc.bottom,
-                height: npc.height,
-                transformOrigin: 'bottom center',
-                filter: 'drop-shadow(0 4px 5px rgba(15,23,42,0.68))',
-                animation: `lgkNpcCheerJump ${npc.dur} ease-in-out ${npc.delay} infinite`,
+                imageRendering: 'pixelated',
+                clipPath: slice.inset,
+                animation: `lgkBystanderCrowdJump ${slice.dur} ease-in-out ${slice.delay} infinite`,
+              }}
+            />
+          ))}
+
+          {/* Floating cheer callouts rising from the jumping bystander crowds */}
+          {crowdCheers.map((c) => (
+            <div
+              key={c.id}
+              className="pointer-events-none absolute z-[19] w-max whitespace-nowrap rounded-sm border border-amber-300/85 bg-[#0b192c]/90 px-2 py-0.5 text-[9px] font-black tracking-wide text-amber-200 shadow-md"
+              style={{
+                left: c.left,
+                bottom: c.bottom,
+                animation: `lgkCheerBubbleBob 1.2s ease-in-out ${c.delay} infinite`,
               }}
             >
-              <div className="pointer-events-none absolute -top-6 left-1/2 w-max -translate-x-1/2 whitespace-nowrap rounded-sm border border-amber-300/80 bg-[#0b192c]/90 px-1.5 py-0.5 text-[9px] font-black tracking-wide text-amber-200 shadow">
-                {npc.callout}
-              </div>
-              <img
-                src={npc.src}
-                alt={npc.alt}
-                className="h-full w-auto max-w-none object-contain object-bottom"
-                style={{
-                  imageRendering: 'pixelated',
-                  transform: npc.flip ? 'scaleX(-1)' : undefined,
-                }}
-              />
+              {c.text}
             </div>
           ))}
 
