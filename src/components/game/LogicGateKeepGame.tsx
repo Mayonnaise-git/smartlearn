@@ -766,7 +766,7 @@ export function LogicGateKeepGame({
                 }}
               >
                 <div className="relative">
-                  <div className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-sm border border-amber-300 bg-amber-950/95 px-2.5 py-0.5 text-[10px] font-black text-amber-200 shadow">
+                  <div className="pointer-events-none absolute -top-7 left-1/2 w-max -translate-x-1/2 whitespace-nowrap rounded-sm border border-amber-300 bg-amber-950/95 px-2.5 py-0.5 text-[10px] font-black text-amber-200 shadow">
                     GREAT JOB! ♪
                   </div>
                   <BattlePixelHero
@@ -1129,7 +1129,7 @@ export function LogicGateKeepGame({
               >
                 {/* Floating Parchment Variable Badge above Traveler while inspecting */}
                 {machineState === 'inspecting' && (
-                  <div className="pointer-events-none absolute -top-11 left-1/2 z-30 -translate-x-1/2 whitespace-nowrap rounded-sm border border-amber-400/90 bg-[#140f08]/95 px-2.5 py-1 shadow-lg">
+                  <div className="pointer-events-none absolute -top-11 left-1/2 z-30 w-max -translate-x-1/2 whitespace-nowrap rounded-sm border border-amber-400/90 bg-[#140f08]/95 px-3 py-1 shadow-lg">
                     <div className="flex items-center gap-1.5">
                       <img
                         src={
@@ -1138,10 +1138,10 @@ export function LogicGateKeepGame({
                             : '/images/logic-gate-keep/icon-forged-pass.png'
                         }
                         alt="Pass Seal"
-                        className="h-4 w-4 object-contain"
+                        className="h-4 w-4 shrink-0 object-contain"
                         style={{ imageRendering: 'pixelated' }}
                       />
-                      <span className="font-mono text-[11px] font-bold text-amber-100">
+                      <span className="shrink-0 font-mono text-[11px] font-bold text-amber-100">
                         {currentEncounter.question.travelerVars
                           .map((v) => `${v.key} = ${v.value}`)
                           .join(' · ')}
@@ -1152,13 +1152,13 @@ export function LogicGateKeepGame({
 
                 {/* Spy unmasking callout on trapdoor drop OR wrong-answer castle breach */}
                 {(machineState === 'spy_lever' || machineState === 'spy_falling') && (
-                  <div className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-sm bg-red-600 px-2 py-0.5 text-[10px] font-black text-white shadow">
+                  <div className="pointer-events-none absolute -top-7 left-1/2 w-max -translate-x-1/2 whitespace-nowrap rounded-sm bg-red-600 px-2 py-0.5 text-[10px] font-black text-white shadow">
                     !! UNMASKED!
                   </div>
                 )}
                 {(machineState === 'wrong_monster_opening' ||
                   machineState === 'wrong_monster_entering') && (
-                  <div className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-sm border border-red-300 bg-red-800 px-2 py-0.5 text-[10px] font-black text-white shadow">
+                  <div className="pointer-events-none absolute -top-7 left-1/2 w-max -translate-x-1/2 whitespace-nowrap rounded-sm border border-red-300 bg-red-800 px-2 py-0.5 text-[10px] font-black text-white shadow">
                     BREACHING GATE!
                   </div>
                 )}
@@ -1248,7 +1248,7 @@ export function LogicGateKeepGame({
               {/* Glowing Rune Status Indicator above the Portcullis Arch */}
               {statusRune && (
                 <div
-                  className="pointer-events-none absolute -translate-x-1/2"
+                  className="pointer-events-none absolute w-max -translate-x-1/2"
                   style={{ left: '63.8%', top: '44%' }}
                 >
                   <div
