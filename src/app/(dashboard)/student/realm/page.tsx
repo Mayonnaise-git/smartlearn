@@ -56,6 +56,7 @@ import {
   LogicGateKeepGame,
   type LogicGateShiftMeta,
 } from '@/components/game/LogicGateKeepGame';
+import { LoopingLabyrinthGame } from '@/components/game/LoopingLabyrinthGame';
 import { recordLogicGateTelemetry } from '@/lib/game-engine/logic-gate-telemetry';
 import { EntrancePassGame } from '@/components/game/EntrancePassGame';
 import {
@@ -1406,6 +1407,31 @@ export default function GameRealmPage() {
           )}
           timerSeconds={resolveRealmTimerSeconds(
             topicEvaluationMap.get('cp1_conditionals')?.alignment,
+            activeScenario.difficultyTier
+          )}
+          onComplete={handleCustomRealmComplete}
+          onFailed={handleCustomRealmFailed}
+          onExit={handleExitToHub}
+        />
+      ) : activeScenario.topicId === 'cp1_loops' ? (
+        /* ─────────────────────────────────────────────────────────────────── */
+        /* VIEW B-3: REALM 03 — LOOPING LABYRINTH CHRONO-CANNON EXPERIENCE     */
+        /* ─────────────────────────────────────────────────────────────────── */
+        <LoopingLabyrinthGame
+          key={activeScenario.id}
+          tier={activeScenario.difficultyTier}
+          characterConfig={characterConfig}
+          characterReady={characterReady}
+          isAlreadyPurified={Boolean(
+            realmProgress[
+              getDifficultyProgressKey(
+                activeScenario.id,
+                ratingForDifficultyTier(activeScenario.difficultyTier)
+              )
+            ]?.completed
+          )}
+          timerSeconds={resolveRealmTimerSeconds(
+            topicEvaluationMap.get('cp1_loops')?.alignment,
             activeScenario.difficultyTier
           )}
           onComplete={handleCustomRealmComplete}
