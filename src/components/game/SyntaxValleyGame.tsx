@@ -41,6 +41,14 @@ import {
   BattleHeroPose,
 } from '@/components/game/BattlePixelHero';
 import {
+  ENEMY_HOME_X,
+  HERO_COLLISION_HALF_W,
+  ENEMY_COLLISION_HALF_W,
+  STAGE_LOGICAL_WIDTH,
+  StagePhysicsSnapshot,
+  SyntaxValleyPhysicsEngine,
+} from '@/lib/game-engine/syntax-valley-physics';
+import {
   AnimePixelSprite,
   GiantAbominationSprite,
   NpcMood,
@@ -287,6 +295,13 @@ export function SyntaxValleyGame({
   const npcActCycleRef = useRef(0);
   const npcFailCycleRef = useRef(0);
   const timersRef = useRef<number[]>([]);
+  const physicsRef = useRef<SyntaxValleyPhysicsEngine | null>(null);
+  if (!physicsRef.current) {
+    physicsRef.current = new SyntaxValleyPhysicsEngine();
+  }
+  const [phys, setPhys] = useState<StagePhysicsSnapshot>(() =>
+    physicsRef.current!.snapshot()
+  );
 
   const scheduleTimer = (fn: () => void, ms: number) => {
     const id = window.setTimeout(fn, ms);
@@ -310,6 +325,79 @@ export function SyntaxValleyGame({
   const [antiCheatWarning, setAntiCheatWarning] = useState<string | null>(null);
   const [runEnded, setRunEnded] = useState<'none' | 'hearts' | 'timeout' | 'anticheat' | 'completed'>('none');
   const endedRef = useRef(false);
+
+  // Delta-time 60 FPS Physics & Animation State Machine loop
+  useEffect(() => {
+    if (
+      cutsceneStep < 3 ||
+      runEnded !== 'none' ||
+      defeatCutscenePhase === 'eaten_overlay' ||
+      victoryCutscenePhase === 'victory_overlay'
+    ) {
+      return;
+    }
+    let rafId = 0;
+    let lastTime = performance.now();
+    const tick = (now: number) => {
+      const dt = (now - lastTime) / 1000;
+      lastTime = now;
+      const engine = physicsRef.current;
+      if (engine) {
+        setPhys(engine.step(dt));
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [cutsceneStep, runEnded, defeatCutscenePhase, victoryCutscenePhase]);
+
+  // Optional responsive bridge movement controls (ArrowLeft/Right + Shift + Space; disabled while typing C++)
+  useEffect(() => {
+    if (
+      cutsceneStep < 3 ||
+      runEnded !== 'none' ||
+      defeatCutscenePhase !== 'none' ||
+      victoryCutscenePhase !== 'none'
+    ) {
+      return;
+    }
+    const keys = { left: false, right: false, shift: false };
+    const isTypingTarget = (el: EventTarget | null) => {
+      if (!(el instanceof HTMLElement)) return false;
+      const tag = el.tagName;
+      return tag === 'TEXTAREA' || tag === 'INPUT' || el.isContentEditable;
+    };
+    const sync = () => physicsRef.current?.setInput(keys.left, keys.right, keys.shift);
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isTypingTarget(e.target)) return;
+      if (e.key === 'ArrowLeft') { keys.left = true; sync(); }
+      else if (e.key === 'ArrowRight') { keys.right = true; sync(); }
+      else if (e.key === 'Shift') { keys.shift = true; sync(); }
+      else if (e.code === 'Space') {
+        e.preventDefault();
+        physicsRef.current?.triggerJump();
+      }
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft') { keys.left = false; sync(); }
+      else if (e.key === 'ArrowRight') { keys.right = false; sync(); }
+      else if (e.key === 'Shift') { keys.shift = false; sync(); }
+    };
+    const onBlur = () => {
+      keys.left = false; keys.right = false; keys.shift = false; sync();
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+      physicsRef.current?.setInput(false, false, false);
+    };
+  }, [cutsceneStep, runEnded, defeatCutscenePhase, victoryCutscenePhase]);
 
   const currentEncounter = encounters[currentIndex] || null;
   const monsterMaxHp = currentEncounter?.isBoss ? baseMonsterHp * 2 : baseMonsterHp;
@@ -384,6 +472,7 @@ export function SyntaxValleyGame({
     setActiveHintText(null);
     setEliminatedOptionId(null);
     setHeroPose(currentEncounter?.kind === 'npc' ? 'casual' : 'idle');
+    physicsRef.current?.resetForEncounter(currentEncounter?.kind === 'npc', currentIndex > 0);
 
     // Trigger Boss Warning banner & siren when reaching the Final Stage Boss!
     if (cutsceneStep >= 3 && currentEncounter?.isBoss) {
@@ -477,6 +566,7 @@ export function SyntaxValleyGame({
     setFloatingText(null);
     setHeroFloatingText(null);
     setHeroPose('cheer');
+    physicsRef.current?.triggerHeroCheer();
     setVictoryCutscenePhase('wave');
     pixelSfx.playPurifyVictory();
 
@@ -506,6 +596,7 @@ export function SyntaxValleyGame({
     setScenePhase('exiting');
     setHeroPose('run');
     setHeroWalkingOff(true);
+    physicsRef.current?.triggerHeroWalkOff();
 
     // Swap encounter once old scene has completely passed & faded out
     scheduleTimer(() => {
@@ -697,56 +788,33 @@ export function SyntaxValleyGame({
     }
 
     if (isCorrect) {
+      const meleeTargetX = ENEMY_HOME_X - HERO_COLLISION_HALF_W - ENEMY_COLLISION_HALF_W - 14;
       if (currentEncounter.kind === 'monster') {
-        // Cycle between Heavy Swing, Jump Slash, and Quick Slice x3 — dashing FACE-TO-FACE with the monster!
+        // Cycle between Heavy Swing, Jump Slash, and Quick Slice x3 — real physics dash, parabolic jump & active-frame hit!
         const attackStyles: Array<{
           pose: 'swing' | 'jump_attack' | 'quick_slice';
+          physStyle: 'SWING' | 'JUMP_ATTACK' | 'QUICK_SLICE';
           label: string;
         }> = [
-          { pose: 'swing', label: isCritical ? `CRIT SWING ${nextStreak}x! -${monsterMaxHp}` : `HEAVY SWING! -${monsterMaxHp}` },
-          { pose: 'jump_attack', label: isCritical ? `CRIT JUMP ${nextStreak}x! -${monsterMaxHp}` : `JUMP SLASH! -${monsterMaxHp}` },
-          { pose: 'quick_slice', label: isCritical ? `CRIT BLITZ ${nextStreak}x! -${monsterMaxHp}` : `QUICK SLICE x3! -${monsterMaxHp}` },
+          { pose: 'swing', physStyle: 'SWING', label: isCritical ? `CRIT SWING ${nextStreak}x! -${monsterMaxHp}` : `HEAVY SWING! -${monsterMaxHp}` },
+          { pose: 'jump_attack', physStyle: 'JUMP_ATTACK', label: isCritical ? `CRIT JUMP ${nextStreak}x! -${monsterMaxHp}` : `JUMP SLASH! -${monsterMaxHp}` },
+          { pose: 'quick_slice', physStyle: 'QUICK_SLICE', label: isCritical ? `CRIT BLITZ ${nextStreak}x! -${monsterMaxHp}` : `QUICK SLICE x3! -${monsterMaxHp}` },
         ];
         const chosenAttack = attackStyles[attackCycleRef.current % attackStyles.length];
         attackCycleRef.current += 1;
 
-        // Step 1: Dash right up to the monster's face!
         setHeroPose('run');
         setHeroEngaged(true);
-        if (chosenAttack.pose === 'jump_attack') {
-          // Real-world parabolic jump arc: leap upward, strike at peak, and land firmly back on the exact same road ground!
-          setHeroJumpArc(true);
-          scheduleTimer(() => {
-            setHeroPose('jump_attack');
-            setAttackMotion('jump_attack');
-            setVfxType('attack');
-            setHitFlash(true);
-            if (isCritical) {
-              pixelSfx.playCriticalSlash();
-              setCritShake(true);
-              scheduleTimer(() => setCritShake(false), 380);
-            } else {
-              pixelSfx.playSwordSlash();
-            }
-            setFloatingText({
-              text: chosenAttack.label,
-              color: isCritical ? 'text-yellow-300' : 'text-amber-300',
-              id: Date.now(),
-            });
-          }, 220);
-          // Gravity brings the hero right back down onto the flagstone road immediately after the mid-air slash!
-          scheduleTimer(() => {
-            setHeroJumpArc(false);
-            setHeroPose('idle');
-            setAttackMotion('none');
-          }, 470);
-        } else {
-          // Grounded melee strike (Heavy Swing or Quick Slice x3)
-          scheduleTimer(() => {
+        physicsRef.current?.triggerHeroAttack(
+          chosenAttack.physStyle,
+          meleeTargetX,
+          () => {
+            // Synchronized Active-Frame Hit Trigger!
             setHeroPose(chosenAttack.pose);
             setAttackMotion(chosenAttack.pose);
             setVfxType('attack');
             setHitFlash(true);
+            physicsRef.current?.triggerEnemyKnockback(isCritical);
             if (isCritical) {
               pixelSfx.playCriticalSlash();
               setCritShake(true);
@@ -759,156 +827,126 @@ export function SyntaxValleyGame({
               color: isCritical ? 'text-yellow-300' : 'text-amber-300',
               id: Date.now(),
             });
-          }, 220);
-        }
-
-        // Step 3: Smoothly transition off-screen to the next encounter!
-        scheduleTimer(() => {
-          setHeroJumpArc(false);
-          setAttackMotion('none');
-          setVfxType('none');
-          transitionToNextEncounter(nextScore);
-        }, 1250);
+          },
+          () => {
+            setHeroJumpArc(false);
+            setAttackMotion('none');
+            setVfxType('none');
+            scheduleTimer(() => transitionToNextEncounter(nextScore), 220);
+          }
+        );
       } else if (currentNpcScenario === 'bandits') {
-        // BANDIT AMBUSH RESCUE: Draw Syntax Blade and swiftly slice through all 3 bandits without hesitation!
+        // BANDIT AMBUSH RESCUE: Draw Syntax Blade, sprint & slice through all 3 bandits on active attack frame!
         setBanditSwordDrawn(true);
         setHeroPose('run');
         setHeroEngaged(true);
-
-        scheduleTimer(() => {
-          setHeroPose('quick_slice');
-          setAttackMotion('quick_slice');
-          setVfxType('attack');
-          setBanditsSlain(true);
-          setHitFlash(true);
-          setNpcMood('happy');
-          pixelSfx.playBanditBlitz();
-          if (chosenNpcHelpedLine) setNpcBubbleText(chosenNpcHelpedLine);
-          setFloatingText({
-            text: '3 BANDITS SLAIN!',
-            color: 'text-amber-300',
-            id: Date.now(),
-          });
-        }, 240);
-
-        // Sheathe blade & smoothly walk on to next encounter!
-        scheduleTimer(() => {
-          setAttackMotion('none');
-          setVfxType('none');
-          setBanditSwordDrawn(false);
-          transitionToNextEncounter(nextScore);
-        }, 1550);
+        physicsRef.current?.triggerHeroAttack(
+          'QUICK_SLICE',
+          meleeTargetX - 24,
+          () => {
+            setHeroPose('quick_slice');
+            setAttackMotion('quick_slice');
+            setVfxType('attack');
+            setBanditsSlain(true);
+            setHitFlash(true);
+            setNpcMood('happy');
+            physicsRef.current?.addShake(7);
+            pixelSfx.playBanditBlitz();
+            if (chosenNpcHelpedLine) setNpcBubbleText(chosenNpcHelpedLine);
+            setFloatingText({
+              text: '3 BANDITS SLAIN!',
+              color: 'text-amber-300',
+              id: Date.now(),
+            });
+          },
+          () => {
+            scheduleTimer(() => {
+              setAttackMotion('none');
+              setVfxType('none');
+              setBanditSwordDrawn(false);
+              transitionToNextEncounter(nextScore);
+            }, 420);
+          }
+        );
       } else {
-        // Disarmed & friendly: load crates onto carriage OR hand over healing potion!
+        // Disarmed & friendly: run up and load crates onto carriage OR hand over healing potion!
         setHeroPose('run');
         setHeroEngaged(true);
-
-        scheduleTimer(() => {
-          setHeroPose('cheer');
-          setVfxType(currentNpcScenario === 'crates' ? 'pick_up' : 'heal');
-          if (currentNpcScenario === 'crates') setCratesLoaded(true);
-          setHitFlash(true);
-          setNpcMood('happy');
-          pixelSfx.playNpcHelp();
-          if (chosenNpcHelpedLine) setNpcBubbleText(chosenNpcHelpedLine);
-          setFloatingText({
-            text: currentNpcScenario === 'crates' ? '+LOADED CARRIAGE!' : '+GAVE POTION!',
-            color: 'text-emerald-300',
-            id: Date.now(),
-          });
-        }, 240);
-
-        // Smoothly walk away to next encounter!
-        scheduleTimer(() => {
-          setVfxType('none');
-          transitionToNextEncounter(nextScore);
-        }, 1500);
+        physicsRef.current?.triggerHeroHelp(
+          currentNpcScenario === 'crates' ? 'PICKUP' : 'USE_ITEM',
+          meleeTargetX - 20,
+          () => {
+            setHeroPose('cheer');
+            setVfxType(currentNpcScenario === 'crates' ? 'pick_up' : 'heal');
+            if (currentNpcScenario === 'crates') setCratesLoaded(true);
+            setHitFlash(true);
+            setNpcMood('happy');
+            pixelSfx.playNpcHelp();
+            if (chosenNpcHelpedLine) setNpcBubbleText(chosenNpcHelpedLine);
+            setFloatingText({
+              text: currentNpcScenario === 'crates' ? '+LOADED CARRIAGE!' : '+GAVE POTION!',
+              color: 'text-emerald-300',
+              id: Date.now(),
+            });
+          },
+          () => {
+            scheduleTimer(() => {
+              setVfxType('none');
+              transitionToNextEncounter(nextScore);
+            }, 420);
+          }
+        );
       }
     } else if (currentEncounter.kind === 'monster') {
-      if (tier === 'easy') {
-        // EASY — Forest Slime: 3 cute bouncy small hops toward the player!
-        setMonsterActionAnim('slime_hops');
-        setMonsterEngaged(true);
-        pixelSfx.playSlimeHop();
+      const mKind =
+        tier === 'easy'
+          ? 'slime_hops'
+          : tier === 'intermediate'
+            ? 'troll_crazy'
+            : 'wraith_scare';
 
-        scheduleTimer(() => {
-          setHeroPose('hurt');
-          setAttackMotion('hurt');
-          setVfxType('monster_slam');
+      if (tier === 'easy') pixelSfx.playSlimeHop();
+      else if (tier === 'intermediate') pixelSfx.playTrollRun();
+      else pixelSfx.playWraithScare();
+
+      setMonsterEngaged(true);
+      physicsRef.current?.triggerMonsterAttack(
+        mKind,
+        () => {
+          const isWraith = tier === 'advanced';
+          physicsRef.current?.triggerHeroHurt(isWraith, -1);
+          setHeroPose(isWraith ? 'shocked' : 'hurt');
+          setAttackMotion(isWraith ? 'shocked' : 'hurt');
+          setVfxType(
+            tier === 'easy'
+              ? 'monster_slam'
+              : tier === 'intermediate'
+                ? 'monster_claw'
+                : 'monster_blitz'
+          );
           setHeroFloatingText({
-            text: 'SLIME BONK! -1 SHIELD',
-            color: 'text-rose-400',
+            text:
+              tier === 'easy'
+                ? 'SLIME BONK! -1 SHIELD'
+                : tier === 'intermediate'
+                  ? 'TROLL STAMPEDE! -1 SHIELD'
+                  : 'TERRIFIED! -1 SHIELD',
+            color: isWraith ? 'text-rose-300' : 'text-rose-400',
             id: Date.now(),
           });
-        }, 420);
-
-        scheduleTimer(() => {
+        },
+        () => {
           setMonsterEngaged(false);
           setMonsterActionAnim('none');
           setHeroPose('idle');
           setAttackMotion('none');
           setVfxType('none');
-        }, 1200);
-      } else if (tier === 'intermediate') {
-        // INTERMEDIATE — Horned River Troll: Goofy, frantic crazy waddle-sprint toward the player!
-        setMonsterActionAnim('troll_crazy');
-        setMonsterEngaged(true);
-        pixelSfx.playTrollRun();
-
-        scheduleTimer(() => {
-          setHeroPose('hurt');
-          setAttackMotion('hurt');
-          setVfxType('monster_claw');
-          setHeroFloatingText({
-            text: 'TROLL STAMPEDE! -1 SHIELD',
-            color: 'text-rose-400',
-            id: Date.now(),
-          });
-        }, 380);
-
-        scheduleTimer(() => {
-          setMonsterEngaged(false);
-          setMonsterActionAnim('none');
-          setHeroPose('idle');
-          setAttackMotion('none');
-          setVfxType('none');
-        }, 1220);
-      } else {
-        // ADVANCED — Mist-Wraith Stalker: Turns INVISIBLE, teleports right in front of the hero & JUMPSCARES them!
-        setMonsterActionAnim('wraith_vanish');
-        pixelSfx.playWraithScare();
-
-        scheduleTimer(() => {
-          setMonsterEngaged(true);
-        }, 220);
-
-        scheduleTimer(() => {
-          setMonsterActionAnim('wraith_scare');
-          setHeroPose('shocked');
-          setAttackMotion('shocked');
-          setVfxType('monster_blitz');
-          setHeroFloatingText({
-            text: 'TERRIFIED! -1 SHIELD',
-            color: 'text-rose-300',
-            id: Date.now(),
-          });
-        }, 380);
-
-        scheduleTimer(() => {
-          setMonsterActionAnim('wraith_vanish');
-        }, 1180);
-
-        scheduleTimer(() => {
-          setMonsterEngaged(false);
-          setMonsterActionAnim('none');
-          setHeroPose('idle');
-          setAttackMotion('none');
-          setVfxType('none');
-        }, 1400);
-      }
+        }
+      );
     } else {
       // Failed to help NPC: Villager cries for help or gets mad/disappointed/sad!
       pixelSfx.playNpcFail();
+      physicsRef.current?.triggerHeroHurt(false, -1);
       if (chosenNpcReaction) {
         setNpcMood(chosenNpcReaction.mood);
         setNpcBubbleText(chosenNpcReaction.line);
@@ -990,6 +1028,7 @@ export function SyntaxValleyGame({
     setNpcMood('neutral');
     setNpcBubbleText(null);
     setHeroPose(freshRun[0]?.kind === 'npc' ? 'casual' : 'idle');
+    physicsRef.current?.resetForEncounter(freshRun[0]?.kind === 'npc', false);
     setAttackMotion('none');
     setVfxType('none');
   };
@@ -1345,10 +1384,11 @@ export function SyntaxValleyGame({
             tier={tier}
             purified={isMapPurified}
             progressRatio={encounters.length > 1 ? currentIndex / (encounters.length - 1) : 0}
+            cameraOffsetX={phys.cameraOffsetX}
             scrolling={
               defeatCutscenePhase === 'none' &&
               victoryCutscenePhase === 'none' &&
-              (heroPose === 'run' || scenePhase !== 'active')
+              (phys.scrollSpeed > 25 || scenePhase !== 'active')
             }
           />
 
@@ -1551,8 +1591,35 @@ export function SyntaxValleyGame({
             </div>
           )}
 
-          {/* Grounded Horizontal Side-View Combatants — anchored squarely onto the stone road deck */}
-          <div className="relative z-10 h-full w-full">
+          {/* Grounded Horizontal Side-View Combatants — driven by delta-time 2D physics & camera shake */}
+          <div
+            className="relative z-10 h-full w-full"
+            style={{
+              transform:
+                phys.shakeX !== 0 || phys.shakeY !== 0
+                  ? `translate3d(${phys.shakeX.toFixed(1)}px, ${phys.shakeY.toFixed(1)}px, 0)`
+                  : undefined,
+            }}
+          >
+            {/* Lightweight Pixel Dust & Combat Impact Particle Layer */}
+            {phys.particles.map((pt) => {
+              const alpha = Math.max(0, 1 - pt.life / pt.maxLife);
+              return (
+                <span
+                  key={pt.id}
+                  className="pointer-events-none absolute z-30"
+                  style={{
+                    left: `${(pt.x / STAGE_LOGICAL_WIDTH) * 100}%`,
+                    bottom: `${16 + pt.y * 0.24}px`,
+                    width: `${pt.size}px`,
+                    height: `${pt.size}px`,
+                    backgroundColor: pt.color,
+                    opacity: alpha,
+                    boxShadow: '0 0 2px rgba(0,0,0,0.65)',
+                  }}
+                />
+              );
+            })}
             {/* DEFEAT CUTSCENE: Giant Shadow Abomination stalks in, grabs, bites (pixel blood!), and swallows the player! */}
             {defeatCutscenePhase !== 'none' && (
               <div
@@ -1599,25 +1666,15 @@ export function SyntaxValleyGame({
               </svg>
             )}
 
-            {/* Left Side: Side-Facing Hero (Grounded squarely on the road; parabolic gravity jump; grabbed into jaws on defeat!) */}
+            {/* Left Side: Physics-Driven Hero (Momentum walk/run, parabolic gravity jump, 5-phase sword attacks) */}
             {!heroEaten && (
               <div
-                className={`absolute bottom-[10px] z-20 flex flex-col items-center transition-all ${
-                  scenePhase === 'exiting'
-                    ? 'duration-600 ease-in'
-                    : scenePhase === 'entering'
-                      ? 'duration-500 ease-out'
-                      : defeatCutscenePhase === 'grab' || defeatCutscenePhase === 'bite'
-                        ? 'duration-500 ease-in-out'
-                        : heroJumpArc
-                          ? 'duration-200 ease-out'
-                          : 'duration-200 ease-in'
+                className={`absolute z-20 flex flex-col items-center ${
+                  defeatCutscenePhase === 'grab' || defeatCutscenePhase === 'bite'
+                    ? 'transition-all duration-500 ease-in-out'
+                    : ''
                 } ${
-                  attackMotion === 'hurt'
-                    ? 'pixel-hurt-anim'
-                    : attackMotion === 'shocked'
-                      ? 'hero-anim-shocked'
-                      : ''
+                  attackMotion === 'shocked' ? 'hero-anim-shocked' : ''
                 }`}
                 style={{
                   left:
@@ -1627,23 +1684,18 @@ export function SyntaxValleyGame({
                         ? '13%'
                         : defeatCutscenePhase !== 'none'
                           ? '36%'
-                          : scenePhase === 'entering'
-                            ? '-8%'
-                            : heroWalkingOff
-                              ? '112%'
-                              : heroEngaged
-                                ? currentEncounter.kind === 'monster'
-                                  ? '68%'
-                                  : '60%'
-                                : '8%',
+                          : `${(phys.heroX / STAGE_LOGICAL_WIDTH) * 100}%`,
+                  bottom:
+                    defeatCutscenePhase !== 'none'
+                      ? '14px'
+                      : `${14 + phys.heroY * 0.24}px`,
                   transform:
                     defeatCutscenePhase === 'grab'
-                      ? 'translateY(-36px) rotate(-14deg)'
+                      ? 'translateX(-50%) translateY(-36px) rotate(-14deg)'
                       : defeatCutscenePhase === 'bite'
-                        ? 'translateY(-42px) scale(0.82) rotate(-24deg)'
-                        : heroJumpArc
-                          ? 'translateY(-46px)'
-                          : 'translateY(0px)',
+                        ? 'translateX(-50%) translateY(-42px) scale(0.82) rotate(-24deg)'
+                        : `translateX(-50%) scaleX(${phys.heroSquashX.toFixed(3)}) scaleY(${phys.heroSquashY.toFixed(3)}) rotate(${phys.heroTiltDeg.toFixed(2)}deg)`,
+                  transformOrigin: 'bottom center',
                 }}
               >
                 {heroFloatingText && (
@@ -1698,9 +1750,12 @@ export function SyntaxValleyGame({
                     <BattlePixelHero
                       config={characterConfig}
                       pose={heroPose}
+                      animState={defeatCutscenePhase !== 'none' ? 'SHOCKED' : phys.heroState}
+                      animFrame={defeatCutscenePhase !== 'none' ? undefined : phys.heroAnimFrame}
+                      facing={defeatCutscenePhase !== 'none' ? 1 : phys.heroFacing}
                       hasSword={currentEncounter.kind === 'monster' || banditSwordDrawn}
                       damageLevel={heroDamageLevel}
-                      scale={2.35}
+                      scale={2.05}
                     />
                   </div>
                 )}
@@ -1717,9 +1772,9 @@ export function SyntaxValleyGame({
               </div>
             )}
 
-            {/* Right Side: Grounded Monster OR NPC (+ Carriage/Crates OR 3 Bandits + Need Icon); flees in fear on defeat! */}
+            {/* Right Side: Physics-Driven Monster OR Individualized NPC (+ Carriage/Crates OR 3 Bandits + Need Icon) */}
             <div
-              className={`absolute bottom-[10px] z-20 flex flex-col items-center ${
+              className={`absolute z-20 flex flex-col items-center ${
                 defeatCutscenePhase === 'flee' ||
                 defeatCutscenePhase === 'grab' ||
                 defeatCutscenePhase === 'bite' ||
@@ -1729,14 +1784,17 @@ export function SyntaxValleyGame({
                     ? 'transition-all duration-500 ease-in -translate-x-40 opacity-0'
                     : scenePhase === 'entering'
                       ? 'transition-all duration-500 ease-out translate-x-28 opacity-0'
-                      : monsterActionAnim === 'wraith_vanish'
-                        ? 'transition-opacity duration-200 opacity-0'
-                        : monsterActionAnim === 'wraith_scare'
-                          ? 'transition-opacity duration-150 opacity-100'
-                          : 'transition-all duration-500 ease-out opacity-100'
+                      : ''
               }`}
               style={{
-                right: monsterEngaged ? '66%' : '6%',
+                left: `${(phys.enemyX / STAGE_LOGICAL_WIDTH) * 100}%`,
+                bottom: `${14 + phys.enemyY * 0.24}px`,
+                opacity: scenePhase === 'active' && defeatCutscenePhase === 'none' ? phys.enemyOpacity : undefined,
+                transform:
+                  scenePhase === 'active' && defeatCutscenePhase === 'none'
+                    ? `translateX(-50%) scaleX(${phys.enemyScaleX.toFixed(3)}) scaleY(${phys.enemyScaleY.toFixed(3)}) rotate(${phys.enemyTiltDeg.toFixed(2)}deg)`
+                    : 'translateX(-50%)',
+                transformOrigin: 'bottom center',
               }}
             >
               {/* Panic Speech Bubble when fleeing from the Giant Abomination! */}
@@ -1840,8 +1898,9 @@ export function SyntaxValleyGame({
                   <AnimePixelSprite
                     kind={currentEncounter.kind}
                     tier={tier}
-                    hitFlash={hitFlash}
+                    hitFlash={hitFlash || phys.enemyHitFlash}
                     npcMood={npcMood}
+                    npcName={currentEncounter.npcName}
                     scared={defeatCutscenePhase !== 'none'}
                   />
                 </div>

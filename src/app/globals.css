@@ -1957,6 +1957,52 @@ svg.w-5, svg.h-5 { width: 1.375rem; height: 1.375rem; }
   animation-play-state: paused !important;
 }
 
+@keyframes sv-slime-breathe {
+  0%, 100% { transform: scaleX(1.04) scaleY(0.96) translateY(0px); }
+  50% { transform: scaleX(0.95) scaleY(1.06) translateY(-2px); }
+}
+
+@keyframes sv-troll-breathe {
+  0%, 100% { transform: scaleY(1) translateY(0px); }
+  50% { transform: scaleY(1.03) translateY(-2px); }
+}
+
+@keyframes sv-storm-rain-fall {
+  0% { background-position: 0px 0px; }
+  100% { background-position: -48px 144px; }
+}
+
+@keyframes sv-bg-traverse-scroll {
+  0% { transform: translate3d(0px, 0, 0); }
+  100% { transform: translate3d(-24px, 0, 0); }
+}
+
+.sv-slime-breathe {
+  transform-origin: bottom center;
+  animation: sv-slime-breathe 1.6s ease-in-out infinite;
+}
+
+.sv-troll-breathe {
+  transform-origin: bottom center;
+  animation: sv-troll-breathe 2.4s ease-in-out infinite;
+}
+
+.sv-storm-rain {
+  background-image: repeating-linear-gradient(
+    -74deg,
+    transparent 0px,
+    transparent 16px,
+    rgba(216, 180, 254, 0.34) 16px,
+    rgba(216, 180, 254, 0.34) 17.5px
+  );
+  background-size: 48px 144px;
+  animation: sv-storm-rain-fall 0.42s linear infinite;
+}
+
+.sv-bg-traverse {
+  animation: sv-bg-traverse-scroll 0.55s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .realm-thumb-breathe,
   .realm-crystal-pulse,
