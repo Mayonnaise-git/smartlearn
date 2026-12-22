@@ -33,9 +33,9 @@ import {
   generateLogicGateKeepRun,
 } from '@/lib/game-engine/logic-gate-keep-bank';
 import {
-  GATEHOUSE_ANCHORS,
   LOGIC_GATE_SETTINGS,
   LogicGateSettingId,
+  normYToBottomPct,
   settingIdForTier,
 } from '@/lib/game-engine/logic-gate-keep-settings';
 import { LogicGateKeepStage } from '@/components/game/LogicGateKeepStage';
@@ -139,6 +139,7 @@ export function LogicGateKeepGame({
   const tierConfig = LOGIC_GATE_TIERS[tier];
   const activeSettingId: LogicGateSettingId = settingIdForTier(tier);
   const activeSetting = LOGIC_GATE_SETTINGS[activeSettingId];
+  const anchors = activeSetting.anchors;
 
   // Randomized run encounters
   const [encounters, setEncounters] = useState<GeneratedGateEncounter[]>(() =>
@@ -517,7 +518,7 @@ export function LogicGateKeepGame({
     setPhase('intro');
   };
 
-  // Compute Balcony Student Avatar position (grounded behind railing mask!), pose, and active lever
+  // Compute Balcony Student Avatar position from active setting's normalized anchors!
   const balconyHero = useMemo((): {
     leftPct: number;
     pose: BattleHeroPose;
@@ -525,9 +526,10 @@ export function LogicGateKeepGame({
     showStaff: boolean;
     activeLever: 'none' | 'golden' | 'red';
   } => {
+    const b = anchors.balcony;
     if (machineState === 'boss_charging' || machineState === 'boss_blasting') {
       return {
-        leftPct: GATEHOUSE_ANCHORS.balconyCenterX - 3,
+        leftPct: (b.centerX - 0.01) * 100,
         pose: 'cheer',
         facing: -1,
         showStaff: true,
@@ -536,7 +538,7 @@ export function LogicGateKeepGame({
     }
     if (machineState === 'ally_lever' || machineState === 'ally_walking_in') {
       return {
-        leftPct: GATEHOUSE_ANCHORS.balconyGoldenLeverX,
+        leftPct: b.goldenLeverX * 100,
         pose: 'swing',
         facing: -1,
         showStaff: false,
@@ -547,9 +549,8 @@ export function LogicGateKeepGame({
       machineState === 'wrong_monster_opening' ||
       machineState === 'wrong_monster_entering'
     ) {
-      // Avatar mistakenly pulled the golden lever, opening the gate to the monster!
       return {
-        leftPct: GATEHOUSE_ANCHORS.balconyGoldenLeverX,
+        leftPct: b.goldenLeverX * 100,
         pose: machineState === 'wrong_monster_entering' ? 'shocked' : 'swing',
         facing: -1,
         showStaff: false,
@@ -563,7 +564,7 @@ export function LogicGateKeepGame({
       machineState === 'wrong_ally_falling'
     ) {
       return {
-        leftPct: GATEHOUSE_ANCHORS.balconyRedLeverX,
+        leftPct: b.redLeverX * 100,
         pose: 'swing',
         facing: 1,
         showStaff: false,
@@ -572,7 +573,7 @@ export function LogicGateKeepGame({
     }
     if (machineState === 'wrong_monster_closing' || machineState === 'wrong_monster_done') {
       return {
-        leftPct: GATEHOUSE_ANCHORS.balconyCenterX,
+        leftPct: b.centerX * 100,
         pose: 'hurt',
         facing: -1,
         showStaff: currentEncounter?.isBoss ?? false,
@@ -580,16 +581,17 @@ export function LogicGateKeepGame({
       };
     }
     return {
-      leftPct: GATEHOUSE_ANCHORS.balconyCenterX,
+      leftPct: b.centerX * 100,
       pose: currentEncounter?.isBoss ? 'idle' : 'casual',
       facing: -1,
       showStaff: currentEncounter?.isBoss ?? false,
       activeLever: 'none',
     };
-  }, [machineState, currentEncounter?.isBoss]);
+  }, [machineState, currentEncounter?.isBoss, anchors.balcony]);
 
-  // Compute Traveler / Spy / 3x Boss position, sprite, visibility, and movement animation (ZERO teleport!)
+  // Compute Traveler / Spy / 3x Boss position, sprite, visibility, and movement paths from scene anchors!
   const travelerView = useMemo(() => {
+    const br = anchors.bridge;
     const isBoss = currentEncounter?.isBoss ?? false;
     const isUnmasked =
       machineState === 'spy_lever' ||
@@ -607,20 +609,25 @@ export function LogicGateKeepGame({
       ? '/images/logic-gate-keep/spy-cloaked.png'
       : currentEncounter?.traveler.spritePath || '/images/logic-gate-keep/ally-merchant.png';
 
-    const stopX = isBoss ? GATEHOUSE_ANCHORS.bossStopXPct : GATEHOUSE_ANCHORS.travelerStopXPct;
+    const stopX = isBoss
+      ? br.bossInspectX * 100
+      : currentEncounter?.kind === 'ally'
+        ? br.npcInspectX * 100
+        : br.enemyInspectX * 100;
 
     let leftPct: number = stopX;
-    let bottomPct: number = GATEHOUSE_ANCHORS.bridgeGroundBottomPct;
+    let bottomPct: number = normYToBottomPct(br.groundY);
     let opacity = 1;
     let scale = 1;
     let rotateDeg = 0;
-    let transitionCss = 'left 850ms linear, bottom 850ms ease-in-out, opacity 350ms ease, transform 450ms ease';
+    let transitionCss =
+      'left 850ms linear, bottom 850ms ease-in-out, opacity 350ms ease, transform 450ms ease';
     let motionClass = '';
     let hidden = false;
 
     switch (machineState) {
       case 'spawning':
-        leftPct = -10;
+        leftPct = br.spawnLeftX * 100;
         transitionCss = 'none';
         break;
       case 'approaching':
@@ -638,10 +645,10 @@ export function LogicGateKeepGame({
         break;
       case 'ally_walking_in':
       case 'wrong_monster_entering':
-        // Walk continuously right through the open portcullis and vanish naturally inside the dark doorway
-        leftPct = GATEHOUSE_ANCHORS.gatewayEnterXPct;
-        bottomPct = GATEHOUSE_ANCHORS.gatewayEnterBottomPct;
-        scale = isBoss ? 0.56 : 0.76;
+        // Walk continuously into the active setting's centered open portcullis archway!
+        leftPct = br.gatewayEntryX * 100;
+        bottomPct = normYToBottomPct(br.gatewayEntryY);
+        scale = isBoss ? 0.52 : 0.72;
         opacity = 0;
         transitionCss =
           'left 950ms linear, bottom 950ms ease-in-out, transform 950ms ease-in-out, opacity 350ms ease 680ms';
@@ -654,12 +661,13 @@ export function LogicGateKeepGame({
         break;
       case 'spy_falling':
       case 'wrong_ally_falling':
-        leftPct = stopX;
-        bottomPct = -8;
-        scale = 0.78;
+        leftPct = anchors.trapdoor.splashX * 100;
+        bottomPct = normYToBottomPct(br.pitFallEndY);
+        scale = 0.76;
         rotateDeg = 16;
         opacity = 0;
-        transitionCss = 'bottom 420ms ease-in, transform 420ms ease-in, opacity 240ms ease-in 200ms';
+        transitionCss =
+          'bottom 420ms ease-in, transform 420ms ease-in, opacity 240ms ease-in 200ms';
         break;
       case 'spy_done':
       case 'wrong_ally_done':
@@ -683,13 +691,14 @@ export function LogicGateKeepGame({
       isBoss,
       leftPct,
       bottomPct,
+      heightPct: (isBoss ? br.bossActorHeightNorm : br.normalActorHeightNorm) * 100,
       opacity,
       transform: `translateX(-50%) scale(${scale}) rotate(${rotateDeg}deg)`,
       transitionCss,
       motionClass,
       hidden,
     };
-  }, [currentEncounter, machineState]);
+  }, [currentEncounter, machineState, anchors.bridge, anchors.trapdoor.splashX]);
 
   // ── CUTSCENE PHASES ─────────────────────────────────────────────────────────
   if (phase === 'intro') {
@@ -735,14 +744,14 @@ export function LogicGateKeepGame({
         <LogicGateKeepStage
           settingId="eden"
           portcullisOpen
-          bridgeLayer={
+          bridgeLayer={(metrics) => (
             <>
               <div
                 className="absolute animate-pulse"
                 style={{
-                  left: '58%',
-                  bottom: '22%',
-                  width: '8.5%',
+                  left: `${(metrics.anchors.bridge.gemX * 100).toFixed(2)}%`,
+                  bottom: `${normYToBottomPct(metrics.anchors.bridge.gemY).toFixed(2)}%`,
+                  width: '4.8%',
                   transform: 'translateX(-50%)',
                   filter:
                     'drop-shadow(0 0 20px rgba(56,189,248,0.95)) drop-shadow(0 0 32px rgba(251,191,36,0.9))',
@@ -759,9 +768,10 @@ export function LogicGateKeepGame({
               <div
                 className="absolute"
                 style={{
-                  left: '43%',
-                  bottom: `${GATEHOUSE_ANCHORS.bridgeGroundBottomPct}%`,
+                  left: `${(metrics.anchors.bridge.heroCutsceneX * 100).toFixed(2)}%`,
+                  bottom: `${normYToBottomPct(metrics.anchors.bridge.groundY).toFixed(2)}%`,
                   transform: 'translateX(-50%)',
+                  transformOrigin: 'bottom center',
                   filter: edenSetting.spriteFilter,
                 }}
               >
@@ -773,13 +783,13 @@ export function LogicGateKeepGame({
                     config={characterConfig}
                     pose="dance"
                     facing={1}
-                    scale={1.45}
+                    scale={metrics.heroScaleForNormHeight(metrics.anchors.bridge.heroCutsceneHeightNorm)}
                     hasSword={false}
                   />
                 </div>
               </div>
             </>
-          }
+          )}
           overlayLayer={
             <div className="absolute inset-x-0 top-3 flex justify-center">
               <div className="inline-flex items-center gap-2 border-2 border-amber-300 bg-[#0b1e2d]/90 px-4 py-1 text-xs sm:text-sm font-black uppercase tracking-[0.2em] text-amber-200 shadow-lg">
@@ -1072,13 +1082,14 @@ export function LogicGateKeepGame({
           borderClassOverride={
             currentEncounter.isBoss ? 'border-b-2 border-red-500 border-x-0 border-t-0' : 'border-b-2 border-slate-700 border-x-0 border-t-0'
           }
-          balconyLayer={
+          balconyLayer={(metrics) => (
             <div
               className="absolute transition-all duration-300 ease-out"
               style={{
                 left: `${balconyHero.leftPct}%`,
-                bottom: `${GATEHOUSE_ANCHORS.balconyFloorBottomPct}%`,
+                bottom: `${normYToBottomPct(metrics.anchors.balcony.floorY).toFixed(2)}%`,
                 transform: 'translateX(-50%)',
+                transformOrigin: 'bottom center',
               }}
             >
               <div className="relative">
@@ -1086,14 +1097,14 @@ export function LogicGateKeepGame({
                   config={characterConfig}
                   pose={balconyHero.pose}
                   facing={balconyHero.facing}
-                  scale={1.38}
+                  scale={metrics.heroScaleForNormHeight(metrics.anchors.balcony.avatarHeightNorm)}
                   hasSword={false}
                 />
                 {balconyHero.showStaff && (
                   <img
                     src="/images/logic-gate-keep/prop-arcane-staff.png"
                     alt="Arcane Logic Staff"
-                    className={`pointer-events-none absolute -left-6 -top-4 h-auto w-9 -rotate-12 transition-transform duration-300 ${
+                    className={`pointer-events-none absolute -left-5 -top-3 h-auto w-7 -rotate-12 transition-transform duration-300 ${
                       machineState === 'boss_charging' || machineState === 'boss_blasting'
                         ? 'scale-125'
                         : ''
@@ -1109,7 +1120,7 @@ export function LogicGateKeepGame({
                 )}
               </div>
             </div>
-          }
+          )}
           bridgeLayer={
             !travelerView.hidden ? (
               <div
@@ -1118,11 +1129,11 @@ export function LogicGateKeepGame({
                 style={{
                   left: `${travelerView.leftPct}%`,
                   bottom: `${travelerView.bottomPct}%`,
-                  // Consistent full-body scaling (zero cropping!) — Final Boss towers at ~2x-3x presence
-                  height: travelerView.isBoss ? '48%' : '24%',
-                  minWidth: travelerView.isBoss ? '120px' : '56px',
+                  height: `${travelerView.heightPct}%`,
+                  minWidth: travelerView.isBoss ? '96px' : '48px',
                   opacity: travelerView.opacity,
                   transform: travelerView.transform,
+                  transformOrigin: 'bottom center',
                   transition: travelerView.transitionCss,
                   filter: activeSetting.spriteFilter,
                 }}
@@ -1166,19 +1177,19 @@ export function LogicGateKeepGame({
                 <img
                   src={travelerView.spriteSrc}
                   alt={currentEncounter.traveler.name}
-                  className={`h-full w-auto max-w-none object-contain ${travelerView.motionClass}`}
+                  className={`h-full w-auto max-w-none object-contain object-bottom ${travelerView.motionClass}`}
                   style={{ imageRendering: 'pixelated' }}
                 />
               </div>
             ) : null
           }
-          vfxLayer={
-            /* Arcane Logic Staff Diagonal Beam Blast (FINAL BOSS TWIST ONLY — NO gate damage VFX!) */
+          vfxLayer={(metrics) =>
+            /* Arcane Logic Staff Diagonal Beam Blast (driven by normalized balcony & boss anchors!) */
             machineState === 'boss_blasting' ? (
               <>
                 <svg
                   className="pointer-events-none absolute inset-0 h-full w-full"
-                  viewBox="0 0 100 56.25"
+                  viewBox="0 0 100 100"
                   preserveAspectRatio="none"
                 >
                   <defs>
@@ -1189,31 +1200,31 @@ export function LogicGateKeepGame({
                     </linearGradient>
                   </defs>
                   <line
-                    x1="57"
-                    y1="17"
-                    x2="34"
-                    y2="37"
+                    x1={metrics.anchors.balcony.centerX * 100}
+                    y1={(metrics.anchors.balcony.floorY - 0.12) * 100}
+                    x2={metrics.anchors.bridge.bossInspectX * 100}
+                    y2={(metrics.anchors.bridge.groundY - 0.22) * 100}
                     stroke="url(#staffBeamGrad)"
-                    strokeWidth="6.5"
+                    strokeWidth="3.5"
                     strokeLinecap="round"
-                    opacity="0.78"
+                    opacity="0.82"
                   />
                   <line
-                    x1="57"
-                    y1="17"
-                    x2="34"
-                    y2="37"
+                    x1={metrics.anchors.balcony.centerX * 100}
+                    y1={(metrics.anchors.balcony.floorY - 0.12) * 100}
+                    x2={metrics.anchors.bridge.bossInspectX * 100}
+                    y2={(metrics.anchors.bridge.groundY - 0.22) * 100}
                     stroke="#ffffff"
-                    strokeWidth="2.4"
+                    strokeWidth="1.3"
                     strokeLinecap="round"
                   />
                 </svg>
                 <div
                   className="pointer-events-none absolute"
                   style={{
-                    left: '34%',
-                    bottom: '18%',
-                    width: '20%',
+                    left: `${(metrics.anchors.bridge.bossInspectX * 100).toFixed(2)}%`,
+                    bottom: `${normYToBottomPct(metrics.anchors.bridge.groundY - 0.08).toFixed(2)}%`,
+                    width: '12%',
                     transform: 'translateX(-50%)',
                   }}
                 >
@@ -1230,7 +1241,7 @@ export function LogicGateKeepGame({
               </>
             ) : null
           }
-          overlayLayer={
+          overlayLayer={(metrics) => (
             <>
               {/* Final Boss Warning Banner */}
               {currentEncounter.isBoss && (
@@ -1245,11 +1256,17 @@ export function LogicGateKeepGame({
                 </div>
               )}
 
-              {/* Glowing Rune Status Indicator above the Portcullis Arch */}
+              {/* Glowing Rune Status Indicator centered directly above the Portcullis Arch */}
               {statusRune && (
                 <div
                   className="pointer-events-none absolute w-max -translate-x-1/2"
-                  style={{ left: '63.8%', top: '44%' }}
+                  style={{
+                    left: `${(
+                      (metrics.anchors.portcullis.left + metrics.anchors.portcullis.width / 2) *
+                      100
+                    ).toFixed(2)}%`,
+                    top: `${((metrics.anchors.portcullis.top - 0.04) * 100).toFixed(2)}%`,
+                  }}
                 >
                   <div
                     className={`whitespace-nowrap rounded-sm border-2 px-3 py-1 text-[10px] sm:text-xs font-black uppercase tracking-widest shadow-lg ${statusRune.cls}`}
@@ -1259,7 +1276,7 @@ export function LogicGateKeepGame({
                 </div>
               )}
             </>
-          }
+          )}
         />
 
         {/* ── RPG DIALOGUE & C++ CONTROL-STRUCTURE PANEL (COMPACT, ZERO OVERFLOW!) ── */}

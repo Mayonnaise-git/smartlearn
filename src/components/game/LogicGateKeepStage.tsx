@@ -1,11 +1,31 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
-  GATEHOUSE_ANCHORS,
   LOGIC_GATE_SETTINGS,
   LogicGateSettingId,
+  SceneAnchorsConfig,
+  normYToBottomPct,
+  toClipInsetCss,
+  toClipPolygonCss,
 } from '@/lib/game-engine/logic-gate-keep-settings';
+
+export interface SceneMetrics {
+  /** Live rendered width of the scenery coordinate space in CSS pixels */
+  width: number;
+  /** Live rendered height of the scenery coordinate space in CSS pixels */
+  height: number;
+  /** Detected natural width of the loaded scenery artwork */
+  naturalWidth: number;
+  /** Detected natural height of the loaded scenery artwork */
+  naturalHeight: number;
+  /** Active setting's normalized [0..1] structural anchors */
+  anchors: SceneAnchorsConfig;
+  /** Compute proportional BattlePixelHero scale (60px base canvas height) from a normalized height fraction */
+  heroScaleForNormHeight: (heightNorm: number) => number;
+}
+
+type SceneLayerProp = React.ReactNode | ((metrics: SceneMetrics) => React.ReactNode);
 
 interface LogicGateKeepStageProps {
   settingId: LogicGateSettingId;
@@ -23,24 +43,22 @@ interface LogicGateKeepStageProps {
   shaking?: boolean;
   /** Optional custom border override (e.g. Boss red border) */
   borderClassOverride?: string;
-  /** Layer 5: Student Avatar on balcony (rendered BEHIND the pixel-exact stone railing mask) */
-  balconyLayer?: React.ReactNode;
+  /** Layer 5: Student Avatar on balcony (rendered BEHIND the foreground balustrade railing mask) */
+  balconyLayer?: SceneLayerProp;
   /** Layer 8: Active NPC, spy, 3x boss, judge, or descending hero on the bridge */
-  bridgeLayer?: React.ReactNode;
+  bridgeLayer?: SceneLayerProp;
   /** Layer 9: Environmental VFX (arcane beam, judgment strike) */
-  vfxLayer?: React.ReactNode;
+  vfxLayer?: SceneLayerProp;
   /** Layer 10: Floating gameplay status indicators, banners, skip buttons */
-  overlayLayer?: React.ReactNode;
+  overlayLayer?: SceneLayerProp;
 }
 
 /**
- * Shared Royal Gatehouse Stage Renderer for ALL 4 settings (Dusk, Dread, Blight, Eden).
- * Matches the compact height & full-width framing of SmartLearn's first game (Syntax Valley)
- * so HUD + Stage + Dialogue + C++ Terminal ALL fit on one PC screen at 100% browser zoom!
+ * Hybrid Responsive Scene Renderer for Logic Gate Keep (Dusk, Dread, Blight, Eden).
  *
- * Mechanical linkage:
- *   - Golden Lever (TRUE) <-> Interlocking Gears & Pulleys <-> Counterweight Chains <-> Iron Portcullis
- *   - Red Lever (FALSE)   <-> Left Gear Cluster & Trapdoor Chain <-> Perspective Double-Leaf Trapdoor
+ * Automatically detects the scenery's natural dimensions & aspect ratio on load and tracks
+ * live rendered bounds via ResizeObserver so every character, lever, chain, portcullis,
+ * trapdoor, and VFX adapts automatically to any viewport size or scenery replacement.
  */
 export function LogicGateKeepStage({
   settingId,
@@ -57,24 +75,74 @@ export function LogicGateKeepStage({
   overlayLayer,
 }: LogicGateKeepStageProps) {
   const setting = LOGIC_GATE_SETTINGS[settingId];
+  const { anchors } = setting;
 
-  // Connected mechanism rotation angles:
-  // Portcullis drives BOTH gear clusters + pulleys + counterweights;
-  // Trapdoor drives the left gear cluster + trapdoor vertical chain!
-  const gateTurns = portcullisOpen ? 180 : 0;
-  const trapTurns = trapdoorOpen ? -210 : 0;
-  const leftGearDeg = gateTurns + trapTurns;
-  const rightGearDeg = -gateTurns + (trapdoorOpen ? 90 : 0);
+  const sceneBoxRef = useRef<HTMLDivElement | null>(null);
+  const [naturalSize, setNaturalSize] = useState({
+    width: anchors.defaultNaturalWidth,
+    height: anchors.defaultNaturalHeight,
+  });
+  const [renderedSize, setRenderedSize] = useState({
+    width: 1024,
+    height: Math.round(1024 / (anchors.defaultNaturalWidth / anchors.defaultNaturalHeight)),
+  });
+
+  // Reset natural fallback when switching settings until the new image fires onLoad
+  useEffect(() => {
+    setNaturalSize({
+      width: anchors.defaultNaturalWidth,
+      height: anchors.defaultNaturalHeight,
+    });
+  }, [anchors.defaultNaturalWidth, anchors.defaultNaturalHeight, setting.bgPath]);
+
+  // Automatically track live rendered scenery dimensions on resize
+  useEffect(() => {
+    const el = sceneBoxRef.current;
+    if (!el) return;
+
+    const update = () => {
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        setRenderedSize({ width: rect.width, height: rect.height });
+      }
+    };
+    update();
+
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(update);
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, []);
+
+  const aspectRatio = naturalSize.width / Math.max(1, naturalSize.height);
+
+  const metrics: SceneMetrics = {
+    width: renderedSize.width,
+    height: renderedSize.height,
+    naturalWidth: naturalSize.width,
+    naturalHeight: naturalSize.height,
+    anchors,
+    heroScaleForNormHeight: (heightNorm: number) => {
+      // BattlePixelHero canvas height is 60px with feet flush at GROUND_Y=58
+      const raw = (renderedSize.height * heightNorm) / 60;
+      return Math.max(0.68, Math.min(2.6, Number(raw.toFixed(2))));
+    },
+  };
+
+  const renderLayer = (layer?: SceneLayerProp) =>
+    typeof layer === 'function' ? layer(metrics) : layer;
+
+  const trapdoorPolyCss = toClipPolygonCss(anchors.trapdoor.polygon);
+  const railingClipCss = toClipInsetCss(anchors.railingInset);
 
   return (
     <div
       className={`relative flex w-full justify-center overflow-hidden border-2 bg-[#060911] ${
         borderClassOverride ?? setting.stageBorderClass
       } ${shaking ? 'animate-[shake_0.35s_ease-in-out_1]' : ''}`}
-      style={{
-        // Compact height matching Syntax Valley so HUD + Stage + Dialogue + C++ Terminal fit on 1 screen!
-        height: 'clamp(265px, 41vh, 345px)',
-      }}
     >
       {/* Inline scoped keyframes for restrained one-shot anchored moat splash (zero bouncing!) */}
       <style jsx>{`
@@ -98,28 +166,26 @@ export function LogicGateKeepStage({
         }
       `}</style>
 
-      {/* Seamless full-width atmospheric wings matching the active setting so the stage fills 100% width like Game 1 */}
-      <img
-        src={setting.bgPath}
-        alt=""
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-35 blur-sm"
-      />
+      {/* Scene Coordinate Container: strictly locked to the loaded scenery's natural aspect ratio */}
       <div
-        className="pointer-events-none absolute inset-0"
+        ref={sceneBoxRef}
+        className="relative w-full overflow-hidden select-none"
         style={{
-          background:
-            'linear-gradient(90deg, rgba(5,8,16,0.85) 0%, rgba(5,8,16,0.18) 18%, rgba(5,8,16,0.18) 82%, rgba(5,8,16,0.85) 100%)',
+          aspectRatio: `${aspectRatio}`,
+          maxHeight: 'clamp(255px, 42vh, 360px)',
         }}
-      />
-
-      {/* Centered Pixel-Exact 16:9 Royal Gatehouse Viewport */}
-      <div className="relative h-full aspect-[16/9] max-w-full shrink-0 overflow-hidden select-none shadow-[0_0_28px_rgba(0,0,0,0.85)]">
-        {/* ── LAYER 1 (Z-0): SETTING BACKGROUND ARTWORK (1344x756 exact 16:9) ── */}
+      >
+        {/* ── LAYER 1 (Z-0): SETTING BACKGROUND ARTWORK ── */}
         <img
           src={setting.bgPath}
           alt={setting.subtitle}
-          className="absolute inset-0 z-0 h-full w-full object-cover"
+          onLoad={(e) => {
+            const img = e.currentTarget;
+            if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+              setNaturalSize({ width: img.naturalWidth, height: img.naturalHeight });
+            }
+          }}
+          className="absolute inset-0 z-0 h-full w-full object-fill"
           style={{ imageRendering: 'pixelated' }}
         />
 
@@ -132,172 +198,47 @@ export function LogicGateKeepStage({
           style={{ background: setting.vignetteCss }}
         />
 
-        {/* ── CONNECTED MECHANICAL GEARS, PULLEYS & CHAINS (Z-8) ── */}
+        {/* ── CONNECTED MOVING CHAINS (PER-SETTING NORMALIZED ANCHORS, Z-8) ── */}
         <div className="pointer-events-none absolute inset-0 z-[8]">
-          {/* Left Pulley Wheel (x=547, y=378, d=62) */}
-          <img
-            src="/images/logic-gate-keep/pulley-left.png"
-            alt=""
-            aria-hidden="true"
-            className="absolute"
-            style={{
-              left: '40.70%',
-              top: '50.00%',
-              width: '4.61%',
-              height: '8.20%',
-              imageRendering: 'pixelated',
-              transform: `translate(-50%, -50%) rotate(${leftGearDeg}deg)`,
-              transition: 'transform 620ms ease-in-out',
-            }}
-          />
-          {/* Left Big Gear (x=615, y=412, d=56) */}
-          <img
-            src="/images/logic-gate-keep/gear-left-big.png"
-            alt=""
-            aria-hidden="true"
-            className="absolute"
-            style={{
-              left: '45.76%',
-              top: '54.50%',
-              width: '4.17%',
-              height: '7.41%',
-              imageRendering: 'pixelated',
-              transform: `translate(-50%, -50%) rotate(${-leftGearDeg * 1.15}deg)`,
-              transition: 'transform 620ms ease-in-out',
-            }}
-          />
-          {/* Left Small Upper Gear (x=657, y=384, d=38) */}
-          <img
-            src="/images/logic-gate-keep/gear-left-small.png"
-            alt=""
-            aria-hidden="true"
-            className="absolute"
-            style={{
-              left: '48.88%',
-              top: '50.79%',
-              width: '2.83%',
-              height: '5.03%',
-              imageRendering: 'pixelated',
-              transform: `translate(-50%, -50%) rotate(${leftGearDeg * 1.5}deg)`,
-              transition: 'transform 620ms ease-in-out',
-            }}
-          />
-          {/* Right Big Gear (x=1016, y=366, d=72) */}
-          <img
-            src="/images/logic-gate-keep/gear-right-big.png"
-            alt=""
-            aria-hidden="true"
-            className="absolute"
-            style={{
-              left: '75.60%',
-              top: '48.41%',
-              width: '5.36%',
-              height: '9.52%',
-              imageRendering: 'pixelated',
-              transform: `translate(-50%, -50%) rotate(${rightGearDeg}deg)`,
-              transition: 'transform 620ms ease-in-out',
-            }}
-          />
-          {/* Right Lower Gear (x=1066, y=428, d=56) */}
-          <img
-            src="/images/logic-gate-keep/gear-right-lower.png"
-            alt=""
-            aria-hidden="true"
-            className="absolute"
-            style={{
-              left: '79.32%',
-              top: '56.61%',
-              width: '4.17%',
-              height: '7.41%',
-              imageRendering: 'pixelated',
-              transform: `translate(-50%, -50%) rotate(${-rightGearDeg * 1.25}deg)`,
-              transition: 'transform 620ms ease-in-out',
-            }}
-          />
-          {/* Right Pulley Wheel (x=1124, y=378, d=62) */}
-          <img
-            src="/images/logic-gate-keep/pulley-right.png"
-            alt=""
-            aria-hidden="true"
-            className="absolute"
-            style={{
-              left: '83.63%',
-              top: '50.00%',
-              width: '4.61%',
-              height: '8.20%',
-              imageRendering: 'pixelated',
-              transform: `translate(-50%, -50%) rotate(${rightGearDeg}deg)`,
-              transition: 'transform 620ms ease-in-out',
-            }}
-          />
-
-          {/* Connected Moving Chain Links (Left Portcullis Chain, Right Portcullis Chain, Trapdoor Vertical Chain) */}
-          <div
-            className="absolute w-[3px] overflow-hidden"
-            style={{
-              left: '58.55%',
-              top: '46.0%',
-              height: '12.5%',
-            }}
-          >
-            <div
-              className="h-[180%] w-full"
-              style={{
-                backgroundImage:
-                  'repeating-linear-gradient(180deg, #94a3b8 0px, #94a3b8 3px, #1e293b 3px, #1e293b 6px)',
-                transform: portcullisOpen ? 'translateY(-35%)' : 'translateY(0%)',
-                transition: 'transform 600ms ease-in-out',
-              }}
-            />
-          </div>
-          <div
-            className="absolute w-[3px] overflow-hidden"
-            style={{
-              left: '68.30%',
-              top: '46.0%',
-              height: '12.5%',
-            }}
-          >
-            <div
-              className="h-[180%] w-full"
-              style={{
-                backgroundImage:
-                  'repeating-linear-gradient(180deg, #94a3b8 0px, #94a3b8 3px, #1e293b 3px, #1e293b 6px)',
-                transform: portcullisOpen ? 'translateY(-35%)' : 'translateY(0%)',
-                transition: 'transform 600ms ease-in-out',
-              }}
-            />
-          </div>
-          {/* Trapdoor Vertical Release Chain (links Left Gear Cluster straight to Bridge Trapdoor!) */}
-          <div
-            className="absolute w-[3px] overflow-hidden"
-            style={{
-              left: '49.15%',
-              top: '55.5%',
-              height: '21.5%',
-            }}
-          >
-            <div
-              className="h-[180%] w-full"
-              style={{
-                backgroundImage:
-                  'repeating-linear-gradient(180deg, #cbd5e1 0px, #cbd5e1 3px, #0f172a 3px, #0f172a 6px)',
-                transform: trapdoorOpen ? 'translateY(-32%)' : 'translateY(0%)',
-                transition: 'transform 350ms ease-in-out',
-              }}
-            />
-          </div>
+          {anchors.chains.map((chain, idx) => {
+            const active = chain.linkedTo === 'portcullis' ? portcullisOpen : trapdoorOpen;
+            return (
+              <div
+                key={`chain-${settingId}-${idx}`}
+                className="absolute w-[3px] overflow-hidden opacity-85"
+                style={{
+                  left: `${(chain.x * 100).toFixed(2)}%`,
+                  top: `${(chain.topY * 100).toFixed(2)}%`,
+                  height: `${(chain.height * 100).toFixed(2)}%`,
+                  transform: 'translateX(-50%)',
+                }}
+              >
+                <div
+                  className="h-[180%] w-full"
+                  style={{
+                    backgroundImage:
+                      'repeating-linear-gradient(180deg, #94a3b8 0px, #94a3b8 3px, #1e293b 3px, #1e293b 6px)',
+                    transform: active ? 'translateY(-35%)' : 'translateY(0%)',
+                    transition:
+                      chain.linkedTo === 'portcullis'
+                        ? 'transform 600ms ease-in-out'
+                        : 'transform 350ms ease-in-out',
+                  }}
+                />
+              </div>
+            );
+          })}
         </div>
 
         {/* ── LAYER 2 (Z-10) & LAYER 3 (Z-11): DARK GATEWAY INTERIOR + SLIDING IRON PORTCULLIS ── */}
         <div
           className="pointer-events-none absolute z-10 overflow-hidden"
           style={{
-            left: `${GATEHOUSE_ANCHORS.portcullis.leftPct}%`,
-            bottom: `${GATEHOUSE_ANCHORS.portcullis.bottomPct}%`,
-            width: `${GATEHOUSE_ANCHORS.portcullis.widthPct}%`,
-            height: `${GATEHOUSE_ANCHORS.portcullis.heightPct}%`,
-            borderRadius: '50% 50% 0 0 / 28% 28% 0 0',
+            left: `${(anchors.portcullis.left * 100).toFixed(2)}%`,
+            top: `${(anchors.portcullis.top * 100).toFixed(2)}%`,
+            width: `${(anchors.portcullis.width * 100).toFixed(2)}%`,
+            height: `${(anchors.portcullis.height * 100).toFixed(2)}%`,
+            borderRadius: '50% 50% 0 0 / 32% 32% 0 0',
           }}
         >
           {/* Layer 2: Dark castle doorway interior behind the iron grate */}
@@ -322,18 +263,17 @@ export function LogicGateKeepStage({
           />
         </div>
 
-        {/* ── LAYER 4 (Z-14): PHYSICALLY PIVOTING GOLDEN & RED LEVERS ── */}
-        {/* Masks the static painted lever stick ONLY while pulled, replacing it with a physically rotating mechanical handle */}
+        {/* ── LAYER 4 (Z-14): PHYSICALLY PIVOTING GOLDEN & RED LEVERS (NORMALIZED ANCHORS) ── */}
         {activeLever === 'golden' && (
           <div
             className="pointer-events-none absolute z-[13]"
             style={{
-              left: '51.2%',
-              top: '25.5%',
-              width: '2.3%',
-              height: '4.6%',
-              background: '#4f4a4c',
-              opacity: 0.94,
+              left: `${(anchors.goldenLever.mask.left * 100).toFixed(2)}%`,
+              top: `${(anchors.goldenLever.mask.top * 100).toFixed(2)}%`,
+              width: `${(anchors.goldenLever.mask.width * 100).toFixed(2)}%`,
+              height: `${(anchors.goldenLever.mask.height * 100).toFixed(2)}%`,
+              background: setting.leverBackdropColor,
+              opacity: 0.92,
               borderRadius: '2px',
             }}
           />
@@ -341,16 +281,17 @@ export function LogicGateKeepStage({
         <div
           className="pointer-events-none absolute z-[14]"
           style={{
-            left: '52.5%',
-            bottom: '68.6%',
-            width: '1.2%',
-            height: '5.2%',
+            left: `${(anchors.goldenLever.pivotX * 100).toFixed(2)}%`,
+            bottom: `${normYToBottomPct(anchors.goldenLever.pivotY).toFixed(2)}%`,
+            width: '1.0%',
+            height: `${(anchors.goldenLever.lengthNorm * 100).toFixed(2)}%`,
+            transform: 'translateX(-50%)',
           }}
         >
           <div
             className="h-full w-full origin-bottom transition-transform duration-300 ease-out"
             style={{
-              transform: activeLever === 'golden' ? 'rotate(42deg)' : 'rotate(-24deg)',
+              transform: activeLever === 'golden' ? 'rotate(44deg)' : 'rotate(-28deg)',
               opacity: activeLever === 'golden' ? 1 : 0,
             }}
           >
@@ -363,12 +304,12 @@ export function LogicGateKeepStage({
           <div
             className="pointer-events-none absolute z-[13]"
             style={{
-              left: '70.8%',
-              top: '26.2%',
-              width: '2.4%',
-              height: '4.8%',
-              background: '#4f4a4c',
-              opacity: 0.94,
+              left: `${(anchors.redLever.mask.left * 100).toFixed(2)}%`,
+              top: `${(anchors.redLever.mask.top * 100).toFixed(2)}%`,
+              width: `${(anchors.redLever.mask.width * 100).toFixed(2)}%`,
+              height: `${(anchors.redLever.mask.height * 100).toFixed(2)}%`,
+              background: setting.leverBackdropColor,
+              opacity: 0.92,
               borderRadius: '2px',
             }}
           />
@@ -376,16 +317,17 @@ export function LogicGateKeepStage({
         <div
           className="pointer-events-none absolute z-[14]"
           style={{
-            left: '72.2%',
-            bottom: '67.8%',
-            width: '1.2%',
-            height: '5.2%',
+            left: `${(anchors.redLever.pivotX * 100).toFixed(2)}%`,
+            bottom: `${normYToBottomPct(anchors.redLever.pivotY).toFixed(2)}%`,
+            width: '1.0%',
+            height: `${(anchors.redLever.lengthNorm * 100).toFixed(2)}%`,
+            transform: 'translateX(-50%)',
           }}
         >
           <div
             className="h-full w-full origin-bottom transition-transform duration-300 ease-out"
             style={{
-              transform: activeLever === 'red' ? 'rotate(42deg)' : 'rotate(-24deg)',
+              transform: activeLever === 'red' ? 'rotate(-44deg)' : 'rotate(28deg)',
               opacity: activeLever === 'red' ? 1 : 0,
             }}
           >
@@ -394,20 +336,22 @@ export function LogicGateKeepStage({
           </div>
         </div>
 
-        {/* ── LAYER 5 (Z-18): STUDENT AVATAR ON BALCONY (BEHIND RAILING MASK, CLEARLY VISIBLE!) ── */}
+        {/* ── LAYER 5 (Z-18): STUDENT AVATAR ON BALCONY (BEHIND RAILING MASK) ── */}
         {balconyLayer && (
-          <div className="pointer-events-none absolute inset-0 z-[18]">{balconyLayer}</div>
+          <div className="pointer-events-none absolute inset-0 z-[18]">
+            {renderLayer(balconyLayer)}
+          </div>
         )}
 
-        {/* ── LAYER 6 (Z-22): PIXEL-EXACT FOREGROUND BALCONY RAILING MASK (ALL 4 SETTINGS!) ── */}
+        {/* ── LAYER 6 (Z-22): FOREGROUND BALCONY RAILING MASK (PER-SETTING NORMALIZED INSET!) ── */}
         <img
           src={setting.bgPath}
           alt=""
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-[22] h-full w-full object-cover"
+          className="pointer-events-none absolute inset-0 z-[22] h-full w-full object-fill"
           style={{
             imageRendering: 'pixelated',
-            clipPath: GATEHOUSE_ANCHORS.railingClipInset,
+            clipPath: railingClipCss,
           }}
         />
 
@@ -415,7 +359,7 @@ export function LogicGateKeepStage({
         <div
           className="pointer-events-none absolute inset-0 z-[24]"
           style={{
-            clipPath: GATEHOUSE_ANCHORS.trapdoorClipPolygon,
+            clipPath: trapdoorPolyCss,
           }}
         >
           <div
@@ -431,13 +375,13 @@ export function LogicGateKeepStage({
           <div
             className="absolute transition-all duration-300 ease-in"
             style={{
-              left: `${GATEHOUSE_ANCHORS.trapdoorPitBox.leftPct}%`,
-              top: `${GATEHOUSE_ANCHORS.trapdoorPitBox.topPct}%`,
-              width: `${GATEHOUSE_ANCHORS.trapdoorPitBox.widthPct / 2}%`,
-              height: `${GATEHOUSE_ANCHORS.trapdoorPitBox.heightPct}%`,
+              left: `${(anchors.trapdoor.pitBounds.left * 100).toFixed(2)}%`,
+              top: `${(anchors.trapdoor.pitBounds.top * 100).toFixed(2)}%`,
+              width: `${((anchors.trapdoor.pitBounds.width / 2) * 100).toFixed(2)}%`,
+              height: `${(anchors.trapdoor.pitBounds.height * 100).toFixed(2)}%`,
               transformOrigin: 'left center',
               opacity: trapdoorOpen ? 1 : 0,
-              transform: trapdoorOpen ? 'scaleX(0.18) skewY(18deg)' : 'scaleX(1)',
+              transform: trapdoorOpen ? 'scaleX(0.16) skewY(18deg)' : 'scaleX(1)',
               background: setting.trapdoorLeafBg,
               borderRight: '2px solid #1e140c',
             }}
@@ -446,16 +390,16 @@ export function LogicGateKeepStage({
           <div
             className="absolute transition-all duration-300 ease-in"
             style={{
-              left: `${
-                GATEHOUSE_ANCHORS.trapdoorPitBox.leftPct +
-                GATEHOUSE_ANCHORS.trapdoorPitBox.widthPct / 2
-              }%`,
-              top: `${GATEHOUSE_ANCHORS.trapdoorPitBox.topPct}%`,
-              width: `${GATEHOUSE_ANCHORS.trapdoorPitBox.widthPct / 2}%`,
-              height: `${GATEHOUSE_ANCHORS.trapdoorPitBox.heightPct}%`,
+              left: `${(
+                (anchors.trapdoor.pitBounds.left + anchors.trapdoor.pitBounds.width / 2) *
+                100
+              ).toFixed(2)}%`,
+              top: `${(anchors.trapdoor.pitBounds.top * 100).toFixed(2)}%`,
+              width: `${((anchors.trapdoor.pitBounds.width / 2) * 100).toFixed(2)}%`,
+              height: `${(anchors.trapdoor.pitBounds.height * 100).toFixed(2)}%`,
               transformOrigin: 'right center',
               opacity: trapdoorOpen ? 1 : 0,
-              transform: trapdoorOpen ? 'scaleX(0.18) skewY(-18deg)' : 'scaleX(1)',
+              transform: trapdoorOpen ? 'scaleX(0.16) skewY(-18deg)' : 'scaleX(1)',
               background: setting.trapdoorLeafBg,
               borderLeft: '2px solid #1e140c',
             }}
@@ -468,9 +412,9 @@ export function LogicGateKeepStage({
               alt="Moat Splash"
               className="pointer-events-none absolute h-auto"
               style={{
-                left: '52.2%',
-                bottom: '8.2%',
-                width: '10.5%',
+                left: `${(anchors.trapdoor.splashX * 100).toFixed(2)}%`,
+                bottom: `${normYToBottomPct(anchors.trapdoor.splashBottomY).toFixed(2)}%`,
+                width: `${(anchors.trapdoor.splashWidthNorm * 100).toFixed(2)}%`,
                 imageRendering: 'pixelated',
                 filter: setting.splashFilter,
                 opacity: setting.splashOpacity,
@@ -482,16 +426,22 @@ export function LogicGateKeepStage({
 
         {/* ── LAYER 8 (Z-26): ACTIVE BRIDGE ACTORS (NPCs, SPIES, 3x BOSSES, JUDGE, HERO) ── */}
         {bridgeLayer && (
-          <div className="pointer-events-none absolute inset-0 z-[26]">{bridgeLayer}</div>
+          <div className="pointer-events-none absolute inset-0 z-[26]">
+            {renderLayer(bridgeLayer)}
+          </div>
         )}
 
         {/* ── LAYER 9 (Z-30): TRANSPARENT ENVIRONMENTAL VFX LAYER ── */}
         {vfxLayer && (
-          <div className="pointer-events-none absolute inset-0 z-[30]">{vfxLayer}</div>
+          <div className="pointer-events-none absolute inset-0 z-[30]">
+            {renderLayer(vfxLayer)}
+          </div>
         )}
 
         {/* ── LAYER 10 (Z-35): FLOATING GAMEPLAY STATUS INDICATORS & CONTROLS ── */}
-        {overlayLayer && <div className="absolute inset-0 z-[35]">{overlayLayer}</div>}
+        {overlayLayer && (
+          <div className="absolute inset-0 z-[35]">{renderLayer(overlayLayer)}</div>
+        )}
       </div>
     </div>
   );
@@ -506,10 +456,10 @@ function SettingAmbientOverlay({
     return (
       <div className="pointer-events-none absolute inset-0 z-[5] overflow-hidden">
         {[
-          { left: '14%', top: '58%', delay: '0s' },
-          { left: '24%', top: '66%', delay: '0.9s' },
-          { left: '32%', top: '52%', delay: '1.7s' },
-          { left: '88%', top: '62%', delay: '0.5s' },
+          { left: '12%', top: '58%', delay: '0s' },
+          { left: '24%', top: '62%', delay: '0.9s' },
+          { left: '76%', top: '56%', delay: '1.7s' },
+          { left: '89%', top: '60%', delay: '0.5s' },
         ].map((f, i) => (
           <span
             key={i}
@@ -537,10 +487,10 @@ function SettingAmbientOverlay({
     return (
       <div className="pointer-events-none absolute inset-0 z-[5] overflow-hidden">
         {[
-          { left: '18%', top: '44%', delay: '0.2s' },
-          { left: '29%', top: '60%', delay: '1.1s' },
-          { left: '42%', top: '34%', delay: '0.6s' },
-          { left: '84%', top: '48%', delay: '1.4s' },
+          { left: '15%', top: '44%', delay: '0.2s' },
+          { left: '28%', top: '56%', delay: '1.1s' },
+          { left: '72%', top: '38%', delay: '0.6s' },
+          { left: '86%', top: '50%', delay: '1.4s' },
         ].map((e, i) => (
           <span
             key={i}
@@ -555,9 +505,9 @@ function SettingAmbientOverlay({
   return (
     <div className="pointer-events-none absolute inset-0 z-[5] overflow-hidden">
       {[
-        { left: '16%', top: '36%', delay: '0.3s' },
-        { left: '34%', top: '28%', delay: '1.2s' },
-        { left: '78%', top: '32%', delay: '0.8s' },
+        { left: '14%', top: '32%', delay: '0.3s' },
+        { left: '30%', top: '26%', delay: '1.2s' },
+        { left: '76%', top: '30%', delay: '0.8s' },
       ].map((m, i) => (
         <span
           key={i}

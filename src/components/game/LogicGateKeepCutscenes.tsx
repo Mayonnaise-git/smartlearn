@@ -7,8 +7,8 @@ import type { CharacterConfig } from '@/components/character/PixelCharacter';
 import { BattlePixelHero } from '@/components/game/BattlePixelHero';
 import { LOGIC_GATE_TIERS } from '@/lib/game-engine/logic-gate-keep-bank';
 import {
-  GATEHOUSE_ANCHORS,
   LOGIC_GATE_SETTINGS,
+  normYToBottomPct,
   settingIdForTier,
 } from '@/lib/game-engine/logic-gate-keep-settings';
 import { LogicGateKeepStage } from '@/components/game/LogicGateKeepStage';
@@ -61,14 +61,15 @@ export function LogicGateIntroCutscene({
     <div className="flex w-full flex-col gap-2.5">
       <LogicGateKeepStage
         settingId={settingId}
-        balconyLayer={
+        balconyLayer={(metrics) =>
           step === 2 ? (
             <div
               className="absolute transition-all duration-700"
               style={{
-                left: `${GATEHOUSE_ANCHORS.balconyCenterX}%`,
-                bottom: `${GATEHOUSE_ANCHORS.balconyFloorBottomPct}%`,
+                left: `${(metrics.anchors.balcony.centerX * 100).toFixed(2)}%`,
+                bottom: `${normYToBottomPct(metrics.anchors.balcony.floorY).toFixed(2)}%`,
                 transform: 'translateX(-50%)',
+                transformOrigin: 'bottom center',
               }}
             >
               <div className="relative">
@@ -76,13 +77,13 @@ export function LogicGateIntroCutscene({
                   config={characterConfig}
                   pose="cheer"
                   facing={-1}
-                  scale={1.38}
+                  scale={metrics.heroScaleForNormHeight(metrics.anchors.balcony.avatarHeightNorm)}
                   hasSword={false}
                 />
                 <img
                   src="/images/logic-gate-keep/prop-arcane-staff.png"
                   alt="Arcane Logic Staff"
-                  className="pointer-events-none absolute -right-5 -top-4 h-auto w-9 rotate-12"
+                  className="pointer-events-none absolute -right-4 -top-3 h-auto w-7 rotate-12"
                   style={{
                     imageRendering: 'pixelated',
                     filter: 'drop-shadow(0 0 12px rgba(56,189,248,0.95))',
@@ -92,15 +93,16 @@ export function LogicGateIntroCutscene({
             </div>
           ) : null
         }
-        bridgeLayer={
+        bridgeLayer={(metrics) =>
           step < 2 ? (
             <>
               <div
                 className="absolute transition-all duration-700"
                 style={{
-                  left: step === 0 ? '33%' : '38%',
-                  bottom: `${GATEHOUSE_ANCHORS.bridgeGroundBottomPct}%`,
+                  left: `${((metrics.anchors.bridge.heroCutsceneX + (step === 1 ? 0.025 : 0)) * 100).toFixed(2)}%`,
+                  bottom: `${normYToBottomPct(metrics.anchors.bridge.groundY).toFixed(2)}%`,
                   transform: 'translateX(-50%)',
+                  transformOrigin: 'bottom center',
                   filter: setting.spriteFilter,
                 }}
               >
@@ -108,7 +110,7 @@ export function LogicGateIntroCutscene({
                   config={characterConfig}
                   pose={step === 1 ? 'cheer' : 'idle'}
                   facing={1}
-                  scale={1.45}
+                  scale={metrics.heroScaleForNormHeight(metrics.anchors.bridge.heroCutsceneHeightNorm)}
                   hasSword={false}
                 />
               </div>
@@ -116,9 +118,9 @@ export function LogicGateIntroCutscene({
               <div
                 className="absolute transition-all duration-1000 ease-out"
                 style={{
-                  left: step === 0 ? '57%' : '45%',
-                  bottom: step === 0 ? '20%' : '23%',
-                  width: '7%',
+                  left: `${(((step === 0 ? 0.535 : 0.468)) * 100).toFixed(2)}%`,
+                  bottom: `${normYToBottomPct(metrics.anchors.bridge.groundY - (step === 0 ? 0.06 : 0.09)).toFixed(2)}%`,
+                  width: '4.2%',
                   transform: step === 0 ? 'rotate(-18deg) scale(0.95)' : 'rotate(12deg) scale(1.12)',
                   filter:
                     step === 1
@@ -137,17 +139,18 @@ export function LogicGateIntroCutscene({
               <div
                 className="absolute transition-all duration-700"
                 style={{
-                  left: '67%',
-                  bottom: `${GATEHOUSE_ANCHORS.bridgeGroundBottomPct - 0.5}%`,
-                  height: '32%',
+                  left: `${(metrics.anchors.bridge.judgeCutsceneX * 100).toFixed(2)}%`,
+                  bottom: `${normYToBottomPct(metrics.anchors.bridge.groundY).toFixed(2)}%`,
+                  height: `${(metrics.anchors.bridge.judgeHeightNorm * 100).toFixed(2)}%`,
                   transform: 'translateX(-50%)',
+                  transformOrigin: 'bottom center',
                   filter: setting.spriteFilter,
                 }}
               >
                 <img
                   src="/images/logic-gate-keep/npc-citadel-judge.png"
                   alt="Grand Citadel Judge"
-                  className="h-full w-auto object-contain"
+                  className="h-full w-auto object-contain object-bottom"
                   style={{ imageRendering: 'pixelated' }}
                 />
               </div>
@@ -179,7 +182,6 @@ export function LogicGateIntroCutscene({
         }
       />
 
-      {/* Full-width Dialogue Caption Bar cleanly BELOW the stage (never cropped!) */}
       <div className="w-full rounded-sm border-2 border-amber-500/60 bg-[#0b101d] px-5 py-3.5 text-center shadow-lg">
         <p className="whitespace-normal break-words text-xs sm:text-sm font-bold text-amber-100 leading-relaxed">
           {captions[step]}
@@ -248,23 +250,25 @@ export function LogicGateDefeatCutscene({
         settingId={settingId}
         shaking={phase === 2}
         borderClassOverride="border-red-600 shadow-[0_6px_0_#090204]"
-        bridgeLayer={
+        bridgeLayer={(metrics) =>
           phase >= 1 ? (
             <>
               <div className="pointer-events-none absolute inset-0 bg-[#120307]/60" />
 
               <div
-                className="pointer-events-none absolute bottom-0 top-0 w-[22%] bg-gradient-to-b from-red-500/25 via-red-600/12 to-transparent"
-                style={{ left: '25%' }}
+                className="pointer-events-none absolute bottom-0 top-0 w-[16%] bg-gradient-to-b from-red-500/25 via-red-600/12 to-transparent"
+                style={{
+                  left: `${((metrics.anchors.bridge.heroCutsceneX - 0.08) * 100).toFixed(2)}%`,
+                }}
               />
 
-              {/* Condemned Student Avatar proportionally grounded on the stone bridge */}
               <div
                 className="absolute transition-all duration-500"
                 style={{
-                  left: '36%',
-                  bottom: `${GATEHOUSE_ANCHORS.bridgeGroundBottomPct}%`,
+                  left: `${(metrics.anchors.bridge.heroCutsceneX * 100).toFixed(2)}%`,
+                  bottom: `${normYToBottomPct(metrics.anchors.bridge.groundY).toFixed(2)}%`,
                   transform: 'translateX(-50%)',
+                  transformOrigin: 'bottom center',
                   opacity: phase === 2 ? 0.55 : 1,
                   filter:
                     phase === 2
@@ -276,22 +280,22 @@ export function LogicGateDefeatCutscene({
                   config={characterConfig}
                   pose={phase === 2 ? 'hurt' : 'shocked'}
                   facing={1}
-                  scale={1.45}
+                  scale={metrics.heroScaleForNormHeight(metrics.anchors.bridge.heroCutsceneHeightNorm)}
                   hasSword={false}
                 />
               </div>
 
-              {/* Consistently Scaled Grand Citadel Judge (fully inside stage, zero clipping!) */}
               <div
                 className="absolute transition-all duration-500"
                 style={{
-                  left: '66%',
-                  bottom: `${GATEHOUSE_ANCHORS.bridgeGroundBottomPct - 0.5}%`,
-                  height: '35%',
+                  left: `${(metrics.anchors.bridge.judgeCutsceneX * 100).toFixed(2)}%`,
+                  bottom: `${normYToBottomPct(metrics.anchors.bridge.groundY).toFixed(2)}%`,
+                  height: `${(metrics.anchors.bridge.judgeHeightNorm * 100).toFixed(2)}%`,
                   transform:
                     phase === 2
                       ? 'translateX(-50%) scale(1.06) translateY(-2px)'
                       : 'translateX(-50%) scale(1)',
+                  transformOrigin: 'bottom center',
                   filter:
                     phase === 2
                       ? 'drop-shadow(0 0 18px rgba(239,68,68,0.95))'
@@ -301,23 +305,22 @@ export function LogicGateDefeatCutscene({
                 <img
                   src="/images/logic-gate-keep/npc-citadel-judge.png"
                   alt="Grand Citadel Judge"
-                  className="h-full w-auto object-contain"
+                  className="h-full w-auto object-contain object-bottom"
                   style={{ imageRendering: 'pixelated' }}
                 />
               </div>
             </>
           ) : null
         }
-        vfxLayer={
+        vfxLayer={(metrics) =>
           phase === 2 ? (
             <>
-              {/* Cleanly positioned judgment impact starburst (clean alpha, zero black box!) */}
               <div
                 className="pointer-events-none absolute"
                 style={{
-                  left: '36%',
-                  bottom: '18%',
-                  width: '14%',
+                  left: `${(metrics.anchors.bridge.heroCutsceneX * 100).toFixed(2)}%`,
+                  bottom: `${normYToBottomPct(metrics.anchors.bridge.groundY - 0.05).toFixed(2)}%`,
+                  width: '9%',
                   transform: 'translateX(-50%)',
                 }}
               >
@@ -372,7 +375,6 @@ export function LogicGateDefeatCutscene({
         }
       />
 
-      {/* Fully Visible Tribunal Verdict Caption BELOW the stage (zero cropping or overflow!) */}
       <div className="w-full rounded-sm border-2 border-red-500/80 bg-[#1a050a] px-5 py-3.5 text-center shadow-lg">
         <p className="whitespace-normal break-words text-xs sm:text-sm font-black text-red-100 leading-relaxed">
           {phase === 0 &&
@@ -452,34 +454,37 @@ export function LogicGateVictoryCutscene({
       <LogicGateKeepStage
         settingId={activeSettingId}
         portcullisOpen={isPurified}
-        balconyLayer={
+        balconyLayer={(metrics) =>
           phase === 'descend' ? (
             <div
               className="absolute transition-all duration-700"
               style={{
-                left: `${GATEHOUSE_ANCHORS.balconyCenterX}%`,
-                bottom: `${GATEHOUSE_ANCHORS.balconyFloorBottomPct}%`,
+                left: `${(metrics.anchors.balcony.centerX * 100).toFixed(2)}%`,
+                bottom: `${normYToBottomPct(metrics.anchors.balcony.floorY).toFixed(2)}%`,
                 transform: 'translateX(-50%)',
+                transformOrigin: 'bottom center',
               }}
             >
               <BattlePixelHero
                 config={characterConfig}
                 pose="run"
                 facing={1}
-                scale={1.12}
+                scale={metrics.heroScaleForNormHeight(metrics.anchors.balcony.avatarHeightNorm)}
                 hasSword={false}
               />
             </div>
           ) : null
         }
-        bridgeLayer={
+        bridgeLayer={(metrics) => (
           <>
             <div
               className="absolute transition-all duration-700"
               style={{
-                left: '57%',
-                bottom: isPurified ? '25%' : '18%',
-                width: isPurified ? '9%' : '7.5%',
+                left: `${(metrics.anchors.bridge.gemX * 100).toFixed(2)}%`,
+                bottom: `${normYToBottomPct(
+                  isPurified ? metrics.anchors.bridge.gemY - 0.04 : metrics.anchors.bridge.gemY
+                ).toFixed(2)}%`,
+                width: isPurified ? '5.2%' : '4.4%',
                 transform: 'translateX(-50%)',
                 filter: isPurified
                   ? 'drop-shadow(0 0 22px rgba(56,189,248,1)) drop-shadow(0 0 36px rgba(251,191,36,0.95))'
@@ -500,9 +505,10 @@ export function LogicGateVictoryCutscene({
               <div
                 className="absolute transition-all duration-700"
                 style={{
-                  left: '43%',
-                  bottom: `${GATEHOUSE_ANCHORS.bridgeGroundBottomPct}%`,
+                  left: `${(metrics.anchors.bridge.heroCutsceneX * 100).toFixed(2)}%`,
+                  bottom: `${normYToBottomPct(metrics.anchors.bridge.groundY).toFixed(2)}%`,
                   transform: 'translateX(-50%)',
+                  transformOrigin: 'bottom center',
                   filter: activeSetting.spriteFilter,
                 }}
               >
@@ -511,14 +517,14 @@ export function LogicGateVictoryCutscene({
                     config={characterConfig}
                     pose={isPurified ? 'dance' : 'cheer'}
                     facing={1}
-                    scale={1.45}
+                    scale={metrics.heroScaleForNormHeight(metrics.anchors.bridge.heroCutsceneHeightNorm)}
                     hasSword={false}
                   />
                   {!isPurified && (
                     <img
                       src="/images/logic-gate-keep/prop-arcane-staff.png"
                       alt="Arcane Logic Staff"
-                      className="pointer-events-none absolute -right-7 -top-4 h-auto w-10 rotate-12"
+                      className="pointer-events-none absolute -right-6 -top-4 h-auto w-8 rotate-12"
                       style={{
                         imageRendering: 'pixelated',
                         filter: 'drop-shadow(0 0 16px rgba(56,189,248,0.95))',
@@ -534,7 +540,7 @@ export function LogicGateVictoryCutscene({
               </div>
             )}
           </>
-        }
+        )}
         vfxLayer={
           isPurified ? (
             <div className="pointer-events-none absolute inset-0 animate-pulse bg-gradient-to-t from-amber-300/15 via-sky-200/10 to-amber-100/20" />
