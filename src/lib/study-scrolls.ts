@@ -400,3 +400,250 @@ export async function deleteStudyScrollMaterial(id: string): Promise<void> {
 
   writeLocalMaterials(readLocalMaterials().filter((m) => m.id !== id));
 }
+
+// ── AI-AUTOMATED STUDY SCROLL GENERATOR (Verified CP1 Resource Packs + Class Telemetry Adaptation) ──
+
+interface VerifiedResourceTemplate {
+  title: string;
+  materialType: StudyMaterialType;
+  content: string;
+  codeSnippet?: string;
+  attachmentUrl?: string;
+  attachmentLabel?: string;
+}
+
+const VERIFIED_CP1_RESOURCE_PACKS: Record<string, VerifiedResourceTemplate[]> = {
+  cp1_variables: [
+    {
+      title: 'AI Lecture Module: C++ Variables, Data Types & Type Safety',
+      materialType: 'notes',
+      content:
+        'Core CP1 Lesson (CLO1): Every variable in C++ reserves typed memory. Choose int for whole numbers, double for decimals, char for single characters, string for text, and bool for true/false flags. Always initialize variables before reading them and mark fixed values with const.',
+      codeSnippet: `#include <iostream>
+#include <string>
+using namespace std;
+
+int main() {
+    const int MAX_HP = 100;
+    string hero = "Kael";
+    double accuracy = 92.5;
+    bool ready = true;
+    cout << hero << " | HP: " << MAX_HP << " | Acc: " << accuracy << "%" << endl;
+    return 0;
+}`,
+    },
+    {
+      title: 'Verified Reference Guide: Fundamental Data Types & Input/Output',
+      materialType: 'link',
+      content:
+        'Step-by-step C++ reference covering primitive data types, memory sizes, integer vs. floating-point division, and cin/cout formatting.',
+      attachmentUrl: 'https://www.learncpp.com/cpp-tutorial/introduction-to-fundamental-data-types/',
+      attachmentLabel: 'Open LearnCpp Guide',
+    },
+    {
+      title: 'Interactive Practice & Syntax Walkthrough: C++ Variables',
+      materialType: 'handout',
+      content:
+        'Quick self-check lab sheet: (1) Declare a const double for tax rate, (2) Convert 5 / 2 into floating-point 2.5 using 5.0 / 2, and (3) Verify valid vs. invalid identifier names before entering Syntax Valley.',
+      attachmentUrl: 'https://www.w3schools.com/cpp/cpp_variables.asp',
+      attachmentLabel: 'Open W3Schools C++ Lab',
+    },
+  ],
+  cp1_conditionals: [
+    {
+      title: 'AI Lecture Module: Control Structures, Logical Operators & Switch',
+      materialType: 'notes',
+      content:
+        'Core CP1 Lesson (CLO2): Branching directs execution based on boolean expressions. Order if / else if chains from most specific to broadest condition, combine rules cleanly with && (AND), || (OR), and ! (NOT), and always end switch cases with break; to avoid fall-through.',
+      codeSnippet: `int score = 86;
+bool attendanceOk = true;
+
+if (score >= 90 && attendanceOk) {
+    cout << "Tier: Advanced Unlocked" << endl;
+} else if (score >= 75) {
+    cout << "Tier: Interim Unlocked" << endl;
+} else {
+    cout << "Tier: Foundational Review" << endl;
+}`,
+    },
+    {
+      title: 'Verified Reference Guide: If-Else Statements & Boolean Logic',
+      materialType: 'link',
+      content:
+        'Detailed walkthrough of nested conditionals, short-circuit evaluation in && and ||, and avoiding the accidental assignment (=) bug inside if conditions.',
+      attachmentUrl: 'https://www.learncpp.com/cpp-tutorial/if-statements-and-blocks/',
+      attachmentLabel: 'Open LearnCpp Guide',
+    },
+    {
+      title: 'Interactive Practice & Syntax Walkthrough: C++ Conditions & Switch',
+      materialType: 'handout',
+      content:
+        'Pre-trial checklist: Trace a 3-branch if/else if/else ladder, rewrite a menu check using switch + break + default, and test boundary values (e.g., 74, 75, 90).',
+      attachmentUrl: 'https://www.w3schools.com/cpp/cpp_conditions.asp',
+      attachmentLabel: 'Open W3Schools C++ Lab',
+    },
+  ],
+  cp1_loops: [
+    {
+      title: 'AI Lecture Module: For, While, Do-While & Loop Tracing',
+      materialType: 'notes',
+      content:
+        'Core CP1 Lesson (CLO3): Every loop has 3 pillars—initialization, stopping condition, and counter update. Use for loops for fixed counts, while loops when iterations depend on a runtime condition, and do-while when the body must run at least once.',
+      codeSnippet: `int total = 0;
+for (int step = 1; step <= 5; step++) {
+    total += step; // 1 + 2 + 3 + 4 + 5 = 15
+}
+cout << "Sum: " << total << endl;`,
+    },
+    {
+      title: 'Verified Reference Guide: For Loops & Off-By-One Prevention',
+      materialType: 'link',
+      content:
+        'Covers loop invariants, off-by-one boundary checks (< vs <=), nested loops, and safe use of break and continue without creating infinite loops.',
+      attachmentUrl: 'https://www.learncpp.com/cpp-tutorial/for-statements/',
+      attachmentLabel: 'Open LearnCpp Guide',
+    },
+    {
+      title: 'Interactive Practice & Syntax Walkthrough: C++ Loops Lab',
+      materialType: 'handout',
+      content:
+        'Pre-trial checklist: Trace a countdown while loop, spot a missing counter increment that causes an infinite loop, and compute an accumulator outside the loop body.',
+      attachmentUrl: 'https://www.w3schools.com/cpp/cpp_for_loop.asp',
+      attachmentLabel: 'Open W3Schools C++ Lab',
+    },
+  ],
+  cp1_functions: [
+    {
+      title: 'AI Lecture Module: Modular Functions, Parameters & Local Scope',
+      materialType: 'notes',
+      content:
+        'Core CP1 Lesson (CLO4): Functions encapsulate reusable logic with typed parameters and return values. Remember that pass-by-value copies inputs while pass-by-reference (&) modifies the caller variable directly, and local variables live only inside their {} block.',
+      codeSnippet: `int clampScore(int raw, int maxVal) {
+    if (raw > maxVal) return maxVal;
+    if (raw < 0) return 0;
+    return raw;
+}
+
+int main() {
+    cout << clampScore(112, 100) << endl; // Outputs 100
+}`,
+    },
+    {
+      title: 'Verified Reference Guide: Functions, Prototypes & Return Values',
+      materialType: 'link',
+      content:
+        'Explains function declarations vs. definitions, void vs. value-returning functions, parameter passing, and variable scope lifetime.',
+      attachmentUrl: 'https://www.learncpp.com/cpp-tutorial/introduction-to-functions/',
+      attachmentLabel: 'Open LearnCpp Guide',
+    },
+    {
+      title: 'Interactive Practice & Syntax Walkthrough: C++ Functions Lab',
+      materialType: 'handout',
+      content:
+        'Pre-trial checklist: Write a prototype above main(), distinguish void from int/double returns, and trace how pass-by-value vs. pass-by-reference (&) affects variables.',
+      attachmentUrl: 'https://www.w3schools.com/cpp/cpp_functions.asp',
+      attachmentLabel: 'Open W3Schools C++ Lab',
+    },
+  ],
+  cp1_arrays: [
+    {
+      title: 'AI Lecture Module: Zero-Based Arrays & Memory Block Traversal',
+      materialType: 'notes',
+      content:
+        'Core CP1 Lesson (CLO5): Arrays store homogeneous values in contiguous memory indexed from 0 to size - 1. Always guard array bounds inside for loops (i < size, never i <= size) and initialize min/max trackers to arr[0].',
+      codeSnippet: `int vaults[4] = {14, 29, 7, 42};
+int maxVal = vaults[0];
+
+for (int i = 1; i < 4; i++) {
+    if (vaults[i] > maxVal) maxVal = vaults[i];
+}
+cout << "Max Vault: " << maxVal << endl; // Outputs 42`,
+    },
+    {
+      title: 'Verified Reference Guide: Arrays, Indexing & Loop Traversal',
+      materialType: 'link',
+      content:
+        'Covers contiguous memory layout, zero-based indexing [0..n-1], preventing out-of-bounds reads, and searching/summing elements with loops.',
+      attachmentUrl: 'https://www.learncpp.com/cpp-tutorial/introduction-to-c-style-arrays/',
+      attachmentLabel: 'Open LearnCpp Guide',
+    },
+    {
+      title: 'Interactive Practice & Syntax Walkthrough: C++ Arrays Lab',
+      materialType: 'handout',
+      content:
+        'Pre-trial checklist: Identify the last valid index of int a[6] (index 5), trace a linear search loop, and compute the average of all elements cleanly.',
+      attachmentUrl: 'https://www.w3schools.com/cpp/cpp_arrays.asp',
+      attachmentLabel: 'Open W3Schools C++ Lab',
+    },
+  ],
+};
+
+export interface AiScrollClassContext {
+  lowCapabilityCount?: number;
+  totalAttempts?: number;
+  avgPercentage?: number | null;
+}
+
+export function buildAiDraftForTopic(
+  topicId: string,
+  context?: AiScrollClassContext
+): VerifiedResourceTemplate {
+  const pack = VERIFIED_CP1_RESOURCE_PACKS[topicId] || VERIFIED_CP1_RESOURCE_PACKS.cp1_variables;
+  const base = pack[0];
+  const lowCount = context?.lowCapabilityCount ?? 0;
+  const total = context?.totalAttempts ?? 0;
+
+  let aiNote = '';
+  if (lowCount > 0 && total > 0) {
+    aiNote = `\n\n[AI Class Adaptation] Detected ${lowCount} of ${total} student(s) in the Low capability band (avg ${context?.avgPercentage ?? 0}%). Focus on tracing the C++ example line-by-line and reviewing the Common Traps before starting the next Realm trial.`;
+  } else if (total > 0) {
+    aiNote = `\n\n[AI Class Adaptation] ${total} student(s) have completed the Entrance Pass (avg ${context?.avgPercentage ?? 0}%). Use this scroll as a rapid pre-trial refresher before challenging Interim and Advanced tiers.`;
+  } else {
+    aiNote = `\n\n[AI Readiness Mode] Auto-aligned with the active CP1 syllabus CLO to prepare students before taking the Entrance Pass and Adventure Trial.`;
+  }
+
+  return {
+    ...base,
+    content: `${base.content}${aiNote}`,
+  };
+}
+
+export async function aiAutoPublishRealmScrollPack(options: {
+  topicId: string;
+  existingMaterials: StudyScrollMaterial[];
+  classContext?: AiScrollClassContext;
+  authorId?: string;
+  authorName?: string;
+}): Promise<StudyScrollMaterial[]> {
+  const pack =
+    VERIFIED_CP1_RESOURCE_PACKS[options.topicId] || VERIFIED_CP1_RESOURCE_PACKS.cp1_variables;
+  const existingTitles = new Set(
+    options.existingMaterials
+      .filter((m) => m.topicId === options.topicId)
+      .map((m) => m.title.trim().toLowerCase())
+  );
+
+  const createdItems: StudyScrollMaterial[] = [];
+  for (let i = 0; i < pack.length; i++) {
+    const template =
+      i === 0 ? buildAiDraftForTopic(options.topicId, options.classContext) : pack[i];
+    if (existingTitles.has(template.title.trim().toLowerCase())) {
+      continue;
+    }
+    const created = await createStudyScrollMaterial({
+      subjectCode: 'CP1',
+      topicId: options.topicId,
+      title: template.title,
+      materialType: template.materialType,
+      content: template.content,
+      codeSnippet: template.codeSnippet,
+      attachmentUrl: template.attachmentUrl,
+      attachmentLabel: template.attachmentLabel,
+      isPublished: true,
+      authorId: options.authorId,
+      authorName: `${options.authorName || 'Professor'} (AI-Assisted)`,
+    });
+    createdItems.push(created);
+  }
+  return createdItems;
+}

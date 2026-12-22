@@ -31,6 +31,8 @@ import {
   STUDY_MATERIAL_TYPE_META,
   StudyMaterialType,
   StudyScrollMaterial,
+  aiAutoPublishRealmScrollPack,
+  buildAiDraftForTopic,
   createStudyScrollMaterial,
   deleteStudyScrollMaterial,
   loadStudyScrollMaterials,
@@ -220,6 +222,84 @@ export function SyllabusManager() {
     await deleteStudyScrollMaterial(item.id);
     setStudyMaterials((prev) => prev.filter((m) => m.id !== item.id));
     setStatusMessage(`Deleted "${item.title}" from Study Scroll.`);
+  };
+
+  const getTopicClassContext = (tid: Cp1TopicId) => {
+    const topicResults = entranceResults.filter((r) => r.topicId === tid);
+    const lowCount = topicResults.filter((r) => r.capabilityBand === 'low').length;
+    const avgPct =
+      topicResults.length > 0
+        ? Math.round(topicResults.reduce((sum, r) => sum + r.percentage, 0) / topicResults.length)
+        : null;
+    return {
+      lowCapabilityCount: lowCount,
+      totalAttempts: topicResults.length,
+      avgPercentage: avgPct,
+    };
+  };
+
+  const handleAiAutoFillScroll = () => {
+    const draft = buildAiDraftForTopic(scrollTopicId, getTopicClassContext(scrollTopicId));
+    setScrollType(draft.materialType);
+    setScrollTitle(draft.title);
+    setScrollContent(draft.content);
+    setScrollCode(draft.codeSnippet || '');
+    setScrollAttachmentUrl(draft.attachmentUrl || '');
+    setScrollAttachmentLabel(draft.attachmentLabel || '');
+    setScrollPublishNow(true);
+    const topic = CANONICAL_TOPICS.find((t) => t.id === scrollTopicId);
+    setStatusMessage(
+      `AI drafted a CLO-aligned Study Scroll for ${topic?.realm_title || scrollTopicId} — review or click Post Scroll!`
+    );
+  };
+
+  const handleAiAutoPublishRealm = async () => {
+    setSavingScroll(true);
+    const created = await aiAutoPublishRealmScrollPack({
+      topicId: scrollTopicId,
+      existingMaterials: studyMaterials,
+      classContext: getTopicClassContext(scrollTopicId),
+      authorId: profile?.id,
+      authorName: profile?.display_name || profile?.email?.split('@')[0] || 'Professor',
+    });
+    if (created.length > 0) {
+      setStudyMaterials((prev) => [...created, ...prev]);
+      const topic = CANONICAL_TOPICS.find((t) => t.id === scrollTopicId);
+      setStatusMessage(
+        `AI auto-published ${created.length} verified Study Scroll module(s) for ${topic?.realm_title || scrollTopicId}!`
+      );
+    } else {
+      setStatusMessage('This Realm already has the full AI Study Scroll pack published.');
+    }
+    setSavingScroll(false);
+  };
+
+  const handleAiAutoPopulateAllRealms = async () => {
+    setSavingScroll(true);
+    const allCreated: StudyScrollMaterial[] = [];
+    let workingList = [...studyMaterials];
+    for (const tid of Object.keys(REALM_PROFESSORS) as Cp1TopicId[]) {
+      const created = await aiAutoPublishRealmScrollPack({
+        topicId: tid,
+        existingMaterials: workingList,
+        classContext: getTopicClassContext(tid),
+        authorId: profile?.id,
+        authorName: profile?.display_name || profile?.email?.split('@')[0] || 'Professor',
+      });
+      if (created.length > 0) {
+        allCreated.push(...created);
+        workingList = [...created, ...workingList];
+      }
+    }
+    if (allCreated.length > 0) {
+      setStudyMaterials(workingList);
+      setStatusMessage(
+        `AI auto-populated ${allCreated.length} verified Study Scroll modules across all 5 CP1 Realms!`
+      );
+    } else {
+      setStatusMessage('All 5 CP1 Realms already have their complete AI Study Scroll packs published.');
+    }
+    setSavingScroll(false);
   };
 
   const handleEntranceModeChange = async (topicId: Cp1TopicId, mode: RealmAccessMode) => {
@@ -594,6 +674,63 @@ export function SyllabusManager() {
                   </button>
                 );
               })}
+            </div>
+
+            {/* 1-Click AI Study Scroll Automation Bar */}
+            <div className="border border-purple-500/70 bg-gradient-to-r from-[#170d26] via-[#12101d] to-[#171209] p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+              <div className="space-y-1 min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1 border border-purple-400/70 bg-purple-950/90 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-purple-200">
+                    <Brain className="w-3 h-3" /> Smart AI Auto-Curator
+                  </span>
+                  {(() => {
+                    const ctx = getTopicClassContext(scrollTopicId);
+                    return ctx.totalAttempts > 0 ? (
+                      <span className="border border-sky-500/50 bg-sky-950/70 px-2 py-0.5 text-[9px] font-bold text-sky-200">
+                        {ctx.lowCapabilityCount > 0
+                          ? `AI detected ${ctx.lowCapabilityCount}/${ctx.totalAttempts} struggling · adapting notes`
+                          : `${ctx.totalAttempts} examinees (avg ${ctx.avgPercentage}%)`}
+                      </span>
+                    ) : (
+                      <span className="border border-emerald-600/50 bg-emerald-950/60 px-2 py-0.5 text-[9px] font-bold text-emerald-200">
+                        CLO-aligned verified C++ resources ready
+                      </span>
+                    );
+                  })()}
+                </div>
+                <p className="text-xs text-purple-100/85">
+                  No need to build PPTs or PDFs from scratch—let SmartLearn AI auto-generate lecture notes, C++ code examples, and verified study links in 1 click, or customize manually below.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={savingScroll}
+                  onClick={handleAiAutoFillScroll}
+                  className="inline-flex items-center gap-1.5 border border-purple-400/80 bg-purple-950/80 px-3 py-2 text-[10px] font-black uppercase text-purple-100 hover:bg-purple-500 hover:text-white disabled:opacity-50"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>AI Auto-Fill Draft</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={savingScroll}
+                  onClick={() => void handleAiAutoPublishRealm()}
+                  className="inline-flex items-center gap-1.5 border border-amber-400 bg-amber-400 px-3 py-2 text-[10px] font-black uppercase text-amber-950 hover:bg-amber-300 disabled:opacity-50"
+                >
+                  {savingScroll ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                  <span>AI Publish This Realm</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={savingScroll}
+                  onClick={() => void handleAiAutoPopulateAllRealms()}
+                  className="inline-flex items-center gap-1.5 border border-emerald-400 bg-emerald-500 px-3 py-2 text-[10px] font-black uppercase text-emerald-950 hover:bg-emerald-400 disabled:opacity-50"
+                >
+                  <Brain className="w-3.5 h-3.5" />
+                  <span>AI Populate All 5 Realms</span>
+                </button>
+              </div>
             </div>
 
             {/* Post New Study Material Form */}

@@ -12,6 +12,7 @@ import {
   Gamepad2,
   CheckCircle2,
   Calendar,
+  Printer,
 } from 'lucide-react';
 import {
   CORE_STUDY_SCROLLS,
@@ -44,6 +45,62 @@ export function StudyScrollModal({
   const coreRef = CORE_STUDY_SCROLLS[topicId];
   const prof = REALM_PROFESSORS[topicId as Cp1TopicId];
   const publishedMaterials = materials.filter((m) => m.isPublished);
+
+  const handlePrintPdf = () => {
+    const win = window.open('', '_blank', 'width=880,height=720');
+    if (!win) return;
+    const esc = (s: string) =>
+      s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const materialsHtml = publishedMaterials
+      .map(
+        (m) => `
+        <div class="card">
+          <div class="meta">${esc(STUDY_MATERIAL_TYPE_META[m.materialType]?.label || m.materialType)} · Posted by ${esc(m.authorName)}</div>
+          <h3>${esc(m.title)}</h3>
+          ${m.content ? `<p>${esc(m.content).replace(/\n/g, '<br/>')}</p>` : ''}
+          ${m.codeSnippet ? `<pre><code>${esc(m.codeSnippet)}</code></pre>` : ''}
+          ${m.attachmentUrl ? `<p class="link">Reference Link: ${esc(m.attachmentUrl)}</p>` : ''}
+        </div>`
+      )
+      .join('');
+    const coreHtml = coreRef
+      ? `
+        <div class="card">
+          <div class="meta">Core ${esc(coreRef.cloCode)} Reference Scroll</div>
+          <h3>${esc(realmName)} — ${esc(topicName)}</h3>
+          <p>${esc(coreRef.summary)}</p>
+          <ul>${coreRef.keyPoints.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>
+          <pre><code>${esc(coreRef.codeExample.code)}</code></pre>
+          <p><strong>Common Traps:</strong></p>
+          <ul>${coreRef.commonPitfalls.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
+        </div>`
+      : '';
+
+    win.document.write(`<!doctype html>
+      <html>
+        <head>
+          <title>SmartLearn Study Scroll — ${esc(realmName)}</title>
+          <style>
+            body { font-family: system-ui, -apple-system, sans-serif; color: #111827; padding: 28px; max-width: 820px; margin: 0 auto; line-height: 1.5; }
+            h1 { margin: 0 0 4px; font-size: 22px; }
+            .sub { color: #4b5563; font-size: 13px; margin-bottom: 20px; }
+            .card { border: 1px solid #d1d5db; border-radius: 6px; padding: 16px; margin-bottom: 16px; }
+            .meta { font-size: 11px; font-weight: 700; text-transform: uppercase; color: #047857; margin-bottom: 4px; }
+            h3 { margin: 0 0 8px; font-size: 16px; }
+            pre { background: #f3f4f6; padding: 12px; border-radius: 4px; overflow-x: auto; font-size: 12px; }
+            .link { font-size: 12px; color: #1d4ed8; word-break: break-all; }
+          </style>
+        </head>
+        <body>
+          <h1>SmartLearn Study Scroll: ${esc(realmName)}</h1>
+          <div class="sub">${esc(topicName)}${prof ? ` · Examiner: ${esc(prof.name)}` : ''}</div>
+          ${materialsHtml}
+          ${coreHtml}
+          <script>window.onload = () => { window.print(); };</script>
+        </body>
+      </html>`);
+    win.document.close();
+  };
 
   return (
     <div
@@ -246,13 +303,23 @@ export function StudyScrollModal({
 
         {/* ── FOOTER ── */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-emerald-900/80 bg-[#08100d] px-5 py-3">
-          <button
-            type="button"
-            onClick={onClose}
-            className="border border-stone-700 bg-stone-900 px-4 py-2 text-xs font-bold uppercase text-stone-300 hover:border-stone-500 hover:text-white"
-          >
-            Close Scroll
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="border border-stone-700 bg-stone-900 px-4 py-2 text-xs font-bold uppercase text-stone-300 hover:border-stone-500 hover:text-white"
+            >
+              Close Scroll
+            </button>
+            <button
+              type="button"
+              onClick={handlePrintPdf}
+              className="inline-flex items-center gap-1.5 border border-sky-500/70 bg-sky-950/80 px-3.5 py-2 text-xs font-bold uppercase text-sky-200 hover:bg-sky-400 hover:text-slate-950"
+            >
+              <Printer size={13} />
+              <span>Save / Print PDF</span>
+            </button>
+          </div>
           {canEnterRealm && onEnterRealm && (
             <button
               type="button"
