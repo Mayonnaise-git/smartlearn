@@ -301,12 +301,12 @@ export function LogicGateKeepGame({
           schedule(() => {
             setMachineState('boss_done');
             setResolutionComplete(true);
-          }, 1450);
+          }, 1250);
 
           schedule(() => {
             setPhase('victory_cutscene');
             void onComplete(nextCorrect, encounters.length);
-          }, 2250);
+          }, 1850);
         } else if (currentEncounter.kind === 'ally') {
           // TRUE -> Golden Lever -> Gears & Portcullis open -> Ally walks through -> Portcullis closes -> Auto-advance!
           setMachineState('ally_lever');
@@ -315,12 +315,12 @@ export function LogicGateKeepGame({
 
           schedule(() => {
             setMachineState('ally_walking_in');
-          }, 420);
+          }, 340);
 
           schedule(() => {
             setPortcullisOpen(false);
             setMachineState('ally_done');
-          }, 1420);
+          }, 1220);
 
           schedule(() => {
             setResolutionComplete(true);
@@ -330,28 +330,28 @@ export function LogicGateKeepGame({
             } else {
               setCurrentIdx((idx) => idx + 1);
             }
-          }, 2150);
+          }, 1520);
         } else {
-          // FALSE -> Red Lever -> Gears & Trapdoor open -> Spy falls -> Splash -> Trapdoor closes -> Auto-advance!
+          // FALSE -> Red Lever -> Gears & Trapdoor open -> Spy unmasks & falls -> Splash -> Trapdoor closes -> Auto-advance!
           setMachineState('spy_lever');
           setTrapdoorOpen(true);
           pixelSfx.playStampCorrect();
 
           schedule(() => {
             setMachineState('spy_falling');
-          }, 260);
+          }, 240);
 
           schedule(() => {
             setSplashKey((k) => k + 1);
             setShowPitSplash(true);
-          }, 560);
+          }, 500);
 
           schedule(() => {
             setShowPitSplash(false);
             setTrapdoorOpen(false);
             setMachineState('spy_done');
             setResolutionComplete(true);
-          }, 1360);
+          }, 1180);
 
           schedule(() => {
             if (currentIdx + 1 >= encounters.length) {
@@ -360,7 +360,7 @@ export function LogicGateKeepGame({
             } else {
               setCurrentIdx((idx) => idx + 1);
             }
-          }, 1980);
+          }, 1420);
         }
       } else {
         // INCORRECT DECISION
@@ -521,7 +521,7 @@ export function LogicGateKeepGame({
         leftPct: b.goldenLeverX * 100,
         pose: 'swing',
         facing: -1,
-        showStaff: false,
+        showStaff: true,
         activeLever: 'golden',
       };
     }
@@ -533,7 +533,7 @@ export function LogicGateKeepGame({
         leftPct: b.goldenLeverX * 100,
         pose: machineState === 'wrong_monster_entering' ? 'shocked' : 'swing',
         facing: -1,
-        showStaff: false,
+        showStaff: true,
         activeLever: 'golden',
       };
     }
@@ -547,7 +547,7 @@ export function LogicGateKeepGame({
         leftPct: b.redLeverX * 100,
         pose: 'swing',
         facing: 1,
-        showStaff: false,
+        showStaff: true,
         activeLever: 'red',
       };
     }
@@ -556,7 +556,7 @@ export function LogicGateKeepGame({
         leftPct: b.centerX * 100,
         pose: 'hurt',
         facing: -1,
-        showStaff: currentEncounter?.isBoss ?? false,
+        showStaff: true,
         activeLever: 'none',
       };
     }
@@ -564,7 +564,7 @@ export function LogicGateKeepGame({
       leftPct: b.centerX * 100,
       pose: currentEncounter?.isBoss ? 'idle' : 'casual',
       facing: -1,
-      showStaff: currentEncounter?.isBoss ?? false,
+      showStaff: true,
       activeLever: 'none',
     };
   }, [machineState, currentEncounter?.isBoss, anchors.balcony]);
@@ -574,20 +574,42 @@ export function LogicGateKeepGame({
     const br = anchors.bridge;
     const isBoss = currentEncounter?.isBoss ?? false;
     const isUnmasked =
+      machineState === 'ally_lever' ||
+      machineState === 'ally_walking_in' ||
+      machineState === 'ally_done' ||
       machineState === 'spy_lever' ||
       machineState === 'spy_falling' ||
       machineState === 'spy_done' ||
+      machineState === 'wrong_ally_lever' ||
+      machineState === 'wrong_ally_falling' ||
+      machineState === 'wrong_ally_done' ||
       machineState === 'wrong_monster_opening' ||
       machineState === 'wrong_monster_entering' ||
       machineState === 'wrong_monster_closing' ||
       machineState === 'wrong_monster_done';
 
-    const isCloakedSpy =
-      currentEncounter?.kind === 'spy' && currentEncounter.startsCloaked && !isUnmasked;
+    const isCloaked = Boolean(currentEncounter?.startsCloaked) && !isUnmasked;
+    const isDisguisedNpc = Boolean(currentEncounter?.disguisedAsNpc) && !isUnmasked;
 
-    const spriteSrc = isCloakedSpy
+    const spriteSrc = isCloaked
       ? '/images/logic-gate-keep/spy-cloaked.png'
-      : currentEncounter?.traveler.spritePath || '/images/logic-gate-keep/ally-merchant.png';
+      : isDisguisedNpc && currentEncounter?.disguisedAsNpc
+        ? currentEncounter.disguisedAsNpc.spritePath
+        : currentEncounter?.traveler.spritePath || '/images/logic-gate-keep/ally-merchant.png';
+
+    const displayName = isCloaked
+      ? 'Hooded Traveler'
+      : isDisguisedNpc && currentEncounter?.disguisedAsNpc
+        ? `${currentEncounter.disguisedAsNpc.name} · ${currentEncounter.disguisedAsNpc.role}`
+        : `${currentEncounter?.traveler.name ?? 'Traveler'} · ${currentEncounter?.traveler.role ?? ''}`;
+
+    const displayLine = currentEncounter?.isBoss
+      ? currentEncounter.question.bossLine
+      : isDisguisedNpc
+        ? currentEncounter.question.allyLine
+        : currentEncounter?.kind === 'ally'
+          ? currentEncounter.question.allyLine
+          : currentEncounter?.question.spyLine ?? '';
 
     const stopX = isBoss
       ? br.bossInspectX * 100
@@ -667,7 +689,10 @@ export function LogicGateKeepGame({
 
     return {
       spriteSrc,
-      isCloakedSpy,
+      isCloaked,
+      isDisguisedNpc,
+      displayName,
+      displayLine,
       isBoss,
       leftPct,
       bottomPct,
@@ -1086,15 +1111,19 @@ export function LogicGateKeepGame({
                     alt="Arcane Logic Staff"
                     className={`pointer-events-none absolute -left-5 -top-3 h-auto w-7 -rotate-12 transition-transform duration-300 ${
                       machineState === 'boss_charging' || machineState === 'boss_blasting'
-                        ? 'scale-125'
-                        : ''
+                        ? 'scale-125 -rotate-6'
+                        : currentEncounter.isBoss
+                          ? 'scale-110'
+                          : ''
                     }`}
                     style={{
                       imageRendering: 'pixelated',
                       filter:
                         machineState === 'boss_charging' || machineState === 'boss_blasting'
                           ? 'drop-shadow(0 0 18px rgba(56,189,248,1)) drop-shadow(0 0 30px rgba(168,85,247,0.95))'
-                          : 'drop-shadow(0 0 10px rgba(56,189,248,0.85))',
+                          : currentEncounter.isBoss
+                            ? 'drop-shadow(0 0 12px rgba(56,189,248,0.95))'
+                            : 'drop-shadow(0 0 6px rgba(56,189,248,0.65))',
                     }}
                   />
                 )}
@@ -1118,18 +1147,20 @@ export function LogicGateKeepGame({
                   filter: activeSetting.spriteFilter,
                 }}
               >
-                {/* Floating Parchment Variable Badge above Traveler while inspecting */}
+                {/* Floating Parchment Variable Badge above Traveler while inspecting (neutral seal — never spoils!) */}
                 {machineState === 'inspecting' && (
                   <div className="pointer-events-none absolute -top-11 left-1/2 z-30 w-max -translate-x-1/2 whitespace-nowrap rounded-sm border border-amber-400/90 bg-[#140f08]/95 px-3 py-1 shadow-lg">
                     <div className="flex items-center gap-1.5">
                       <img
                         src={
-                          currentEncounter.kind === 'ally'
-                            ? '/images/logic-gate-keep/icon-checkmark-seal.png'
-                            : '/images/logic-gate-keep/icon-forged-pass.png'
+                          currentEncounter.isBoss
+                            ? '/images/logic-gate-keep/icon-forged-pass.png'
+                            : '/images/logic-gate-keep/icon-checkmark-seal.png'
                         }
-                        alt="Pass Seal"
-                        className="h-4 w-4 shrink-0 object-contain"
+                        alt="Traveler Ledger Seal"
+                        className={`h-4 w-4 shrink-0 object-contain ${
+                          currentEncounter.isBoss ? '' : 'grayscale brightness-125 sepia'
+                        }`}
                         style={{ imageRendering: 'pixelated' }}
                       />
                       <span className="shrink-0 font-mono text-[11px] font-bold text-amber-100">
@@ -1144,7 +1175,7 @@ export function LogicGateKeepGame({
                 {/* Spy unmasking callout on trapdoor drop OR wrong-answer castle breach */}
                 {(machineState === 'spy_lever' || machineState === 'spy_falling') && (
                   <div className="pointer-events-none absolute -top-7 left-1/2 w-max -translate-x-1/2 whitespace-nowrap rounded-sm bg-red-600 px-2 py-0.5 text-[10px] font-black text-white shadow">
-                    !! UNMASKED!
+                    {currentEncounter.disguisedAsNpc ? '!! IMPOSTOR UNMASKED!' : '!! UNMASKED!'}
                   </div>
                 )}
                 {(machineState === 'wrong_monster_opening' ||
@@ -1229,23 +1260,15 @@ export function LogicGateKeepGame({
                   className={`text-[10px] font-black uppercase tracking-wider leading-tight ${
                     currentEncounter.isBoss
                       ? 'text-red-400'
-                      : travelerView.isCloakedSpy
+                      : travelerView.isCloaked
                         ? 'text-purple-300'
                         : 'text-amber-300'
                   }`}
                 >
-                  {travelerView.isCloakedSpy
-                    ? 'Hooded Traveler (Suspicious)'
-                    : `${currentEncounter.traveler.name} · ${currentEncounter.traveler.role}`}
+                  {travelerView.displayName}
                 </div>
                 <p className="mt-0.5 whitespace-normal break-words text-[11px] italic leading-snug text-amber-100/95">
-                  &ldquo;
-                  {currentEncounter.isBoss
-                    ? currentEncounter.question.bossLine
-                    : currentEncounter.kind === 'ally'
-                      ? currentEncounter.question.allyLine
-                      : currentEncounter.question.spyLine}
-                  &rdquo;
+                  &ldquo;{travelerView.displayLine}&rdquo;
                 </p>
               </div>
 
@@ -1310,7 +1333,7 @@ export function LogicGateKeepGame({
             </div>
 
             <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-12 lg:items-stretch">
-              {/* Left Column: Prompt + Live C++ Code Reference */}
+              {/* Left Column: Prompt + Code Reference (spoiler-free context in Live Coding mode!) */}
               <div className="flex flex-col gap-1.5 lg:col-span-5">
                 <p className="whitespace-normal break-words text-xs sm:text-[13px] font-bold leading-snug text-slate-100">
                   {currentEncounter.mode === 'coding'
@@ -1318,7 +1341,11 @@ export function LogicGateKeepGame({
                     : currentEncounter.question.prompt}
                 </p>
                 <pre className="flex-1 overflow-x-auto rounded-sm border border-slate-700/80 bg-[#03070f] px-3 py-2 font-mono text-[11px] sm:text-xs leading-snug text-emerald-300">
-                  <code>{currentEncounter.question.code}</code>
+                  <code>
+                    {currentEncounter.mode === 'coding'
+                      ? currentEncounter.question.codingChallenge.contextCode
+                      : currentEncounter.question.code}
+                  </code>
                 </pre>
               </div>
 

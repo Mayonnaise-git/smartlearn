@@ -193,7 +193,7 @@ if (score >= 90 && submittedOnTime) {
 }`,
     },
     commonPitfalls: [
-      'Writing a semicolon directly after if (x > 5); creates an empty body and breaks the branch.',
+      'Using > instead of >= (or < instead of <=) on boundary values and accidentally blocking valid cases.',
       'Forgetting break; inside a switch case causes accidental fall-through into the next case.',
       'Checking broader conditions before narrower ones (e.g., checking score >= 75 before score >= 90).',
     ],
@@ -917,7 +917,7 @@ if (score >= 90) {
     cloCode: 'CLO2',
     lessonTitle: 'Week 5 · Compound Logic (&&, ||, !) & Nested Conditionals',
     notesSummary:
-      'Week 5 Lecture Notes (CLO2): Combine multiple boolean rules with Logical AND (&&), OR (||), and NOT (!), understand short-circuit evaluation, and avoid the = vs == trap.',
+      'Week 5 Lecture Notes (CLO2): Combine multiple boolean rules with Logical AND (&&), OR (||), and NOT (!), understand short-circuit evaluation, and trace operator precedence (&& before ||).',
     codeSnippet: `bool hasPass = true;
 int week = 5;
 if (hasPass && week >= 4) {

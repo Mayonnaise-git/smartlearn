@@ -29,6 +29,8 @@ export interface LogicGateQuestion {
   shouldAllowAlly: boolean;
   codingChallenge: {
     instruction: string;
+    /** Variable setup shown on the left in Live Coding mode (NEVER reveals the answer condition!) */
+    contextCode: string;
     starterCode: string;
     requiredPatterns: RegExp[];
     forbiddenPatterns?: RegExp[];
@@ -50,8 +52,10 @@ export interface GeneratedGateEncounter {
   mode: GateChallengeMode;
   isBoss: boolean;
   traveler: GateTravelerAsset;
-  /** True when a spy approaches disguised in the Hooded Mystery Cloak until unmasked */
+  /** True when a traveler approaches in the Hooded Mystery Cloak until resolved */
   startsCloaked: boolean;
+  /** When a spy disguises as a friendly NPC (so NPCs are not always safe!) */
+  disguisedAsNpc?: GateTravelerAsset;
   shuffledOptions: Array<{
     id: string;
     label: string;
@@ -180,7 +184,7 @@ export const LOGIC_GATE_TIERS: Record<
 };
 
 export const LOGIC_GATE_QUESTION_BANK: LogicGateQuestion[] = [
-  // ── EASY BAND: if / else & Relational Operators ───────────────────────────
+  // ── EASY BAND: if / else & Relational Logic Gates ─────────────────────────
   {
     id: 'lg_q01',
     cloCode: 'CP1-CLO2',
@@ -198,7 +202,8 @@ export const LOGIC_GATE_QUESTION_BANK: LogicGateQuestion[] = [
     shouldAllowAlly: true,
     codingChallenge: {
       instruction: 'Write an `if` statement that outputs `"OPEN"` when `hasPass` is true.',
-      starterCode: '// Complete the if check\n',
+      contextCode: 'bool hasPass = true;\n// Goal: Print "OPEN" if hasPass is true',
+      starterCode: '// Write your if check below\n',
       requiredPatterns: [/\bif\s*\(\s*hasPass(\s*==\s*true)?\s*\)/, /cout\s*<<\s*"OPEN"\s*;/],
       sampleSolution: 'if (hasPass) { cout << "OPEN"; }',
     },
@@ -207,10 +212,10 @@ export const LOGIC_GATE_QUESTION_BANK: LogicGateQuestion[] = [
     id: 'lg_q02',
     cloCode: 'CP1-CLO2',
     tierBand: 'easy',
-    concept: 'Equality Operator (==)',
-    prompt: 'What is printed when `code` is compared with `==`?',
+    concept: 'Equality Gate (==)',
+    prompt: 'What does this equality gate print when `code` is `404`?',
     travelerVars: [{ key: 'code', value: '404', suspicious: true }],
-    allyLine: 'My cipher seal is stamped right here—check the code!',
+    allyLine: 'My cipher seal is stamped right here—verify my code!',
     spyLine: 'Uhh... 404 is totally the royal cipher, right?',
     bossLine: 'Your flimsy equality checks will shatter before my might!',
     code: 'int code = 404;\nif (code == 777) {\n  cout << "ALLOW";\n} else {\n  cout << "TRAP";\n}',
@@ -219,8 +224,9 @@ export const LOGIC_GATE_QUESTION_BANK: LogicGateQuestion[] = [
     explanation: '`404 == 777` is `false`, so execution skips the `if` block and runs the `else` branch, printing `"TRAP"`.',
     shouldAllowAlly: false,
     codingChallenge: {
-      instruction: 'Write an `if` check testing whether `code` equals `777` using `==`.',
-      starterCode: '// Check if code equals 777\n',
+      instruction: 'Write an `if` condition testing whether `code` equals `777` and printing `"ALLOW"`.',
+      contextCode: 'int code = 404;\n// Goal: Allow entry only when code equals 777',
+      starterCode: '// Write your if condition below\n',
       requiredPatterns: [/\bif\s*\(\s*code\s*==\s*777\s*\)/],
       forbiddenPatterns: [/\bif\s*\(\s*code\s*=\s*777\s*\)/],
       sampleSolution: 'if (code == 777) { cout << "ALLOW"; }',
@@ -230,20 +236,21 @@ export const LOGIC_GATE_QUESTION_BANK: LogicGateQuestion[] = [
     id: 'lg_q03',
     cloCode: 'CP1-CLO2',
     tierBand: 'easy',
-    concept: 'Greater-Than-Or-Equal (>=)',
+    concept: 'Threshold Gate (>=)',
     prompt: 'What does the gatekeeper code print for `level = 5`?',
     travelerVars: [{ key: 'level', value: '5' }],
     allyLine: 'I reached Rank 5 this morning! Am I cleared for the Keep?',
     spyLine: 'Five? That is plenty, pull the golden lever!',
     bossLine: 'My power level dwarfs your gatehouse scales!',
     code: 'int level = 5;\nif (level >= 5) {\n  cout << "PASS";\n} else {\n  cout << "DENY";\n}',
-    options: ['PASS', 'DENY', 'Compile error'],
+    options: ['PASS', 'DENY', 'Nothing'],
     correctIndex: 0,
     explanation: '`>=` means greater than OR equal to. Since `5 >= 5` is `true`, `"PASS"` is printed.',
     shouldAllowAlly: true,
     codingChallenge: {
       instruction: 'Write an `if` condition that checks if `level` is at least `5` (`>=`).',
-      starterCode: '// Check level >= 5\n',
+      contextCode: 'int level = 5;\n// Goal: Pass travelers with level 5 or higher',
+      starterCode: '// Write your if condition below\n',
       requiredPatterns: [/\bif\s*\(\s*level\s*>=\s*5\s*\)/],
       sampleSolution: 'if (level >= 5) { cout << "PASS"; }',
     },
@@ -252,20 +259,21 @@ export const LOGIC_GATE_QUESTION_BANK: LogicGateQuestion[] = [
     id: 'lg_q04',
     cloCode: 'CP1-CLO2',
     tierBand: 'easy',
-    concept: 'Not-Equal Operator (!=)',
-    prompt: 'What is printed by this `!=` condition?',
-    travelerVars: [{ key: 'faction', value: '"GOBLIN"', suspicious: true }],
+    concept: 'Exclusion Gate (!=)',
+    prompt: 'What is printed by this `!=` branch condition?',
+    travelerVars: [{ key: 'faction', value: '"OUTLAW"', suspicious: true }],
     allyLine: 'Check my guild banner—I serve the Royal Citadel!',
-    spyLine: 'Nothing suspicious under this cloak, keep moving...',
+    spyLine: 'Nothing suspicious about my papers, keep moving...',
     bossLine: 'I answer to NO Citadel faction!',
-    code: 'string faction = "GOBLIN";\nif (faction != "ROYAL") {\n  cout << "DROP";\n} else {\n  cout << "OPEN";\n}',
+    code: 'string faction = "OUTLAW";\nif (faction != "ROYAL") {\n  cout << "DROP";\n} else {\n  cout << "OPEN";\n}',
     options: ['DROP', 'OPEN', 'ROYAL'],
     correctIndex: 0,
-    explanation: '`"GOBLIN" != "ROYAL"` evaluates to `true`, triggering the `"DROP"` branch.',
+    explanation: '`"OUTLAW" != "ROYAL"` evaluates to `true`, triggering the `"DROP"` branch.',
     shouldAllowAlly: false,
     codingChallenge: {
       instruction: 'Write an `if` condition checking that `faction` is NOT equal to `"ROYAL"`.',
-      starterCode: '// Check faction != "ROYAL"\n',
+      contextCode: 'string faction = "OUTLAW";\n// Goal: Trigger trapdoor if faction is not "ROYAL"',
+      starterCode: '// Write your if condition below\n',
       requiredPatterns: [/\bif\s*\(\s*faction\s*!=\s*"ROYAL"\s*\)/],
       sampleSolution: 'if (faction != "ROYAL") { cout << "DROP"; }',
     },
@@ -274,7 +282,7 @@ export const LOGIC_GATE_QUESTION_BANK: LogicGateQuestion[] = [
     id: 'lg_q05',
     cloCode: 'CP1-CLO2',
     tierBand: 'easy',
-    concept: 'Strict Less-Than (<)',
+    concept: 'Strict Limit Gate (<)',
     prompt: 'What happens when `weight = 100` is tested against `< 100`?',
     travelerVars: [{ key: 'weight', value: '100', suspicious: true }],
     allyLine: 'My supply cart is right at the bridge limit—will it hold?',
@@ -287,7 +295,8 @@ export const LOGIC_GATE_QUESTION_BANK: LogicGateQuestion[] = [
     shouldAllowAlly: false,
     codingChallenge: {
       instruction: 'Write an `if` condition that checks whether `weight` is strictly less than `100`.',
-      starterCode: '// Check weight < 100\n',
+      contextCode: 'int weight = 100;\n// Goal: Allow only if weight is strictly below 100',
+      starterCode: '// Write your if condition below\n',
       requiredPatterns: [/\bif\s*\(\s*weight\s*<\s*100\s*\)/],
       sampleSolution: 'if (weight < 100) { cout << "SAFE"; }',
     },
@@ -296,66 +305,69 @@ export const LOGIC_GATE_QUESTION_BANK: LogicGateQuestion[] = [
     id: 'lg_q06',
     cloCode: 'CP1-CLO2',
     tierBand: 'easy',
-    concept: 'Modulo Even Check',
-    prompt: 'What does this parity check output for `seal = 14`?',
-    travelerVars: [{ key: 'seal', value: '14' }],
-    allyLine: 'Even-numbered seals belong to the Night Watch couriers!',
-    spyLine: 'Even or odd, what difference does it make?',
-    bossLine: 'Your arithmetic runes cannot bind me!',
-    code: 'int seal = 14;\nif (seal % 2 == 0) {\n  cout << "VALID";\n} else {\n  cout << "FORGED";\n}',
-    options: ['VALID', 'FORGED', '0'],
+    concept: 'Upper-Bound Gate (<=)',
+    prompt: 'What does this `<=` gate rule output for `threat = 3`?',
+    travelerVars: [{ key: 'threat', value: '3' }],
+    allyLine: 'My risk rating is 3—within the Citadel safe limit!',
+    spyLine: 'Threat level 3? Barely a scratch, let me pass!',
+    bossLine: 'My threat level breaks your upper bound!',
+    code: 'int threat = 3;\nif (threat <= 3) {\n  cout << "ALLOW";\n} else {\n  cout << "DROP";\n}',
+    options: ['ALLOW', 'DROP', '3'],
     correctIndex: 0,
-    explanation: '`14 % 2` has remainder `0`, so `0 == 0` is `true` and `"VALID"` is printed.',
+    explanation: '`<=` includes equality: `3 <= 3` is `true`, so the `if` branch runs and prints `"ALLOW"`.',
     shouldAllowAlly: true,
     codingChallenge: {
-      instruction: 'Write an `if` condition checking whether `seal` is even using `% 2 == 0`.',
-      starterCode: '// Check if seal is even\n',
-      requiredPatterns: [/\bif\s*\(\s*seal\s*%\s*2\s*==\s*0\s*\)/],
-      sampleSolution: 'if (seal % 2 == 0) { cout << "VALID"; }',
+      instruction: 'Write an `if` condition checking whether `threat` is less than or equal to `3` (`<=`).',
+      contextCode: 'int threat = 3;\n// Goal: Allow entry when threat is at most 3',
+      starterCode: '// Write your if condition below\n',
+      requiredPatterns: [/\bif\s*\(\s*threat\s*<=\s*3\s*\)/],
+      sampleSolution: 'if (threat <= 3) { cout << "ALLOW"; }',
     },
   },
   {
     id: 'lg_q07',
     cloCode: 'CP1-CLO2',
     tierBand: 'easy',
-    concept: 'Assignment (=) vs Equality (==)',
-    prompt: 'Which C++ condition correctly checks if `gold` equals `10` without mutating `gold`?',
-    travelerVars: [{ key: 'gold', value: '10' }],
-    allyLine: 'Here is the exact 10-gold bridge toll, Gatekeeper!',
-    spyLine: 'I paid ten gold! Probably! Maybe!',
+    concept: 'Strict Greater-Than Gate (>)',
+    prompt: 'What does this boundary `>` condition output when `gold = 10`?',
+    travelerVars: [{ key: 'gold', value: '10', suspicious: true }],
+    allyLine: 'Here is 10 gold—is that strictly more than the 10-gold minimum?',
+    spyLine: 'Ten gold is plenty! Open the portcullis now!',
     bossLine: 'Gold means nothing to the Lord of the Siege!',
-    code: 'int gold = 10;\n// Choose the bug-free equality check:',
-    options: ['if (gold == 10)', 'if (gold = 10)', 'if (gold := 10)'],
+    code: 'int gold = 10;\nif (gold > 10) {\n  cout << "OPEN";\n} else {\n  cout << "DENY";\n}',
+    options: ['DENY', 'OPEN', '10'],
     correctIndex: 0,
-    explanation: '`==` compares values for equality, whereas single `=` assigns `10` to `gold` and `:=` is not valid C++.',
-    shouldAllowAlly: true,
+    explanation: 'Strict `>` excludes equal values: `10 > 10` is `false`, so the `else` branch runs and outputs `"DENY"`.',
+    shouldAllowAlly: false,
     codingChallenge: {
-      instruction: 'Write an `if` statement checking `gold == 10` and printing `"PAID"`.',
-      starterCode: '// Use == for comparison\n',
-      requiredPatterns: [/\bif\s*\(\s*gold\s*==\s*10\s*\)/, /cout\s*<<\s*"PAID"\s*;/],
-      sampleSolution: 'if (gold == 10) { cout << "PAID"; }',
+      instruction: 'Write an `if` condition checking whether `gold` is strictly greater than `10` (`>`).',
+      contextCode: 'int gold = 10;\n// Goal: Open only if gold is strictly greater than 10',
+      starterCode: '// Write your if condition below\n',
+      requiredPatterns: [/\bif\s*\(\s*gold\s*>\s*10\s*\)/],
+      sampleSolution: 'if (gold > 10) { cout << "OPEN"; }',
     },
   },
   {
     id: 'lg_q08',
     cloCode: 'CP1-CLO2',
     tierBand: 'easy',
-    concept: 'Zero as False in C++',
-    prompt: 'In C++, what does `if (0)` evaluate to?',
-    travelerVars: [{ key: 'badgeId', value: '0', suspicious: true }],
-    allyLine: 'Wait—let me double-check my badge number!',
-    spyLine: 'Badge #0 is super rare, trust me!',
-    bossLine: 'Null logic! Zero mercy!',
-    code: 'int badgeId = 0;\nif (badgeId) {\n  cout << "ALLOW";\n} else {\n  cout << "TRAP";\n}',
-    options: ['TRAP', 'ALLOW', 'Compile error'],
+    concept: 'Boolean Branching (if / else)',
+    prompt: 'What does this boolean `if / else` gate output when `isBanned` is `true`?',
+    travelerVars: [{ key: 'isBanned', value: 'true', suspicious: true }],
+    allyLine: 'Wait—why is my name flagged on the watch list?!',
+    spyLine: 'Banned? That must be a clerical error, let me inside!',
+    bossLine: 'Ban me all you want—I walk where I please!',
+    code: 'bool isBanned = true;\nif (isBanned) {\n  cout << "TRAP";\n} else {\n  cout << "OPEN";\n}',
+    options: ['TRAP', 'OPEN', 'Nothing'],
     correctIndex: 0,
-    explanation: 'In C++, `0` converts to `false` in boolean context (and any non-zero integer converts to `true`), so `"TRAP"` runs.',
+    explanation: 'Since `isBanned` is `true`, the `if` branch executes immediately and prints `"TRAP"`.',
     shouldAllowAlly: false,
     codingChallenge: {
-      instruction: 'Write an `if / else` checking `badgeId != 0` to print `"ALLOW"` or `"TRAP"`.',
-      starterCode: '// Reject badgeId == 0\n',
-      requiredPatterns: [/\bif\s*\(\s*badgeId\s*!=\s*0\s*\)/, /\belse\b/],
-      sampleSolution: 'if (badgeId != 0) { cout << "ALLOW"; } else { cout << "TRAP"; }',
+      instruction: 'Write an `if / else` checking `isBanned` to print `"TRAP"` or `"OPEN"`.',
+      contextCode: 'bool isBanned = true;\n// Goal: Print "TRAP" if isBanned is true, else "OPEN"',
+      starterCode: '// Write your if / else below\n',
+      requiredPatterns: [/\bif\s*\(\s*isBanned(\s*==\s*true)?\s*\)/, /\belse\b/],
+      sampleSolution: 'if (isBanned) { cout << "TRAP"; } else { cout << "OPEN"; }',
     },
   },
 
@@ -370,7 +382,7 @@ export const LOGIC_GATE_QUESTION_BANK: LogicGateQuestion[] = [
       { key: 'hasPass', value: 'true' },
       { key: 'hasWeapon', value: 'true', suspicious: true },
     ],
-    allyLine: 'I have my royal pass and left my blades at the outpost!',
+    allyLine: 'I have my royal pass—check my gear at the gate!',
     spyLine: 'Hey, I have a pass! Ignore the shiny dagger...',
     bossLine: 'Both conditions fail when my axe cleaves your gate!',
     code: 'bool hasPass = true, hasWeapon = true;\nif (hasPass && !hasWeapon) {\n  cout << "OPEN";\n} else {\n  cout << "DROP";\n}',
@@ -380,7 +392,8 @@ export const LOGIC_GATE_QUESTION_BANK: LogicGateQuestion[] = [
     shouldAllowAlly: false,
     codingChallenge: {
       instruction: 'Write an `if` condition requiring BOTH `hasPass` AND `!hasWeapon`.',
-      starterCode: '// Require pass and no weapon\n',
+      contextCode: 'bool hasPass = true, hasWeapon = true;\n// Goal: Open only when traveler has a pass AND no weapon',
+      starterCode: '// Write your compound && condition\n',
       requiredPatterns: [/\bif\s*\(\s*hasPass\s*&&\s*!hasWeapon\s*\)/],
       sampleSolution: 'if (hasPass && !hasWeapon) { cout << "OPEN"; }',
     },
@@ -405,7 +418,8 @@ export const LOGIC_GATE_QUESTION_BANK: LogicGateQuestion[] = [
     shouldAllowAlly: true,
     codingChallenge: {
       instruction: 'Write an `if` condition allowing entry if `paidToll` OR `isRoyal` is true.',
-      starterCode: '// Allow if paidToll || isRoyal\n',
+      contextCode: 'bool paidToll = false, isRoyal = true;\n// Goal: Open if paidToll OR isRoyal is true',
+      starterCode: '// Write your || condition below\n',
       requiredPatterns: [/\bif\s*\(\s*paidToll\s*\|\|\s*isRoyal\s*\)/],
       sampleSolution: 'if (paidToll || isRoyal) { cout << "OPEN"; }',
     },
@@ -427,9 +441,10 @@ export const LOGIC_GATE_QUESTION_BANK: LogicGateQuestion[] = [
     shouldAllowAlly: true,
     codingChallenge: {
       instruction: 'Write an `else if (trust >= 70)` branch that outputs `"ALLOW"`.',
-      starterCode: 'if (trust >= 90) { cout << "VIP"; }\n// Add else if branch\n',
+      contextCode: 'int trust = 85;\nif (trust >= 90) { cout << "VIP"; }\n// Goal: Add else if branch for trust >= 70 printing "ALLOW"',
+      starterCode: '// Add your else if branch below\n',
       requiredPatterns: [/\belse\s+if\s*\(\s*trust\s*>=\s*70\s*\)/, /cout\s*<<\s*"ALLOW"\s*;/],
-      sampleSolution: 'if (trust >= 90) { cout << "VIP"; }\nelse if (trust >= 70) { cout << "ALLOW"; }',
+      sampleSolution: 'else if (trust >= 70) { cout << "ALLOW"; }',
     },
   },
   {
@@ -439,7 +454,7 @@ export const LOGIC_GATE_QUESTION_BANK: LogicGateQuestion[] = [
     concept: 'Logical NOT (!)',
     prompt: 'What does `!isCursed` evaluate to when `isCursed = true`?',
     travelerVars: [{ key: 'isCursed', value: 'true', suspicious: true }],
-    allyLine: 'Scan my cloak—zero dark mana on me!',
+    allyLine: 'Scan my cloak—let us check for dark mana!',
     spyLine: 'That purple smoke? Just... uh... lavender incense!',
     bossLine: 'My curse overwhelms your puny booleans!',
     code: 'bool isCursed = true;\nif (!isCursed) {\n  cout << "ENTER";\n} else {\n  cout << "MOAT";\n}',
@@ -449,7 +464,8 @@ export const LOGIC_GATE_QUESTION_BANK: LogicGateQuestion[] = [
     shouldAllowAlly: false,
     codingChallenge: {
       instruction: 'Write an `if` check using `!isCursed` to print `"ENTER"`.',
-      starterCode: '// Only allow if NOT cursed\n',
+      contextCode: 'bool isCursed = true;\n// Goal: Allow entry only when NOT cursed (!isCursed)',
+      starterCode: '// Write your !isCursed check below\n',
       requiredPatterns: [/\bif\s*\(\s*!isCursed\s*\)/, /cout\s*<<\s*"ENTER"\s*;/],
       sampleSolution: 'if (!isCursed) { cout << "ENTER"; }',
     },
@@ -458,24 +474,21 @@ export const LOGIC_GATE_QUESTION_BANK: LogicGateQuestion[] = [
     id: 'lg_q13',
     cloCode: 'CP1-CLO2',
     tierBand: 'intermediate',
-    concept: 'Range Check (&&)',
-    prompt: 'Which expression properly checks whether `hour` is between `6` and `18` inclusive?',
+    concept: 'Compound Range Gate (&&)',
+    prompt: 'What does this compound range gate output when `hour = 12`?',
     travelerVars: [{ key: 'hour', value: '12' }],
-    allyLine: 'It is high noon (hour 12)—the trade gate is open!',
+    allyLine: 'It is high noon (hour 12)—is the trade gate open?',
     spyLine: 'Nighttime curfew? Never heard of it!',
     bossLine: 'Day or night, this keep falls!',
-    code: 'int hour = 12;\n// Check if 6 <= hour <= 18 in valid C++:',
-    options: [
-      'if (hour >= 6 && hour <= 18)',
-      'if (6 <= hour <= 18)',
-      'if (hour >= 6 || hour <= 18)',
-    ],
+    code: 'int hour = 12;\nif (hour >= 6 && hour <= 18) {\n  cout << "OPEN";\n} else {\n  cout << "CLOSED";\n}',
+    options: ['OPEN', 'CLOSED', 'Nothing'],
     correctIndex: 0,
-    explanation: 'In C++, chained `6 <= hour <= 18` evaluates `(6 <= hour)` to `1` or `0`, then compares that to `18`. Always combine two comparisons with `&&`.',
+    explanation: 'Both `12 >= 6` (`true`) and `12 <= 18` (`true`) hold, so `true && true` is `true` and `"OPEN"` is printed.',
     shouldAllowAlly: true,
     codingChallenge: {
       instruction: 'Write an `if` condition checking that `hour` is between `6` and `18` inclusive using `&&`.',
-      starterCode: '// Check hour between 6 and 18\n',
+      contextCode: 'int hour = 12;\n// Goal: Open only when hour is from 6 through 18',
+      starterCode: '// Write your range check using &&\n',
       requiredPatterns: [/\bif\s*\(\s*hour\s*>=\s*6\s*&&\s*hour\s*<=\s*18\s*\)/],
       sampleSolution: 'if (hour >= 6 && hour <= 18) { cout << "OPEN"; }',
     },
@@ -484,29 +497,26 @@ export const LOGIC_GATE_QUESTION_BANK: LogicGateQuestion[] = [
     id: 'lg_q14',
     cloCode: 'CP1-CLO2',
     tierBand: 'intermediate',
-    concept: 'Short-Circuit Evaluation',
-    prompt: 'Why does `if (count != 0 && total / count > 5)` avoid a divide-by-zero crash when `count == 0`?',
+    concept: 'Short-Circuit AND (&&)',
+    prompt: 'When `hasClearance` is `false`, what does this `&&` gate output?',
     travelerVars: [
-      { key: 'count', value: '0', suspicious: true },
-      { key: 'total', value: '50' },
+      { key: 'hasClearance', value: 'false', suspicious: true },
+      { key: 'hasEscort', value: 'true' },
     ],
-    allyLine: 'My manifest has zero crates—will the gate ledger crash?',
-    spyLine: 'Divide by zero and break the gatehouse gears, heh heh!',
-    bossLine: 'Crash your gate logic and surrender!',
-    code: 'int count = 0, total = 50;\nif (count != 0 && total / count > 5) {\n  cout << "OK";\n} else {\n  cout << "SAFE_DROP";\n}',
-    options: [
-      'Short-circuiting stops at `count != 0` (false) and prints SAFE_DROP',
-      'It still crashes with division by zero',
-      'It prints OK',
-    ],
+    allyLine: 'I have an escort, though my clearance scroll is still unsigned.',
+    spyLine: 'I brought an escort—do not check the first condition!',
+    bossLine: 'Short-circuit your gate logic and surrender!',
+    code: 'bool hasClearance = false, hasEscort = true;\nif (hasClearance && hasEscort) {\n  cout << "ALLOW";\n} else {\n  cout << "DROP";\n}',
+    options: ['DROP', 'ALLOW', 'Both'],
     correctIndex: 0,
-    explanation: 'Because the left side of `&&` is `false`, C++ short-circuits and never evaluates `total / count`, safely printing `"SAFE_DROP"`.',
+    explanation: 'Because `hasClearance` is `false`, `&&` short-circuits immediately to `false` without needing `hasEscort`, running `else` (`"DROP"`).',
     shouldAllowAlly: false,
     codingChallenge: {
-      instruction: 'Write a safe guarded `if` checking `count != 0 && total / count > 5`.',
-      starterCode: '// Guard against divide-by-zero with &&\n',
-      requiredPatterns: [/\bif\s*\(\s*count\s*!=\s*0\s*&&\s*total\s*\/\s*count\s*>\s*5\s*\)/],
-      sampleSolution: 'if (count != 0 && total / count > 5) { cout << "OK"; }',
+      instruction: 'Write an `if` condition requiring `hasClearance && hasEscort`.',
+      contextCode: 'bool hasClearance = false, hasEscort = true;\n// Goal: Allow only when both clearance and escort are true',
+      starterCode: '// Write your && gate condition\n',
+      requiredPatterns: [/\bif\s*\(\s*hasClearance\s*&&\s*hasEscort\s*\)/],
+      sampleSolution: 'if (hasClearance && hasEscort) { cout << "ALLOW"; }',
     },
   },
   {
@@ -524,12 +534,13 @@ export const LOGIC_GATE_QUESTION_BANK: LogicGateQuestion[] = [
     spyLine: 'Wait—does `||` or `&&` run first?!',
     bossLine: 'Precedence traps fools—let us see if you survive!',
     code: 'bool isAlly = true, isSpy = true, hasSeal = false;\nif (isAlly || isSpy && hasSeal) {\n  cout << "OPEN";\n} else {\n  cout << "DROP";\n}',
-    options: ['OPEN', 'DROP', 'Compile error'],
+    options: ['OPEN', 'DROP', 'Nothing'],
     correctIndex: 0,
     explanation: '`&&` has higher precedence than `||`, so it evaluates as `isAlly || (isSpy && hasSeal)` → `true || false` → `true` (`"OPEN"`).',
     shouldAllowAlly: true,
     codingChallenge: {
       instruction: 'Write an `if` using parentheses so `(isAlly || isSpy) && hasSeal` is explicitly grouped.',
+      contextCode: 'bool isAlly = true, isSpy = true, hasSeal = false;\n// Goal: Group (isAlly || isSpy) first, then AND with hasSeal',
       starterCode: '// Group OR before AND with parentheses\n',
       requiredPatterns: [/\bif\s*\(\s*\(\s*isAlly\s*\|\|\s*isSpy\s*\)\s*&&\s*hasSeal\s*\)/],
       sampleSolution: 'if ((isAlly || isSpy) && hasSeal) { cout << "OPEN"; }',
@@ -539,7 +550,7 @@ export const LOGIC_GATE_QUESTION_BANK: LogicGateQuestion[] = [
     id: 'lg_q16',
     cloCode: 'CP1-CLO2',
     tierBand: 'intermediate',
-    concept: 'Multiple Independent ifs vs else if',
+    concept: 'Independent ifs vs else if',
     prompt: 'What is printed when two separate `if` statements are both true?',
     travelerVars: [{ key: 'score', value: '95' }],
     allyLine: 'I scored 95 on the Citadel exam—do I trigger one banner or two?',
@@ -551,8 +562,9 @@ export const LOGIC_GATE_QUESTION_BANK: LogicGateQuestion[] = [
     explanation: 'Because the second statement is a standalone `if` (not `else if`), BOTH conditions are checked and both are true, printing `"AB"`.',
     shouldAllowAlly: true,
     codingChallenge: {
-      instruction: 'Fix the chain by writing `if (score >= 90)` followed by `else if (score >= 80)`.',
-      starterCode: '// Use else if so only one grade prints\n',
+      instruction: 'Write `if (score >= 90)` followed by `else if (score >= 80)` so only one branch runs.',
+      contextCode: 'int score = 95;\n// Goal: Use if / else if so only the highest matching grade runs',
+      starterCode: '// Write if and else if below\n',
       requiredPatterns: [/\bif\s*\(\s*score\s*>=\s*90\s*\)/, /\belse\s+if\s*\(\s*score\s*>=\s*80\s*\)/],
       sampleSolution: 'if (score >= 90) cout << "A"; else if (score >= 80) cout << "B";',
     },
@@ -576,7 +588,8 @@ export const LOGIC_GATE_QUESTION_BANK: LogicGateQuestion[] = [
     shouldAllowAlly: true,
     codingChallenge: {
       instruction: 'Write a `switch (lane)` with `case 1:` and a `break;` statement.',
-      starterCode: '// Write a switch on lane\n',
+      contextCode: 'int lane = 2;\n// Goal: Route lane using switch with case 1 and break;',
+      starterCode: '// Write your switch statement below\n',
       requiredPatterns: [/\bswitch\s*\(\s*lane\s*\)/, /\bcase\s+1\s*:/, /\bbreak\s*;/],
       sampleSolution: 'switch (lane) { case 1: cout << "KEEP"; break; }',
     },
@@ -597,8 +610,9 @@ export const LOGIC_GATE_QUESTION_BANK: LogicGateQuestion[] = [
     explanation: 'Without `break` after `case 1`, execution falls through into `case 2`, printing `"A"` then `"B"`, before stopping at `case 2`’s `break`.',
     shouldAllowAlly: false,
     codingChallenge: {
-      instruction: 'Write `case 1:` printing `"A"` followed properly by `break;` to prevent fall-through.',
-      starterCode: '// Stop fall-through with break;\n',
+      instruction: 'Write `case 1:` printing `"A"` followed properly by `break;` to stop fall-through.',
+      contextCode: 'int tier = 1;\nswitch (tier) {\n  // Goal: Add case 1 printing "A" with break;\n}',
+      starterCode: '// Write case 1 with break;\n',
       requiredPatterns: [/\bcase\s+1\s*:/, /cout\s*<<\s*"A"\s*;/, /\bbreak\s*;/],
       sampleSolution: 'case 1: cout << "A"; break;',
     },
@@ -620,7 +634,8 @@ export const LOGIC_GATE_QUESTION_BANK: LogicGateQuestion[] = [
     shouldAllowAlly: false,
     codingChallenge: {
       instruction: 'Write a `default:` branch inside a switch that prints `"TRAP"`.',
-      starterCode: '// Add default branch\n',
+      contextCode: 'int code = 9;\nswitch (code) {\n  case 1: cout << "OPEN"; break;\n  // Goal: Add default branch printing "TRAP"\n}',
+      starterCode: '// Add default branch below\n',
       requiredPatterns: [/\bdefault\s*:/, /cout\s*<<\s*"TRAP"\s*;/],
       sampleSolution: 'default: cout << "TRAP"; break;',
     },
@@ -630,7 +645,7 @@ export const LOGIC_GATE_QUESTION_BANK: LogicGateQuestion[] = [
     cloCode: 'CP1-CLO2',
     tierBand: 'advanced',
     concept: 'Nested if / Dangling else',
-    prompt: 'In C++, which `if` does the `else` pair with in this nested snippet?',
+    prompt: 'In C++, what does this nested `if` without braces output?',
     travelerVars: [
       { key: 'a', value: 'false', suspicious: true },
       { key: 'b', value: 'true' },
@@ -645,6 +660,7 @@ export const LOGIC_GATE_QUESTION_BANK: LogicGateQuestion[] = [
     shouldAllowAlly: false,
     codingChallenge: {
       instruction: 'Use explicit `{ }` braces around the inner `if (b)` so the `else` binds to `if (a)`.',
+      contextCode: 'bool a = false, b = true;\n// Goal: Wrap inner if (b) in { } so else pairs with if (a)',
       starterCode: '// Add braces so else belongs to if (a)\n',
       requiredPatterns: [/\bif\s*\(\s*a\s*\)\s*\{/, /\bif\s*\(\s*b\s*\)/, /\}\s*else\b/],
       sampleSolution: 'if (a) { if (b) cout << "X"; } else { cout << "Y"; }',
@@ -663,7 +679,7 @@ export const LOGIC_GATE_QUESTION_BANK: LogicGateQuestion[] = [
     allyLine: 'I am neither a spy nor cursed—verify my De Morgan seal!',
     spyLine: 'Wait—does flipping `||` turn it into `&&`?!',
     bossLine: 'Invert your laws all you want—feel my flame!',
-    code: '// Simplify !(isSpy || isCursed):',
+    code: 'bool isSpy = false, isCursed = false;\n// Simplify !(isSpy || isCursed):',
     options: [
       '!isSpy && !isCursed',
       '!isSpy || !isCursed',
@@ -674,7 +690,8 @@ export const LOGIC_GATE_QUESTION_BANK: LogicGateQuestion[] = [
     shouldAllowAlly: true,
     codingChallenge: {
       instruction: 'Write an `if` condition using `!isSpy && !isCursed`.',
-      starterCode: "// Apply De Morgan's Law\n",
+      contextCode: 'bool isSpy = false, isCursed = false;\n// Goal: Rewrite !(isSpy || isCursed) using De Morgan\'s Law',
+      starterCode: "// Write your De Morgan's Law condition\n",
       requiredPatterns: [/\bif\s*\(\s*!isSpy\s*&&\s*!isCursed\s*\)/],
       sampleSolution: 'if (!isSpy && !isCursed) { cout << "OPEN"; }',
     },
@@ -683,7 +700,7 @@ export const LOGIC_GATE_QUESTION_BANK: LogicGateQuestion[] = [
     id: 'lg_q22',
     cloCode: 'CP1-CLO2',
     tierBand: 'advanced',
-    concept: 'Ternary Operator (? :)',
+    concept: 'Ternary Gate (? :)',
     prompt: 'What string is stored in `action` by this ternary expression?',
     travelerVars: [{ key: 'shields', value: '3' }],
     allyLine: 'Three castle shields standing strong—what is the gate status?',
@@ -696,6 +713,7 @@ export const LOGIC_GATE_QUESTION_BANK: LogicGateQuestion[] = [
     shouldAllowAlly: true,
     codingChallenge: {
       instruction: 'Assign `action` using a ternary: `(shields > 0) ? "HOLD" : "FALL";`.',
+      contextCode: 'int shields = 3;\n// Goal: Set action to "HOLD" if shields > 0, else "FALL"',
       starterCode: '// Complete the ternary assignment\n',
       requiredPatterns: [/shields\s*>\s*0/, /\?\s*"HOLD"\s*:\s*"FALL"\s*;/],
       sampleSolution: 'string action = (shields > 0) ? "HOLD" : "FALL";',
@@ -721,6 +739,7 @@ export const LOGIC_GATE_QUESTION_BANK: LogicGateQuestion[] = [
     shouldAllowAlly: false,
     codingChallenge: {
       instruction: 'Combine both checks into a single `if (hasKey && rank >= 4)` statement.',
+      contextCode: 'bool hasKey = true;\nint rank = 2;\n// Goal: Combine hasKey and rank >= 4 into one if condition',
       starterCode: '// Flatten nested if using &&\n',
       requiredPatterns: [/\bif\s*\(\s*hasKey\s*&&\s*rank\s*>=\s*4\s*\)/],
       sampleSolution: 'if (hasKey && rank >= 4) { cout << "VAULT"; }',
@@ -730,20 +749,21 @@ export const LOGIC_GATE_QUESTION_BANK: LogicGateQuestion[] = [
     id: 'lg_q24',
     cloCode: 'CP1-CLO2',
     tierBand: 'advanced',
-    concept: 'switch with char',
+    concept: 'Grouped switch Cases',
     prompt: 'What does this `char`-based `switch` output when `rank = \'S\'`?',
     travelerVars: [{ key: 'rank', value: "'S'" }],
     allyLine: 'Rank S Herald reporting to Logic Gate Keep!',
     spyLine: 'Rank S? Sure, write whatever letter you want on my cloak!',
     bossLine: 'Even Rank S guardians kneel before the Crimson Dragon!',
     code: "char rank = 'S';\nswitch (rank) {\n  case 'S':\n  case 'A': cout << \"ELITE\"; break;\n  default: cout << \"CHECK\";\n}",
-    options: ['ELITE', 'CHECK', 'Compile error'],
+    options: ['ELITE', 'CHECK', 'Nothing'],
     correctIndex: 0,
     explanation: "Intentional grouped `case 'S':` and `case 'A':` share the same body, so `'S'` prints `\"ELITE\"` and exits via `break`.",
     shouldAllowAlly: true,
     codingChallenge: {
       instruction: "Write a `case 'S':` label that prints `\"ELITE\"` and ends with `break;`.",
-      starterCode: "// Match char 'S'\n",
+      contextCode: "char rank = 'S';\nswitch (rank) {\n  // Goal: Handle case 'S' printing \"ELITE\" and breaking\n}",
+      starterCode: "// Write case 'S' with break;\n",
       requiredPatterns: [/\bcase\s+'S'\s*:/, /cout\s*<<\s*"ELITE"\s*;/, /\bbreak\s*;/],
       sampleSolution: "case 'S': cout << \"ELITE\"; break;",
     },
@@ -803,6 +823,13 @@ export function generateLogicGateKeepRun(tier: GameDifficultyTier): GeneratedGat
   const secondary = shuffleArray(LOGIC_GATE_QUESTION_BANK.filter((q) => q.tierBand !== tier));
   const orderedPool = [...primary, ...secondary];
 
+  // Build a guaranteed randomized mix of Multiple-Choice AND Live Coding encounters
+  const targetCodingCount = Math.max(2, Math.round(total * config.codingProbability));
+  const modeDeck: GateChallengeMode[] = shuffleArray([
+    ...Array<GateChallengeMode>(targetCodingCount).fill('coding'),
+    ...Array<GateChallengeMode>(Math.max(1, total - targetCodingCount)).fill('multiple_choice'),
+  ]);
+
   const encounters: GeneratedGateEncounter[] = [];
   for (let i = 0; i < total; i++) {
     const q = orderedPool[i % orderedPool.length];
@@ -811,6 +838,7 @@ export function generateLogicGateKeepRun(tier: GameDifficultyTier): GeneratedGat
     let kind: GateTravelerKind;
     let traveler: GateTravelerAsset;
     let startsCloaked = false;
+    let disguisedAsNpc: GateTravelerAsset | undefined;
 
     if (isBoss) {
       kind = 'boss';
@@ -819,14 +847,21 @@ export function generateLogicGateKeepRun(tier: GameDifficultyTier): GeneratedGat
     } else if (q.shouldAllowAlly) {
       kind = 'ally';
       traveler = LOGIC_GATE_ALLIES[i % LOGIC_GATE_ALLIES.length];
+      // Occasionally an innocent ally also wears a travel cloak so cloaked != automatically spy!
+      startsCloaked = Math.random() < 0.25;
     } else {
       kind = 'spy';
       traveler = config.spies[i % config.spies.length];
-      startsCloaked = true;
+      // Half of spies disguise themselves as friendly NPCs so looking like an NPC does NOT mean safe!
+      if (Math.random() < 0.5) {
+        disguisedAsNpc = LOGIC_GATE_ALLIES[Math.floor(Math.random() * LOGIC_GATE_ALLIES.length)];
+        startsCloaked = false;
+      } else {
+        startsCloaked = true;
+      }
     }
 
-    const mode: GateChallengeMode =
-      Math.random() < config.codingProbability ? 'coding' : 'multiple_choice';
+    const mode: GateChallengeMode = modeDeck[i] ?? 'multiple_choice';
 
     const indexedOptions = q.options.map((label, idx) => ({
       id: `${q.id}_opt_${idx}`,
@@ -842,6 +877,7 @@ export function generateLogicGateKeepRun(tier: GameDifficultyTier): GeneratedGat
       isBoss,
       traveler,
       startsCloaked,
+      disguisedAsNpc,
       shuffledOptions: shuffleArray(indexedOptions),
     });
   }
