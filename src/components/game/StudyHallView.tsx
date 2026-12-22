@@ -211,18 +211,18 @@ export function StudyHallView({
       {/* ═══════════════════════════════════════════════════════════════════ */}
       {/* DESKTOP (md+): FULL PIXEL-ART DIORAMA STAGE WITH INTERACTIVE SIGNS */}
       {/* ═══════════════════════════════════════════════════════════════════ */}
-      <div className="relative hidden md:block w-full aspect-[16/9] max-h-[610px] overflow-hidden select-none">
+      <div className="relative hidden md:block w-full h-[385px] lg:h-[415px] overflow-hidden select-none">
         {/* Crisp 16-bit Pixel-Art Background Landscape (Buildings Unobstructed!) */}
         <img
           src="/images/study-hall-scene.jpg"
           alt="Pixel-art medieval Study Hall lodge and Filter Scrolls kiosk in a night forest clearing"
-          className="h-full w-full object-cover object-center"
+          className="h-full w-full object-cover object-[center_42%]"
           style={{ imageRendering: 'pixelated' }}
         />
 
-        {/* Subtle top canopy shading for header readability & bottom fade into scrolls */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-[26%] bg-gradient-to-b from-[#041009]/92 via-[#06140c]/60 to-transparent" />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[18%] bg-gradient-to-t from-[#07150e] via-[#07150e]/60 to-transparent" />
+        {/* Subtle top canopy shading for header readability & smooth mossy fade into scrolls */}
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-[25%] bg-gradient-to-b from-[#041009]/90 via-[#06140c]/55 to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[24%] bg-gradient-to-t from-[#0b1f14] via-[#0b1f14]/65 to-transparent" />
 
         {/* Animated Chimney Smoke, Lantern Glows & Forest Fireflies */}
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -303,12 +303,12 @@ export function StudyHallView({
           </span>
         </div>
 
-        {/* Center Alcove Info — Positioned Above the Reading Students (Zero Overlap on Students!) */}
+        {/* Center Alcove Info — Seated Cleanly Inside the Dark Center Hall (No Beam/Student Overlap) */}
         <div
           className="absolute z-20 flex flex-col items-center justify-center px-2 text-center"
-          style={{ left: '20.5%', top: '45.2%', width: '29.5%', height: '16%' }}
+          style={{ left: '20.5%', top: '49.5%', width: '29.5%', height: '18%' }}
         >
-          <div className="flex flex-wrap items-center justify-center gap-1.5 text-[9.5px] font-black uppercase tracking-wider text-amber-200 drop-shadow-[0_2px_3px_rgba(0,0,0,0.98)] lg:text-[10.5px]">
+          <div className="flex flex-wrap items-center justify-center gap-1.5 text-[9px] font-black uppercase tracking-wider text-amber-200 drop-shadow-[0_2px_4px_rgba(0,0,0,1)] lg:text-[10px]">
             <span>TERM ARCHIVE - WEEK-BY-WEEK</span>
             <button
               type="button"
@@ -319,10 +319,10 @@ export function StudyHallView({
               [ {totalUnlocked} UNLOCKED ]
             </button>
           </div>
-          <p className="mt-0.5 text-xs font-black text-white drop-shadow-[0_2px_3px_rgba(0,0,0,0.98)] lg:text-[13px]">
+          <p className="mt-0.5 text-[11px] font-black text-white drop-shadow-[0_2px_4px_rgba(0,0,0,1)] lg:text-xs">
             Prelims &bull; Midterms &bull; Finals
           </p>
-          <p className="mt-0.5 max-w-[235px] text-[9px] leading-tight text-amber-100/90 drop-shadow-[0_1px_3px_rgba(0,0,0,0.98)] lg:text-[9.5px]">
+          <p className="mt-0.5 max-w-[230px] text-[8.5px] leading-tight text-amber-100/90 drop-shadow-[0_1px_3px_rgba(0,0,0,1)] lg:text-[9px]">
             Review past weeks anytime without spoilers from future locked Realms.
           </p>
         </div>
@@ -543,11 +543,11 @@ export function StudyHallView({
       </div>
 
       {/* ═══════════════════════════════════════════════════════════════════ */}
-      {/* C. FOREGROUND UNROLLED PARCHMENT SCROLL CARDS                      */}
+      {/* C. FOREGROUND PIXEL-ART PARCHMENT SCROLL CARDS                     */}
       {/* ═══════════════════════════════════════════════════════════════════ */}
-      <div className="relative z-20 space-y-4 px-4 pb-4 md:-mt-16 md:px-6 md:pb-5">
+      <div className="relative z-20 space-y-3 bg-gradient-to-b from-[#0b1f14] via-[#091a11] to-[#06120c] px-3 pb-3.5 md:-mt-10 md:bg-transparent md:px-5 md:pb-4">
         {displayedMaterials.length > 0 ? (
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="grid gap-3 md:grid-cols-3">
             {displayedMaterials.map((item, idx) => {
               const cat = getCategoryMeta(item);
               const CatIcon = cat.icon;
@@ -562,48 +562,32 @@ export function StudyHallView({
                   key={item.id}
                   type="button"
                   onClick={() => setSelectedScroll(item)}
-                  className="group relative flex flex-col px-2.5 text-left transition duration-200 hover:-translate-y-1 focus:outline-none"
+                  className="group relative aspect-[1054/674] w-full text-left transition duration-200 hover:-translate-y-1 focus:outline-none"
                 >
-                  {/* Top Rolled Parchment Cylinder + Protruding Carved Wooden Scroll Handles */}
-                  <div className="relative z-20 -mx-2.5 flex items-center">
-                    <span className="h-3.5 w-2 shrink-0 rounded-l-full border-2 border-r-0 border-[#3d210b] bg-gradient-to-b from-[#9c632e] via-[#704017] to-[#42230a]" />
-                    <span className="h-5 w-2.5 shrink-0 rounded-sm border-2 border-[#3d210b] bg-gradient-to-b from-[#b97b3b] via-[#854e1d] to-[#4e2a0c] shadow" />
-                    <div className="relative h-6 flex-1 rounded-[4px] border-2 border-[#4d2f14] bg-gradient-to-b from-[#faf0d7] via-[#ebd7ab] to-[#bf9a60] shadow-[inset_0_2px_0_rgba(255,255,255,0.65),0_4px_6px_rgba(0,0,0,0.45)]">
-                      <div className="absolute inset-x-1 bottom-0.5 h-[3px] rounded-full bg-[#8c6433]/55" />
-                    </div>
-                    <span className="h-5 w-2.5 shrink-0 rounded-sm border-2 border-[#3d210b] bg-gradient-to-b from-[#b97b3b] via-[#854e1d] to-[#4e2a0c] shadow" />
-                    <span className="h-3.5 w-2 shrink-0 rounded-r-full border-2 border-l-0 border-[#3d210b] bg-gradient-to-b from-[#9c632e] via-[#704017] to-[#42230a]" />
-                  </div>
+                  {/* Authentic Transparent 16-bit Pixel-Art Parchment Scroll Frame */}
+                  <img
+                    src="/images/study-scroll-frame.png"
+                    alt=""
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 h-full w-full object-fill drop-shadow-[0_10px_18px_rgba(0,0,0,0.65)]"
+                    style={{ imageRendering: 'pixelated' }}
+                  />
 
-                  {/* Aged Parchment Sheet Body (Inset Slightly Under the Wider Rolled Ends) */}
-                  <div className="relative -my-1 flex flex-1 flex-col justify-between border-x-[3px] border-[#593818] bg-gradient-to-b from-[#f3e2bc] via-[#f7ebd0] to-[#e4ca96] px-4 py-4 text-[#2a1c0e] shadow-[inset_0_10px_12px_-8px_rgba(74,44,14,0.45),inset_0_-10px_12px_-8px_rgba(74,44,14,0.45),0_12px_24px_rgba(0,0,0,0.58)]">
-                    {/* Fluttering Golden Bookmark Ribbon on Upper-Right Edge */}
-                    <svg
-                      aria-hidden="true"
-                      viewBox="0 0 18 42"
-                      className="pointer-events-none absolute -right-[13px] top-5 h-11 w-4 drop-shadow-[0_2px_2px_rgba(0,0,0,0.5)]"
-                    >
-                      <path
-                        d="M0 2 C8 6, 14 14, 15 38 L8 31 L2 39 C3 22, 1 12, 0 2 Z"
-                        fill="#d99a26"
-                        stroke="#5c360b"
-                        strokeWidth="1.5"
-                      />
-                    </svg>
-
+                  {/* Dynamic Study Material Content Seated Inside the Cream Parchment Area */}
+                  <div className="relative z-10 flex h-full w-full flex-col justify-between px-[16.5%] pb-[19%] pt-[20%] text-[#26180b]">
                     <div>
                       {/* Top Row: Category Badge + Status + Duration */}
-                      <div className="flex flex-wrap items-start justify-between gap-1.5">
+                      <div className="flex items-start justify-between gap-1">
                         <span
-                          className={`inline-flex items-center gap-1 rounded-[3px] border px-2.5 py-0.5 text-[9.5px] font-black uppercase tracking-wider shadow-sm ${cat.pillClass}`}
+                          className={`inline-flex shrink-0 items-center gap-1 rounded-[3px] border px-2 py-0.5 text-[8.5px] font-black uppercase tracking-wider shadow-sm lg:text-[9px] ${cat.pillClass}`}
                         >
-                          <CatIcon size={11} />
+                          <CatIcon size={10} />
                           <span>{cat.label}</span>
                         </span>
 
-                        <div className="flex flex-col items-end gap-0.5 text-[9px] font-extrabold">
+                        <div className="flex flex-col items-end gap-0.5 text-[8px] font-extrabold leading-none lg:text-[8.5px]">
                           <span
-                            className={`rounded-[3px] border px-1.5 py-0.5 uppercase ${
+                            className={`rounded-[2px] border px-1.5 py-0.5 uppercase ${
                               isRead
                                 ? 'border-emerald-700/60 bg-emerald-100 text-emerald-900'
                                 : 'border-[#b4833e] bg-[#fbf1d6] text-[#7c4209]'
@@ -611,41 +595,30 @@ export function StudyHallView({
                           >
                             {isRead ? 'READ ✓' : `W${week} · UNREAD`}
                           </span>
-                          <span className="inline-flex items-center gap-0.5 text-[#6b4f2e]">
-                            <Clock size={10} />
+                          <span className="inline-flex items-center gap-0.5 pt-0.5 text-[#6b4f2e]">
+                            <Clock size={9} />
                             {estMin} min
                           </span>
                         </div>
                       </div>
 
                       {/* Title */}
-                      <h4 className="mt-2.5 text-[14.5px] font-black leading-snug text-[#221509] group-hover:text-[#7c3a04]">
+                      <h4 className="mt-1.5 line-clamp-2 text-[12.5px] font-black leading-tight text-[#221509] group-hover:text-[#7c3a04] lg:text-[13.5px]">
                         {numPrefix}. {item.title}
                       </h4>
 
                       {/* Short Description */}
-                      <p className="mt-1 line-clamp-2 text-[11px] leading-4 text-[#4a3620]">
+                      <p className="mt-1 line-clamp-2 text-[10px] leading-[14px] text-[#4a3620] lg:text-[10.5px]">
                         {cleanSummary}
                       </p>
                     </div>
 
                     {/* Centered Click Prompt */}
-                    <div className="mt-3 pt-1 text-center text-[10.5px]">
+                    <div className="pt-0.5 text-center text-[9.5px] lg:text-[10px]">
                       <span className="italic text-[#6b5030] group-hover:text-[#231407]">
                         ( Click scroll to open )
                       </span>
                     </div>
-                  </div>
-
-                  {/* Bottom Rolled Parchment Cylinder + Protruding Carved Wooden Scroll Handles */}
-                  <div className="relative z-20 -mx-2.5 flex items-center">
-                    <span className="h-3.5 w-2 shrink-0 rounded-l-full border-2 border-r-0 border-[#3d210b] bg-gradient-to-b from-[#9c632e] via-[#704017] to-[#42230a]" />
-                    <span className="h-5 w-2.5 shrink-0 rounded-sm border-2 border-[#3d210b] bg-gradient-to-b from-[#b97b3b] via-[#854e1d] to-[#4e2a0c] shadow" />
-                    <div className="relative h-6 flex-1 rounded-[4px] border-2 border-[#4d2f14] bg-gradient-to-b from-[#f5e6c5] via-[#dfc490] to-[#a98147] shadow-[inset_0_2px_0_rgba(255,255,255,0.5),0_5px_10px_rgba(0,0,0,0.55)]">
-                      <div className="absolute inset-x-1 top-0.5 h-[3px] rounded-full bg-[#8c6433]/45" />
-                    </div>
-                    <span className="h-5 w-2.5 shrink-0 rounded-sm border-2 border-[#3d210b] bg-gradient-to-b from-[#b97b3b] via-[#854e1d] to-[#4e2a0c] shadow" />
-                    <span className="h-3.5 w-2 shrink-0 rounded-r-full border-2 border-l-0 border-[#3d210b] bg-gradient-to-b from-[#9c632e] via-[#704017] to-[#42230a]" />
                   </div>
                 </button>
               );
