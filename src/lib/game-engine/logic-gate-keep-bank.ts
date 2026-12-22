@@ -25,6 +25,10 @@ export interface LogicGateQuestion {
   options: [string, string, string];
   correctIndex: 0 | 1 | 2;
   explanation: string;
+  /** Conceptual C++ rule hint shown when using a Logic Hint Scroll (never spoils the exact answer!) */
+  hintTip?: string;
+  /** Concise 1-line boolean evaluation trace shown on wrong answers */
+  logicTrace?: string;
   /** Whether the traveler's condition evaluates to opening the gate (true) or dropping the trapdoor (false) */
   shouldAllowAlly: boolean;
   codingChallenge: {
@@ -48,6 +52,14 @@ export interface GateTravelerAsset {
 export interface GeneratedGateEncounter {
   encounterNumber: number;
   question: LogicGateQuestion;
+  /** Fresh Phase-2 question for the 2-Hit Final Boss Finale */
+  bossPhase2Question?: LogicGateQuestion;
+  bossPhase2Options?: Array<{
+    id: string;
+    label: string;
+    isCorrect: boolean;
+  }>;
+  bossPhase2Mode?: GateChallengeMode;
   kind: GateTravelerKind;
   mode: GateChallengeMode;
   isBoss: boolean;
@@ -227,7 +239,7 @@ export const LOGIC_GATE_QUESTION_BANK: LogicGateQuestion[] = [
       instruction: 'Write an `if` condition testing whether `code` equals `777` and printing `"ALLOW"`.',
       contextCode: 'int code = 404;\n// Goal: Allow entry only when code equals 777',
       starterCode: '// Write your if condition below\n',
-      requiredPatterns: [/\bif\s*\(\s*code\s*==\s*777\s*\)/],
+      requiredPatterns: [/\bif\s*\(\s*(code\s*==\s*777|777\s*==\s*code)\s*\)/],
       forbiddenPatterns: [/\bif\s*\(\s*code\s*=\s*777\s*\)/],
       sampleSolution: 'if (code == 777) { cout << "ALLOW"; }',
     },
@@ -251,7 +263,7 @@ export const LOGIC_GATE_QUESTION_BANK: LogicGateQuestion[] = [
       instruction: 'Write an `if` condition that checks if `level` is at least `5` (`>=`).',
       contextCode: 'int level = 5;\n// Goal: Pass travelers with level 5 or higher',
       starterCode: '// Write your if condition below\n',
-      requiredPatterns: [/\bif\s*\(\s*level\s*>=\s*5\s*\)/],
+      requiredPatterns: [/\bif\s*\(\s*(level\s*>=\s*5|5\s*<=\s*level)\s*\)/],
       sampleSolution: 'if (level >= 5) { cout << "PASS"; }',
     },
   },
@@ -274,7 +286,7 @@ export const LOGIC_GATE_QUESTION_BANK: LogicGateQuestion[] = [
       instruction: 'Write an `if` condition checking that `faction` is NOT equal to `"ROYAL"`.',
       contextCode: 'string faction = "OUTLAW";\n// Goal: Trigger trapdoor if faction is not "ROYAL"',
       starterCode: '// Write your if condition below\n',
-      requiredPatterns: [/\bif\s*\(\s*faction\s*!=\s*"ROYAL"\s*\)/],
+      requiredPatterns: [/\bif\s*\(\s*(faction\s*!=\s*"ROYAL"|"ROYAL"\s*!=\s*faction)\s*\)/],
       sampleSolution: 'if (faction != "ROYAL") { cout << "DROP"; }',
     },
   },
@@ -297,7 +309,7 @@ export const LOGIC_GATE_QUESTION_BANK: LogicGateQuestion[] = [
       instruction: 'Write an `if` condition that checks whether `weight` is strictly less than `100`.',
       contextCode: 'int weight = 100;\n// Goal: Allow only if weight is strictly below 100',
       starterCode: '// Write your if condition below\n',
-      requiredPatterns: [/\bif\s*\(\s*weight\s*<\s*100\s*\)/],
+      requiredPatterns: [/\bif\s*\(\s*(weight\s*<\s*100|100\s*>\s*weight)\s*\)/],
       sampleSolution: 'if (weight < 100) { cout << "SAFE"; }',
     },
   },
@@ -320,7 +332,7 @@ export const LOGIC_GATE_QUESTION_BANK: LogicGateQuestion[] = [
       instruction: 'Write an `if` condition checking whether `threat` is less than or equal to `3` (`<=`).',
       contextCode: 'int threat = 3;\n// Goal: Allow entry when threat is at most 3',
       starterCode: '// Write your if condition below\n',
-      requiredPatterns: [/\bif\s*\(\s*threat\s*<=\s*3\s*\)/],
+      requiredPatterns: [/\bif\s*\(\s*(threat\s*<=\s*3|3\s*>=\s*threat)\s*\)/],
       sampleSolution: 'if (threat <= 3) { cout << "ALLOW"; }',
     },
   },
@@ -343,7 +355,7 @@ export const LOGIC_GATE_QUESTION_BANK: LogicGateQuestion[] = [
       instruction: 'Write an `if` condition checking whether `gold` is strictly greater than `10` (`>`).',
       contextCode: 'int gold = 10;\n// Goal: Open only if gold is strictly greater than 10',
       starterCode: '// Write your if condition below\n',
-      requiredPatterns: [/\bif\s*\(\s*gold\s*>\s*10\s*\)/],
+      requiredPatterns: [/\bif\s*\(\s*(gold\s*>\s*10|10\s*<\s*gold)\s*\)/],
       sampleSolution: 'if (gold > 10) { cout << "OPEN"; }',
     },
   },
@@ -394,7 +406,7 @@ export const LOGIC_GATE_QUESTION_BANK: LogicGateQuestion[] = [
       instruction: 'Write an `if` condition requiring BOTH `hasPass` AND `!hasWeapon`.',
       contextCode: 'bool hasPass = true, hasWeapon = true;\n// Goal: Open only when traveler has a pass AND no weapon',
       starterCode: '// Write your compound && condition\n',
-      requiredPatterns: [/\bif\s*\(\s*hasPass\s*&&\s*!hasWeapon\s*\)/],
+      requiredPatterns: [/\bif\s*\(\s*(hasPass\s*&&\s*!hasWeapon|!hasWeapon\s*&&\s*hasPass)\s*\)/],
       sampleSolution: 'if (hasPass && !hasWeapon) { cout << "OPEN"; }',
     },
   },
@@ -420,7 +432,7 @@ export const LOGIC_GATE_QUESTION_BANK: LogicGateQuestion[] = [
       instruction: 'Write an `if` condition allowing entry if `paidToll` OR `isRoyal` is true.',
       contextCode: 'bool paidToll = false, isRoyal = true;\n// Goal: Open if paidToll OR isRoyal is true',
       starterCode: '// Write your || condition below\n',
-      requiredPatterns: [/\bif\s*\(\s*paidToll\s*\|\|\s*isRoyal\s*\)/],
+      requiredPatterns: [/\bif\s*\(\s*(paidToll\s*\|\|\s*isRoyal|isRoyal\s*\|\|\s*paidToll)\s*\)/],
       sampleSolution: 'if (paidToll || isRoyal) { cout << "OPEN"; }',
     },
   },
@@ -489,7 +501,7 @@ export const LOGIC_GATE_QUESTION_BANK: LogicGateQuestion[] = [
       instruction: 'Write an `if` condition checking that `hour` is between `6` and `18` inclusive using `&&`.',
       contextCode: 'int hour = 12;\n// Goal: Open only when hour is from 6 through 18',
       starterCode: '// Write your range check using &&\n',
-      requiredPatterns: [/\bif\s*\(\s*hour\s*>=\s*6\s*&&\s*hour\s*<=\s*18\s*\)/],
+      requiredPatterns: [/\bif\s*\(\s*((hour\s*>=\s*6|6\s*<=\s*hour)\s*&&\s*(hour\s*<=\s*18|18\s*>=\s*hour)|(hour\s*<=\s*18|18\s*>=\s*hour)\s*&&\s*(hour\s*>=\s*6|6\s*<=\s*hour))\s*\)/],
       sampleSolution: 'if (hour >= 6 && hour <= 18) { cout << "OPEN"; }',
     },
   },
@@ -515,7 +527,7 @@ export const LOGIC_GATE_QUESTION_BANK: LogicGateQuestion[] = [
       instruction: 'Write an `if` condition requiring `hasClearance && hasEscort`.',
       contextCode: 'bool hasClearance = false, hasEscort = true;\n// Goal: Allow only when both clearance and escort are true',
       starterCode: '// Write your && gate condition\n',
-      requiredPatterns: [/\bif\s*\(\s*hasClearance\s*&&\s*hasEscort\s*\)/],
+      requiredPatterns: [/\bif\s*\(\s*(hasClearance\s*&&\s*hasEscort|hasEscort\s*&&\s*hasClearance)\s*\)/],
       sampleSolution: 'if (hasClearance && hasEscort) { cout << "ALLOW"; }',
     },
   },
@@ -692,7 +704,7 @@ export const LOGIC_GATE_QUESTION_BANK: LogicGateQuestion[] = [
       instruction: 'Write an `if` condition using `!isSpy && !isCursed`.',
       contextCode: 'bool isSpy = false, isCursed = false;\n// Goal: Rewrite !(isSpy || isCursed) using De Morgan\'s Law',
       starterCode: "// Write your De Morgan's Law condition\n",
-      requiredPatterns: [/\bif\s*\(\s*!isSpy\s*&&\s*!isCursed\s*\)/],
+      requiredPatterns: [/\bif\s*\(\s*(!isSpy\s*&&\s*!isCursed|!isCursed\s*&&\s*!isSpy)\s*\)/],
       sampleSolution: 'if (!isSpy && !isCursed) { cout << "OPEN"; }',
     },
   },
@@ -741,7 +753,7 @@ export const LOGIC_GATE_QUESTION_BANK: LogicGateQuestion[] = [
       instruction: 'Combine both checks into a single `if (hasKey && rank >= 4)` statement.',
       contextCode: 'bool hasKey = true;\nint rank = 2;\n// Goal: Combine hasKey and rank >= 4 into one if condition',
       starterCode: '// Flatten nested if using &&\n',
-      requiredPatterns: [/\bif\s*\(\s*hasKey\s*&&\s*rank\s*>=\s*4\s*\)/],
+      requiredPatterns: [/\bif\s*\(\s*(hasKey\s*&&\s*(rank\s*>=\s*4|4\s*<=\s*rank)|(rank\s*>=\s*4|4\s*<=\s*rank)\s*&&\s*hasKey)\s*\)/],
       sampleSolution: 'if (hasKey && rank >= 4) { cout << "VAULT"; }',
     },
   },
@@ -779,6 +791,49 @@ function shuffleArray<T>(items: T[]): T[] {
   return arr;
 }
 
+export function getConceptHintTip(question: LogicGateQuestion): string {
+  if (question.hintTip) return question.hintTip;
+  const c = question.concept.toLowerCase();
+  if (c.includes('&&') || c.includes('and')) {
+    return 'Rule: Logical AND (`&&`) is true ONLY when BOTH sides evaluate to true.';
+  }
+  if (c.includes('||') || c.includes('or')) {
+    return 'Rule: Logical OR (`||`) is true when AT LEAST ONE side evaluates to true.';
+  }
+  if (c.includes('not') || c.includes('(!)')) {
+    return 'Rule: Logical NOT (`!`) flips `true` to `false` and `false` to `true`.';
+  }
+  if (c.includes('precedence')) {
+    return 'Rule: In C++, `&&` has higher precedence than `||` unless parentheses group `||` first.';
+  }
+  if (c.includes('de morgan')) {
+    return "Rule: De Morgan's Law flips `!(A || B)` into `(!A && !B)`, and `!(A && B)` into `(!A || !B)`.";
+  }
+  if (c.includes('switch') || c.includes('fall-through')) {
+    return 'Rule: `switch` jumps to the matching `case` (or `default`) and continues until it hits `break;`.';
+  }
+  if (c.includes('ternary')) {
+    return 'Rule: Ternary `(condition) ? valueIfTrue : valueIfFalse` picks the left value when true, right when false.';
+  }
+  if (c.includes('else if')) {
+    return 'Rule: In an `if / else if / else` ladder, ONLY the first matching branch executes.';
+  }
+  if (c.includes('dangling') || c.includes('nested')) {
+    return 'Rule: Without braces `{ }`, an `else` pairs with the nearest unmatched `if`.';
+  }
+  if (c.includes('strict') || c.includes('>') || c.includes('<')) {
+    return 'Rule: Strict `<` and `>` exclude equal values; `<=` and `>=` include equal values.';
+  }
+  return 'Rule: Trace the traveler variables step-by-step through the C++ condition to see which branch executes.';
+}
+
+export function getLogicTraceSummary(question: LogicGateQuestion): string {
+  if (question.logicTrace) return question.logicTrace;
+  const vars = question.travelerVars.map((v) => `${v.key}=${v.value}`).join(', ');
+  const branch = question.shouldAllowAlly ? 'TRUE branch (Open Gate)' : 'FALSE / else branch (Trapdoor)';
+  return `Trace: [${vars}] -> ${question.concept} -> ${branch}`;
+}
+
 export function evaluateLogicCodingAnswer(
   question: LogicGateQuestion,
   studentCode: string
@@ -790,21 +845,46 @@ export function evaluateLogicCodingAnswer(
       feedback: 'Type your C++ control-structure code before executing the Gate mechanism.',
     };
   }
+  // Targeted tutoring hints for common C++ control-structure mistakes
+  if (/\bif\s*\([^)]*[^=!<>]=\s*[^=][^)]*\)/.test(normalized)) {
+    return {
+      passed: false,
+      feedback: 'Watch out! Single `=` assigns a value—use `==` to compare for equality inside `if (...)`.',
+    };
+  }
   if (question.codingChallenge.forbiddenPatterns) {
     for (const forbidden of question.codingChallenge.forbiddenPatterns) {
       if (forbidden.test(normalized)) {
         return {
           passed: false,
-          feedback: `Logic bug detected! Check your operator carefully. Expected pattern like: ${question.codingChallenge.sampleSolution}`,
+          feedback: `Logic bug detected! Check your comparison operator carefully. Example: ${question.codingChallenge.sampleSolution}`,
         };
       }
     }
+  }
+  if (/\bcout\s*<</.test(normalized) && !/;/.test(normalized)) {
+    return {
+      passed: false,
+      feedback: 'Almost! Remember to end your `cout << ...` statement with a semicolon `;`.',
+    };
+  }
+  if (/\bcase\s+/.test(question.codingChallenge.sampleSolution) && !/\bbreak\s*;/.test(normalized)) {
+    return {
+      passed: false,
+      feedback: 'Careful of switch fall-through! Include `break;` at the end of your `case` branch.',
+    };
+  }
+  if (/\belse\b/.test(question.codingChallenge.sampleSolution) && !/\belse\b/.test(normalized)) {
+    return {
+      passed: false,
+      feedback: 'Remember to include the `else` (or `else if`) branch requested by the gate rule.',
+    };
   }
   for (const pattern of question.codingChallenge.requiredPatterns) {
     if (!pattern.test(normalized)) {
       return {
         passed: false,
-        feedback: `Almost! Make sure your C++ statement matches the required structure. Example: ${question.codingChallenge.sampleSolution}`,
+        feedback: `Almost! Check your C++ condition structure (${question.concept}). Example: ${question.codingChallenge.sampleSolution}`,
       };
     }
   }
@@ -869,9 +949,29 @@ export function generateLogicGateKeepRun(tier: GameDifficultyTier): GeneratedGat
       isCorrect: idx === q.correctIndex,
     }));
 
+    // Pick a distinct Phase-2 question for the 2-Hit Final Boss Finale!
+    let bossPhase2Question: LogicGateQuestion | undefined;
+    let bossPhase2Options: Array<{ id: string; label: string; isCorrect: boolean }> | undefined;
+    let bossPhase2Mode: GateChallengeMode | undefined;
+    if (isBoss) {
+      const candidate = orderedPool.find((cand) => cand.id !== q.id) ?? orderedPool[0];
+      bossPhase2Question = candidate;
+      bossPhase2Mode = mode === 'coding' ? 'multiple_choice' : 'coding';
+      bossPhase2Options = shuffleArray(
+        candidate.options.map((label, idx) => ({
+          id: `${candidate.id}_boss2_opt_${idx}`,
+          label,
+          isCorrect: idx === candidate.correctIndex,
+        }))
+      );
+    }
+
     encounters.push({
       encounterNumber: i + 1,
       question: q,
+      bossPhase2Question,
+      bossPhase2Options,
+      bossPhase2Mode,
       kind,
       mode,
       isBoss,

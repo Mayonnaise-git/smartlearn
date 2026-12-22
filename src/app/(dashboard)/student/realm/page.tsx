@@ -52,7 +52,11 @@ import { evaluateAndEmitRealTimePerformanceAlerts } from '@/lib/ai/monitoring-en
 import { TERM_PERIOD_LABELS, resolveRealmTimerSeconds } from '@/lib/ai/syllabus';
 import { fetchQuestsForSubject, fetchSubmissions } from '@/lib/data-service';
 import { SyntaxValleyGame } from '@/components/game/SyntaxValleyGame';
-import { LogicGateKeepGame } from '@/components/game/LogicGateKeepGame';
+import {
+  LogicGateKeepGame,
+  type LogicGateShiftMeta,
+} from '@/components/game/LogicGateKeepGame';
+import { recordLogicGateTelemetry } from '@/lib/game-engine/logic-gate-telemetry';
 import { EntrancePassGame } from '@/components/game/EntrancePassGame';
 import {
   Cp1TopicId,
@@ -723,8 +727,15 @@ export default function GameRealmPage() {
   };
 
   // ── Syntax Valley Custom Game Completion & Failure Handlers ───────────────
-  const handleCustomRealmComplete = async (correctCount: number, totalEncounters: number) => {
+  const handleCustomRealmComplete = async (
+    correctCount: number,
+    totalEncounters: number,
+    meta?: LogicGateShiftMeta
+  ) => {
     if (!activeScenario) return;
+    if (profile?.id && meta) {
+      recordLogicGateTelemetry(profile.id, meta);
+    }
     if (profile?.id) {
       const scenarioProgressKey = getDifficultyProgressKey(
         activeScenario.id,
@@ -794,8 +805,16 @@ export default function GameRealmPage() {
     }));
   };
 
-  const handleCustomRealmFailed = async (correctCount: number, totalEncounters: number) => {
+  const handleCustomRealmFailed = async (
+    correctCount: number,
+    totalEncounters: number,
+    _reason?: 'hearts' | 'timeout' | 'anticheat',
+    meta?: LogicGateShiftMeta
+  ) => {
     if (!activeScenario || !profile?.id) return;
+    if (meta) {
+      recordLogicGateTelemetry(profile.id, meta);
+    }
     const progressKey = getDifficultyProgressKey(
       activeScenario.id,
       ratingForDifficultyTier(activeScenario.difficultyTier)

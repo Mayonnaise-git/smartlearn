@@ -19,6 +19,10 @@ import {
   calculateCanonicalAdventureRelicCount,
 } from '@/lib/game-engine/supabase-progress';
 import type { SavedRealmProgress, GameDifficultyTier } from '@/lib/game-engine/types';
+import {
+  loadLogicGateTelemetry,
+  type LogicGateStudentTelemetry,
+} from '@/lib/game-engine/logic-gate-telemetry';
 
 const TIERS: { id: GameDifficultyTier; label: string; color: string }[] = [
   { id: 'easy', label: 'Difficult', color: 'text-amber-300' },
@@ -108,6 +112,9 @@ export default function AchievementsPage() {
   const [academicPoints, setAcademicPoints] = useState<Record<string, number>>({});
   const [totalXp, setTotalXp] = useState(0);
   const [realmProgress, setRealmProgress] = useState<Record<string, SavedRealmProgress>>({});
+  const [lgkTelemetry, setLgkTelemetry] = useState<LogicGateStudentTelemetry>(() =>
+    loadLogicGateTelemetry('')
+  );
   const [loading, setLoading] = useState(true);
 
   const loadData = useCallback(async () => {
@@ -136,6 +143,7 @@ export default function AchievementsPage() {
       setAcademicPoints(pointsBySubject);
       setTotalXp(calculateCanonicalAdventureXp(progress));
       setRealmProgress(progress);
+      setLgkTelemetry(loadLogicGateTelemetry(profile.id));
     } catch (error) {
       console.error('Error loading achievements:', error);
     } finally {
@@ -340,6 +348,63 @@ export default function AchievementsPage() {
               unlocked={allRealmsCompleted}
               progress={`${completedRealmCount} / ${relicScenarios.length} total realms completed`}
               footer={allRealmsCompleted ? 'All Adventure realms conquered' : 'Complete every Adventure realm'}
+            />
+          </div>
+        </div>
+
+        <div className="border-t border-emerald-900/50 pt-4 space-y-3">
+          <div className="flex items-center gap-2">
+            <Award className="w-5 h-5 text-sky-300" />
+            <h3 className="text-base font-bold text-emerald-100">Logic Gate Keep Honors (CP1-CLO2)</h3>
+          </div>
+          <p className="text-xs text-emerald-400/70">
+            Special gatekeeper honors earned by unmasking disguised spies, clearing shifts with 100% logic accuracy, and vanquishing 3x Final Bosses with the Arcane Logic Staff.
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <CollectionCard
+              title="Impostor Hunter"
+              description="Unmask and drop 5 disguised spies into the moat trapdoor in Logic Gate Keep."
+              icon={
+                <img
+                  src="/images/logic-gate-keep/npc-citadel-judge.png"
+                  alt="Impostor Hunter"
+                  className="w-9 h-9 object-contain"
+                  style={{ imageRendering: 'pixelated' }}
+                />
+              }
+              unlocked={lgkTelemetry.totalImpostorsUnmasked >= 5}
+              progress={`${Math.min(5, lgkTelemetry.totalImpostorsUnmasked)} / 5 impostors unmasked`}
+              footer={lgkTelemetry.totalImpostorsUnmasked >= 5 ? 'Honor unlocked' : 'Drop disguised spies via C++ logic'}
+            />
+            <CollectionCard
+              title="Flawless Gatekeeper"
+              description="Complete any Logic Gate Keep shift with 100% C++ control-structure accuracy."
+              icon={
+                <img
+                  src="/images/logic-gate-keep/relic-royal-gem.png"
+                  alt="Flawless Gatekeeper"
+                  className="w-9 h-9 object-contain"
+                  style={{ imageRendering: 'pixelated' }}
+                />
+              }
+              unlocked={lgkTelemetry.flawlessClears >= 1}
+              progress={`${lgkTelemetry.flawlessClears} flawless shift${lgkTelemetry.flawlessClears === 1 ? '' : 's'} · Best streak ${lgkTelemetry.bestStreak}x`}
+              footer={lgkTelemetry.flawlessClears >= 1 ? 'Honor unlocked' : 'Finish a shift with 0 mistakes'}
+            />
+            <CollectionCard
+              title="Arcane Staff Master"
+              description="Vanquish a towering 3x Final Boss with the Arcane Logic Staff."
+              icon={
+                <img
+                  src="/images/logic-gate-keep/prop-arcane-staff.png"
+                  alt="Arcane Staff Master"
+                  className="w-9 h-9 object-contain"
+                  style={{ imageRendering: 'pixelated' }}
+                />
+              }
+              unlocked={lgkTelemetry.bossesVanquished >= 1}
+              progress={`${lgkTelemetry.bossesVanquished} Final Boss${lgkTelemetry.bossesVanquished === 1 ? '' : 'es'} vanquished`}
+              footer={lgkTelemetry.bossesVanquished >= 1 ? 'Honor unlocked' : 'Defeat a 2-phase Logic Gate Boss'}
             />
           </div>
         </div>

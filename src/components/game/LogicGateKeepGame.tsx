@@ -19,6 +19,10 @@ import {
   Brain,
   Wand2,
   AlertTriangle,
+  ScrollText,
+  Lightbulb,
+  BookOpen,
+  X,
 } from 'lucide-react';
 import type { GameDifficultyTier } from '@/lib/game-engine/types';
 import type { CharacterConfig } from '@/components/character/PixelCharacter';
@@ -29,6 +33,8 @@ import {
   LOGIC_GATE_TIERS,
   evaluateLogicCodingAnswer,
   generateLogicGateKeepRun,
+  getConceptHintTip,
+  getLogicTraceSummary,
 } from '@/lib/game-engine/logic-gate-keep-bank';
 import {
   LOGIC_GATE_SETTINGS,
@@ -44,17 +50,32 @@ import {
   LogicGateVictoryCutscene,
 } from '@/components/game/LogicGateKeepCutscenes';
 
+export interface LogicGateShiftMeta {
+  tier: GameDifficultyTier;
+  missedConcepts: string[];
+  impostorsUnmasked: number;
+  alliesAdmitted: number;
+  bestStreak: number;
+  bossVanquished: boolean;
+  accuracy: number;
+}
+
 interface LogicGateKeepGameProps {
   tier: GameDifficultyTier;
   characterConfig: CharacterConfig;
   characterReady: boolean;
   isAlreadyPurified?: boolean;
   timerSeconds: number | null;
-  onComplete: (correctCount: number, totalEncounters: number) => Promise<void> | void;
+  onComplete: (
+    correctCount: number,
+    totalEncounters: number,
+    meta?: LogicGateShiftMeta
+  ) => Promise<void> | void;
   onFailed: (
     correctCount: number,
     totalEncounters: number,
-    reason: 'hearts' | 'timeout' | 'anticheat'
+    reason: 'hearts' | 'timeout' | 'anticheat',
+    meta?: LogicGateShiftMeta
   ) => Promise<void> | void;
   onExit: () => void;
 }
@@ -84,7 +105,8 @@ type EncounterMachineState =
   | 'spy_lever'
   | 'spy_falling'
   | 'spy_done'
-  // Correct Final Boss (Arcane Staff Blast)
+  // Correct Final Boss (2-Hit Arcane Staff Finale)
+  | 'boss_hit1'
   | 'boss_charging'
   | 'boss_blasting'
   | 'boss_done'
@@ -149,8 +171,18 @@ export function LogicGateKeepGame({
   const [shields, setShields] = useState(3);
   const [correctCount, setCorrectCount] = useState(0);
   const [streak, setStreak] = useState(0);
+  const [bestStreak, setBestStreak] = useState(0);
+  const [alliesAdmitted, setAlliesAdmitted] = useState(0);
+  const [impostorsUnmasked, setImpostorsUnmasked] = useState(0);
   const [missedConcepts, setMissedConcepts] = useState<string[]>([]);
   const [failReason, setFailReason] = useState<'hearts' | 'timeout' | 'anticheat'>('hearts');
+
+  // 2-Hit Final Boss state + Entrance dramatic flare + Hint Scrolls + Gatekeeper Decree Drawer
+  const [bossPhase, setBossPhase] = useState<1 | 2>(1);
+  const [bossEntranceFlash, setBossEntranceFlash] = useState(false);
+  const [hintsLeft, setHintsLeft] = useState(2);
+  const [hintActive, setHintActive] = useState(false);
+  const [showDecree, setShowDecree] = useState(false);
 
   // Timer
   const initialTime = timerSeconds ?? tierConfig.defaultTimerSeconds;
@@ -177,6 +209,20 @@ export function LogicGateKeepGame({
   const resolvingRef = useRef(false);
   const timersRef = useRef<number[]>([]);
   const currentEncounter = encounters[currentIdx] ?? encounters[0];
+
+  // Active question/mode/options (switches seamlessly to Phase 2 on the 2-Hit Final Boss!)
+  const activeQuestion =
+    currentEncounter?.isBoss && bossPhase === 2 && currentEncounter.bossPhase2Question
+      ? currentEncounter.bossPhase2Question
+      : currentEncounter?.question;
+  const activeMode =
+    currentEncounter?.isBoss && bossPhase === 2 && currentEncounter.bossPhase2Mode
+      ? currentEncounter.bossPhase2Mode
+      : currentEncounter?.mode;
+  const activeOptions =
+    currentEncounter?.isBoss && bossPhase === 2 && currentEncounter.bossPhase2Options
+      ? currentEncounter.bossPhase2Options
+      : currentEncounter?.shuffledOptions;
 
   const clearScheduledTimers = useCallback(() => {
     for (const id of timersRef.current) {
@@ -226,6 +272,8 @@ export function LogicGateKeepGame({
     setPortcullisOpen(false);
     setTrapdoorOpen(false);
     setShowPitSplash(false);
+    setBossPhase(1);
+    setHintActive(false);
     setMachineState('spawning');
 
     const { editableCode } = splitStarterCode(currentEncounter.question.codingChallenge.starterCode);
@@ -233,6 +281,8 @@ export function LogicGateKeepGame({
 
     if (currentEncounter.isBoss) {
       pixelSfx.playBossWarning();
+      setBossEntranceFlash(true);
+      schedule(() => setBossEntranceFlash(false), 850);
     }
 
     // Wait 1 frame at off-screen spawn position so CSS transition always walks naturally from left -> stop position
@@ -280,16 +330,62 @@ export function LogicGateKeepGame({
       setResolutionComplete(false);
       setLastWasCorrect(isCorrect);
 
-      const q = currentEncounter.question;
+      const q = activeQuestion;
 
       if (isCorrect) {
+        const nextStreak = streak + 1;
+        setStreak(nextStreak);
+        setBestStreak((b) => Math.max(b, nextStreak));
+
+        if (currentEncounter.isBoss && bossPhase === 1 && currentEncounter.bossPhase2Question) {
+          // 2-HIT FINAL BOSS PHASE 1: Crack the boss barrier with a staff spark, then load Phase 2!
+          setFeedbackText(
+            'Barrier cracked! One more C++ logic solve to unleash the full Arcane Logic Staff Blast!'
+          );
+          setMachineState('boss_hit1');
+          pixelSfx.playStaffBarrierCrack();
+          triggerShake();
+
+          schedule(() => {
+            const p2 = currentEncounter.bossPhase2Question!;
+            const { editableCode } = splitStarterCode(p2.codingChallenge.starterCode);
+            setBossPhase(2);
+            setCodingInput(editableCode);
+            setSelectedOptionId(null);
+            setAnswerResolved(false);
+            setResolutionComplete(false);
+            setLastWasCorrect(null);
+            setFeedbackText('');
+            setHintActive(false);
+            resolvingRef.current = false;
+            setMachineState('inspecting');
+          }, 1100);
+          return;
+        }
+
         const nextCorrect = correctCount + 1;
         setCorrectCount(nextCorrect);
-        setStreak((s) => s + 1);
         setFeedbackText(customFeedback || q.explanation);
 
+        const nextAllies = currentEncounter.kind === 'ally' ? alliesAdmitted + 1 : alliesAdmitted;
+        const nextImpostors =
+          currentEncounter.kind === 'spy' ? impostorsUnmasked + 1 : impostorsUnmasked;
+        if (currentEncounter.kind === 'ally') setAlliesAdmitted(nextAllies);
+        if (currentEncounter.kind === 'spy') setImpostorsUnmasked(nextImpostors);
+
+        const shiftMeta: LogicGateShiftMeta = {
+          tier,
+          missedConcepts,
+          impostorsUnmasked: nextImpostors,
+          alliesAdmitted: nextAllies,
+          bestStreak: Math.max(bestStreak, nextStreak),
+          bossVanquished: currentEncounter.isBoss,
+          accuracy:
+            encounters.length > 0 ? Math.round((nextCorrect / encounters.length) * 100) : 100,
+        };
+
         if (currentEncounter.isBoss) {
-          // FINAL BOSS TWIST: Arcane Logic Staff Blast -> auto-advance to Victory Cutscene!
+          // FINAL BOSS HIT 2: Full Arcane Logic Staff Blast -> Victory Cutscene!
           setMachineState('boss_charging');
           pixelSfx.playHintScroll();
 
@@ -306,20 +402,23 @@ export function LogicGateKeepGame({
 
           schedule(() => {
             setPhase('victory_cutscene');
-            void onComplete(nextCorrect, encounters.length);
+            void onComplete(nextCorrect, encounters.length, shiftMeta);
           }, 1850);
         } else if (currentEncounter.kind === 'ally') {
           // TRUE -> Golden Lever -> Gears & Portcullis open -> Ally walks through -> Portcullis closes -> Auto-advance!
           setMachineState('ally_lever');
           setPortcullisOpen(true);
-          pixelSfx.playNpcHelp();
+          pixelSfx.playLeverClunk();
+          pixelSfx.playPortcullisGrind();
 
           schedule(() => {
             setMachineState('ally_walking_in');
+            pixelSfx.playNpcHelp();
           }, 340);
 
           schedule(() => {
             setPortcullisOpen(false);
+            pixelSfx.playPortcullisGrind();
             setMachineState('ally_done');
           }, 1220);
 
@@ -327,7 +426,7 @@ export function LogicGateKeepGame({
             setResolutionComplete(true);
             if (currentIdx + 1 >= encounters.length) {
               setPhase('victory_cutscene');
-              void onComplete(nextCorrect, encounters.length);
+              void onComplete(nextCorrect, encounters.length, shiftMeta);
             } else {
               setCurrentIdx((idx) => idx + 1);
             }
@@ -336,7 +435,8 @@ export function LogicGateKeepGame({
           // FALSE -> Red Lever -> Gears & Trapdoor open -> Spy unmasks & falls -> Splash -> Trapdoor closes -> Auto-advance!
           setMachineState('spy_lever');
           setTrapdoorOpen(true);
-          pixelSfx.playStampCorrect();
+          pixelSfx.playLeverClunk();
+          pixelSfx.playTrapdoorSnap();
 
           schedule(() => {
             setMachineState('spy_falling');
@@ -345,6 +445,7 @@ export function LogicGateKeepGame({
           schedule(() => {
             setSplashKey((k) => k + 1);
             setShowPitSplash(true);
+            pixelSfx.playMoatSplash();
           }, 500);
 
           schedule(() => {
@@ -357,7 +458,7 @@ export function LogicGateKeepGame({
           schedule(() => {
             if (currentIdx + 1 >= encounters.length) {
               setPhase('victory_cutscene');
-              void onComplete(nextCorrect, encounters.length);
+              void onComplete(nextCorrect, encounters.length, shiftMeta);
             } else {
               setCurrentIdx((idx) => idx + 1);
             }
@@ -367,7 +468,21 @@ export function LogicGateKeepGame({
         // INCORRECT DECISION
         const nextShields = Math.max(0, shields - 1);
         setStreak(0);
-        setMissedConcepts((prev) => (prev.includes(q.concept) ? prev : [...prev, q.concept]));
+        const nextMissed = missedConcepts.includes(q.concept)
+          ? missedConcepts
+          : [...missedConcepts, q.concept];
+        setMissedConcepts(nextMissed);
+
+        const failMeta: LogicGateShiftMeta = {
+          tier,
+          missedConcepts: nextMissed,
+          impostorsUnmasked,
+          alliesAdmitted,
+          bestStreak,
+          bossVanquished: false,
+          accuracy:
+            encounters.length > 0 ? Math.round((correctCount / encounters.length) * 100) : 0,
+        };
 
         if (currentEncounter.kind === 'ally') {
           // Mistakenly dropped an innocent ally into the trapdoor
@@ -377,6 +492,8 @@ export function LogicGateKeepGame({
           );
           setMachineState('wrong_ally_lever');
           setTrapdoorOpen(true);
+          pixelSfx.playLeverClunk();
+          pixelSfx.playTrapdoorSnap();
           pixelSfx.playNpcFail();
 
           schedule(() => {
@@ -386,6 +503,7 @@ export function LogicGateKeepGame({
           schedule(() => {
             setSplashKey((k) => k + 1);
             setShowPitSplash(true);
+            pixelSfx.playMoatSplash();
           }, 560);
 
           schedule(() => {
@@ -397,7 +515,7 @@ export function LogicGateKeepGame({
               schedule(() => {
                 setFailReason('hearts');
                 setPhase('defeat_cutscene');
-                void onFailed(correctCount, encounters.length, 'hearts');
+                void onFailed(correctCount, encounters.length, 'hearts', failMeta);
               }, 700);
             } else {
               setResolutionComplete(true);
@@ -414,6 +532,8 @@ export function LogicGateKeepGame({
           );
           setMachineState('wrong_monster_opening');
           setPortcullisOpen(true);
+          pixelSfx.playLeverClunk();
+          pixelSfx.playPortcullisGrind();
           pixelSfx.playShieldBreak();
 
           schedule(() => {
@@ -422,6 +542,7 @@ export function LogicGateKeepGame({
 
           schedule(() => {
             setPortcullisOpen(false);
+            pixelSfx.playPortcullisGrind();
             setMachineState('wrong_monster_closing');
             setShields(nextShields);
           }, 1600);
@@ -431,7 +552,7 @@ export function LogicGateKeepGame({
             if (nextShields <= 0) {
               setFailReason('hearts');
               setPhase('defeat_cutscene');
-              void onFailed(correctCount, encounters.length, 'hearts');
+              void onFailed(correctCount, encounters.length, 'hearts', failMeta);
             } else {
               setResolutionComplete(true);
             }
@@ -442,10 +563,18 @@ export function LogicGateKeepGame({
     [
       answerResolved,
       currentEncounter,
+      activeQuestion,
+      bossPhase,
       machineState,
       correctCount,
       currentIdx,
       shields,
+      streak,
+      bestStreak,
+      alliesAdmitted,
+      impostorsUnmasked,
+      missedConcepts,
+      tier,
       triggerShake,
       onComplete,
       onFailed,
@@ -461,12 +590,19 @@ export function LogicGateKeepGame({
   };
 
   const handleSubmitCoding = () => {
-    if (answerResolved || machineState !== 'inspecting' || !currentEncounter) return;
-    const result = evaluateLogicCodingAnswer(currentEncounter.question, codingInput);
+    if (answerResolved || machineState !== 'inspecting' || !activeQuestion) return;
+    const result = evaluateLogicCodingAnswer(activeQuestion, codingInput);
     handleResolveOutcome(
       result.passed,
-      `${result.feedback} ${currentEncounter.question.explanation}`
+      `${result.feedback} ${activeQuestion.explanation}`
     );
+  };
+
+  const handleUseHint = () => {
+    if (hintsLeft <= 0 || hintActive || answerResolved || machineState !== 'inspecting') return;
+    setHintsLeft((h) => Math.max(0, h - 1));
+    setHintActive(true);
+    pixelSfx.playHintScroll();
   };
 
   const handleAppendChip = (chip: string) => {
@@ -494,7 +630,14 @@ export function LogicGateKeepGame({
     setShields(3);
     setCorrectCount(0);
     setStreak(0);
+    setBestStreak(0);
+    setAlliesAdmitted(0);
+    setImpostorsUnmasked(0);
     setMissedConcepts([]);
+    setBossPhase(1);
+    setHintsLeft(2);
+    setHintActive(false);
+    setShowDecree(false);
     setTimeLeft(initialTime);
     setPhase('intro');
   };
@@ -508,7 +651,11 @@ export function LogicGateKeepGame({
     activeLever: 'none' | 'golden' | 'red';
   } => {
     const b = anchors.balcony;
-    if (machineState === 'boss_charging' || machineState === 'boss_blasting') {
+    if (
+      machineState === 'boss_hit1' ||
+      machineState === 'boss_charging' ||
+      machineState === 'boss_blasting'
+    ) {
       return {
         leftPct: (b.centerX - 0.01) * 100,
         pose: 'cheer',
@@ -640,6 +787,7 @@ export function LogicGateKeepGame({
       case 'inspecting':
       case 'ally_lever':
       case 'spy_lever':
+      case 'boss_hit1':
       case 'boss_charging':
       case 'wrong_monster_opening':
       case 'wrong_ally_lever':
@@ -788,6 +936,42 @@ export function LogicGateKeepGame({
           </div>
         </div>
 
+        {/* Safe Anti-Cheat Gatekeeper Ledger (aggregate performance metrics ONLY — zero Q&A spoilers!) */}
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="rounded-sm border border-emerald-700/60 bg-[#081913] px-3 py-2 text-center">
+            <div className="text-[10px] font-black uppercase tracking-wider text-emerald-400">
+              Allies Admitted
+            </div>
+            <div className="mt-0.5 font-mono text-base font-black text-emerald-200">
+              {alliesAdmitted}
+            </div>
+          </div>
+          <div className="rounded-sm border border-purple-700/60 bg-[#140a1d] px-3 py-2 text-center">
+            <div className="text-[10px] font-black uppercase tracking-wider text-purple-300">
+              Impostors Unmasked
+            </div>
+            <div className="mt-0.5 font-mono text-base font-black text-purple-100">
+              {impostorsUnmasked}
+            </div>
+          </div>
+          <div className="rounded-sm border border-orange-700/60 bg-[#1c0f08] px-3 py-2 text-center">
+            <div className="text-[10px] font-black uppercase tracking-wider text-orange-300">
+              Best Streak
+            </div>
+            <div className="mt-0.5 font-mono text-base font-black text-orange-200">
+              {bestStreak}x
+            </div>
+          </div>
+          <div className="rounded-sm border border-sky-700/60 bg-[#071524] px-3 py-2 text-center">
+            <div className="text-[10px] font-black uppercase tracking-wider text-sky-300">
+              Time Remaining
+            </div>
+            <div className="mt-0.5 font-mono text-base font-black text-sky-200">
+              {formatClock(timeLeft)}
+            </div>
+          </div>
+        </div>
+
         <div className="rounded-sm border border-emerald-700/80 bg-[#0b1f18] p-4">
           <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-emerald-300">
             <Brain size={15} /> AI Study Coach · CP1-CLO2 Control Structures Debrief
@@ -843,6 +1027,26 @@ export function LogicGateKeepGame({
           You cleared <strong>{correctCount}</strong> of <strong>{encounters.length}</strong>{' '}
           inspections.
         </p>
+        <div className="mx-auto mt-3 grid max-w-lg grid-cols-3 gap-2">
+          <div className="rounded-sm border border-red-900/70 bg-black/35 px-2.5 py-1.5">
+            <div className="text-[9px] font-black uppercase tracking-wider text-red-300/80">
+              Allies Admitted
+            </div>
+            <div className="font-mono text-sm font-black text-amber-200">{alliesAdmitted}</div>
+          </div>
+          <div className="rounded-sm border border-red-900/70 bg-black/35 px-2.5 py-1.5">
+            <div className="text-[9px] font-black uppercase tracking-wider text-red-300/80">
+              Impostors Unmasked
+            </div>
+            <div className="font-mono text-sm font-black text-purple-200">{impostorsUnmasked}</div>
+          </div>
+          <div className="rounded-sm border border-red-900/70 bg-black/35 px-2.5 py-1.5">
+            <div className="text-[9px] font-black uppercase tracking-wider text-red-300/80">
+              Best Streak
+            </div>
+            <div className="font-mono text-sm font-black text-orange-200">{bestStreak}x</div>
+          </div>
+        </div>
         {missedConcepts.length > 0 && (
           <div className="mx-auto mt-4 max-w-lg rounded-sm border border-red-800/80 bg-black/40 p-3.5 text-left">
             <p className="text-[11px] font-black uppercase tracking-wider text-amber-300">
@@ -881,7 +1085,7 @@ export function LogicGateKeepGame({
   }
 
   // ── ACTIVE GAMEPLAY VIEW (UNIFIED ORIGINAL SMARTLEARN PROPORTIONS) ──────────
-  const { commentTip } = splitStarterCode(currentEncounter.question.codingChallenge.starterCode);
+  const { commentTip } = splitStarterCode(activeQuestion.codingChallenge.starterCode);
   const canInteract = !answerResolved && machineState === 'inspecting';
 
   const statusRune = (() => {
@@ -895,6 +1099,12 @@ export function LogicGateKeepGame({
       return {
         label: 'FALSE · TRAPDOOR!',
         cls: 'border-red-400 bg-red-950/95 text-red-200',
+      };
+    }
+    if (machineState === 'boss_hit1') {
+      return {
+        label: 'BARRIER SHATTERED · HIT 1/2!',
+        cls: 'border-amber-300 bg-indigo-950/95 text-amber-200',
       };
     }
     if (machineState === 'boss_charging' || machineState === 'boss_blasting') {
@@ -989,9 +1199,39 @@ export function LogicGateKeepGame({
               <Flame size={11} /> {streak}x
             </span>
           )}
+
+          {shields === 1 && (
+            <span className="inline-flex animate-pulse items-center gap-1 rounded-sm border border-red-500 bg-red-950/90 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-red-200">
+              <AlertTriangle size={11} className="text-red-400" /> Last Shield · Judge Watching
+            </span>
+          )}
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              setShowDecree((v) => !v);
+              pixelSfx.playPageTurn();
+            }}
+            className={`inline-flex items-center gap-1 rounded-sm border px-2 py-1 text-[11px] font-black uppercase tracking-wider transition ${
+              showDecree
+                ? 'border-amber-400 bg-amber-400 text-amber-950'
+                : 'border-sky-600/70 bg-sky-950/70 text-sky-200 hover:border-amber-400 hover:text-amber-200'
+            }`}
+            title="Open C++ Gate Decree Quick Reference"
+          >
+            <BookOpen size={12} /> Decree
+          </button>
+          <button
+            type="button"
+            disabled={hintsLeft <= 0 || hintActive || !canInteract}
+            onClick={handleUseHint}
+            className="inline-flex items-center gap-1 rounded-sm border border-amber-500/70 bg-amber-950/70 px-2 py-1 text-[11px] font-black uppercase tracking-wider text-amber-200 hover:bg-amber-400 hover:text-amber-950 transition disabled:cursor-not-allowed disabled:opacity-45"
+            title="Use a Logic Hint Scroll (rule tip only — never spoils the answer)"
+          >
+            <Lightbulb size={12} /> Hint ({hintsLeft})
+          </button>
           <span className="inline-flex items-center gap-1 rounded-sm border border-slate-700 bg-slate-900 px-2.5 py-1 font-mono text-xs font-bold text-amber-200">
             <Clock size={12} className="text-amber-400" /> {formatClock(timeLeft)}
           </span>
@@ -1048,7 +1288,15 @@ export function LogicGateKeepGame({
                 transformOrigin: 'bottom center',
               }}
             >
-              <div className="relative">
+              <div
+                className="relative"
+                style={{
+                  filter:
+                    streak >= 3
+                      ? 'drop-shadow(0 0 10px rgba(56,189,248,0.85)) drop-shadow(0 0 18px rgba(251,191,36,0.55))'
+                      : undefined,
+                }}
+              >
                 <BattlePixelHero
                   config={characterConfig}
                   pose={balconyHero.pose}
@@ -1094,7 +1342,7 @@ export function LogicGateKeepGame({
                         style={{ imageRendering: 'pixelated' }}
                       />
                       <span className="shrink-0 font-mono text-[11px] font-bold text-amber-100">
-                        {currentEncounter.question.travelerVars
+                        {activeQuestion.travelerVars
                           .map((v) => `${v.key} = ${v.value}`)
                           .join(' · ')}
                       </span>
@@ -1124,64 +1372,104 @@ export function LogicGateKeepGame({
               </div>
             ) : null
           }
-          vfxLayer={(metrics) =>
-            /* Arcane Logic Staff Diagonal Beam Blast (driven by normalized balcony & boss anchors!) */
-            machineState === 'boss_blasting' ? (
-              <>
-                <svg
-                  className="pointer-events-none absolute inset-0 h-full w-full"
-                  viewBox="0 0 100 100"
-                  preserveAspectRatio="none"
-                >
-                  <defs>
-                    <linearGradient id="staffBeamGrad" x1="1" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#e0f2fe" />
-                      <stop offset="45%" stopColor="#38bdf8" />
-                      <stop offset="100%" stopColor="#a855f7" />
-                    </linearGradient>
-                  </defs>
-                  <line
-                    x1={metrics.anchors.balcony.centerX * 100}
-                    y1={(metrics.anchors.balcony.floorY - 0.12) * 100}
-                    x2={metrics.anchors.bridge.bossInspectX * 100}
-                    y2={(metrics.anchors.bridge.groundY - 0.22) * 100}
-                    stroke="url(#staffBeamGrad)"
-                    strokeWidth="3.5"
-                    strokeLinecap="round"
-                    opacity="0.82"
-                  />
-                  <line
-                    x1={metrics.anchors.balcony.centerX * 100}
-                    y1={(metrics.anchors.balcony.floorY - 0.12) * 100}
-                    x2={metrics.anchors.bridge.bossInspectX * 100}
-                    y2={(metrics.anchors.bridge.groundY - 0.22) * 100}
-                    stroke="#ffffff"
-                    strokeWidth="1.3"
-                    strokeLinecap="round"
-                  />
-                </svg>
+          vfxLayer={(metrics) => (
+            <>
+              {/* 1-Shield Tension Crimson Pulse */}
+              {shields === 1 && (
+                <div
+                  className="pointer-events-none absolute inset-0 animate-pulse"
+                  style={{
+                    boxShadow: 'inset 0 0 38px rgba(220,38,38,0.42)',
+                  }}
+                />
+              )}
+
+              {/* Dramatic Boss Entrance Crimson Flare */}
+              {bossEntranceFlash && (
+                <div className="pointer-events-none absolute inset-0 animate-pulse bg-red-600/25" />
+              )}
+
+              {/* Phase 1 Boss Barrier Crack Spark */}
+              {machineState === 'boss_hit1' && (
                 <div
                   className="pointer-events-none absolute"
                   style={{
                     left: `${(metrics.anchors.bridge.bossInspectX * 100).toFixed(2)}%`,
-                    bottom: `${normYToBottomPct(metrics.anchors.bridge.groundY - 0.08).toFixed(2)}%`,
-                    width: '12%',
+                    bottom: `${normYToBottomPct(metrics.anchors.bridge.groundY - 0.1).toFixed(2)}%`,
+                    width: '10%',
                     transform: 'translateX(-50%)',
                   }}
                 >
                   <img
                     src="/images/logic-gate-keep/vfx-impact-smash.png"
-                    alt="Arcane Staff Blast Impact"
-                    className="h-auto w-full"
+                    alt="Barrier Cracked"
+                    className="h-auto w-full animate-ping"
                     style={{
                       imageRendering: 'pixelated',
-                      filter: 'hue-rotate(190deg) brightness(1.25)',
+                      filter: 'hue-rotate(175deg) brightness(1.3)',
                     }}
                   />
                 </div>
-              </>
-            ) : null
-          }
+              )}
+
+              {/* Arcane Logic Staff Diagonal Beam Blast (Hit 2 Boss Finale!) */}
+              {machineState === 'boss_blasting' && (
+                <>
+                  <svg
+                    className="pointer-events-none absolute inset-0 h-full w-full"
+                    viewBox="0 0 100 100"
+                    preserveAspectRatio="none"
+                  >
+                    <defs>
+                      <linearGradient id="staffBeamGrad" x1="1" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#e0f2fe" />
+                        <stop offset="45%" stopColor="#38bdf8" />
+                        <stop offset="100%" stopColor="#a855f7" />
+                      </linearGradient>
+                    </defs>
+                    <line
+                      x1={metrics.anchors.balcony.centerX * 100}
+                      y1={(metrics.anchors.balcony.floorY - 0.12) * 100}
+                      x2={metrics.anchors.bridge.bossInspectX * 100}
+                      y2={(metrics.anchors.bridge.groundY - 0.22) * 100}
+                      stroke="url(#staffBeamGrad)"
+                      strokeWidth="3.5"
+                      strokeLinecap="round"
+                      opacity="0.82"
+                    />
+                    <line
+                      x1={metrics.anchors.balcony.centerX * 100}
+                      y1={(metrics.anchors.balcony.floorY - 0.12) * 100}
+                      x2={metrics.anchors.bridge.bossInspectX * 100}
+                      y2={(metrics.anchors.bridge.groundY - 0.22) * 100}
+                      stroke="#ffffff"
+                      strokeWidth="1.3"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                  <div
+                    className="pointer-events-none absolute"
+                    style={{
+                      left: `${(metrics.anchors.bridge.bossInspectX * 100).toFixed(2)}%`,
+                      bottom: `${normYToBottomPct(metrics.anchors.bridge.groundY - 0.08).toFixed(2)}%`,
+                      width: '12%',
+                      transform: 'translateX(-50%)',
+                    }}
+                  >
+                    <img
+                      src="/images/logic-gate-keep/vfx-impact-smash.png"
+                      alt="Arcane Staff Blast Impact"
+                      className="h-auto w-full"
+                      style={{
+                        imageRendering: 'pixelated',
+                        filter: 'hue-rotate(190deg) brightness(1.25)',
+                      }}
+                    />
+                  </div>
+                </>
+              )}
+            </>
+          )}
           overlayLayer={(metrics) => (
             <>
               {/* In-Stage Traveler Dialogue Overlay (top-left open sky, never obstructs center gate/bridge!) */}
@@ -1204,16 +1492,16 @@ export function LogicGateKeepGame({
 
               {/* In-Stage CLO Concept Tag (top-right open sky) */}
               <div className="pointer-events-none absolute right-2.5 top-2.5 max-w-[28%] rounded-sm border border-sky-600/75 bg-[#071526]/88 px-2.5 py-1 text-right text-[10px] font-bold text-sky-200 shadow-lg backdrop-blur-[2px]">
-                {currentEncounter.question.cloCode} · {currentEncounter.question.concept}
+                {activeQuestion.cloCode} · {activeQuestion.concept}
               </div>
 
-              {/* Final Boss Warning Banner */}
+              {/* Final Boss Warning Banner with 2-Hit Phase Bar */}
               {currentEncounter.isBoss && (
                 <div className="pointer-events-none absolute inset-x-0 top-2.5 flex justify-center px-3">
                   <div className="inline-flex items-center gap-1.5 rounded-sm border-2 border-red-500 bg-[#2a060b]/95 px-3 py-0.5 text-[10px] sm:text-xs font-black uppercase tracking-[0.14em] text-red-200 shadow-lg">
                     <AlertTriangle size={12} className="animate-pulse text-amber-300" />
                     <span>
-                      FINAL BOSS: {currentEncounter.traveler.name} · ARCANE STAFF!
+                      FINAL BOSS: {currentEncounter.traveler.name} · PHASE {bossPhase}/2
                     </span>
                     <Wand2 size={12} className="text-sky-300" />
                   </div>
@@ -1243,6 +1531,44 @@ export function LogicGateKeepGame({
           )}
         />
 
+        {/* ── COLLAPSIBLE GATEKEEPER'S C++ DECREE QUICK-REFERENCE SCROLL ── */}
+        {showDecree && (
+          <div className="border-b border-slate-700 bg-[#07111f] px-3 py-2 text-[11px] text-slate-200">
+            <div className="flex items-center justify-between gap-2 pb-1.5">
+              <div className="flex items-center gap-1.5 font-black uppercase tracking-wider text-amber-300">
+                <ScrollText size={13} /> Gatekeeper&apos;s C++ Control-Structures Decree (CP1-CLO2)
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowDecree(false)}
+                className="rounded-sm border border-slate-700 bg-slate-900 p-0.5 text-slate-400 hover:text-white"
+              >
+                <X size={12} />
+              </button>
+            </div>
+            <div className="grid grid-cols-1 gap-1.5 font-mono text-[10px] sm:grid-cols-3">
+              <div className="rounded-sm border border-slate-800 bg-[#040914] p-2">
+                <div className="font-bold text-sky-300">Logical Gates</div>
+                <div><span className="text-amber-300">&amp;&amp;</span> (AND): both must be true</div>
+                <div><span className="text-amber-300">||</span> (OR): at least one true</div>
+                <div><span className="text-amber-300">!</span> (NOT): flips true ↔ false</div>
+              </div>
+              <div className="rounded-sm border border-slate-800 bg-[#040914] p-2">
+                <div className="font-bold text-sky-300">Relational Gates</div>
+                <div><span className="text-amber-300">== / !=</span> equal / not equal</div>
+                <div><span className="text-amber-300">&lt; / &gt;</span> strictly less / greater</div>
+                <div><span className="text-amber-300">&lt;= / &gt;=</span> includes equality</div>
+              </div>
+              <div className="rounded-sm border border-slate-800 bg-[#040914] p-2">
+                <div className="font-bold text-sky-300">Branching Rules</div>
+                <div><span className="text-amber-300">if / else if</span>: first match only</div>
+                <div><span className="text-amber-300">switch</span>: use <span className="text-emerald-300">break;</span> to stop fall-through</div>
+                <div><span className="text-amber-300">&amp;&amp;</span> runs before <span className="text-amber-300">||</span></div>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* ── COMPACT SIDE-BY-SIDE C++ CONTROL TERMINAL (ZERO SCROLLING, STAGE ALWAYS VISIBLE!) ── */}
         <div className="p-2.5 sm:p-3">
           <div className="space-y-2 rounded-sm border border-slate-700/80 bg-[#060b14] p-3">
@@ -1250,40 +1576,47 @@ export function LogicGateKeepGame({
               <div className="flex items-center gap-2 text-[11px] sm:text-xs font-black uppercase tracking-wider text-amber-300">
                 <Code2 size={14} />
                 <span>
-                  {currentEncounter.mode === 'coding'
+                  {activeMode === 'coding'
                     ? 'C++ Gate Control Terminal · Live Code'
                     : 'Evaluate C++ Gate Condition'}
                 </span>
               </div>
               <span className="text-[10px] sm:text-[11px] font-mono text-slate-400">
                 {currentEncounter.isBoss
-                  ? 'Solve to fire the Arcane Logic Staff!'
+                  ? `Boss Phase ${bossPhase}/2 · Solve to fire the Arcane Logic Staff!`
                   : 'TRUE -> Golden Lever (Open Gate) · FALSE -> Red Lever (Trapdoor)'}
               </span>
             </div>
+
+            {hintActive && !answerResolved && (
+              <div className="flex items-start gap-2 rounded-sm border border-amber-500/70 bg-amber-950/60 px-2.5 py-1.5 text-[11px] text-amber-100">
+                <Lightbulb size={13} className="mt-0.5 shrink-0 text-amber-300" />
+                <span>{getConceptHintTip(activeQuestion)}</span>
+              </div>
+            )}
 
             <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-12 lg:items-stretch">
               {/* Left Column: Prompt + Code Reference (spoiler-free context in Live Coding mode!) */}
               <div className="flex flex-col gap-1.5 lg:col-span-5">
                 <p className="whitespace-normal break-words text-xs sm:text-[13px] font-bold leading-snug text-slate-100">
-                  {currentEncounter.mode === 'coding'
-                    ? currentEncounter.question.codingChallenge.instruction
-                    : currentEncounter.question.prompt}
+                  {activeMode === 'coding'
+                    ? activeQuestion.codingChallenge.instruction
+                    : activeQuestion.prompt}
                 </p>
                 <pre className="flex-1 overflow-x-auto rounded-sm border border-slate-700/80 bg-[#03070f] px-3 py-2 font-mono text-[11px] sm:text-xs leading-snug text-emerald-300">
                   <code>
-                    {currentEncounter.mode === 'coding'
-                      ? currentEncounter.question.codingChallenge.contextCode
-                      : currentEncounter.question.code}
+                    {activeMode === 'coding'
+                      ? activeQuestion.codingChallenge.contextCode
+                      : activeQuestion.code}
                   </code>
                 </pre>
               </div>
 
               {/* Right Column: Student Coding Editor OR Multiple-Choice Options */}
               <div className="flex flex-col justify-between gap-2 lg:col-span-7">
-                {currentEncounter.mode === 'multiple_choice' ? (
+                {activeMode === 'multiple_choice' ? (
                   <div className="grid grid-cols-1 gap-2 my-auto">
-                    {currentEncounter.shuffledOptions.map((opt, idx) => {
+                    {activeOptions.map((opt, idx) => {
                       const isSelected = selectedOptionId === opt.id;
                       const letter = ['A', 'B', 'C'][idx] ?? '•';
                       let btnClass =
@@ -1389,7 +1722,14 @@ export function LogicGateKeepGame({
                   ) : (
                     <XCircle size={15} className="mt-0.5 shrink-0 text-red-400" />
                   )}
-                  <span className="whitespace-normal break-words">{feedbackText}</span>
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <span className="block whitespace-normal break-words">{feedbackText}</span>
+                    {!lastWasCorrect && (
+                      <span className="block font-mono text-[10px] text-amber-200/90">
+                        {getLogicTraceSummary(activeQuestion)}
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 {shields > 0 && lastWasCorrect ? (

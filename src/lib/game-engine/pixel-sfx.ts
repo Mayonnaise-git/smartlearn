@@ -163,6 +163,44 @@ class PixelSfxEngine {
     this.tone(520, 290, 0.09, 'triangle', 0.035, 0.06);
   }
 
+  // ── Logic Gate Keep Mechanical SFX ────────────────────────────────────────
+  playLeverClunk() {
+    // Crisp metallic lever throw + ratchet click
+    this.tone(240, 120, 0.07, 'square', 0.09, 0);
+    this.tone(520, 380, 0.05, 'triangle', 0.07, 0.05);
+  }
+
+  playPortcullisGrind() {
+    // Interlocking gear clicks + heavy iron grate hoist
+    const clicks = [180, 210, 195, 225, 215, 245];
+    clicks.forEach((f, idx) => {
+      this.tone(f, f * 0.72, 0.065, 'sawtooth', 0.06, idx * 0.085);
+      this.tone(f * 2.1, f * 1.9, 0.035, 'square', 0.035, idx * 0.085 + 0.02);
+    });
+  }
+
+  playTrapdoorSnap() {
+    // Sharp wooden bolt release + hinged double-door swing
+    this.tone(310, 95, 0.09, 'square', 0.1, 0);
+    this.tone(180, 70, 0.14, 'sawtooth', 0.08, 0.06);
+    this.tone(420, 260, 0.05, 'triangle', 0.05, 0.12);
+  }
+
+  playMoatSplash() {
+    // Retro water plunge + bubbling splash crest
+    this.tone(280, 110, 0.12, 'sine', 0.09, 0);
+    this.tone(520, 880, 0.09, 'triangle', 0.07, 0.07);
+    this.tone(740, 420, 0.14, 'sine', 0.06, 0.13);
+    this.tone(980, 620, 0.1, 'triangle', 0.045, 0.2);
+  }
+
+  playStaffBarrierCrack() {
+    // Phase 1 Boss hit: arcane spark cracking the boss shield!
+    this.tone(660, 1320, 0.12, 'triangle', 0.09, 0);
+    this.tone(440, 180, 0.16, 'sawtooth', 0.1, 0.09);
+    this.tone(1046.5, 1567.98, 0.18, 'square', 0.08, 0.16);
+  }
+
   startBgm(theme: BgmTheme) {
     if (typeof window === 'undefined') return;
     if (this.activeBgmTheme === theme && this.bgmTimer !== null) return;
