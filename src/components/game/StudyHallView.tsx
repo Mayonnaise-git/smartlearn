@@ -24,6 +24,7 @@ import {
   isScrollVisibleToStudent,
   resolveScrollWeek,
 } from '@/lib/study-scrolls';
+import { StudyHallProfessors } from './StudyHallProfessors';
 
 type ArchiveFilter = 'all' | StudyTermPeriod | 'past';
 type TypeFilter = 'all' | 'notes' | 'videos' | 'labs';
@@ -209,55 +210,32 @@ export function StudyHallView({
       `}</style>
 
       {/* ═══════════════════════════════════════════════════════════════════ */}
-      {/* DESKTOP (md+): FULL-WIDTH PIXEL-ART FOREST STAGE + COMPACT HOUSES  */}
-      {/* Wide left/right forest clearings reserve open space for characters  */}
+      {/* DESKTOP (md+): FULL-WIDTH CRISP PIXEL-ART FOREST + COMPACT HOUSES  */}
+      {/* Razor-sharp left/right forest clearings + 5 lively professors!     */}
       {/* ═══════════════════════════════════════════════════════════════════ */}
       <div className="relative hidden md:block w-full md:h-[310px] lg:h-[336px] overflow-hidden select-none bg-[#06150d]">
-        {/* Full-Width Ambient Forest Backdrop (fills left & right character clearings seamlessly) */}
-        <img
-          src="/images/study-hall-scene.jpg"
-          alt=""
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover object-bottom opacity-45 blur-[2px] brightness-75 saturate-90"
-          style={{ imageRendering: 'pixelated' }}
-        />
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_38%,rgba(4,16,9,0.72)_100%)]" />
-
-        {/* Ambient Forest Fireflies in Left & Right Side Clearings (Character Walk Zones) */}
-        <div className="pointer-events-none absolute inset-0 overflow-hidden">
-          {[
-            { left: '4%', top: '34%', delay: '0.2s', dur: '4.6s' },
-            { left: '9%', top: '62%', delay: '1.5s', dur: '5.2s' },
-            { left: '14%', top: '48%', delay: '0.8s', dur: '4.3s' },
-            { left: '86%', top: '42%', delay: '1.1s', dur: '4.9s' },
-            { left: '91%', top: '64%', delay: '0.4s', dur: '5.0s' },
-            { left: '95%', top: '36%', delay: '1.8s', dur: '4.4s' },
-          ].map((f, idx) => (
-            <span
-              key={`side-firefly-${idx}`}
-              className="absolute h-1.5 w-1.5 rounded-full bg-amber-200/90 shadow-[0_0_8px_2px_rgba(253,224,71,0.75)]"
-              style={{
-                left: f.left,
-                top: f.top,
-                animation: `sh-firefly ${f.dur} ease-in-out ${f.delay} infinite`,
-              }}
+        {/* Seamless 3-Piece Crisp Pixel-Art Backdrop (Zero Blur!) */}
+        <div className="flex h-full w-full items-stretch justify-center">
+          {/* Left Crisp Pixel-Art Forest Clearing */}
+          <div className="relative min-w-0 flex-1 overflow-hidden">
+            <img
+              src="/images/study-hall-side-left.jpg"
+              alt=""
+              aria-hidden="true"
+              className="h-full w-full object-cover object-right"
+              style={{ imageRendering: 'pixelated' }}
             />
-          ))}
-        </div>
+          </div>
 
-        {/* Centered Front-Facing Buildings Diorama (Squeezed Vertically for 100%-Zoom Fit) */}
-        <div className="relative mx-auto h-full aspect-[1344/580] max-w-full">
-          {/* Crisp 16-bit Pixel-Art Front-Facing Buildings with Feathered Side Blend */}
-          <img
-            src="/images/study-hall-scene.jpg"
-            alt="Pixel-art medieval Study Hall lodge and Filter Scrolls kiosk in a night forest clearing"
-            className="h-full w-full object-fill"
-            style={{
-              imageRendering: 'pixelated',
-              maskImage: 'linear-gradient(to right, transparent 0%, black 5%, black 95%, transparent 100%)',
-              WebkitMaskImage: 'linear-gradient(to right, transparent 0%, black 5%, black 95%, transparent 100%)',
-            }}
-          />
+          {/* Centered Front-Facing Buildings Diorama (Squeezed Vertically for 100%-Zoom Fit) */}
+          <div className="relative h-full shrink-0 aspect-[1344/580] max-w-full">
+            {/* Crisp 16-bit Pixel-Art Front-Facing Buildings */}
+            <img
+              src="/images/study-hall-scene.jpg"
+              alt="Pixel-art medieval Study Hall lodge and Filter Scrolls kiosk in a night forest clearing"
+              className="h-full w-full object-fill"
+              style={{ imageRendering: 'pixelated' }}
+            />
 
           {/* Animated Chimney Smoke, Lantern Glows & Forest Fireflies */}
           <div className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -344,7 +322,7 @@ export function StudyHallView({
 
           {/* Wooden Step Buttons Flanking the Wide Stone Staircase */}
           <div
-            className="absolute z-20 flex items-center justify-end gap-1"
+            className="absolute z-30 flex items-center justify-end gap-1"
             style={{ left: '4.0%', top: '86.4%', width: '16.2%' }}
           >
             {(
@@ -372,7 +350,7 @@ export function StudyHallView({
           </div>
 
           <div
-            className="absolute z-20 flex items-center justify-start gap-1"
+            className="absolute z-30 flex items-center justify-start gap-1"
             style={{ left: '41.2%', top: '86.4%', width: '17.5%' }}
           >
             {(
@@ -412,7 +390,7 @@ export function StudyHallView({
 
           {/* 2x2 Category Buttons Seated Cleanly Inside the Dark Recessed Display Panel */}
           <div
-            className="absolute z-20 grid grid-cols-2 gap-1"
+            className="absolute z-30 grid grid-cols-2 gap-1"
             style={{ left: '63.6%', top: '67.0%', width: '17.8%' }}
           >
             <button
@@ -479,11 +457,48 @@ export function StudyHallView({
                 : `Showing ${displayedMaterials.length} scroll${displayedMaterials.length === 1 ? '' : 's'}`}
             </div>
           </div>
+          </div>
+
+          {/* Right Crisp Pixel-Art Forest Clearing */}
+          <div className="relative min-w-0 flex-1 overflow-hidden">
+            <img
+              src="/images/study-hall-side-right.jpg"
+              alt=""
+              aria-hidden="true"
+              className="h-full w-full object-cover object-left"
+              style={{ imageRendering: 'pixelated' }}
+            />
+          </div>
+        </div>
+
+        {/* Ambient Forest Fireflies in Left & Right Side Clearings */}
+        <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
+          {[
+            { left: '4%', top: '34%', delay: '0.2s', dur: '4.6s' },
+            { left: '9%', top: '62%', delay: '1.5s', dur: '5.2s' },
+            { left: '14%', top: '48%', delay: '0.8s', dur: '4.3s' },
+            { left: '86%', top: '42%', delay: '1.1s', dur: '4.9s' },
+            { left: '91%', top: '64%', delay: '0.4s', dur: '5.0s' },
+            { left: '95%', top: '36%', delay: '1.8s', dur: '4.4s' },
+          ].map((f, idx) => (
+            <span
+              key={`side-firefly-${idx}`}
+              className="absolute h-1.5 w-1.5 rounded-full bg-amber-200/90 shadow-[0_0_8px_2px_rgba(253,224,71,0.75)]"
+              style={{
+                left: f.left,
+                top: f.top,
+                animation: `sh-firefly ${f.dur} ease-in-out ${f.delay} infinite`,
+              }}
+            />
+          ))}
         </div>
 
         {/* Full-Width Top Canopy Shading & Smooth Bottom Mossy Fade */}
         <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[28%] bg-gradient-to-b from-[#041009]/90 via-[#06140c]/55 to-transparent" />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-[10%] bg-gradient-to-t from-[#0b1f14] via-[#0b1f14]/40 to-transparent" />
+
+        {/* ── 5 LIVELY CHIBI PROFESSORS PATROLLING & ANIMATING AROUND THE STUDY HALL ── */}
+        <StudyHallProfessors />
 
         {/* ── A. TOP HEADER OVER CANOPY (FULL WIDTH, NO DUPLICATE BACK BUTTON) ── */}
         <div className="absolute inset-x-0 top-0 z-30 flex flex-col items-center px-4 pt-1.5 text-center">
