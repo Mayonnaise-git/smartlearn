@@ -554,12 +554,12 @@ export function RealmCard({
 
   return (
     <div
-      className={`group relative flex h-[612px] flex-col overflow-hidden border-2 text-left transition-all duration-200 ${cardBorder} ${
+      className={`group relative flex h-[540px] flex-col overflow-hidden border-2 text-left transition-all duration-200 ${cardBorder} ${
         !isLocked ? 'hover:-translate-y-0.5' : ''
       }`}
     >
       {/* ── REALM ILLUSTRATION STAGE ── */}
-      <div className="relative h-44 w-full shrink-0 overflow-hidden border-b-2 border-black/60">
+      <div className="relative h-36 w-full shrink-0 overflow-hidden border-b-2 border-black/60">
         {hasCustomRealmThumbnail(scenario.topicId) ? (
           <AnimatedRealmThumbnail
             topicId={scenario.topicId}
@@ -669,13 +669,13 @@ export function RealmCard({
         )}
       </div>
 
-      {/* ── CARD BODY (SPACIOUS FIXED-HEIGHT ROWS — ZERO OVERLAP, ZERO SHIFTING) ── */}
-      <div className="flex flex-1 flex-col justify-between p-4">
+      {/* ── CARD BODY (FITS ONE SCREEN CLEANLY — ZERO OVERLAP, ZERO SHIFTING) ── */}
+      <div className="flex flex-1 flex-col justify-between px-3.5 py-3">
         <div>
-          <div className="flex h-6 items-center justify-between gap-2 overflow-hidden">
+          <div className="flex h-5 items-center justify-between gap-1.5 overflow-hidden">
             <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">
               <span
-                className={`shrink-0 border px-1.5 py-0.5 text-[8px] font-bold uppercase whitespace-nowrap ${
+                className={`shrink-0 border px-1.5 py-0.5 text-[7.5px] font-bold uppercase whitespace-nowrap ${
                   visualState === 'sanctuary'
                     ? 'border-amber-400/80 bg-amber-950/70 text-amber-200'
                     : visualState === 'purified'
@@ -689,7 +689,7 @@ export function RealmCard({
               >
                 {scenario.conceptBadge}
               </span>
-              <span className="truncate text-[10px] font-mono text-stone-400">
+              <span className="truncate text-[9.5px] font-mono text-stone-400">
                 {scenario.mechanicLabel}
               </span>
             </div>
@@ -715,7 +715,7 @@ export function RealmCard({
 
           <h3
             title={scenario.realmName}
-            className={`mt-2 truncate text-base font-black leading-tight transition ${
+            className={`mt-1.5 truncate text-[15px] font-black leading-5 transition ${
               isLocked
                 ? 'text-stone-300'
                 : visualState === 'sanctuary'
@@ -729,13 +729,13 @@ export function RealmCard({
           >
             {scenario.realmName}
           </h3>
-          <p title={scenario.title} className="mt-0.5 truncate text-xs font-semibold text-amber-300/85">
+          <p title={scenario.title} className="mt-0.5 truncate text-[11px] font-semibold leading-4 text-amber-300/85">
             {scenario.title}
           </p>
 
           <p
             title={scenario.introStory}
-            className={`mt-2.5 h-[88px] overflow-hidden text-xs leading-5 ${
+            className={`mt-2 h-[74px] overflow-hidden text-[11px] leading-[18px] ${
               isLocked ? 'text-stone-400' : 'text-stone-300/90'
             }`}
           >
@@ -744,7 +744,7 @@ export function RealmCard({
 
           {isLocked ? (
             <div
-              className={`mt-3 flex h-10 items-center gap-2 overflow-hidden border px-3 text-[10px] leading-tight ${
+              className={`mt-2.5 flex h-9 items-center gap-2 overflow-hidden border px-2.5 text-[10px] leading-tight ${
                 visualState === 'destroyed'
                   ? 'border-emerald-900/70 bg-emerald-950/25 text-emerald-200/80'
                   : 'border-slate-700/80 bg-slate-900/50 text-slate-300'
@@ -759,7 +759,7 @@ export function RealmCard({
             </div>
           ) : (
             <div
-              className={`mt-3 flex h-10 items-center gap-2 overflow-hidden border px-3 text-[10px] font-bold leading-tight ${
+              className={`mt-2.5 flex h-9 items-center gap-2 overflow-hidden border px-2.5 text-[9.5px] font-bold leading-tight ${
                 visualState === 'sanctuary'
                   ? 'border-amber-400/80 bg-amber-950/60 text-amber-200'
                   : visualState === 'purified'
@@ -799,12 +799,12 @@ export function RealmCard({
           )}
         </div>
 
-        {/* ── FOOTER: STATS + RELIC SLOT + ACTION (FIXED HEIGHT, CLEAN SPACING) ── */}
-        <div className="mt-4 shrink-0 border-t border-stone-800/80 pt-3">
+        {/* ── FOOTER: STATS + RELIC SLOT + ACTION + RULE (FIXED HEIGHT, CLEAN SPACING) ── */}
+        <div className="mt-2.5 shrink-0 border-t border-stone-800/80 pt-2.5">
           {!isLocked && savedProgress && typeof bestScore === 'number' ? (
-            <div className="mb-2.5 flex h-5 items-center justify-between text-[10px] font-mono">
+            <div className="mb-2 flex h-4 items-center justify-between text-[10px] font-mono">
               <div className="flex items-center gap-1.5 text-lime-300 font-black">
-                <Trophy size={13} />
+                <Trophy size={12} />
                 <span>
                   BEST: {bestScore}% &middot; {xp} XP
                 </span>
@@ -820,7 +820,7 @@ export function RealmCard({
               </div>
             </div>
           ) : (
-            <div className="mb-2.5 flex h-5 items-center truncate text-[10px] font-mono text-stone-500">
+            <div className="mb-2 flex h-4 items-center truncate text-[10px] font-mono text-stone-500">
               {visualState === 'destroyed'
                 ? 'CLOSED BY PROFESSOR · NATURE RECLAIMED'
                 : visualState === 'locked'
@@ -833,12 +833,12 @@ export function RealmCard({
 
           {/* Fixed-height Relic Slot (always present so cards never stretch or shrink) */}
           {relicUnlocked && scenario.relicReward ? (
-            <div className="mb-3 flex h-7 items-center gap-2 overflow-hidden rounded border border-amber-800/50 bg-amber-950/35 px-2 text-[9px] text-amber-200">
+            <div className="mb-2.5 flex h-7 items-center gap-2 overflow-hidden rounded border border-amber-800/50 bg-amber-950/35 px-2 text-[9px] text-amber-200">
               <span className="shrink-0">{scenario.relicReward.icon}</span>
               <span className="truncate font-bold">{scenario.relicReward.name}</span>
             </div>
           ) : (
-            <div className="mb-3 flex h-7 items-center gap-2 overflow-hidden rounded border border-stone-800/70 bg-black/25 px-2 text-[9px] text-stone-500">
+            <div className="mb-2.5 flex h-7 items-center gap-2 overflow-hidden rounded border border-stone-800/70 bg-black/25 px-2 text-[9px] text-stone-500">
               <Lock size={10} className="shrink-0 text-stone-500" />
               <span className="truncate font-medium">
                 {scenario.relicReward
@@ -852,7 +852,7 @@ export function RealmCard({
             <button
               type="button"
               disabled
-              className="flex h-11 w-full cursor-not-allowed items-center justify-center gap-2 border-2 border-stone-700 bg-stone-900 text-xs font-black uppercase text-stone-500"
+              className="flex h-10 w-full cursor-not-allowed items-center justify-center gap-2 border-2 border-stone-700 bg-stone-900 text-xs font-black uppercase text-stone-500"
             >
               <Lock size={14} />
               <span>{visualState === 'destroyed' ? 'REALM CLOSED' : 'REALM LOCKED'}</span>
@@ -861,7 +861,7 @@ export function RealmCard({
             <button
               type="button"
               onClick={() => onSelect(scenario.id)}
-              className={`flex h-11 w-full items-center justify-center gap-2 border-2 text-xs font-black uppercase transition ${
+              className={`flex h-10 w-full items-center justify-center gap-2 border-2 text-xs font-black uppercase transition ${
                 visualState === 'sanctuary'
                   ? 'border-yellow-300 bg-gradient-to-r from-amber-400 to-yellow-300 text-amber-950 hover:brightness-110 shadow-[0_3px_0_#92400e]'
                   : visualState === 'purified'
@@ -888,7 +888,7 @@ export function RealmCard({
           {/* Subtle Rule / Status Line Inside the Card Bottom */}
           <p
             title={footerRule || undefined}
-            className="mt-2.5 h-5 truncate text-[10px] leading-5 text-stone-400/90"
+            className="mt-2 h-4 truncate text-[9.5px] leading-4 text-stone-400/90"
           >
             {footerRule || '\u00A0'}
           </p>

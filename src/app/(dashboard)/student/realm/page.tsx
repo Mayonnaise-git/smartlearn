@@ -1203,9 +1203,9 @@ export default function GameRealmPage() {
                       <div
                         id={`realm-${scenario.id}`}
                         key={evaluation.topicId}
-                        className="scroll-mt-24 flex flex-col gap-2"
+                        className="scroll-mt-24 flex flex-col gap-1.5"
                       >
-                        <div className="flex h-6 items-center justify-between gap-1.5 overflow-hidden text-[9px] whitespace-nowrap">
+                        <div className="flex h-[22px] items-center justify-between gap-1.5 overflow-hidden text-[9px] whitespace-nowrap">
                           <div className="flex min-w-0 items-center gap-1 overflow-hidden">
                             <span className="shrink-0 font-black uppercase tracking-wider text-stone-300 border border-stone-700 bg-stone-900 px-1.5 py-0.5">
                               {evaluation.alignment.cloCode} · W{evaluation.alignment.weekStart}–W{evaluation.alignment.weekEnd}
@@ -1229,7 +1229,7 @@ export default function GameRealmPage() {
                           </span>
                         </div>
 
-                        <div className="grid h-7 grid-cols-3 gap-1 opacity-45">
+                        <div className="grid h-[26px] grid-cols-3 gap-1 opacity-45">
                           {(['easy', 'intermediate', 'advanced'] as GameDifficultyTier[]).map((tier) => (
                             <div
                               key={tier}
@@ -1286,9 +1286,9 @@ export default function GameRealmPage() {
                       <div
                         id={`realm-${scenario.id}`}
                         key={evaluation.topicId}
-                        className="scroll-mt-24 flex flex-col gap-2"
+                        className="scroll-mt-24 flex flex-col gap-1.5"
                       >
-                        <div className="flex h-6 items-center justify-between gap-1.5 overflow-hidden text-[9px] whitespace-nowrap">
+                        <div className="flex h-[22px] items-center justify-between gap-1.5 overflow-hidden text-[9px] whitespace-nowrap">
                           <div className="flex min-w-0 items-center gap-1 overflow-hidden">
                             <span className="shrink-0 font-black uppercase tracking-wider text-amber-300 border border-purple-500/80 bg-purple-950/90 px-1.5 py-0.5">
                               {evaluation.alignment.cloCode} · W{evaluation.alignment.weekStart}–W{evaluation.alignment.weekEnd}
@@ -1309,7 +1309,7 @@ export default function GameRealmPage() {
                           onKeyDown={(e) => {
                             if (e.key === 'Enter' || e.key === ' ') openRealmEntrancePass();
                           }}
-                          className="group relative flex h-[648px] cursor-pointer overflow-hidden border border-amber-400/80 bg-[#130a1e] p-3.5 shadow-[0_6px_0_#090412] transition hover:border-amber-300 hover:-translate-y-0.5"
+                          className="group relative flex h-[572px] cursor-pointer overflow-hidden border border-amber-400/80 bg-[#130a1e] p-3.5 shadow-[0_6px_0_#090412] transition hover:border-amber-300 hover:-translate-y-0.5"
                         >
                           <div className="flex w-full gap-3.5">
                             {/* Left: Full Clean Arched Pixel-Art Professor Portrait (Zero Name Label) */}
@@ -1375,9 +1375,9 @@ export default function GameRealmPage() {
                   }
 
                   return (
-                    <div id={`realm-${scenario.id}`} key={evaluation.topicId} className="scroll-mt-24 flex flex-col gap-2">
+                    <div id={`realm-${scenario.id}`} key={evaluation.topicId} className="scroll-mt-24 flex flex-col gap-1.5">
                       {/* Syllabus, Competency & Time Alignment Strip (Locked Single-Line Height) */}
-                      <div className="flex h-6 items-center justify-between gap-1.5 overflow-hidden text-[9px] whitespace-nowrap">
+                      <div className="flex h-[22px] items-center justify-between gap-1.5 overflow-hidden text-[9px] whitespace-nowrap">
                         <div className="flex min-w-0 items-center gap-1 overflow-hidden">
                           <span className="shrink-0 font-black uppercase tracking-wider text-sky-200 border border-sky-700/70 bg-sky-950/70 px-1.5 py-0.5">
                             {evaluation.alignment.cloCode} · W{evaluation.alignment.weekStart}–W{evaluation.alignment.weekEnd}
@@ -1403,7 +1403,7 @@ export default function GameRealmPage() {
                       </div>
 
                       {/* Mastery-Gated Difficulty Tier Switcher (Locked Height) */}
-                      <div className="grid h-7 grid-cols-3 gap-1">
+                      <div className="grid h-[26px] grid-cols-3 gap-1">
                         {(['easy', 'intermediate', 'advanced'] as GameDifficultyTier[]).map((tier) => {
                           const unlocked = evaluation.unlockedTiers.includes(tier);
                           const isSelected = activeTier === tier;
@@ -1449,7 +1449,9 @@ export default function GameRealmPage() {
                         scheduleTag={`${evaluation.alignment.termPeriod.toUpperCase()} W${evaluation.alignment.weekStart}–W${evaluation.alignment.weekEnd}`}
                         footerRule={
                           evaluation.nextUnlockRule
-                            ? `Rule: ${evaluation.nextUnlockRule}`
+                            ? `Rule: ${evaluation.nextUnlockRule
+                                .replace(' (or reach 85% composite mastery) to master this competency.', ' to master competency.')
+                                .replace('Foundational (Easy)', 'Foundational')}`
                             : 'All difficulty tiers unlocked for this realm.'
                         }
                       />
