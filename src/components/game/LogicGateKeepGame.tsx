@@ -38,9 +38,9 @@ import {
 } from '@/lib/game-engine/logic-gate-keep-settings';
 import { LogicGateKeepStage } from '@/components/game/LogicGateKeepStage';
 import {
-  LogicGateCutsceneBackdrop,
   LogicGateDefeatCutscene,
   LogicGateIntroCutscene,
+  LogicGateVictoryCelebrationStage,
   LogicGateVictoryCutscene,
 } from '@/components/game/LogicGateKeepCutscenes';
 
@@ -746,66 +746,16 @@ export function LogicGateKeepGame({
 
     return (
       <div className="flex w-full flex-col gap-3">
-        <LogicGateCutsceneBackdrop
-          bgPath="/images/logic-gate-keep/bg-cutscene-victory.png"
-          alt="Royal Celebration Courtyard Victory"
-          borderClass="border-amber-400 shadow-[0_6px_0_#0b1d28]"
-        >
-          {(heroScale) => (
-            <>
-              <div
-                className="absolute z-20 animate-pulse"
-                style={{
-                  left: '55.5%',
-                  bottom: '22%',
-                  width: '5.2%',
-                  transform: 'translateX(-50%)',
-                  filter:
-                    'drop-shadow(0 0 20px rgba(56,189,248,0.95)) drop-shadow(0 0 32px rgba(251,191,36,0.9))',
-                }}
-              >
-                <img
-                  src="/images/logic-gate-keep/relic-royal-gem.png"
-                  alt="Activated Logic Gate Gem"
-                  className="h-auto w-full"
-                  style={{ imageRendering: 'pixelated' }}
-                />
-              </div>
-
-              <div
-                className="absolute z-20"
-                style={{
-                  left: '46%',
-                  bottom: '11%',
-                  transform: 'translateX(-50%)',
-                  transformOrigin: 'bottom center',
-                  filter: 'drop-shadow(0 5px 6px rgba(15,23,42,0.72))',
-                }}
-              >
-                <div className="relative">
-                  <div className="pointer-events-none absolute -top-7 left-1/2 w-max -translate-x-1/2 whitespace-nowrap rounded-sm border border-amber-300 bg-amber-950/95 px-2.5 py-0.5 text-[10px] font-black text-amber-200 shadow">
-                    GREAT JOB! ♪
-                  </div>
-                  <BattlePixelHero
-                    config={characterConfig}
-                    pose="dance"
-                    facing={1}
-                    scale={heroScale(0.35)}
-                    hasSword={false}
-                  />
-                </div>
-              </div>
-
-              <div className="absolute inset-x-0 top-3 z-30 flex justify-center">
-                <div className="inline-flex items-center gap-2 border-2 border-amber-300 bg-[#0b1e2d]/90 px-4 py-1 text-xs sm:text-sm font-black uppercase tracking-[0.2em] text-amber-200 shadow-lg">
-                  <Trophy size={15} className="text-amber-300" />
-                  <span>Logic Gate Keep Purified!</span>
-                  <Sparkles size={15} className="text-sky-300" />
-                </div>
-              </div>
-            </>
-          )}
-        </LogicGateCutsceneBackdrop>
+        <LogicGateVictoryCelebrationStage
+          characterConfig={characterConfig}
+          centerBanner={
+            <div className="inline-flex items-center gap-2 border-2 border-amber-300 bg-[#0b1e2d]/90 px-4 py-1 text-xs sm:text-sm font-black uppercase tracking-[0.2em] text-amber-200 shadow-lg">
+              <Trophy size={15} className="text-amber-300" />
+              <span>Logic Gate Keep Purified!</span>
+              <Sparkles size={15} className="text-sky-300" />
+            </div>
+          }
+        />
 
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-sm border-2 border-amber-400/70 bg-[#07131e] px-4 py-3">
           <div className="flex flex-wrap items-center gap-4 text-xs sm:text-sm">

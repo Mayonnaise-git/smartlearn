@@ -644,76 +644,11 @@ export function LogicGateVictoryCutscene({
           }
         />
       ) : (
-        <LogicGateCutsceneBackdrop
-          bgPath="/images/logic-gate-keep/bg-cutscene-victory.png"
-          alt="Royal Celebration Courtyard Victory"
-          borderClass="border-amber-400 shadow-[0_6px_0_#0b1d28]"
-        >
-          {(heroScale) => (
-            <>
-              {/* Golden celebration glow */}
-              <div className="pointer-events-none absolute inset-0 z-[5] animate-pulse bg-gradient-to-t from-amber-300/12 via-transparent to-sky-200/10" />
-
-              {/* Activated Royal Logic Gate Gem floating beside the victorious hero */}
-              <div
-                className="absolute z-20 animate-pulse"
-                style={{
-                  left: '55.5%',
-                  bottom: '22%',
-                  width: '5.2%',
-                  transform: 'translateX(-50%)',
-                  filter:
-                    'drop-shadow(0 0 22px rgba(56,189,248,1)) drop-shadow(0 0 36px rgba(251,191,36,0.95))',
-                }}
-              >
-                <img
-                  src="/images/logic-gate-keep/relic-royal-gem.png"
-                  alt="Activated Logic Gate Gem"
-                  className="h-auto w-full"
-                  style={{ imageRendering: 'pixelated' }}
-                />
-              </div>
-
-              {/* Victorious Dancing Student Avatar in the Royal Celebration Courtyard */}
-              <div
-                className="absolute z-20"
-                style={{
-                  left: '46%',
-                  bottom: '11%',
-                  transform: 'translateX(-50%)',
-                  transformOrigin: 'bottom center',
-                  filter: 'drop-shadow(0 5px 6px rgba(15,23,42,0.72))',
-                }}
-              >
-                <div className="relative">
-                  <div className="pointer-events-none absolute -top-7 left-1/2 w-max -translate-x-1/2 whitespace-nowrap rounded-sm border border-amber-300 bg-amber-950/95 px-2.5 py-0.5 text-[10px] font-black text-amber-200 shadow">
-                    GREAT JOB! ♪
-                  </div>
-                  <BattlePixelHero
-                    config={characterConfig}
-                    pose="dance"
-                    facing={1}
-                    scale={heroScale(0.35)}
-                    hasSword={false}
-                  />
-                </div>
-              </div>
-
-              <div className="absolute left-3 top-3 z-30 flex items-center gap-2 border border-amber-400/80 bg-black/80 px-3 py-1 text-[11px] font-black uppercase tracking-[0.18em] text-amber-200">
-                <Sparkles size={13} className="text-sky-300" />
-                <span>ROYAL CELEBRATION · LOGIC GATE KEEP PURIFIED!</span>
-              </div>
-
-              <button
-                type="button"
-                onClick={onDone}
-                className="absolute right-3 top-3 z-30 inline-flex items-center gap-1.5 border border-amber-400/80 bg-black/85 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-amber-200 hover:bg-amber-400 hover:text-amber-950 transition"
-              >
-                <FastForward size={12} /> Skip
-              </button>
-            </>
-          )}
-        </LogicGateCutsceneBackdrop>
+        <LogicGateVictoryCelebrationStage
+          characterConfig={characterConfig}
+          headerLabel="ROYAL CELEBRATION · LOGIC GATE KEEP PURIFIED!"
+          onSkip={onDone}
+        />
       )}
 
       <div className="w-full rounded-sm border-2 border-sky-400/70 bg-[#081221] px-5 py-3.5 text-center shadow-lg">
@@ -734,10 +669,258 @@ export function LogicGateVictoryCutscene({
         )}
         {isPurified && (
           <p className="whitespace-normal break-words text-xs sm:text-sm font-black text-emerald-200 leading-relaxed">
-            The Citadel erupts in celebration! Every branch is balanced, every gate stands true! ♪
+            Grand Citadel Judge: &ldquo;Hmph... Splendid logic, Gatekeeper. Ha! The entire Citadel celebrates your triumph!&rdquo; ♪
           </p>
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * Shared Victory Celebration Courtyard Scene used in both the Victory Cutscene finale
+ * and the Victory Summary screen: dancing avatar, glowing Gem, dignified chuckling Judge,
+ * and joyful jumping/cheering NPCs in the crowd.
+ */
+export function LogicGateVictoryCelebrationStage({
+  characterConfig,
+  headerLabel,
+  centerBanner,
+  onSkip,
+}: {
+  characterConfig: CharacterConfig;
+  headerLabel?: string;
+  centerBanner?: React.ReactNode;
+  onSkip?: () => void;
+}) {
+  const cheeringNpcs = [
+    {
+      id: 'crowd-left-far',
+      src: '/images/logic-gate-keep/ally-courier.png',
+      alt: 'Cheering Guard',
+      left: '16.5%',
+      bottom: '13%',
+      height: '25%',
+      delay: '0.15s',
+      dur: '0.72s',
+      flip: false,
+      callout: 'CHEERS!',
+    },
+    {
+      id: 'crowd-merchant',
+      src: '/images/logic-gate-keep/ally-merchant.png',
+      alt: 'Merchant Bram cheering',
+      left: '25%',
+      bottom: '9.5%',
+      height: '30%',
+      delay: '0s',
+      dur: '0.68s',
+      flip: false,
+      callout: 'HUZZAH!',
+    },
+    {
+      id: 'crowd-herbalist',
+      src: '/images/logic-gate-keep/ally-herbalist.png',
+      alt: 'Lyra cheering',
+      left: '34%',
+      bottom: '11.5%',
+      height: '28%',
+      delay: '0.28s',
+      dur: '0.64s',
+      flip: false,
+      callout: 'OUR HERO!',
+    },
+    {
+      id: 'crowd-courier',
+      src: '/images/logic-gate-keep/ally-courier.png',
+      alt: 'Sir Aldric cheering',
+      left: '72.5%',
+      bottom: '10.5%',
+      height: '30%',
+      delay: '0.12s',
+      dur: '0.70s',
+      flip: true,
+      callout: 'BRAVO!',
+    },
+    {
+      id: 'crowd-right-far',
+      src: '/images/logic-gate-keep/ally-herbalist.png',
+      alt: 'Cheering Citizen',
+      left: '81.5%',
+      bottom: '13%',
+      height: '25%',
+      delay: '0.35s',
+      dur: '0.66s',
+      flip: true,
+      callout: '♪ VICTORY!',
+    },
+  ];
+
+  return (
+    <LogicGateCutsceneBackdrop
+      bgPath="/images/logic-gate-keep/bg-cutscene-victory.png"
+      alt="Royal Celebration Courtyard Victory"
+      borderClass="border-amber-400 shadow-[0_6px_0_#0b1d28]"
+    >
+      {(heroScale) => (
+        <>
+          <style jsx>{`
+            @keyframes lgkNpcCheerJump {
+              0%, 100% {
+                transform: translateX(-50%) translateY(0px) scaleY(1);
+              }
+              15% {
+                transform: translateX(-50%) translateY(2px) scaleY(0.95);
+              }
+              45% {
+                transform: translateX(-50%) translateY(-13px) scaleY(1.03);
+              }
+              75% {
+                transform: translateX(-50%) translateY(0px) scaleY(0.97);
+              }
+            }
+            @keyframes lgkJudgeChuckle {
+              0%, 60%, 100% {
+                transform: translateX(-50%) translateY(0px);
+              }
+              68%, 82% {
+                transform: translateX(-50%) translateY(-2px);
+              }
+              75%, 90% {
+                transform: translateX(-50%) translateY(1px);
+              }
+            }
+          `}</style>
+
+          {/* Golden celebration glow */}
+          <div className="pointer-events-none absolute inset-0 z-[5] animate-pulse bg-gradient-to-t from-amber-300/12 via-transparent to-sky-200/10" />
+
+          {/* Joyful jumping & cheering NPCs across the crowd promenade */}
+          {cheeringNpcs.map((npc) => (
+            <div
+              key={npc.id}
+              className="pointer-events-none absolute z-[18] flex items-end justify-center"
+              style={{
+                left: npc.left,
+                bottom: npc.bottom,
+                height: npc.height,
+                transformOrigin: 'bottom center',
+                filter: 'drop-shadow(0 4px 5px rgba(15,23,42,0.68))',
+                animation: `lgkNpcCheerJump ${npc.dur} ease-in-out ${npc.delay} infinite`,
+              }}
+            >
+              <div className="pointer-events-none absolute -top-6 left-1/2 w-max -translate-x-1/2 whitespace-nowrap rounded-sm border border-amber-300/80 bg-[#0b192c]/90 px-1.5 py-0.5 text-[9px] font-black tracking-wide text-amber-200 shadow">
+                {npc.callout}
+              </div>
+              <img
+                src={npc.src}
+                alt={npc.alt}
+                className="h-full w-auto max-w-none object-contain object-bottom"
+                style={{
+                  imageRendering: 'pixelated',
+                  transform: npc.flip ? 'scaleX(-1)' : undefined,
+                }}
+              />
+            </div>
+          ))}
+
+          {/* Activated Royal Logic Gate Gem floating between the hero and the Judge */}
+          <div
+            className="pointer-events-none absolute z-20 animate-pulse"
+            style={{
+              left: '51.5%',
+              bottom: '24%',
+              width: '4.6%',
+              transform: 'translateX(-50%)',
+              filter:
+                'drop-shadow(0 0 20px rgba(56,189,248,1)) drop-shadow(0 0 32px rgba(251,191,36,0.95))',
+            }}
+          >
+            <img
+              src="/images/logic-gate-keep/relic-royal-gem.png"
+              alt="Activated Logic Gate Gem"
+              className="h-auto w-full"
+              style={{ imageRendering: 'pixelated' }}
+            />
+          </div>
+
+          {/* Victorious Dancing Student Avatar in the center promenade */}
+          <div
+            className="pointer-events-none absolute z-[22]"
+            style={{
+              left: '44.5%',
+              bottom: '9.5%',
+              transform: 'translateX(-50%)',
+              transformOrigin: 'bottom center',
+              filter: 'drop-shadow(0 5px 6px rgba(15,23,42,0.75))',
+            }}
+          >
+            <div className="relative">
+              <div className="pointer-events-none absolute -top-7 left-1/2 w-max -translate-x-1/2 whitespace-nowrap rounded-sm border border-amber-300 bg-amber-950/95 px-2.5 py-0.5 text-[10px] font-black text-amber-200 shadow">
+                GREAT JOB! ♪
+              </div>
+              <BattlePixelHero
+                config={characterConfig}
+                pose="dance"
+                facing={1}
+                scale={heroScale(0.35)}
+                hasSword={false}
+              />
+            </div>
+          </div>
+
+          {/* Grand Citadel Judge congratulating & giving a dignified, restrained chuckle */}
+          <div
+            className="pointer-events-none absolute z-[21] flex items-end justify-center"
+            style={{
+              left: '60.5%',
+              bottom: '9.5%',
+              height: '41%',
+              transformOrigin: 'bottom center',
+              filter: 'drop-shadow(0 6px 7px rgba(15,23,42,0.78))',
+              animation: 'lgkJudgeChuckle 2.4s ease-in-out infinite',
+            }}
+          >
+            <div className="pointer-events-none absolute -top-10 left-1/2 w-max max-w-[190px] -translate-x-1/2 rounded-sm border border-amber-400/90 bg-[#1a0b10]/92 px-2.5 py-1 text-center shadow-lg">
+              <div className="text-[8px] font-black uppercase tracking-wider text-amber-300">
+                Grand Citadel Judge
+              </div>
+              <div className="text-[9px] font-bold leading-tight text-amber-100">
+                &ldquo;Hmph… Ha! Well done, Gatekeeper!&rdquo;
+              </div>
+            </div>
+            <img
+              src="/images/logic-gate-keep/npc-citadel-judge.png"
+              alt="Grand Citadel Judge congratulating"
+              className="h-full w-auto max-w-none object-contain object-bottom"
+              style={{ imageRendering: 'pixelated' }}
+            />
+          </div>
+
+          {headerLabel && (
+            <div className="absolute left-3 top-3 z-30 flex items-center gap-2 border border-amber-400/80 bg-black/80 px-3 py-1 text-[11px] font-black uppercase tracking-[0.18em] text-amber-200">
+              <Sparkles size={13} className="text-sky-300" />
+              <span>{headerLabel}</span>
+            </div>
+          )}
+
+          {centerBanner && (
+            <div className="absolute inset-x-0 top-3 z-30 flex justify-center">
+              {centerBanner}
+            </div>
+          )}
+
+          {onSkip && (
+            <button
+              type="button"
+              onClick={onSkip}
+              className="absolute right-3 top-3 z-30 inline-flex items-center gap-1.5 border border-amber-400/80 bg-black/85 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-amber-200 hover:bg-amber-400 hover:text-amber-950 transition"
+            >
+              <FastForward size={12} /> Skip
+            </button>
+          )}
+        </>
+      )}
+    </LogicGateCutsceneBackdrop>
   );
 }
