@@ -1205,21 +1205,21 @@ export default function GameRealmPage() {
                         key={evaluation.topicId}
                         className="scroll-mt-24 flex flex-col gap-2"
                       >
-                        <div className="flex flex-wrap items-center justify-between gap-1.5 text-[9px]">
-                          <div className="flex flex-wrap items-center gap-1">
-                            <span className="font-black uppercase tracking-wider text-stone-300 border border-stone-700 bg-stone-900 px-1.5 py-0.5">
+                        <div className="flex h-6 items-center justify-between gap-1.5 overflow-hidden text-[9px] whitespace-nowrap">
+                          <div className="flex min-w-0 items-center gap-1 overflow-hidden">
+                            <span className="shrink-0 font-black uppercase tracking-wider text-stone-300 border border-stone-700 bg-stone-900 px-1.5 py-0.5">
                               {evaluation.alignment.cloCode} · W{evaluation.alignment.weekStart}–W{evaluation.alignment.weekEnd}
                             </span>
                             {evaluation.competencies.map((comp) => (
                               <span
                                 key={comp.id}
-                                className="font-bold text-stone-300 border border-stone-700 bg-stone-900 px-1.5 py-0.5"
+                                className="shrink-0 font-bold text-stone-300 border border-stone-700 bg-stone-900 px-1.5 py-0.5"
                               >
                                 {comp.code}
                               </span>
                             ))}
                           </div>
-                          <span className="inline-flex items-center gap-1 font-black uppercase text-rose-200 border border-rose-700/80 bg-rose-950/70 px-1.5 py-0.5">
+                          <span className="inline-flex shrink-0 items-center gap-1 font-black uppercase text-rose-200 border border-rose-700/80 bg-rose-950/70 px-1.5 py-0.5">
                             <Lock size={10} />{' '}
                             {evaluation.accessMode === 'closed'
                               ? 'Closed'
@@ -1229,11 +1229,11 @@ export default function GameRealmPage() {
                           </span>
                         </div>
 
-                        <div className="grid grid-cols-3 gap-1 opacity-45">
+                        <div className="grid h-7 grid-cols-3 gap-1 opacity-45">
                           {(['easy', 'intermediate', 'advanced'] as GameDifficultyTier[]).map((tier) => (
                             <div
                               key={tier}
-                              className="flex items-center justify-center gap-1 border border-stone-800 bg-[#121212] px-2 py-1 text-[9px] font-black uppercase tracking-wider text-stone-500"
+                              className="flex h-full items-center justify-center gap-1 border border-stone-800 bg-[#121212] px-2 text-[9px] font-black uppercase tracking-wider text-stone-500"
                             >
                               <Lock size={9} />
                               <span>{tier === 'easy' ? 'Easy' : tier === 'intermediate' ? 'Interm.' : 'Advanced'}</span>
@@ -1253,6 +1253,12 @@ export default function GameRealmPage() {
                           opensWeek={evaluation.alignment.weekStart}
                           scheduleTag={`${evaluation.alignment.termPeriod.toUpperCase()} W${evaluation.alignment.weekStart}–W${evaluation.alignment.weekEnd}`}
                         />
+
+                        <p className="h-8 overflow-hidden line-clamp-2 px-1 text-[10px] leading-4 text-stone-500">
+                          {evaluation.accessMode === 'closed'
+                            ? 'Closed by professor.'
+                            : `Scheduled to open in Week ${evaluation.alignment.weekStart}.`}
+                        </p>
                       </div>
                     );
                   }
@@ -1283,16 +1289,16 @@ export default function GameRealmPage() {
                         key={evaluation.topicId}
                         className="scroll-mt-24 flex flex-col gap-2"
                       >
-                        <div className="flex flex-wrap items-center justify-between gap-1.5 text-[9px]">
-                          <div className="flex flex-wrap items-center gap-1">
-                            <span className="font-black uppercase tracking-wider text-amber-300 border border-purple-500/80 bg-purple-950/90 px-1.5 py-0.5">
+                        <div className="flex h-6 items-center justify-between gap-1.5 overflow-hidden text-[9px] whitespace-nowrap">
+                          <div className="flex min-w-0 items-center gap-1 overflow-hidden">
+                            <span className="shrink-0 font-black uppercase tracking-wider text-amber-300 border border-purple-500/80 bg-purple-950/90 px-1.5 py-0.5">
                               {evaluation.alignment.cloCode} · W{evaluation.alignment.weekStart}–W{evaluation.alignment.weekEnd}
                             </span>
-                            <span className="font-bold text-purple-200 border border-purple-700/70 bg-purple-950/70 px-1.5 py-0.5">
+                            <span className="truncate font-bold text-purple-200 border border-purple-700/70 bg-purple-950/70 px-1.5 py-0.5">
                               ENTRANCE PASS · 30 ITEMS
                             </span>
                           </div>
-                          <span className="inline-flex items-center gap-1 font-black uppercase text-amber-300 border border-amber-400/70 bg-amber-950/80 px-1.5 py-0.5">
+                          <span className="inline-flex shrink-0 items-center gap-1 font-black uppercase text-amber-300 border border-amber-400/70 bg-amber-950/80 px-1.5 py-0.5">
                             <Brain size={10} /> Eligibility Gate
                           </span>
                         </div>
@@ -1304,7 +1310,7 @@ export default function GameRealmPage() {
                           onKeyDown={(e) => {
                             if (e.key === 'Enter' || e.key === ' ') openRealmEntrancePass();
                           }}
-                          className="group relative flex flex-1 cursor-pointer overflow-hidden border border-amber-400/80 bg-[#130a1e] p-3.5 shadow-[0_6px_0_#090412] transition hover:border-amber-300 hover:-translate-y-0.5"
+                          className="group relative flex h-[504px] cursor-pointer overflow-hidden border border-amber-400/80 bg-[#130a1e] p-3.5 shadow-[0_6px_0_#090412] transition hover:border-amber-300 hover:-translate-y-0.5"
                         >
                           <div className="flex w-full gap-3.5">
                             {/* Left: Full Clean Arched Pixel-Art Professor Portrait (Zero Name Label) */}
@@ -1355,7 +1361,7 @@ export default function GameRealmPage() {
                                   e.stopPropagation();
                                   openRealmEntrancePass();
                                 }}
-                                className="inline-flex w-full items-center justify-center gap-1.5 rounded-[2px] bg-amber-400 px-3 py-2 text-[10px] font-black uppercase tracking-wider text-amber-950 shadow-[0_3px_0_#78350f] transition hover:bg-amber-300"
+                                className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-[2px] bg-amber-400 px-3 text-[10px] font-black uppercase tracking-wider text-amber-950 shadow-[0_3px_0_#78350f] transition hover:bg-amber-300"
                               >
                                 <Sparkles size={13} /> Enter Exam Hall
                               </button>
@@ -1363,7 +1369,7 @@ export default function GameRealmPage() {
                           </div>
                         </div>
 
-                        <p className="text-[10px] leading-4 text-purple-200/75 px-1">
+                        <p className="h-8 overflow-hidden line-clamp-2 px-1 text-[10px] leading-4 text-purple-200/75">
                           Complete once to unlock {evaluation.realmTitle} · High ≥80% (All Tiers) · Medium ≥50% (Easy + Interm.)
                         </p>
                       </div>
@@ -1372,34 +1378,34 @@ export default function GameRealmPage() {
 
                   return (
                     <div id={`realm-${scenario.id}`} key={evaluation.topicId} className="scroll-mt-24 flex flex-col gap-2">
-                      {/* Syllabus, Competency & Time Alignment Strip */}
-                      <div className="flex flex-wrap items-center justify-between gap-1.5 text-[9px]">
-                        <div className="flex flex-wrap items-center gap-1">
-                          <span className="font-black uppercase tracking-wider text-sky-200 border border-sky-700/70 bg-sky-950/70 px-1.5 py-0.5">
+                      {/* Syllabus, Competency & Time Alignment Strip (Locked Single-Line Height) */}
+                      <div className="flex h-6 items-center justify-between gap-1.5 overflow-hidden text-[9px] whitespace-nowrap">
+                        <div className="flex min-w-0 items-center gap-1 overflow-hidden">
+                          <span className="shrink-0 font-black uppercase tracking-wider text-sky-200 border border-sky-700/70 bg-sky-950/70 px-1.5 py-0.5">
                             {evaluation.alignment.cloCode} · W{evaluation.alignment.weekStart}–W{evaluation.alignment.weekEnd}
                           </span>
                           {evaluation.competencies.map((comp) => (
                             <span
                               key={comp.id}
-                              className="font-bold text-emerald-200 border border-emerald-700/70 bg-emerald-950/70 px-1.5 py-0.5"
+                              className="shrink-0 font-bold text-emerald-200 border border-emerald-700/70 bg-emerald-950/70 px-1.5 py-0.5"
                             >
                               {comp.code}
                             </span>
                           ))}
                         </div>
                         {evaluation.isCurrentLearningNeed ? (
-                          <span className="inline-flex items-center gap-1 font-black uppercase text-amber-300 border border-amber-400/70 bg-amber-950/80 px-1.5 py-0.5">
-                            <Brain size={10} /> Current Need · {evaluation.masteryScore}%
+                          <span className="inline-flex shrink-0 items-center gap-1 font-black uppercase text-amber-300 border border-amber-400/70 bg-amber-950/80 px-1.5 py-0.5">
+                            <Brain size={10} /> Need · {evaluation.masteryScore}%
                           </span>
                         ) : (
-                          <span className="font-bold text-emerald-300/80 border border-emerald-800 bg-[#0d2018] px-1.5 py-0.5">
+                          <span className="shrink-0 font-bold text-emerald-300/80 border border-emerald-800 bg-[#0d2018] px-1.5 py-0.5">
                             Mastery: {evaluation.masteryScore}%
                           </span>
                         )}
                       </div>
 
-                      {/* Mastery-Gated Difficulty Tier Switcher */}
-                      <div className="grid grid-cols-3 gap-1">
+                      {/* Mastery-Gated Difficulty Tier Switcher (Locked Height) */}
+                      <div className="grid h-7 grid-cols-3 gap-1">
                         {(['easy', 'intermediate', 'advanced'] as GameDifficultyTier[]).map((tier) => {
                           const unlocked = evaluation.unlockedTiers.includes(tier);
                           const isSelected = activeTier === tier;
@@ -1417,7 +1423,7 @@ export default function GameRealmPage() {
                                   ? `Select ${getTierLabel(tier)}`
                                   : evaluation.nextUnlockRule || 'Locked by mastery rules'
                               }
-                              className={`flex items-center justify-center gap-1 border px-2 py-1 text-[9px] font-black uppercase tracking-wider transition ${
+                              className={`flex h-full items-center justify-center gap-1 border px-2 text-[9px] font-black uppercase tracking-wider transition ${
                                 isSelected
                                   ? 'border-amber-400 bg-amber-400 text-amber-950'
                                   : unlocked
@@ -1445,11 +1451,16 @@ export default function GameRealmPage() {
                         scheduleTag={`${evaluation.alignment.termPeriod.toUpperCase()} W${evaluation.alignment.weekStart}–W${evaluation.alignment.weekEnd}`}
                       />
 
-                      {evaluation.nextUnlockRule && (
-                        <p className="text-[10px] leading-4 text-amber-200/75 px-1">
-                          Rule: {evaluation.nextUnlockRule}
-                        </p>
-                      )}
+                      <p
+                        title={evaluation.nextUnlockRule || 'All difficulty tiers unlocked for this realm.'}
+                        className={`h-8 overflow-hidden line-clamp-2 px-1 text-[10px] leading-4 ${
+                          evaluation.nextUnlockRule ? 'text-amber-200/75' : 'text-emerald-300/65'
+                        }`}
+                      >
+                        {evaluation.nextUnlockRule
+                          ? `Rule: ${evaluation.nextUnlockRule}`
+                          : 'All difficulty tiers unlocked for this realm.'}
+                      </p>
                     </div>
                   );
                 })}

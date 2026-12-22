@@ -552,12 +552,12 @@ export function RealmCard({
 
   return (
     <div
-      className={`group relative flex flex-col justify-between overflow-hidden border-2 text-left transition-all duration-200 ${cardBorder} ${
+      className={`group relative flex h-[468px] flex-col overflow-hidden border-2 text-left transition-all duration-200 ${cardBorder} ${
         !isLocked ? 'hover:-translate-y-0.5' : ''
       }`}
     >
       {/* ── REALM ILLUSTRATION STAGE ── */}
-      <div className="relative h-44 w-full overflow-hidden border-b-2 border-black/60">
+      <div className="relative h-40 w-full shrink-0 overflow-hidden border-b-2 border-black/60">
         {hasCustomRealmThumbnail(scenario.topicId) ? (
           <AnimatedRealmThumbnail
             topicId={scenario.topicId}
@@ -667,13 +667,13 @@ export function RealmCard({
         )}
       </div>
 
-      {/* ── CARD BODY ── */}
-      <div className="flex flex-1 flex-col justify-between p-5">
-        <div>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
+      {/* ── CARD BODY (LOCKED ROW HEIGHTS SO EVERY SLOT & DIFFICULTY MATCHES PIXEL-FOR-PIXEL) ── */}
+      <div className="flex min-h-0 flex-1 flex-col justify-between p-4">
+        <div className="min-h-0">
+          <div className="flex h-6 items-center justify-between gap-2 overflow-hidden">
+            <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">
               <span
-                className={`border px-2 py-0.5 text-[8px] font-bold uppercase ${
+                className={`shrink-0 border px-1.5 py-0.5 text-[8px] font-bold uppercase whitespace-nowrap ${
                   visualState === 'sanctuary'
                     ? 'border-amber-400/80 bg-amber-950/70 text-amber-200'
                     : visualState === 'purified'
@@ -687,14 +687,14 @@ export function RealmCard({
               >
                 {scenario.conceptBadge}
               </span>
-              <span className="text-[10px] font-mono text-stone-400">
+              <span className="truncate text-[10px] font-mono text-stone-400">
                 {scenario.mechanicLabel}
               </span>
             </div>
 
             {/* 3-Tier Completion Pips */}
             {!isLocked && (
-              <div className="flex items-center gap-1" title={`${completedTiersCount} of 3 difficulty tiers completed`}>
+              <div className="flex shrink-0 items-center gap-1" title={`${completedTiersCount} of 3 difficulty tiers completed`}>
                 {[1, 2, 3].map((step) => (
                   <span
                     key={step}
@@ -712,7 +712,8 @@ export function RealmCard({
           </div>
 
           <h3
-            className={`mt-2.5 text-lg font-black transition ${
+            title={scenario.realmName}
+            className={`mt-2 truncate text-base font-black leading-tight transition ${
               isLocked
                 ? 'text-stone-300'
                 : visualState === 'sanctuary'
@@ -726,100 +727,80 @@ export function RealmCard({
           >
             {scenario.realmName}
           </h3>
-          <p className="mt-0.5 text-xs font-semibold text-amber-300/85">
+          <p title={scenario.title} className="mt-0.5 truncate text-xs font-semibold text-amber-300/85">
             {scenario.title}
           </p>
 
-          <p className={`mt-2.5 text-xs leading-5 ${isLocked ? 'text-stone-400' : 'text-stone-300/90'}`}>
+          <p
+            title={scenario.introStory}
+            className={`mt-2 h-[60px] overflow-hidden line-clamp-3 text-xs leading-5 ${
+              isLocked ? 'text-stone-400' : 'text-stone-300/90'
+            }`}
+          >
             {scenario.introStory}
           </p>
 
-          {onOpenStudyScroll && (
-            <button
-              type="button"
-              onClick={onOpenStudyScroll}
-              className="mb-2 flex w-full items-center justify-between gap-2 border border-amber-500/50 bg-[#15120b] px-3 py-2 text-[10px] font-black uppercase tracking-wider text-amber-200 transition hover:border-amber-300 hover:bg-amber-950/60"
-            >
-              <span className="inline-flex items-center gap-1.5">
-                <BookOpen size={13} className="text-amber-300" />
-                <span>Study Scroll &amp; Modules</span>
-              </span>
-              <span className="flex items-center gap-1.5">
-                {unreadStudyCount > 0 && (
-                  <span className="border border-emerald-400/80 bg-emerald-950 px-1.5 py-0.5 text-[9px] text-emerald-200">
-                    {unreadStudyCount} New
-                  </span>
-                )}
-                <span className="border border-amber-500/40 bg-black/40 px-1.5 py-0.5 text-[9px] text-amber-100">
-                  {studyMaterialCount > 0 ? `${studyMaterialCount} Posted + Ref` : 'Core Ref'}
-                </span>
-              </span>
-            </button>
-          )}
-
           {isLocked ? (
             <div
-              className={`mt-3 flex items-start gap-2 border px-3 py-2 text-[10px] leading-4 ${
+              className={`mt-2.5 flex h-9 items-center gap-2 overflow-hidden border px-2.5 text-[10px] leading-tight ${
                 visualState === 'destroyed'
                   ? 'border-emerald-900/70 bg-emerald-950/25 text-emerald-200/80'
                   : 'border-slate-700/80 bg-slate-900/50 text-slate-300'
               }`}
             >
               {visualState === 'destroyed' ? (
-                <Sprout size={13} className="mt-0.5 shrink-0 text-emerald-400" />
+                <Sprout size={13} className="shrink-0 text-emerald-400" />
               ) : (
-                <Lock size={13} className="mt-0.5 shrink-0 text-amber-400" />
+                <Lock size={13} className="shrink-0 text-amber-400" />
               )}
-              <span>{lockReason || 'This realm is currently closed.'}</span>
+              <span className="line-clamp-2">{lockReason || 'This realm is currently closed.'}</span>
             </div>
           ) : (
-            studentDifficulty && (
-              <div
-                className={`mt-3 flex items-center gap-2 border px-2.5 py-1.5 text-[9px] font-bold ${
-                  visualState === 'sanctuary'
-                    ? 'border-amber-400/80 bg-amber-950/60 text-amber-200'
-                    : visualState === 'purified'
-                      ? 'border-emerald-600/70 bg-emerald-950/60 text-emerald-200'
-                      : isMenacingOpen
-                        ? 'border-rose-500/80 bg-rose-950/60 text-rose-200'
+            <div
+              className={`mt-2.5 flex h-9 items-center gap-2 overflow-hidden border px-2.5 text-[9px] font-bold leading-tight ${
+                visualState === 'sanctuary'
+                  ? 'border-amber-400/80 bg-amber-950/60 text-amber-200'
+                  : visualState === 'purified'
+                    ? 'border-emerald-600/70 bg-emerald-950/60 text-emerald-200'
+                    : isMenacingOpen
+                      ? 'border-rose-500/80 bg-rose-950/60 text-rose-200'
+                      : studentDifficulty === 'moderate'
+                        ? 'border-purple-500/70 bg-purple-950/60 text-purple-200'
+                        : 'border-sky-600/70 bg-sky-950/60 text-sky-200'
+              }`}
+            >
+              {visualState === 'sanctuary' ? (
+                <Crown size={13} className="text-yellow-300 shrink-0" />
+              ) : visualState === 'purified' ? (
+                <CheckCircle2 size={13} className="text-emerald-400 shrink-0" />
+              ) : (
+                <ShieldAlert size={13} className={isMenacingOpen ? 'text-rose-400 shrink-0' : 'text-amber-400 shrink-0'} />
+              )}
+              <span className="truncate">
+                {visualState === 'sanctuary'
+                  ? 'GOLDEN SANCTUARY · All 3 Difficulties Mastered!'
+                  : visualState === 'purified'
+                    ? `TIER PURIFIED · ${completedTiersCount}/3 Difficulties Completed`
+                    : scenario.topicId === 'cp1_variables'
+                      ? studentDifficulty === 'struggling'
+                        ? 'ENTRY TRIAL · Slime Forest (10 Encounters)'
                         : studentDifficulty === 'moderate'
-                          ? 'border-purple-500/70 bg-purple-950/60 text-purple-200'
-                          : 'border-sky-600/70 bg-sky-950/60 text-sky-200'
-                }`}
-              >
-                {visualState === 'sanctuary' ? (
-                  <Crown size={13} className="text-yellow-300 shrink-0" />
-                ) : visualState === 'purified' ? (
-                  <CheckCircle2 size={13} className="text-emerald-400 shrink-0" />
-                ) : (
-                  <ShieldAlert size={13} className={isMenacingOpen ? 'text-rose-400 shrink-0' : 'text-amber-400 shrink-0'} />
-                )}
-                <span>
-                  {visualState === 'sanctuary'
-                    ? 'GOLDEN SANCTUARY · All 3 Difficulties Mastered!'
-                    : visualState === 'purified'
-                      ? `TIER PURIFIED · ${completedTiersCount}/3 Difficulties Completed`
-                      : scenario.topicId === 'cp1_variables'
-                        ? studentDifficulty === 'struggling'
-                          ? 'ENTRY TRIAL · Slime Forest (10 Encounters)'
-                          : studentDifficulty === 'moderate'
-                            ? 'STORM TRIAL · Horned River Troll (15 Encounters)'
-                            : 'BOSS GAUNTLET · Mist-Wraith Stalker (20 Encounters)'
-                        : studentDifficulty === 'struggling'
-                          ? 'ENTRY TRIAL · Foundational (5 Encounters)'
-                          : studentDifficulty === 'moderate'
-                            ? 'STORM TRIAL · Intermediate (8 Encounters)'
-                            : 'BOSS GAUNTLET · Advanced (10 Encounters)'}
-                </span>
-              </div>
-            )
+                          ? 'STORM TRIAL · Horned River Troll (15 Encounters)'
+                          : 'BOSS GAUNTLET · Mist-Wraith Stalker (20 Encounters)'
+                      : studentDifficulty === 'struggling'
+                        ? 'ENTRY TRIAL · Foundational (5 Encounters)'
+                        : studentDifficulty === 'moderate'
+                          ? 'STORM TRIAL · Intermediate (8 Encounters)'
+                          : 'BOSS GAUNTLET · Advanced (10 Encounters)'}
+              </span>
+            </div>
           )}
         </div>
 
-        {/* ── FOOTER: STATS + ACTION ── */}
-        <div className="mt-5 border-t border-stone-800/80 pt-3">
+        {/* ── FOOTER: STATS + RELIC SLOT + ACTION (FIXED HEIGHT) ── */}
+        <div className="mt-3 shrink-0 border-t border-stone-800/80 pt-3">
           {!isLocked && savedProgress && typeof bestScore === 'number' ? (
-            <div className="mb-3 flex items-center justify-between text-[10px] font-mono">
+            <div className="mb-2 flex h-5 items-center justify-between text-[10px] font-mono">
               <div className="flex items-center gap-1.5 text-lime-300 font-black">
                 <Trophy size={13} />
                 <span>
@@ -837,7 +818,7 @@ export function RealmCard({
               </div>
             </div>
           ) : (
-            <div className="mb-3 text-[10px] font-mono text-stone-500">
+            <div className="mb-2 flex h-5 items-center truncate text-[10px] font-mono text-stone-500">
               {visualState === 'destroyed'
                 ? 'CLOSED BY PROFESSOR · NATURE RECLAIMED'
                 : visualState === 'locked'
@@ -848,41 +829,28 @@ export function RealmCard({
             </div>
           )}
 
-          {relicUnlocked && scenario.relicReward && (
-            <div className="mb-3 flex items-center gap-2 rounded border border-amber-800/40 bg-amber-950/30 px-2 py-1 text-[9px] text-amber-200">
-              <span>{scenario.relicReward.icon}</span>
-              <span className="font-bold">{scenario.relicReward.name}</span>
+          {/* Fixed-height Relic Slot (always present so cards never stretch or shrink) */}
+          {relicUnlocked && scenario.relicReward ? (
+            <div className="mb-2.5 flex h-7 items-center gap-2 overflow-hidden rounded border border-amber-800/50 bg-amber-950/35 px-2 text-[9px] text-amber-200">
+              <span className="shrink-0">{scenario.relicReward.icon}</span>
+              <span className="truncate font-bold">{scenario.relicReward.name}</span>
             </div>
-          )}
-
-          {onOpenStudyScroll && (
-            <button
-              type="button"
-              onClick={onOpenStudyScroll}
-              className="mb-2 flex w-full items-center justify-between gap-2 border border-amber-500/50 bg-[#15120b] px-3 py-2 text-[10px] font-black uppercase tracking-wider text-amber-200 transition hover:border-amber-300 hover:bg-amber-950/60"
-            >
-              <span className="inline-flex items-center gap-1.5">
-                <BookOpen size={13} className="text-amber-300" />
-                <span>Study Scroll &amp; Modules</span>
+          ) : (
+            <div className="mb-2.5 flex h-7 items-center gap-2 overflow-hidden rounded border border-stone-800/70 bg-black/25 px-2 text-[9px] text-stone-500">
+              <Lock size={10} className="shrink-0 text-stone-500" />
+              <span className="truncate font-medium">
+                {scenario.relicReward
+                  ? `Relic: ${scenario.relicReward.name}`
+                  : 'Relic sealed in this realm'}
               </span>
-              <span className="flex items-center gap-1.5">
-                {unreadStudyCount > 0 && (
-                  <span className="border border-emerald-400/80 bg-emerald-950 px-1.5 py-0.5 text-[9px] text-emerald-200">
-                    {unreadStudyCount} New
-                  </span>
-                )}
-                <span className="border border-amber-500/40 bg-black/40 px-1.5 py-0.5 text-[9px] text-amber-100">
-                  {studyMaterialCount > 0 ? `${studyMaterialCount} Posted + Ref` : 'Core Ref'}
-                </span>
-              </span>
-            </button>
+            </div>
           )}
 
           {isLocked ? (
             <button
               type="button"
               disabled
-              className="flex w-full cursor-not-allowed items-center justify-center gap-2 border-2 border-stone-700 bg-stone-900 py-2.5 text-xs font-black uppercase text-stone-500"
+              className="flex h-10 w-full cursor-not-allowed items-center justify-center gap-2 border-2 border-stone-700 bg-stone-900 text-xs font-black uppercase text-stone-500"
             >
               <Lock size={14} />
               <span>{visualState === 'destroyed' ? 'REALM CLOSED' : 'REALM LOCKED'}</span>
@@ -891,7 +859,7 @@ export function RealmCard({
             <button
               type="button"
               onClick={() => onSelect(scenario.id)}
-              className={`flex w-full items-center justify-center gap-2 border-2 py-2.5 text-xs font-black uppercase transition ${
+              className={`flex h-10 w-full items-center justify-center gap-2 border-2 text-xs font-black uppercase transition ${
                 visualState === 'sanctuary'
                   ? 'border-yellow-300 bg-gradient-to-r from-amber-400 to-yellow-300 text-amber-950 hover:brightness-110 shadow-[0_3px_0_#92400e]'
                   : visualState === 'purified'
