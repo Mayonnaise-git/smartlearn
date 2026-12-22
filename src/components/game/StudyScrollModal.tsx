@@ -39,6 +39,8 @@ interface StudyScrollModalProps {
   topicName: string;
   materials: StudyScrollMaterial[];
   activeWeek: number;
+  initialTermFilter?: 'all' | StudyTermPeriod;
+  initialStatusFilter?: StatusFilter;
   readScrollIds?: Set<string>;
   onToggleRead?: (scrollId: string, nextRead: boolean) => void;
   aiFocusNote?: string | null;
@@ -53,6 +55,8 @@ export function StudyScrollModal({
   topicName,
   materials,
   activeWeek,
+  initialTermFilter = 'all',
+  initialStatusFilter = 'all',
   readScrollIds = new Set(),
   onToggleRead,
   aiFocusNote,
@@ -64,8 +68,8 @@ export function StudyScrollModal({
   const coreRef = !isAllMode ? CORE_STUDY_SCROLLS[topicId] : undefined;
   const prof = !isAllMode ? REALM_PROFESSORS[topicId as Cp1TopicId] : undefined;
 
-  const [termFilter, setTermFilter] = useState<'all' | StudyTermPeriod>('all');
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [termFilter, setTermFilter] = useState<'all' | StudyTermPeriod>(initialTermFilter);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(initialStatusFilter);
 
   // Only show materials unlocked for the student's current syllabus week (or explicit Advance Study)
   const visibleMaterials = useMemo(

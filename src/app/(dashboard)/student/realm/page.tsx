@@ -72,9 +72,12 @@ import { RealmCard } from '@/components/game/RealmCard';
 import { StudyScrollModal } from '@/components/game/StudyScrollModal';
 import {
   StudyScrollMaterial,
+  StudyTermPeriod,
+  STUDY_TERM_META,
   isScrollVisibleToStudent,
   loadStudentReadScrollIds,
   loadStudyScrollMaterials,
+  resolveScrollWeek,
   setStudentScrollRead,
 } from '@/lib/study-scrolls';
 import {
@@ -184,6 +187,8 @@ export default function GameRealmPage() {
     scenarioId: string;
     canEnter: boolean;
     aiFocusNote?: string | null;
+    initialTermFilter?: 'all' | StudyTermPeriod;
+    initialStatusFilter?: 'all' | 'this-week' | 'past' | 'unread' | 'completed';
   } | null>(null);
 
   useEffect(() => {
@@ -960,47 +965,188 @@ export default function GameRealmPage() {
             </div>
           </header>
 
-          {/* Subject selector: each tab shows only its own configured RPG realms. */}
-          <section className="space-y-4">
-            <div>
-              <div className="flex items-center gap-2 text-emerald-300">
-                <BookOpen size={16} />
-                <h2 className="text-xs font-black uppercase tracking-[.2em]">Choose a Learning Subject</h2>
-              </div>
-              <p className="mt-1 text-[11px] text-emerald-100/65">
-                Select a subject to view its available topic-based adventures. Only playable realms are listed.
-              </p>
-            </div>
+          {/* Study Hall: Dedicated pre-realm study hub (replaces cramped per-realm buttons & empty subject slots) */}
+          {(() => {
+            const activeWeek = learningNeedsReport.syllabusWindow.activeWeek;
+            const unlockedScrolls = studyMaterials.filter((m) =>
+              isScrollVisibleToStudent(m, activeWeek)
+            );
+            const thisWeekScrolls = unlockedScrolls.filter(
+              (m) => resolveScrollWeek(m) === activeWeek
+            );
+            const unreadTotal = unlockedScrolls.filter((m) => !readScrollIds.has(m.id)).length;
+            const thisWeekUnread = thisWeekScrolls.filter((m) => !readScrollIds.has(m.id)).length;
+            const completedTotal = unlockedScrolls.length - unreadTotal;
+            const readPct =
+              unlockedScrolls.length > 0
+                ? Math.round((completedTotal / unlockedScrolls.length) * 100)
+                : 0;
 
-            <div className="grid gap-3 sm:grid-cols-3">
-              {PILOT_SUBJECTS.map((subject) => {
-                const subjectEvals = learningNeedsReport.topicEvaluations.filter(
-                  (e) => e.subjectCode === subject.code
-                );
-                const urgentCount = subjectEvals.filter((e) => e.isCurrentLearningNeed).length;
-                const active = selectedSubjectCode === subject.code;
-                return (
+            const openStudyHall = (
+              term: 'all' | StudyTermPeriod = 'all',
+              status: 'all' | 'this-week' | 'past' | 'unread' | 'completed' = 'all'
+            ) =>
+              setActiveStudyScroll({
+                topicId: 'all',
+                realmName: 'Study Hall · CP1 Study Scrolls',
+                topicName: 'Prelims · Midterms · Finals (Week-by-Week)',
+                scenarioId: '',
+                canEnter: false,
+                aiFocusNote: null,
+                initialTermFilter: term,
+                initialStatusFilter: status,
+              });
+
+            return (
+              <section className="space-y-4">
+                <div className="flex flex-wrap items-end justify-between gap-2">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2 text-emerald-300">
+                      <BookOpen size={16} />
+                      <h2 className="text-xs font-black uppercase tracking-[.2em]">
+                        Study Hall · Prepare Before Entering the Realms
+                      </h2>
+                      <span className="border border-amber-500/60 bg-amber-950/70 px-2 py-0.5 text-[9px] font-black uppercase text-amber-200">
+                        {selectedSubject?.code || 'CP1'} · {selectedSubject?.name || 'Computer Programming 1'}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[11px] text-emerald-100/65">
+                      Review this week&apos;s Lecture Notes, Video Guides &amp; Lab Handouts before challenging a Realm. New weekly scrolls drop automatically every Sunday at 5:00 PM.
+                    </p>
+                  </div>
+                  {PILOT_SUBJECTS.length > 1 && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {PILOT_SUBJECTS.map((subject) => (
+                        <button
+                          key={subject.code}
+                          type="button"
+                          onClick={() => setSelectedSubjectCode(subject.code)}
+                          className={`border px-2.5 py-1 text-[10px] font-black uppercase transition ${
+                            selectedSubjectCode === subject.code
+                              ? 'border-amber-400 bg-amber-400 text-amber-950'
+                              : 'border-emerald-800 bg-[#0d2018] text-emerald-200 hover:border-emerald-500'
+                          }`}
+                        >
+                          {subject.code}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="grid gap-3 md:grid-cols-3">
+                  {/* Card 1: This Week's Dedicated Study Pack */}
                   <button
-                    key={subject.code}
                     type="button"
-                    onClick={() => setSelectedSubjectCode(subject.code)}
-                    aria-pressed={active}
-                    className={`border-2 p-4 text-left transition ${
-                      active
-                        ? 'border-amber-400 bg-[#2b1b0b] shadow-[0_4px_0_#100a04]'
-                        : 'border-emerald-800 bg-[#0d2018] hover:border-emerald-500'
-                    }`}
+                    onClick={() => openStudyHall('all', thisWeekScrolls.length > 0 ? 'this-week' : 'all')}
+                    className="group flex flex-col justify-between border-2 border-amber-400 bg-gradient-to-br from-[#2b1b0b] via-[#1c140a] to-[#121a12] p-4 text-left shadow-[0_4px_0_#100a04] transition hover:-translate-y-0.5 hover:border-amber-300"
                   >
-                    <span className="block text-[10px] font-black uppercase tracking-widest text-amber-300">{subject.code}</span>
-                    <span className="mt-1 block text-sm font-black text-emerald-50">{subject.name}</span>
-                    <span className="mt-2 block text-[10px] text-emerald-100/65">
-                      {subjectEvals.length} syllabus realms · {urgentCount} current learning {urgentCount === 1 ? 'need' : 'needs'}
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="border border-amber-400/70 bg-amber-950/80 px-2 py-0.5 text-[9px] font-black uppercase tracking-widest text-amber-200">
+                          ★ THIS WEEK · WEEK {activeWeek}
+                        </span>
+                        {thisWeekUnread > 0 ? (
+                          <span className="border border-emerald-400 bg-emerald-950 px-2 py-0.5 text-[9px] font-black uppercase text-emerald-200">
+                            {thisWeekUnread} NEW
+                          </span>
+                        ) : (
+                          <span className="border border-emerald-700/70 bg-emerald-950/60 px-2 py-0.5 text-[9px] font-bold uppercase text-emerald-300">
+                            {thisWeekScrolls.length > 0 ? 'ALL READ ✓' : 'READY'}
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="mt-2.5 text-sm font-black text-amber-100 group-hover:text-white">
+                        {thisWeekScrolls.length > 0
+                          ? `Week ${activeWeek} Study Pack (${thisWeekScrolls.length} Materials)`
+                          : `Week ${activeWeek} Study Scrolls`}
+                      </h3>
+                      <p className="mt-1 text-[11px] leading-4 text-amber-100/75">
+                        Lecture Notes, Video / Reference Guide &amp; Lab Handout dedicated to this week.
+                      </p>
+                    </div>
+                    <span className="mt-3 inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-amber-300 group-hover:text-amber-200">
+                      <BookOpen size={12} /> Open Week {activeWeek} Scrolls →
                     </span>
                   </button>
-                );
-              })}
-            </div>
-          </section>
+
+                  {/* Card 2: Prelims / Midterms / Finals Archive Filter */}
+                  <div className="flex flex-col justify-between border-2 border-emerald-800 bg-[#0c1e16] p-4 text-left shadow-[0_4px_0_#06100b]">
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[9px] font-black uppercase tracking-widest text-sky-300">
+                          TERM ARCHIVE · WEEK-BY-WEEK
+                        </span>
+                        <span className="text-[9px] font-mono text-emerald-300/80">
+                          {unlockedScrolls.length} UNLOCKED
+                        </span>
+                      </div>
+                      <h3 className="mt-2 text-sm font-black text-emerald-50">
+                        Prelims · Midterms · Finals
+                      </h3>
+                      <p className="mt-1 text-[11px] leading-4 text-emerald-100/65">
+                        Review past weeks anytime without spoilers from future locked Realms.
+                      </p>
+                    </div>
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      {(['prelim', 'midterm', 'finals'] as StudyTermPeriod[]).map((term) => (
+                        <button
+                          key={term}
+                          type="button"
+                          onClick={() => openStudyHall(term, 'all')}
+                          className="border border-sky-600/70 bg-sky-950/70 px-2.5 py-1 text-[9px] font-black uppercase text-sky-200 transition hover:bg-sky-400 hover:text-slate-950"
+                        >
+                          {STUDY_TERM_META[term].label}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() => openStudyHall('all', 'past')}
+                        className="border border-emerald-700 bg-emerald-950/70 px-2.5 py-1 text-[9px] font-black uppercase text-emerald-200 transition hover:border-amber-400 hover:text-amber-200"
+                      >
+                        Past Archive
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Card 3: Reading Progress & Next Sunday Drop */}
+                  <button
+                    type="button"
+                    onClick={() => openStudyHall('all', unreadTotal > 0 ? 'unread' : 'completed')}
+                    className="group flex flex-col justify-between border-2 border-emerald-800 bg-[#0c1e16] p-4 text-left shadow-[0_4px_0_#06100b] transition hover:-translate-y-0.5 hover:border-emerald-500"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[9px] font-black uppercase tracking-widest text-emerald-300">
+                          MY STUDY PROGRESS
+                        </span>
+                        <span className="text-[10px] font-black text-amber-300">
+                          {completedTotal}/{unlockedScrolls.length} READ
+                        </span>
+                      </div>
+                      <div className="mt-2.5 h-2 w-full overflow-hidden border border-emerald-900 bg-[#06110c]">
+                        <div
+                          className="h-full bg-gradient-to-r from-emerald-400 to-amber-300 transition-all duration-300"
+                          style={{ width: `${readPct}%` }}
+                        />
+                      </div>
+                      <p className="mt-2 text-[11px] leading-4 text-emerald-100/70">
+                        {unreadTotal > 0
+                          ? `${unreadTotal} unread scroll${unreadTotal > 1 ? 's' : ''} waiting — mark as Read ✓ as you finish.`
+                          : 'You are all caught up on unlocked Study Scrolls!'}
+                      </p>
+                    </div>
+                    <div className="mt-3 flex items-center justify-between text-[10px] font-bold text-sky-300">
+                      <span>Next Auto-Drop: Sun · 5:00 PM</span>
+                      <span className="uppercase text-amber-300 group-hover:underline">
+                        {unreadTotal > 0 ? 'View Unread →' : 'Review All →'}
+                      </span>
+                    </div>
+                  </button>
+                </div>
+              </section>
+            );
+          })()}
 
           <section className="space-y-4">
             <div className="flex flex-wrap items-end justify-between gap-3">
@@ -1019,37 +1165,6 @@ export default function GameRealmPage() {
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                {(() => {
-                  const activeWeek = learningNeedsReport.syllabusWindow.activeWeek;
-                  const unlockedScrolls = studyMaterials.filter((m) =>
-                    isScrollVisibleToStudent(m, activeWeek)
-                  );
-                  const unreadTotal = unlockedScrolls.filter((m) => !readScrollIds.has(m.id)).length;
-                  return (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setActiveStudyScroll({
-                          topicId: 'all',
-                          realmName: 'Study Scrolls Library',
-                          topicName: 'Prelims · Midterms · Finals (Week-by-Week)',
-                          scenarioId: '',
-                          canEnter: false,
-                          aiFocusNote: null,
-                        })
-                      }
-                      className="inline-flex items-center gap-1.5 border border-amber-400/80 bg-amber-950/70 px-3 py-2 text-[10px] font-black uppercase tracking-wider text-amber-200 transition hover:bg-amber-400 hover:text-amber-950"
-                    >
-                      <BookOpen size={12} />
-                      <span>Study Scrolls · Prelims / Midterms / Finals</span>
-                      {unreadTotal > 0 && (
-                        <span className="border border-emerald-400/80 bg-emerald-950 px-1.5 py-0.5 text-[9px] text-emerald-200">
-                          {unreadTotal} New
-                        </span>
-                      )}
-                    </button>
-                  );
-                })()}
                 <button
                   type="button"
                   onClick={() => setOnlyCurrentNeeds((prev) => !prev)}
@@ -1137,41 +1252,6 @@ export default function GameRealmPage() {
                           lockReason={evaluation.lockReason}
                           opensWeek={evaluation.alignment.weekStart}
                           scheduleTag={`${evaluation.alignment.termPeriod.toUpperCase()} W${evaluation.alignment.weekStart}–W${evaluation.alignment.weekEnd}`}
-                          studyMaterialCount={
-                            studyMaterials.filter(
-                              (m) =>
-                                m.topicId === scenario.topicId &&
-                                isScrollVisibleToStudent(m, learningNeedsReport.syllabusWindow.activeWeek)
-                            ).length
-                          }
-                          unreadStudyCount={
-                            studyMaterials.filter(
-                              (m) =>
-                                m.topicId === scenario.topicId &&
-                                isScrollVisibleToStudent(m, learningNeedsReport.syllabusWindow.activeWeek) &&
-                                !readScrollIds.has(m.id)
-                            ).length
-                          }
-                          onOpenStudyScroll={
-                            studyMaterials.some(
-                              (m) =>
-                                m.topicId === scenario.topicId &&
-                                isScrollVisibleToStudent(m, learningNeedsReport.syllabusWindow.activeWeek)
-                            )
-                              ? () => {
-                                  const topicMeta = CANONICAL_TOPICS.find((t) => t.id === scenario.topicId);
-                                  setActiveStudyScroll({
-                                    topicId: scenario.topicId,
-                                    realmName: scenario.realmName,
-                                    topicName: topicMeta?.name || scenario.title,
-                                    scenarioId: scenario.id,
-                                    canEnter: false,
-                                    aiFocusNote:
-                                      'Advance Study released early by your professor — optional reading ahead of this Realm.',
-                                  });
-                                }
-                              : undefined
-                          }
                         />
                       </div>
                     );
@@ -1363,37 +1443,6 @@ export default function GameRealmPage() {
                         completedTiersCount={completedTiersCount}
                         allTiersCompleted={allTiersCompleted}
                         scheduleTag={`${evaluation.alignment.termPeriod.toUpperCase()} W${evaluation.alignment.weekStart}–W${evaluation.alignment.weekEnd}`}
-                        studyMaterialCount={
-                          studyMaterials.filter(
-                            (m) =>
-                              m.topicId === scenario.topicId &&
-                              isScrollVisibleToStudent(m, learningNeedsReport.syllabusWindow.activeWeek)
-                          ).length
-                        }
-                        unreadStudyCount={
-                          studyMaterials.filter(
-                            (m) =>
-                              m.topicId === scenario.topicId &&
-                              isScrollVisibleToStudent(m, learningNeedsReport.syllabusWindow.activeWeek) &&
-                              !readScrollIds.has(m.id)
-                          ).length
-                        }
-                        onOpenStudyScroll={() => {
-                          const topicMeta = CANONICAL_TOPICS.find((t) => t.id === scenario.topicId);
-                          const focusNote = evaluation.isCurrentLearningNeed
-                            ? `Current AI Priority Focus (${evaluation.masteryScore}% mastery). ${
-                                evaluation.nextUnlockRule || 'Review the key rules and examples below before your next run.'
-                              }`
-                            : null;
-                          setActiveStudyScroll({
-                            topicId: scenario.topicId,
-                            realmName: scenario.realmName,
-                            topicName: topicMeta?.name || scenario.title,
-                            scenarioId: scenario.id,
-                            canEnter: true,
-                            aiFocusNote: focusNote,
-                          });
-                        }}
                       />
 
                       {evaluation.nextUnlockRule && (
@@ -1449,6 +1498,8 @@ export default function GameRealmPage() {
                   : studyMaterials.filter((m) => m.topicId === activeStudyScroll.topicId)
               }
               activeWeek={learningNeedsReport.syllabusWindow.activeWeek}
+              initialTermFilter={activeStudyScroll.initialTermFilter}
+              initialStatusFilter={activeStudyScroll.initialStatusFilter}
               readScrollIds={readScrollIds}
               onToggleRead={(scrollId, nextRead) => void handleToggleScrollRead(scrollId, nextRead)}
               aiFocusNote={activeStudyScroll.aiFocusNote}
