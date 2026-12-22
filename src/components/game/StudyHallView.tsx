@@ -211,56 +211,52 @@ export function StudyHallView({
       {/* ═══════════════════════════════════════════════════════════════════ */}
       {/* DESKTOP (md+): FULL PIXEL-ART DIORAMA STAGE WITH INTERACTIVE SIGNS */}
       {/* ═══════════════════════════════════════════════════════════════════ */}
-      <div className="relative hidden md:block w-full h-[385px] lg:h-[415px] overflow-hidden select-none">
-        {/* Crisp 16-bit Pixel-Art Background Landscape (Buildings Unobstructed!) */}
+      <div className="relative hidden md:block w-full aspect-[1344/648] overflow-hidden select-none">
+        {/* Crisp 16-bit Pixel-Art Front-Facing Buildings (100% Locked Aspect Ratio) */}
         <img
           src="/images/study-hall-scene.jpg"
           alt="Pixel-art medieval Study Hall lodge and Filter Scrolls kiosk in a night forest clearing"
-          className="h-full w-full object-cover object-[center_42%]"
+          className="h-full w-full object-fill"
           style={{ imageRendering: 'pixelated' }}
         />
 
         {/* Subtle top canopy shading for header readability & smooth mossy fade into scrolls */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-[25%] bg-gradient-to-b from-[#041009]/90 via-[#06140c]/55 to-transparent" />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[24%] bg-gradient-to-t from-[#0b1f14] via-[#0b1f14]/65 to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-[26%] bg-gradient-to-b from-[#041009]/90 via-[#06140c]/55 to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[14%] bg-gradient-to-t from-[#0b1f14] via-[#0b1f14]/45 to-transparent" />
 
         {/* Animated Chimney Smoke, Lantern Glows & Forest Fireflies */}
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
           <span
-            className="absolute left-[20.5%] top-[13%] h-6 w-6 rounded-full bg-slate-200/35 blur-md"
+            className="absolute left-[15.5%] top-[16%] h-6 w-6 rounded-full bg-slate-200/35 blur-md"
             style={{ animation: 'sh-smoke-rise 4.4s ease-out infinite' }}
           />
           <span
-            className="absolute left-[22%] top-[10%] h-8 w-8 rounded-full bg-slate-100/25 blur-lg"
+            className="absolute left-[18%] top-[12%] h-8 w-8 rounded-full bg-slate-100/25 blur-lg"
             style={{ animation: 'sh-smoke-rise 5.2s ease-out 1.6s infinite' }}
           />
           {/* Lantern Glows */}
           <span
-            className="absolute left-[5.5%] top-[24%] h-14 w-14 rounded-full bg-amber-400/35 blur-xl"
-            style={{ animation: 'sh-lantern-pulse 3.1s ease-in-out infinite' }}
+            className="absolute left-[4.2%] top-[61%] h-12 w-12 rounded-full bg-amber-300/35 blur-xl"
+            style={{ animation: 'sh-lantern-pulse 2.8s ease-in-out 0.4s infinite' }}
           />
           <span
-            className="absolute left-[18.2%] top-[52%] h-12 w-12 rounded-full bg-amber-300/35 blur-xl"
-            style={{ animation: 'sh-lantern-pulse 2.7s ease-in-out 0.5s infinite' }}
+            className="absolute left-[52.8%] top-[61%] h-12 w-12 rounded-full bg-amber-300/35 blur-xl"
+            style={{ animation: 'sh-lantern-pulse 3.1s ease-in-out 0.9s infinite' }}
           />
           <span
-            className="absolute left-[49.5%] top-[52%] h-12 w-12 rounded-full bg-amber-300/35 blur-xl"
-            style={{ animation: 'sh-lantern-pulse 2.9s ease-in-out 1.1s infinite' }}
+            className="absolute left-[58.5%] top-[66%] h-12 w-12 rounded-full bg-amber-300/35 blur-xl"
+            style={{ animation: 'sh-lantern-pulse 3.3s ease-in-out 0.2s infinite' }}
           />
           <span
-            className="absolute left-[60.2%] top-[52%] h-12 w-12 rounded-full bg-amber-300/35 blur-xl"
-            style={{ animation: 'sh-lantern-pulse 3.4s ease-in-out 0.3s infinite' }}
-          />
-          <span
-            className="absolute right-[6.2%] top-[24%] h-14 w-14 rounded-full bg-amber-400/35 blur-xl"
-            style={{ animation: 'sh-lantern-pulse 3.0s ease-in-out 0.8s infinite' }}
+            className="absolute right-[7.2%] top-[22%] h-14 w-14 rounded-full bg-amber-400/35 blur-xl"
+            style={{ animation: 'sh-lantern-pulse 3.0s ease-in-out 0.7s infinite' }}
           />
           {/* Fireflies */}
           {[
-            { left: '12%', top: '20%', delay: '0s', dur: '4.5s' },
-            { left: '46%', top: '18%', delay: '1.2s', dur: '5.1s' },
-            { left: '57%', top: '36%', delay: '0.5s', dur: '4.2s' },
-            { left: '79%', top: '20%', delay: '1.9s', dur: '5.3s' },
+            { left: '10%', top: '22%', delay: '0s', dur: '4.5s' },
+            { left: '38%', top: '16%', delay: '1.2s', dur: '5.1s' },
+            { left: '57%', top: '34%', delay: '0.5s', dur: '4.2s' },
+            { left: '78%', top: '20%', delay: '1.9s', dur: '5.3s' },
           ].map((f, idx) => (
             <span
               key={idx}
@@ -290,25 +286,25 @@ export function StudyHallView({
           </p>
         </div>
 
-        {/* ── B1. LEFT BUILDING OVERLAY: STUDY HALL ARCHIVE (LANDS DIRECTLY ON THE PIXEL-ART LODGE) ── */}
+        {/* ── B1. LEFT BUILDING OVERLAY: STUDY HALL ARCHIVE (FRONT-FACING LODGE) ── */}
         {/* Wooden Gable Sign Label */}
         <div
           className="pointer-events-none absolute z-20 flex items-center justify-center text-center"
-          style={{ left: '28.8%', top: '32.6%', width: '11.4%', height: '8%' }}
+          style={{ left: '24.0%', top: '47.2%', width: '13.4%', height: '8.4%' }}
         >
-          <span className="text-[9px] font-black uppercase leading-tight tracking-wider text-amber-100 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] lg:text-[10.5px]">
+          <span className="text-[9px] font-black uppercase leading-tight tracking-wider text-amber-100 drop-shadow-[0_1px_2px_rgba(0,0,0,0.98)] lg:text-[10.5px]">
             STUDY HALL
             <br />
             ARCHIVE
           </span>
         </div>
 
-        {/* Center Alcove Info — Seated Cleanly Inside the Dark Center Hall (No Beam/Student Overlap) */}
+        {/* Wide Open Center Hall Info (Between the Two Reading Students — Zero Overlap!) */}
         <div
-          className="absolute z-20 flex flex-col items-center justify-center px-2 text-center"
-          style={{ left: '20.5%', top: '49.5%', width: '29.5%', height: '18%' }}
+          className="absolute z-20 flex flex-col items-center justify-center px-1.5 text-center"
+          style={{ left: '19.8%', top: '61.5%', width: '21.8%', height: '21%' }}
         >
-          <div className="flex flex-wrap items-center justify-center gap-1.5 text-[9px] font-black uppercase tracking-wider text-amber-200 drop-shadow-[0_2px_4px_rgba(0,0,0,1)] lg:text-[10px]">
+          <div className="flex flex-wrap items-center justify-center gap-1 text-[8px] font-black uppercase tracking-wider text-amber-200 drop-shadow-[0_2px_4px_rgba(0,0,0,1)] lg:text-[9px]">
             <span>TERM ARCHIVE - WEEK-BY-WEEK</span>
             <button
               type="button"
@@ -319,18 +315,18 @@ export function StudyHallView({
               [ {totalUnlocked} UNLOCKED ]
             </button>
           </div>
-          <p className="mt-0.5 text-[11px] font-black text-white drop-shadow-[0_2px_4px_rgba(0,0,0,1)] lg:text-xs">
+          <p className="mt-0.5 text-[10.5px] font-black text-white drop-shadow-[0_2px_4px_rgba(0,0,0,1)] lg:text-xs">
             Prelims &bull; Midterms &bull; Finals
           </p>
-          <p className="mt-0.5 max-w-[230px] text-[8.5px] leading-tight text-amber-100/90 drop-shadow-[0_1px_3px_rgba(0,0,0,1)] lg:text-[9px]">
+          <p className="mt-0.5 text-[8px] leading-tight text-amber-100/90 drop-shadow-[0_1px_3px_rgba(0,0,0,1)] lg:text-[8.5px]">
             Review past weeks anytime without spoilers from future locked Realms.
           </p>
         </div>
 
-        {/* Wooden Step Buttons Flanking the Stone Staircase */}
+        {/* Wooden Step Buttons Flanking the Wide Stone Staircase */}
         <div
-          className="absolute z-20 flex items-center justify-end gap-1.5"
-          style={{ left: '11%', top: '73.5%', width: '20.5%' }}
+          className="absolute z-20 flex items-center justify-end gap-1"
+          style={{ left: '5.5%', top: '86.2%', width: '14.5%' }}
         >
           {(
             [
@@ -344,7 +340,7 @@ export function StudyHallView({
                 key={btn.id}
                 type="button"
                 onClick={() => toggleArchiveFilter(btn.id)}
-                className={`border-2 px-2.5 py-1 text-[9px] font-black uppercase tracking-wider shadow-[0_2px_0_#1a0f06] transition lg:text-[10px] ${
+                className={`border-2 px-2 py-0.5 text-[8.5px] font-black uppercase tracking-wider shadow-[0_2px_0_#1a0f06] transition lg:px-2.5 lg:py-1 lg:text-[9.5px] ${
                   active
                     ? 'border-amber-300 bg-gradient-to-b from-amber-400 to-amber-500 text-[#261404]'
                     : 'border-[#b3894c] bg-gradient-to-b from-[#694624] to-[#432b14] text-amber-100 hover:border-amber-300 hover:brightness-110'
@@ -357,8 +353,8 @@ export function StudyHallView({
         </div>
 
         <div
-          className="absolute z-20 flex items-center justify-start gap-1.5"
-          style={{ left: '43.2%', top: '73.5%', width: '21%' }}
+          className="absolute z-20 flex items-center justify-start gap-1"
+          style={{ left: '41.4%', top: '86.2%', width: '16.5%' }}
         >
           {(
             [
@@ -372,7 +368,7 @@ export function StudyHallView({
                 key={btn.id}
                 type="button"
                 onClick={() => toggleArchiveFilter(btn.id)}
-                className={`border-2 px-2.5 py-1 text-[9px] font-black uppercase tracking-wider shadow-[0_2px_0_#1a0f06] transition lg:text-[10px] ${
+                className={`border-2 px-2 py-0.5 text-[8.5px] font-black uppercase tracking-wider shadow-[0_2px_0_#1a0f06] transition lg:px-2.5 lg:py-1 lg:text-[9.5px] ${
                   active
                     ? 'border-amber-300 bg-gradient-to-b from-amber-400 to-amber-500 text-[#261404]'
                     : 'border-[#b3894c] bg-gradient-to-b from-[#694624] to-[#432b14] text-amber-100 hover:border-amber-300 hover:brightness-110'
@@ -384,77 +380,81 @@ export function StudyHallView({
           })}
         </div>
 
-        {/* ── B2. RIGHT BUILDING OVERLAY: FILTER SCROLLS KIOSK (LANDS DIRECTLY ON HANGING SIGN & COUNTER) ── */}
-        {/* Hanging Chain Sign Label */}
+        {/* ── B2. RIGHT BUILDING OVERLAY: FILTER SCROLLS KIOSK (FRONT-FACING SHOP) ── */}
+        {/* Hanging Chain Sign Label on the Terracotta Roof */}
         <div
           className="pointer-events-none absolute z-20 flex items-center justify-center text-center"
-          style={{ left: '67.2%', top: '51.4%', width: '11.4%', height: '6.8%' }}
+          style={{ left: '66.0%', top: '49.6%', width: '12.6%', height: '8.4%' }}
         >
-          <span className="text-[9px] font-black uppercase tracking-wider text-amber-100 drop-shadow-[0_1px_2px_rgba(0,0,0,0.98)] lg:text-[10.5px]">
+          <span className="text-[9.5px] font-black uppercase tracking-wider text-amber-100 drop-shadow-[0_1px_2px_rgba(0,0,0,0.98)] lg:text-[11px]">
             FILTER SCROLLS
           </span>
         </div>
 
-        {/* 2x2 Category Buttons Seated Cleanly Inside the Kiosk Counter */}
+        {/* 2x2 Category Buttons Seated Cleanly Inside the Dark Recessed Display Panel */}
         <div
-          className="absolute z-20 flex flex-col items-center gap-1.5"
-          style={{ left: '63.8%', top: '60.2%', width: '17.4%' }}
+          className="absolute z-20 grid grid-cols-2 gap-1.5"
+          style={{ left: '64.6%', top: '68.0%', width: '16.0%' }}
         >
-          <div className="grid w-full grid-cols-2 gap-1.5">
-            <button
-              type="button"
-              onClick={() => setTypeFilter('all')}
-              className={`flex items-center justify-center gap-1 rounded-[3px] border-2 px-1.5 py-1 text-[9px] font-black uppercase tracking-wide shadow-[0_2px_0_#1a0f06] transition lg:text-[9.5px] ${
-                typeFilter === 'all'
-                  ? 'border-amber-300 bg-gradient-to-b from-[#9c6925] to-[#633f11] text-amber-50 ring-1 ring-amber-300/80'
-                  : 'border-[#8f6938] bg-[#362311]/95 text-amber-200 hover:border-amber-300'
-              }`}
-            >
-              <ScrollText size={11} className="shrink-0 text-amber-300" />
-              <span className="truncate">ALL ({countsByType.all})</span>
-            </button>
+          <button
+            type="button"
+            onClick={() => setTypeFilter('all')}
+            className={`flex items-center justify-center gap-1 rounded-[3px] border-2 px-1.5 py-1 text-[8.5px] font-black uppercase tracking-wide shadow-[0_2px_0_#1a0f06] transition lg:text-[9.5px] ${
+              typeFilter === 'all'
+                ? 'border-amber-300 bg-gradient-to-b from-[#9c6925] to-[#633f11] text-amber-50 ring-1 ring-amber-300/80'
+                : 'border-[#8f6938] bg-[#362311]/95 text-amber-200 hover:border-amber-300'
+            }`}
+          >
+            <ScrollText size={10} className="shrink-0 text-amber-300" />
+            <span className="truncate">ALL ({countsByType.all})</span>
+          </button>
 
-            <button
-              type="button"
-              onClick={() => setTypeFilter('notes')}
-              className={`flex items-center justify-center gap-1 rounded-[3px] border-2 px-1.5 py-1 text-[9px] font-black uppercase tracking-wide shadow-[0_2px_0_#0b1a2e] transition lg:text-[9.5px] ${
-                typeFilter === 'notes'
-                  ? 'border-sky-300 bg-gradient-to-b from-[#2c70ba] to-[#1a477c] text-white ring-1 ring-sky-300/80'
-                  : 'border-[#386da8] bg-[#18395e]/95 text-sky-100 hover:border-sky-300'
-              }`}
-            >
-              <BookOpen size={11} className="shrink-0" />
-              <span className="truncate">NOTES</span>
-            </button>
+          <button
+            type="button"
+            onClick={() => setTypeFilter('notes')}
+            className={`flex items-center justify-center gap-1 rounded-[3px] border-2 px-1.5 py-1 text-[8.5px] font-black uppercase tracking-wide shadow-[0_2px_0_#0b1a2e] transition lg:text-[9.5px] ${
+              typeFilter === 'notes'
+                ? 'border-sky-300 bg-gradient-to-b from-[#2c70ba] to-[#1a477c] text-white ring-1 ring-sky-300/80'
+                : 'border-[#386da8] bg-[#18395e]/95 text-sky-100 hover:border-sky-300'
+            }`}
+          >
+            <BookOpen size={10} className="shrink-0" />
+            <span className="truncate">NOTES</span>
+          </button>
 
-            <button
-              type="button"
-              onClick={() => setTypeFilter('videos')}
-              className={`flex items-center justify-center gap-1 rounded-[3px] border-2 px-1.5 py-1 text-[9px] font-black uppercase tracking-wide shadow-[0_2px_0_#08241b] transition lg:text-[9.5px] ${
-                typeFilter === 'videos'
-                  ? 'border-emerald-300 bg-gradient-to-b from-[#218568] to-[#125744] text-white ring-1 ring-emerald-300/80'
-                  : 'border-[#27705b] bg-[#124536]/95 text-emerald-100 hover:border-emerald-300'
-              }`}
-            >
-              <PlaySquare size={11} className="shrink-0" />
-              <span className="truncate">VIDEOS</span>
-            </button>
+          <button
+            type="button"
+            onClick={() => setTypeFilter('videos')}
+            className={`flex items-center justify-center gap-1 rounded-[3px] border-2 px-1.5 py-1 text-[8.5px] font-black uppercase tracking-wide shadow-[0_2px_0_#08241b] transition lg:text-[9.5px] ${
+              typeFilter === 'videos'
+                ? 'border-emerald-300 bg-gradient-to-b from-[#218568] to-[#125744] text-white ring-1 ring-emerald-300/80'
+                : 'border-[#27705b] bg-[#124536]/95 text-emerald-100 hover:border-emerald-300'
+            }`}
+          >
+            <PlaySquare size={10} className="shrink-0" />
+            <span className="truncate">VIDEOS</span>
+          </button>
 
-            <button
-              type="button"
-              onClick={() => setTypeFilter('labs')}
-              className={`flex items-center justify-center gap-1 rounded-[3px] border-2 px-1.5 py-1 text-[9px] font-black uppercase tracking-wide shadow-[0_2px_0_#2b0a19] transition lg:text-[9.5px] ${
-                typeFilter === 'labs'
-                  ? 'border-rose-300 bg-gradient-to-b from-[#9e2c5f] to-[#68193d] text-white ring-1 ring-rose-300/80'
-                  : 'border-[#842e56] bg-[#521833]/95 text-rose-100 hover:border-rose-300'
-              }`}
-            >
-              <FlaskConical size={11} className="shrink-0" />
-              <span className="truncate">LABS</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setTypeFilter('labs')}
+            className={`flex items-center justify-center gap-1 rounded-[3px] border-2 px-1.5 py-1 text-[8.5px] font-black uppercase tracking-wide shadow-[0_2px_0_#2b0a19] transition lg:text-[9.5px] ${
+              typeFilter === 'labs'
+                ? 'border-rose-300 bg-gradient-to-b from-[#9e2c5f] to-[#68193d] text-white ring-1 ring-rose-300/80'
+                : 'border-[#842e56] bg-[#521833]/95 text-rose-100 hover:border-rose-300'
+            }`}
+          >
+            <FlaskConical size={10} className="shrink-0" />
+            <span className="truncate">LABS</span>
+          </button>
+        </div>
 
-          <div className="w-full rounded-[2px] border border-[#b58c4d] bg-[#f2e2be] px-2 py-0.5 text-center text-[9px] font-bold text-[#3b250e] shadow-inner">
+        {/* Parchment Plaque on the Kiosk Counter */}
+        <div
+          className="pointer-events-none absolute z-20 flex items-center justify-center"
+          style={{ left: '64.6%', top: '86.4%', width: '16.0%' }}
+        >
+          <div className="w-full rounded-[2px] border border-[#b58c4d] bg-[#f2e2be] px-2 py-0.5 text-center text-[8.5px] font-bold text-[#3b250e] shadow-inner lg:text-[9px]">
             {typeFilter === 'all' && archiveFilter === 'all'
               ? 'Filter study materials'
               : `Showing ${displayedMaterials.length} scroll${displayedMaterials.length === 1 ? '' : 's'}`}
