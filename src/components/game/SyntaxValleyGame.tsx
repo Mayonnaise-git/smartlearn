@@ -64,6 +64,11 @@ import {
   IntroCutsceneStage,
   VictoryIncantationCutscene,
 } from './SyntaxValleyCutscenes';
+import {
+  REALM_UI_TOKENS,
+  RealmStageHudOverlay,
+  RealmTopHudBar,
+} from './RealmUiStandard';
 
 interface SyntaxValleyGameProps {
   tier: GameDifficultyTier;
@@ -1146,191 +1151,238 @@ export function SyntaxValleyGame({
             : '';
 
   return (
-    <div className="space-y-4">
-      {/* ── TOP HUD BAR (Stage, Hearts, Whole-Realm Timer, Anti-Cheat) ── */}
-      <div className={`flex flex-wrap items-center justify-between gap-3 border-2 ${frameBorder} bg-[#09120e] px-4 py-3`}>
-        <div className="flex flex-wrap items-center gap-3">
-          <span
-            className="border border-amber-500/70 bg-amber-950/70 px-2.5 py-1 text-[9px] font-black uppercase text-amber-300"
-            style={{ fontFamily: "'Press Start 2P', monospace" }}
-          >
-            SYNTAX VALLEY · {tier.toUpperCase()}
-          </span>
-          <span className="text-xs font-mono font-bold text-emerald-200">
-            Stage {currentIndex + 1}/{encounters.length}
-          </span>
-          <span className="text-xs font-mono text-lime-300">Score: {score}</span>
-          {streak >= 2 && (
-            <span
-              className={`inline-flex items-center gap-1 border px-2 py-0.5 text-[9px] font-black uppercase ${
-                streak >= 3
-                  ? 'animate-pulse border-yellow-400 bg-amber-950/90 text-yellow-300'
-                  : 'border-amber-600/70 bg-amber-950/60 text-amber-200'
-              }`}
-            >
-              <Flame size={11} /> {streak}x Streak
-            </span>
-          )}
-          <span
-            className={`border px-2 py-0.5 text-[9px] font-black uppercase ${
-              isMapPurified
-                ? 'border-emerald-400/80 bg-emerald-950/80 text-emerald-200'
-                : 'border-purple-500/70 bg-purple-950/80 text-purple-200'
-            }`}
-          >
-            {isMapPurified ? 'Purified Realm' : 'Cursed Realm'}
-          </span>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={handleToggleSfx}
-            title={sfxMuted ? 'Unmute 8-bit SFX' : 'Mute 8-bit SFX'}
-            className="inline-flex items-center gap-1 border border-emerald-700 bg-emerald-950/70 px-2 py-1 text-[9px] font-bold uppercase text-emerald-200 hover:border-amber-400"
-          >
-            {sfxMuted ? <VolumeX size={12} /> : <Volume2 size={12} />}
-            <span>{sfxMuted ? 'Muted' : 'SFX'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleToggleBgm}
-            title={bgmMuted ? 'Turn on 8-bit BGM' : 'Mute 8-bit BGM'}
-            className={`inline-flex items-center gap-1 border px-2 py-1 text-[9px] font-bold uppercase hover:border-amber-400 ${
-              bgmMuted
-                ? 'border-stone-700 bg-stone-900 text-stone-400'
-                : 'border-sky-700 bg-sky-950/70 text-sky-200'
-            }`}
-          >
-            <Music size={12} />
-            <span>{bgmMuted ? 'BGM Off' : 'BGM'}</span>
-          </button>
-
-          {/* 3 Shields + 1 Final Survival Life Heart! */}
-          <div className="flex items-center gap-1" aria-label={`${shieldsLeft} shields and ${finalLifeLeft} final life remaining`}>
-            {[1, 2, 3].map((s) => (
-              <Shield
-                key={s}
-                size={15}
-                className={s <= shieldsLeft ? 'fill-sky-400 text-sky-300' : 'text-stone-700'}
-              />
-            ))}
-            <span className="mx-0.5 text-[10px] text-stone-600">+</span>
-            <Heart
-              size={16}
-              className={
-                finalLifeLeft > 0
-                  ? isFinalSurvivalLife
-                    ? 'animate-pulse fill-rose-500 text-rose-300 drop-shadow-[0_0_8px_rgba(244,63,94,0.95)]'
-                    : 'fill-rose-500 text-rose-400'
-                  : 'text-stone-700'
-              }
-            />
-          </div>
-
-          {isFinalSurvivalLife && defeatCutscenePhase === 'none' && (
-            <span className="animate-pulse border border-rose-500 bg-rose-950 px-2 py-0.5 text-[9px] font-black uppercase text-rose-200">
-              FINAL LIFE!
-            </span>
-          )}
-
-          {remainingSeconds !== null ? (
+    <div className={REALM_UI_TOKENS.rootStack}>
+      {/* ── TOP HUD BAR (Realm 2 Official UI Standard) ── */}
+      <RealmTopHudBar
+        borderClass={
+          isFinalSurvivalLife
+            ? 'border-rose-500/85'
+            : tier === 'advanced'
+              ? 'border-red-700/75'
+              : tier === 'intermediate'
+                ? 'border-violet-600/70'
+                : 'border-amber-600/70'
+        }
+        bgClass={
+          tier === 'advanced'
+            ? 'bg-[#1a0a0e]'
+            : tier === 'intermediate'
+              ? 'bg-[#120e24]'
+              : 'bg-[#0d1424]'
+        }
+        left={
+          <>
+            {/* 3 Shields + 1 Final Survival Life Heart! */}
             <div
-              className={`inline-flex items-center gap-1.5 border px-3 py-1 font-mono text-xs font-black ${
-                isLowTime
-                  ? 'animate-pulse border-rose-500 bg-rose-950 text-rose-200'
-                  : isMidTime
-                    ? 'border-amber-500 bg-amber-950 text-amber-200'
-                    : 'border-sky-600 bg-sky-950/80 text-sky-200'
+              className="flex items-center gap-1"
+              aria-label={`${shieldsLeft} shields and ${finalLifeLeft} final life remaining`}
+              title="3 Shields + 1 Final Life"
+            >
+              {[1, 2, 3].map((s) => (
+                <Shield
+                  key={s}
+                  size={16}
+                  className={s <= shieldsLeft ? 'fill-sky-400 text-sky-200 drop-shadow-[0_0_5px_rgba(56,189,248,0.65)]' : 'text-slate-700'}
+                />
+              ))}
+              <span className="mx-0.5 text-[10px] text-slate-600">+</span>
+              <Heart
+                size={16}
+                className={
+                  finalLifeLeft > 0
+                    ? isFinalSurvivalLife
+                      ? 'animate-pulse fill-rose-500 text-rose-300 drop-shadow-[0_0_8px_rgba(244,63,94,0.95)]'
+                      : 'fill-red-500 text-red-300'
+                    : 'text-slate-700'
+                }
+              />
+            </div>
+
+            <div className={REALM_UI_TOKENS.hudDivider} />
+
+            <div className="text-xs sm:text-sm font-black uppercase tracking-wider text-amber-200">
+              Syntax Valley · <span className="text-amber-400">{tier.toUpperCase()}</span> ·{' '}
+              <span className="text-sky-300">
+                {currentEncounter.isBoss
+                  ? 'FINAL BOSS'
+                  : `Stage ${currentIndex + 1}/${encounters.length}`}
+              </span>
+            </div>
+
+            <span className="rounded-sm border border-slate-700 bg-slate-900/90 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-300">
+              Score: {score}
+            </span>
+
+            {streak >= 2 && (
+              <span
+                className={`inline-flex items-center gap-1 rounded-sm border px-2 py-0.5 text-[10px] font-black ${
+                  streak >= 3
+                    ? 'animate-pulse border-orange-400 bg-orange-950/90 text-orange-200'
+                    : 'border-orange-500/70 bg-orange-950/80 text-orange-300'
+                }`}
+              >
+                <Flame size={11} /> {streak}x
+              </span>
+            )}
+
+            {isFinalSurvivalLife && defeatCutscenePhase === 'none' && (
+              <span className="inline-flex animate-pulse items-center gap-1 rounded-sm border border-red-500 bg-red-950/90 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-red-200">
+                <AlertTriangle size={11} className="text-red-400" /> Final Life!
+              </span>
+            )}
+          </>
+        }
+        right={
+          <>
+            <button
+              type="button"
+              onClick={handleUseHintScroll}
+              disabled={hintsLeft <= 0 || Boolean(activeHintText) || Boolean(feedback)}
+              className="inline-flex items-center gap-1 rounded-sm border border-amber-500/70 bg-amber-950/70 px-2 py-1 text-[11px] font-black uppercase tracking-wider text-amber-200 hover:bg-amber-400 hover:text-amber-950 transition disabled:cursor-not-allowed disabled:opacity-45"
+              title="Use a Hint Scroll"
+            >
+              <ScrollText size={12} /> Hint ({hintsLeft})
+            </button>
+
+            {remainingSeconds !== null ? (
+              <span
+                className={`inline-flex items-center gap-1 rounded-sm border px-2.5 py-1 font-mono text-xs font-bold ${
+                  isLowTime
+                    ? 'animate-pulse border-red-500 bg-red-950 text-red-200'
+                    : isMidTime
+                      ? 'border-amber-500 bg-amber-950 text-amber-200'
+                      : 'border-slate-700 bg-slate-900 text-amber-200'
+                }`}
+              >
+                <Clock size={12} className="text-amber-400" />
+                <span>{formatCountdown(remainingSeconds)}</span>
+              </span>
+            ) : (
+              <span className="rounded-sm border border-slate-700 bg-slate-900 px-2.5 py-1 text-[10px] font-bold text-emerald-300">
+                Untimed
+              </span>
+            )}
+
+            <span
+              className={`inline-flex items-center gap-1 rounded-sm border px-2 py-1 text-[10px] font-bold uppercase ${
+                tabSwitches > 0
+                  ? 'border-red-500 bg-red-950 text-red-200'
+                  : 'border-slate-700 bg-slate-900 text-emerald-300'
+              }`}
+              title="Switching browser tabs during a live run deducts 1 shield heart"
+            >
+              <ShieldAlert size={11} /> Guard
+            </span>
+
+            <button
+              type="button"
+              onClick={handleToggleSfx}
+              title={sfxMuted ? 'Unmute 8-bit SFX' : 'Mute 8-bit SFX'}
+              className={REALM_UI_TOKENS.hudIconBtn}
+            >
+              {sfxMuted ? <VolumeX size={14} /> : <Volume2 size={14} />}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleToggleBgm}
+              title={bgmMuted ? 'Turn on 8-bit BGM' : 'Mute 8-bit BGM'}
+              className={`rounded-sm border p-1.5 transition ${
+                bgmMuted
+                  ? 'border-slate-700 bg-slate-900 text-slate-500'
+                  : 'border-amber-500/70 bg-amber-950/60 text-amber-300'
               }`}
             >
-              <Clock size={14} />
-              <span>{formatCountdown(remainingSeconds)}</span>
-            </div>
-          ) : (
-            <span className="border border-emerald-800 bg-emerald-950/70 px-2.5 py-1 text-[10px] font-bold text-emerald-300">
-              Untimed
-            </span>
-          )}
+              <Music size={14} />
+            </button>
 
-          <span
-            className={`inline-flex items-center gap-1 border px-2 py-1 text-[9px] font-bold uppercase ${
-              tabSwitches > 0
-                ? 'border-rose-500 bg-rose-950 text-rose-200'
-                : 'border-emerald-700 bg-emerald-950/70 text-emerald-300'
-            }`}
-            title="Switching browser tabs during a live run deducts 1 shield heart"
-          >
-            <ShieldAlert size={11} /> Anti-Cheat
-          </span>
-
-          <button
-            type="button"
-            onClick={onExit}
-            className="border border-stone-700 bg-stone-900 px-2.5 py-1 text-[10px] font-bold uppercase text-stone-300 hover:border-amber-400"
-          >
-            Exit
-          </button>
-        </div>
-      </div>
+            <button
+              type="button"
+              onClick={onExit}
+              className={REALM_UI_TOKENS.hudExitBtn}
+            >
+              <LogOut size={12} /> Exit
+            </button>
+          </>
+        }
+      />
 
       {antiCheatWarning && (
-        <div role="alert" className="flex items-center gap-2 border-2 border-rose-500 bg-rose-950/80 px-4 py-2.5 text-xs text-rose-100">
-          <AlertTriangle size={16} className="shrink-0 text-rose-300" />
+        <div role="alert" className="flex items-center gap-2 rounded-sm border-2 border-red-500 bg-red-950/80 px-3.5 py-2 text-xs text-red-100">
+          <AlertTriangle size={15} className="shrink-0 text-red-300" />
           <span>{antiCheatWarning}</span>
         </div>
       )}
 
-      {/* ── STAGE PROGRESS MINI-MAP ROAD BAR ── */}
-      <div className="flex items-center gap-2 border border-emerald-900/80 bg-[#07110d] px-3 py-1.5">
-        <span className="text-[9px] font-black uppercase tracking-wider text-emerald-300/80 shrink-0">
-          VALLEY ROAD
-        </span>
-        <div className="relative flex flex-1 items-center justify-between">
-          <div className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 bg-emerald-900/80" />
-          <div
-            className="absolute left-0 top-1/2 h-0.5 -translate-y-1/2 bg-amber-400 transition-all duration-500"
-            style={{
-              width: `${encounters.length > 1 ? Math.round((currentIndex / (encounters.length - 1)) * 100) : 100}%`,
-            }}
-          />
-          {encounters.map((enc, idx) => {
-            const isPast = idx < currentIndex;
-            const isCurr = idx === currentIndex;
-            return (
-              <span
-                key={enc.encounterNumber}
-                title={`Stage ${idx + 1}${enc.isBoss ? ' (Final Boss)' : ''}`}
-                className={`relative z-10 flex items-center justify-center border transition-all ${
-                  enc.isBoss
-                    ? 'h-3.5 w-3.5 border-rose-400 bg-rose-950 text-[7px] text-amber-300'
-                    : isCurr
-                      ? 'h-3 w-3 scale-125 border-amber-300 bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)]'
-                      : isPast
-                        ? 'h-2 w-2 border-emerald-400 bg-emerald-400'
-                        : 'h-2 w-2 border-stone-700 bg-stone-900'
-                }`}
-              >
-                {enc.isBoss ? '★' : ''}
-              </span>
-            );
-          })}
+      {/* ── UNIFIED GAME FRAME (Realm 2 Standard: Stage + Side-by-Side C++ Terminal) ── */}
+      <div className={`${REALM_UI_TOKENS.unifiedFrame} ${critShake ? 'stage-crit-shake' : ''}`}>
+        {/* Slim integrated Valley Road Progress Bar */}
+        <div className="flex items-center gap-2 border-b border-slate-800 bg-[#070d18] px-3 py-1">
+          <span className="shrink-0 text-[9px] font-black uppercase tracking-wider text-amber-300/85">
+            VALLEY ROAD
+          </span>
+          <div className="relative flex flex-1 items-center justify-between">
+            <div className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 bg-slate-800" />
+            <div
+              className="absolute left-0 top-1/2 h-0.5 -translate-y-1/2 bg-amber-400 transition-all duration-500"
+              style={{
+                width: `${encounters.length > 1 ? Math.round((currentIndex / (encounters.length - 1)) * 100) : 100}%`,
+              }}
+            />
+            {encounters.map((enc, idx) => {
+              const isPast = idx < currentIndex;
+              const isCurr = idx === currentIndex;
+              return (
+                <span
+                  key={enc.encounterNumber}
+                  title={`Stage ${idx + 1}${enc.isBoss ? ' (Final Boss)' : ''}`}
+                  className={`relative z-10 flex items-center justify-center border transition-all ${
+                    enc.isBoss
+                      ? 'h-3.5 w-3.5 border-rose-400 bg-rose-950 text-[7px] text-amber-300'
+                      : isCurr
+                        ? 'h-3 w-3 scale-125 border-amber-300 bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)]'
+                        : isPast
+                          ? 'h-2 w-2 border-emerald-400 bg-emerald-400'
+                          : 'h-2 w-2 border-slate-700 bg-slate-900'
+                  }`}
+                >
+                  {enc.isBoss ? '★' : ''}
+                </span>
+              );
+            })}
+          </div>
+          <span className="shrink-0 font-mono text-[9px] font-bold text-amber-300">
+            {Math.round(((currentIndex + 1) / encounters.length) * 100)}%
+          </span>
         </div>
-        <span className="text-[9px] font-mono font-bold text-amber-300 shrink-0">
-          {Math.round(((currentIndex + 1) / encounters.length) * 100)}%
-        </span>
-      </div>
 
-      {/* ── 2D HORIZONTAL SIDE-VIEW ANIME PIXEL-ART BATTLEFIELD ── */}
-      <div className={`overflow-hidden border-2 ${frameBorder} bg-[#09120e] shadow-xl ${critShake ? 'stage-crit-shake' : ''}`}>
+        {/* 2D Horizontal Side-View Forest Battlefield (Preserves 100% of Realm 1 Scenery & Physics) */}
         <div
-          className={`relative w-full overflow-hidden border-b-2 border-black/70 transition-all duration-500 ${
+          className={`relative w-full overflow-hidden border-b-2 border-slate-700 transition-all duration-500 ${
             defeatCutscenePhase === 'eaten_overlay' || victoryCutscenePhase === 'victory_overlay'
               ? 'min-h-[21rem]'
-              : 'h-64'
+              : 'h-64 sm:h-[272px]'
           }`}
         >
+          {/* In-Stage Dialogue & CLO Overlay matching Realm 2 Standard */}
+          {defeatCutscenePhase === 'none' && victoryCutscenePhase === 'none' && (
+            <RealmStageHudOverlay
+              speaker={
+                currentEncounter.kind === 'npc'
+                  ? `${currentEncounter.npcName || 'Villager'} · ${currentEncounter.npcRole || 'Valley Resident'}`
+                  : currentEncounter.isBoss
+                    ? `FINAL BOSS · ${activeMonsterName}`
+                    : `${activeMonsterName} · Monster Encounter`
+              }
+              speakerClass={currentEncounter.isBoss ? 'text-red-400' : 'text-amber-300'}
+              dialogue={
+                currentEncounter.kind === 'npc'
+                  ? currentEncounter.question.npcDialogue
+                  : currentEncounter.question.monsterFlavor
+              }
+              cloLabel={`${currentEncounter.question.cloCode} · ${currentEncounter.question.concept}`}
+            />
+          )}
           <PixelForestStageBackdrop
             tier={tier}
             purified={isMapPurified}
@@ -1847,216 +1899,216 @@ export function SyntaxValleyGame({
           </div>
         </div>
 
-        {/* ── RPG ENCOUNTER DIALOGUE & CHALLENGE PANEL ── */}
-        <div className="p-5 space-y-4">
-          <div
-            onCopy={(e) => e.preventDefault()}
-            className="select-none border border-emerald-900 bg-[#050d0a] p-4 space-y-2.5"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[10px]">
-              <span className="font-black uppercase tracking-wider text-sky-300">
-                {currentEncounter.question.cloCode} · {currentEncounter.question.concept}
-              </span>
-              <span className="text-emerald-300/65">
+        {/* ── COMPACT SIDE-BY-SIDE C++ TERMINAL (Realm 2 Official UI Standard) ── */}
+        <div className={REALM_UI_TOKENS.terminalOuter}>
+          <div onCopy={(e) => e.preventDefault()} className={`select-none ${REALM_UI_TOKENS.terminalInner}`}>
+            <div className={REALM_UI_TOKENS.terminalHeader}>
+              <div className={REALM_UI_TOKENS.terminalTitle}>
+                <Code2 size={14} />
+                <span>
+                  {currentEncounter.mode === 'coding'
+                    ? `Write C++ to Strike the ${activeMonsterName}`
+                    : 'Evaluate C++ Syntax Condition'}
+                </span>
+              </div>
+              <span className={REALM_UI_TOKENS.terminalSubtitle}>
                 {currentEncounter.kind === 'npc'
                   ? 'Villager Dialogue · Multiple Choice'
-                  : 'Monster Battle · Live C++ Coding'}
+                  : 'Monster Battle · Live C++ Coding (End statements with `;`)'}
               </span>
             </div>
 
-            <p className="text-xs italic text-amber-200/90 leading-5">
-              &ldquo;
-              {currentEncounter.kind === 'npc'
-                ? currentEncounter.question.npcDialogue
-                : currentEncounter.question.monsterFlavor}
-              &rdquo;
-            </p>
-
-            <p className="text-sm font-bold text-emerald-50">
-              {currentEncounter.mode === 'coding'
-                ? currentEncounter.question.codingChallenge.instruction
-                : currentEncounter.question.prompt}
-            </p>
-
-            {currentEncounter.mode === 'multiple_choice' && (
-              <pre className="overflow-x-auto border border-emerald-900/90 bg-black/70 p-3 font-mono text-xs text-lime-300">
-                <code>{currentEncounter.question.code}</code>
-              </pre>
-            )}
-          </div>
-
-          {currentEncounter.mode === 'coding' ? (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between text-[10px] font-bold uppercase text-fuchsia-300">
-                <span className="inline-flex items-center gap-1.5">
-                  <Code2 size={13} /> Write C++ to Strike the {monsterMeta.name}
-                </span>
-                <span className="text-stone-400">End statements with `;`</span>
+            {activeHintText && !feedback && (
+              <div className={REALM_UI_TOKENS.hintBanner}>
+                <ScrollText size={14} className="mt-0.5 shrink-0 text-amber-300" />
+                <span>{activeHintText}</span>
               </div>
-              <div className="overflow-hidden border-2 border-fuchsia-700/70 bg-[#050c0a] focus-within:border-amber-400">
-                {codingStarterParts.commentTip && (
-                  <div
-                    aria-label="Read-only C++ tip"
-                    className="select-none border-b border-fuchsia-900/60 bg-[#081511] px-3 py-2 font-mono text-[11px] text-emerald-400/80"
-                  >
-                    {codingStarterParts.commentTip}
+            )}
+
+            <div className={REALM_UI_TOKENS.terminalGrid}>
+              {/* Left Column (5 cols): Prompt + Code Reference / Tip */}
+              <div className="flex flex-col gap-1.5 lg:col-span-5">
+                <p className="whitespace-normal break-words text-xs sm:text-[13px] font-bold leading-snug text-slate-100">
+                  {currentEncounter.mode === 'coding'
+                    ? currentEncounter.question.codingChallenge.instruction
+                    : currentEncounter.question.prompt}
+                </p>
+                <pre className={REALM_UI_TOKENS.codeBox}>
+                  <code>
+                    {currentEncounter.mode === 'coding'
+                      ? codingStarterParts.commentTip || '// Write your C++ statement on the right'
+                      : currentEncounter.question.code}
+                  </code>
+                </pre>
+              </div>
+
+              {/* Right Column (7 cols): Multiple-Choice Options OR Live C++ Editor */}
+              <div className="flex flex-col justify-between gap-2 lg:col-span-7">
+                {currentEncounter.mode === 'coding' ? (
+                  <div className="flex flex-1 flex-col justify-between gap-1.5">
+                    <textarea
+                      rows={3}
+                      spellCheck={false}
+                      disabled={Boolean(feedback)}
+                      value={studentCode}
+                      onChange={(e) => setStudentCode(e.target.value)}
+                      placeholder="Type your C++ code here..."
+                      className={REALM_UI_TOKENS.editorTextarea}
+                    />
+                    {!feedback && (
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <div className="flex flex-wrap items-center gap-1">
+                          <span className="mr-0.5 text-[10px] font-bold uppercase text-slate-400">
+                            Tokens:
+                          </span>
+                          {['int', 'double', 'string', 'bool', 'char', 'cout <<', ';'].map((chip) => (
+                            <button
+                              key={chip}
+                              type="button"
+                              onClick={() => appendCppSnippet(chip)}
+                              className={REALM_UI_TOKENS.tokenChip}
+                            >
+                              {chip}
+                            </button>
+                          ))}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleSubmitAnswer}
+                          disabled={!studentCode.trim()}
+                          className={REALM_UI_TOKENS.primaryCtaBtn}
+                        >
+                          <Sword size={13} />
+                          <span>
+                            {currentEncounter.isBoss
+                              ? `Strike ${activeMonsterName}`
+                              : 'Run C++ & Strike'}
+                          </span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="flex flex-1 flex-col justify-between gap-2">
+                    <div className="grid grid-cols-1 gap-2 my-auto">
+                      {currentEncounter.shuffledOptions.map((option, optIdx) => {
+                        const isSelected = selectedOptionId === option.id;
+                        const isEliminated = eliminatedOptionId === option.id;
+                        const letter = ['A', 'B', 'C'][optIdx];
+                        const stateCls =
+                          isEliminated && !feedback
+                            ? 'border-slate-800 bg-slate-950/60 text-slate-600 line-through opacity-50'
+                            : feedback
+                              ? option.isCorrect
+                                ? REALM_UI_TOKENS.optionCorrect
+                                : isSelected
+                                  ? REALM_UI_TOKENS.optionWrong
+                                  : REALM_UI_TOKENS.optionMuted
+                              : isSelected
+                                ? REALM_UI_TOKENS.optionSelected
+                                : REALM_UI_TOKENS.optionIdle;
+                        return (
+                          <button
+                            key={option.id}
+                            type="button"
+                            disabled={Boolean(feedback) || isEliminated}
+                            onClick={() => setSelectedOptionId(option.id)}
+                            className={`${REALM_UI_TOKENS.optionBase} ${stateCls}`}
+                          >
+                            <span className={REALM_UI_TOKENS.optionLetterBadge}>{letter}</span>
+                            <span>{option.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {!feedback && (
+                      <div className="flex justify-end">
+                        <button
+                          type="button"
+                          onClick={handleSubmitAnswer}
+                          disabled={!selectedOptionId}
+                          className={REALM_UI_TOKENS.primaryCtaBtn}
+                        >
+                          {currentEncounter.kind === 'monster' ? (
+                            <Sword size={13} />
+                          ) : (
+                            <Sparkles size={13} />
+                          )}
+                          <span>
+                            {currentEncounter.kind === 'monster'
+                              ? currentEncounter.isBoss
+                                ? `Strike ${activeMonsterName}`
+                                : 'Confirm Strike'
+                              : 'Answer Villager'}
+                          </span>
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
-                <textarea
-                  rows={3}
-                  spellCheck={false}
-                  disabled={Boolean(feedback)}
-                  value={studentCode}
-                  onChange={(e) => setStudentCode(e.target.value)}
-                  placeholder="Type your C++ code here..."
-                  className="w-full bg-transparent p-3 font-mono text-xs text-lime-200 placeholder:text-stone-600 focus:outline-none disabled:opacity-70"
-                />
               </div>
-              {/* Quick-Tap C++ Syntax Helper Chips */}
-              {!feedback && (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[9px] font-bold uppercase text-stone-400">Quick Insert:</span>
-                  {['int', 'double', 'string', 'bool', 'char', 'cout <<', ';'].map((chip) => (
-                    <button
-                      key={chip}
-                      type="button"
-                      onClick={() => appendCppSnippet(chip)}
-                      className="border border-emerald-800 bg-[#091812] px-2 py-0.5 font-mono text-[10px] font-bold text-lime-300 hover:border-amber-400 hover:text-amber-200"
-                    >
-                      {chip}
-                    </button>
-                  ))}
-                </div>
-              )}
             </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              {currentEncounter.shuffledOptions.map((option, optIdx) => {
-                const isSelected = selectedOptionId === option.id;
-                const isEliminated = eliminatedOptionId === option.id;
-                const letter = ['A', 'B', 'C'][optIdx];
-                return (
-                  <button
-                    key={option.id}
-                    type="button"
-                    disabled={Boolean(feedback) || isEliminated}
-                    onClick={() => setSelectedOptionId(option.id)}
-                    className={`border-2 p-3 text-left font-mono text-xs transition ${
-                      isEliminated && !feedback
-                        ? 'border-stone-800 bg-stone-950/60 text-stone-600 line-through opacity-50 cursor-not-allowed'
-                        : feedback
-                          ? option.isCorrect
-                            ? 'border-emerald-400 bg-emerald-950/80 text-emerald-100'
-                            : isSelected
-                              ? 'border-rose-500 bg-rose-950/70 text-rose-100'
-                              : 'border-stone-800 bg-[#0a120e] text-stone-500'
-                          : isSelected
-                            ? 'border-amber-400 bg-amber-950/80 text-amber-100'
-                            : 'border-emerald-800 bg-[#0a1912] text-emerald-100 hover:border-amber-500/70'
-                    }`}
-                  >
-                    <span className="mr-2 inline-block border border-amber-500/50 px-1.5 py-0.5 text-[10px] font-black text-amber-300">
-                      {letter}
-                    </span>
-                    <span>{option.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
 
-          {activeHintText && !feedback && (
-            <div className="flex items-start gap-2 border-2 border-amber-500/70 bg-amber-950/40 px-3.5 py-2.5 text-xs text-amber-100">
-              <ScrollText size={15} className="mt-0.5 shrink-0 text-amber-300" />
-              <span>{activeHintText}</span>
-            </div>
-          )}
-
-          {!feedback ? (
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={handleSubmitAnswer}
-                disabled={
-                  currentEncounter.mode === 'multiple_choice'
-                    ? !selectedOptionId
-                    : !studentCode.trim()
+            {feedback && (
+              <div
+                className={
+                  feedback.isCorrect
+                    ? REALM_UI_TOKENS.feedbackCorrect
+                    : REALM_UI_TOKENS.feedbackWrong
                 }
-                className="inline-flex w-full sm:w-auto items-center justify-center gap-2 border-2 border-amber-400 bg-amber-400 px-6 py-2.5 text-xs font-black uppercase tracking-wider text-amber-950 hover:bg-amber-300 disabled:opacity-50"
               >
-                {currentEncounter.kind === 'monster' ? <Sword size={15} /> : <Sparkles size={15} />}
-                <span>
-                  {currentEncounter.kind === 'monster'
-                    ? currentEncounter.isBoss
-                      ? `Strike ${activeMonsterName}`
-                      : 'Run C++ & Strike'
-                    : 'Answer Villager'}
-                </span>
-              </button>
+                <div className="flex min-w-0 flex-1 items-start gap-2 text-xs leading-snug">
+                  {feedback.isCorrect ? (
+                    <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-400" />
+                  ) : (
+                    <XCircle size={15} className="mt-0.5 shrink-0 text-red-400" />
+                  )}
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <span className="block font-bold">{feedback.message}</span>
+                    <span className="block whitespace-normal break-words opacity-90">
+                      {feedback.explanation}
+                    </span>
+                    {feedback.sampleSolution && (
+                      <span className="block font-mono text-[10px] text-amber-200/90">
+                        Sample C++: <code>{feedback.sampleSolution}</code>
+                      </span>
+                    )}
+                  </div>
+                </div>
 
-              <button
-                type="button"
-                onClick={handleUseHintScroll}
-                disabled={hintsLeft <= 0 || Boolean(activeHintText)}
-                className="inline-flex items-center gap-1.5 border border-amber-500/60 bg-amber-950/50 px-3.5 py-2.5 text-[11px] font-bold uppercase text-amber-200 hover:border-amber-300 disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                <ScrollText size={14} />
-                <span>Hint Scroll ({hintsLeft} left)</span>
-              </button>
-            </div>
-          ) : (
-            <div
-              className={`border-2 p-4 space-y-2 ${
-                feedback.isCorrect
-                  ? 'border-emerald-500 bg-emerald-950/70 text-emerald-100'
-                  : 'border-rose-500 bg-rose-950/70 text-rose-100'
-              }`}
-            >
-              <div className="flex items-center gap-2 font-black text-xs uppercase">
                 {feedback.isCorrect ? (
-                  <CheckCircle2 size={16} className="text-emerald-300" />
-                ) : (
-                  <XCircle size={16} className="text-rose-300" />
-                )}
-                <span>{feedback.message}</span>
-              </div>
-              <p className="text-xs leading-5 opacity-90">{feedback.explanation}</p>
-              {feedback.sampleSolution && (
-                <p className="font-mono text-[11px] text-lime-300">
-                  Sample C++: <code>{feedback.sampleSolution}</code>
-                </p>
-              )}
-              <div className="pt-2">
-                {feedback.isCorrect ? (
-                  <p className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-emerald-300">
+                  <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-emerald-300">
                     <Sparkles size={13} className="animate-pulse" />
                     {currentIndex + 1 >= encounters.length
                       ? 'Finishing Syntax Valley...'
-                      : 'Moving on to the next encounter...'}
-                  </p>
+                      : 'Next encounter approaching...'}
+                  </span>
                 ) : survivalUnits === 0 ? (
-                  <p className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-rose-300">
+                  <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-red-300">
                     <ShieldAlert size={13} />
                     {defeatCutscenePhase === 'eaten_overlay'
-                      ? 'Review your mistake above, then Retry or Exit on the stage.'
-                      : 'Final life lost — the Shadow Abomination is closing in...'}
-                  </p>
+                      ? 'Retry or Exit on stage'
+                      : 'Shadow Abomination closing in...'}
+                  </span>
                 ) : (
                   <button
                     type="button"
                     onClick={handleNextEncounter}
                     disabled={heroPose === 'run'}
-                    className="inline-flex items-center gap-2 border-2 border-amber-400 bg-amber-400 px-5 py-2 text-xs font-black uppercase text-amber-950 hover:bg-amber-300 disabled:opacity-60"
+                    className={REALM_UI_TOKENS.primaryCtaBtn}
                   >
-                    {currentIndex + 1 >= encounters.length
-                      ? 'Finish Syntax Valley'
-                      : 'I Understand — Continue'}{' '}
-                    <ArrowRight size={14} />
+                    <span>
+                      {currentIndex + 1 >= encounters.length
+                        ? 'Finish Syntax Valley'
+                        : 'I Understand — Continue'}
+                    </span>
+                    <ArrowRight size={13} />
                   </button>
                 )}
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       </div>
     </div>

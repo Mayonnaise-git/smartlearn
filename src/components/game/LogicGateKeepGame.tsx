@@ -166,7 +166,7 @@ export function LogicGateKeepGame({
   const [encounters, setEncounters] = useState<GeneratedGateEncounter[]>(() =>
     generateLogicGateKeepRun(tier)
   );
-  const [phase, setPhase] = useState<GamePhase>(isAlreadyPurified ? 'playing' : 'intro');
+  const [phase, setPhase] = useState<GamePhase>('intro');
   const [currentIdx, setCurrentIdx] = useState(0);
   const [shields, setShields] = useState(3);
   const [correctCount, setCorrectCount] = useState(0);
