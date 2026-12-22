@@ -1252,13 +1252,12 @@ export default function GameRealmPage() {
                           lockReason={evaluation.lockReason}
                           opensWeek={evaluation.alignment.weekStart}
                           scheduleTag={`${evaluation.alignment.termPeriod.toUpperCase()} W${evaluation.alignment.weekStart}–W${evaluation.alignment.weekEnd}`}
+                          footerRule={
+                            evaluation.accessMode === 'closed'
+                              ? 'Closed by professor.'
+                              : `Scheduled to open in Week ${evaluation.alignment.weekStart}.`
+                          }
                         />
-
-                        <p className="h-8 overflow-hidden line-clamp-2 px-1 text-[10px] leading-4 text-stone-500">
-                          {evaluation.accessMode === 'closed'
-                            ? 'Closed by professor.'
-                            : `Scheduled to open in Week ${evaluation.alignment.weekStart}.`}
-                        </p>
                       </div>
                     );
                   }
@@ -1310,7 +1309,7 @@ export default function GameRealmPage() {
                           onKeyDown={(e) => {
                             if (e.key === 'Enter' || e.key === ' ') openRealmEntrancePass();
                           }}
-                          className="group relative flex h-[608px] cursor-pointer overflow-hidden border border-amber-400/80 bg-[#130a1e] p-3.5 shadow-[0_6px_0_#090412] transition hover:border-amber-300 hover:-translate-y-0.5"
+                          className="group relative flex h-[648px] cursor-pointer overflow-hidden border border-amber-400/80 bg-[#130a1e] p-3.5 shadow-[0_6px_0_#090412] transition hover:border-amber-300 hover:-translate-y-0.5"
                         >
                           <div className="flex w-full gap-3.5">
                             {/* Left: Full Clean Arched Pixel-Art Professor Portrait (Zero Name Label) */}
@@ -1361,17 +1360,16 @@ export default function GameRealmPage() {
                                   e.stopPropagation();
                                   openRealmEntrancePass();
                                 }}
-                                className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-[2px] bg-amber-400 px-3 text-[10px] font-black uppercase tracking-wider text-amber-950 shadow-[0_3px_0_#78350f] transition hover:bg-amber-300"
+                                className="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-[2px] bg-amber-400 px-3 text-[10px] font-black uppercase tracking-wider text-amber-950 shadow-[0_3px_0_#78350f] transition hover:bg-amber-300"
                               >
                                 <Sparkles size={13} /> Enter Exam Hall
                               </button>
+                              <p className="mt-2 h-5 truncate text-[10px] leading-5 text-purple-200/75">
+                                High ≥80% (All Tiers) · Medium ≥50% (Easy + Interm.)
+                              </p>
                             </div>
                           </div>
                         </div>
-
-                        <p className="h-8 overflow-hidden line-clamp-2 px-1 text-[10px] leading-4 text-purple-200/75">
-                          Complete once to unlock {evaluation.realmTitle} · High ≥80% (All Tiers) · Medium ≥50% (Easy + Interm.)
-                        </p>
                       </div>
                     );
                   }
@@ -1449,18 +1447,12 @@ export default function GameRealmPage() {
                         completedTiersCount={completedTiersCount}
                         allTiersCompleted={allTiersCompleted}
                         scheduleTag={`${evaluation.alignment.termPeriod.toUpperCase()} W${evaluation.alignment.weekStart}–W${evaluation.alignment.weekEnd}`}
+                        footerRule={
+                          evaluation.nextUnlockRule
+                            ? `Rule: ${evaluation.nextUnlockRule}`
+                            : 'All difficulty tiers unlocked for this realm.'
+                        }
                       />
-
-                      <p
-                        title={evaluation.nextUnlockRule || 'All difficulty tiers unlocked for this realm.'}
-                        className={`h-8 overflow-hidden line-clamp-2 px-1 text-[10px] leading-4 ${
-                          evaluation.nextUnlockRule ? 'text-amber-200/75' : 'text-emerald-300/65'
-                        }`}
-                      >
-                        {evaluation.nextUnlockRule
-                          ? `Rule: ${evaluation.nextUnlockRule}`
-                          : 'All difficulty tiers unlocked for this realm.'}
-                      </p>
                     </div>
                   );
                 })}

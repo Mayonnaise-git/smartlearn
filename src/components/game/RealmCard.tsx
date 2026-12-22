@@ -40,6 +40,7 @@ interface RealmCardProps {
   onOpenStudyScroll?: () => void;
   studyMaterialCount?: number;
   unreadStudyCount?: number;
+  footerRule?: string | null;
 }
 
 type VisualRealmState = 'cursed' | 'purified' | 'sanctuary' | 'destroyed' | 'locked';
@@ -515,6 +516,7 @@ export function RealmCard({
   onOpenStudyScroll,
   studyMaterialCount = 0,
   unreadStudyCount = 0,
+  footerRule = null,
 }: RealmCardProps) {
   const isCompleted = !isLocked && Boolean(savedProgress?.completed);
   const isDestroyed = isLocked && accessMode === 'closed';
@@ -552,7 +554,7 @@ export function RealmCard({
 
   return (
     <div
-      className={`group relative flex h-[572px] flex-col overflow-hidden border-2 text-left transition-all duration-200 ${cardBorder} ${
+      className={`group relative flex h-[612px] flex-col overflow-hidden border-2 text-left transition-all duration-200 ${cardBorder} ${
         !isLocked ? 'hover:-translate-y-0.5' : ''
       }`}
     >
@@ -733,7 +735,7 @@ export function RealmCard({
 
           <p
             title={scenario.introStory}
-            className={`mt-2.5 h-[80px] overflow-hidden line-clamp-4 text-xs leading-5 ${
+            className={`mt-2.5 h-[88px] overflow-hidden text-xs leading-5 ${
               isLocked ? 'text-stone-400' : 'text-stone-300/90'
             }`}
           >
@@ -742,7 +744,7 @@ export function RealmCard({
 
           {isLocked ? (
             <div
-              className={`mt-3 flex h-10 items-center gap-2 overflow-hidden border px-2.5 text-[10px] leading-tight ${
+              className={`mt-3 flex h-10 items-center gap-2 overflow-hidden border px-3 text-[10px] leading-tight ${
                 visualState === 'destroyed'
                   ? 'border-emerald-900/70 bg-emerald-950/25 text-emerald-200/80'
                   : 'border-slate-700/80 bg-slate-900/50 text-slate-300'
@@ -757,7 +759,7 @@ export function RealmCard({
             </div>
           ) : (
             <div
-              className={`mt-3 flex h-10 items-center gap-2 overflow-hidden border px-2.5 text-[10px] font-bold leading-tight ${
+              className={`mt-3 flex h-10 items-center gap-2 overflow-hidden border px-3 text-[10px] font-bold leading-tight ${
                 visualState === 'sanctuary'
                   ? 'border-amber-400/80 bg-amber-950/60 text-amber-200'
                   : visualState === 'purified'
@@ -850,7 +852,7 @@ export function RealmCard({
             <button
               type="button"
               disabled
-              className="flex h-10 w-full cursor-not-allowed items-center justify-center gap-2 border-2 border-stone-700 bg-stone-900 text-xs font-black uppercase text-stone-500"
+              className="flex h-11 w-full cursor-not-allowed items-center justify-center gap-2 border-2 border-stone-700 bg-stone-900 text-xs font-black uppercase text-stone-500"
             >
               <Lock size={14} />
               <span>{visualState === 'destroyed' ? 'REALM CLOSED' : 'REALM LOCKED'}</span>
@@ -859,7 +861,7 @@ export function RealmCard({
             <button
               type="button"
               onClick={() => onSelect(scenario.id)}
-              className={`flex h-10 w-full items-center justify-center gap-2 border-2 text-xs font-black uppercase transition ${
+              className={`flex h-11 w-full items-center justify-center gap-2 border-2 text-xs font-black uppercase transition ${
                 visualState === 'sanctuary'
                   ? 'border-yellow-300 bg-gradient-to-r from-amber-400 to-yellow-300 text-amber-950 hover:brightness-110 shadow-[0_3px_0_#92400e]'
                   : visualState === 'purified'
@@ -882,6 +884,14 @@ export function RealmCard({
               <ArrowRight size={14} />
             </button>
           )}
+
+          {/* Subtle Rule / Status Line Inside the Card Bottom */}
+          <p
+            title={footerRule || undefined}
+            className="mt-2.5 h-5 truncate text-[10px] leading-5 text-stone-400/90"
+          >
+            {footerRule || '\u00A0'}
+          </p>
         </div>
       </div>
     </div>
