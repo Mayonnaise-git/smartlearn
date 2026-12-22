@@ -19,8 +19,6 @@ import {
   Brain,
   Wand2,
   AlertTriangle,
-  DoorOpen,
-  ArrowDownToLine,
 } from 'lucide-react';
 import type { GameDifficultyTier } from '@/lib/game-engine/types';
 import type { CharacterConfig } from '@/components/character/PixelCharacter';
@@ -459,24 +457,6 @@ export function LogicGateKeepGame({
     if (answerResolved || machineState !== 'inspecting') return;
     setSelectedOptionId(optionId);
     handleResolveOutcome(isCorrect);
-  };
-
-  // Quick-Tap TRUE / FALSE conditional decision control (no tedious manual boilerplate typing required!)
-  const handleQuickTapConditional = (chooseAllowGate: boolean) => {
-    if (answerResolved || machineState !== 'inspecting' || !currentEncounter) return;
-    const isCorrect = chooseAllowGate === currentEncounter.question.shouldAllowAlly;
-    // Populate the terminal preview with the selected conditional branch so the student sees the C++ logic
-    setCodingInput(
-      chooseAllowGate
-        ? `${currentEncounter.question.codingChallenge.sampleSolution}`
-        : `// Chose FALSE branch -> Trigger Trapdoor\nif (!(condition)) { triggerTrapdoor(); }`
-    );
-    handleResolveOutcome(
-      isCorrect,
-      isCorrect
-        ? `Condition evaluated accurately! ${currentEncounter.question.explanation}`
-        : undefined
-    );
   };
 
   const handleSubmitCoding = () => {
@@ -997,9 +977,9 @@ export function LogicGateKeepGame({
         }
       `}</style>
 
-      {/* ── TOP HUD BAR (MATCHES ORIGINAL SMARTLEARN DENSITY) ── */}
+      {/* ── TOP HUD BAR (COMPACT, FITS FULL GAME ON ONE SCREEN) ── */}
       <div
-        className={`flex flex-wrap items-center justify-between gap-2 rounded-sm border-2 ${activeSetting.hudBorderClass} ${activeSetting.hudBgClass} px-4 py-2 shadow-[0_4px_0_#050811]`}
+        className={`flex flex-wrap items-center justify-between gap-2 rounded-sm border-2 ${activeSetting.hudBorderClass} ${activeSetting.hudBgClass} px-3.5 py-1.5 shadow-[0_3px_0_#050811]`}
       >
         <div className="flex items-center gap-3">
           {/* Castle Shields */}
@@ -1243,15 +1223,46 @@ export function LogicGateKeepGame({
           }
           overlayLayer={(metrics) => (
             <>
+              {/* In-Stage Traveler Dialogue Overlay (top-left open sky, never obstructs center gate/bridge!) */}
+              <div className="pointer-events-none absolute left-2.5 top-2.5 max-w-[33%] rounded-sm border border-slate-600/80 bg-[#070d18]/85 px-2.5 py-1.5 shadow-lg backdrop-blur-[2px]">
+                <div
+                  className={`text-[10px] font-black uppercase tracking-wider leading-tight ${
+                    currentEncounter.isBoss
+                      ? 'text-red-400'
+                      : travelerView.isCloakedSpy
+                        ? 'text-purple-300'
+                        : 'text-amber-300'
+                  }`}
+                >
+                  {travelerView.isCloakedSpy
+                    ? 'Hooded Traveler (Suspicious)'
+                    : `${currentEncounter.traveler.name} · ${currentEncounter.traveler.role}`}
+                </div>
+                <p className="mt-0.5 whitespace-normal break-words text-[11px] italic leading-snug text-amber-100/95">
+                  &ldquo;
+                  {currentEncounter.isBoss
+                    ? currentEncounter.question.bossLine
+                    : currentEncounter.kind === 'ally'
+                      ? currentEncounter.question.allyLine
+                      : currentEncounter.question.spyLine}
+                  &rdquo;
+                </p>
+              </div>
+
+              {/* In-Stage CLO Concept Tag (top-right open sky) */}
+              <div className="pointer-events-none absolute right-2.5 top-2.5 max-w-[28%] rounded-sm border border-sky-600/75 bg-[#071526]/88 px-2.5 py-1 text-right text-[10px] font-bold text-sky-200 shadow-lg backdrop-blur-[2px]">
+                {currentEncounter.question.cloCode} · {currentEncounter.question.concept}
+              </div>
+
               {/* Final Boss Warning Banner */}
               {currentEncounter.isBoss && (
                 <div className="pointer-events-none absolute inset-x-0 top-2.5 flex justify-center px-3">
-                  <div className="inline-flex items-center gap-2 rounded-sm border-2 border-red-500 bg-[#2a060b]/95 px-3.5 py-1 text-[10px] sm:text-xs font-black uppercase tracking-[0.16em] text-red-200 shadow-lg">
-                    <AlertTriangle size={13} className="animate-pulse text-amber-300" />
+                  <div className="inline-flex items-center gap-1.5 rounded-sm border-2 border-red-500 bg-[#2a060b]/95 px-3 py-0.5 text-[10px] sm:text-xs font-black uppercase tracking-[0.14em] text-red-200 shadow-lg">
+                    <AlertTriangle size={12} className="animate-pulse text-amber-300" />
                     <span>
-                      FINAL BOSS: {currentEncounter.traveler.name} · USE ARCANE LOGIC STAFF!
+                      FINAL BOSS: {currentEncounter.traveler.name} · ARCANE STAFF!
                     </span>
-                    <Wand2 size={13} className="text-sky-300" />
+                    <Wand2 size={12} className="text-sky-300" />
                   </div>
                 </div>
               )}
@@ -1279,247 +1290,147 @@ export function LogicGateKeepGame({
           )}
         />
 
-        {/* ── RPG DIALOGUE & C++ CONTROL-STRUCTURE PANEL (COMPACT, ZERO OVERFLOW!) ── */}
-        <div className="space-y-2.5 p-3.5 sm:p-4">
-          {/* Traveler Dialogue Box — compact, full multi-line wrapping, zero clipping! */}
-          <div className="rounded-sm border border-slate-700/90 bg-[#070d18] px-3.5 py-2 space-y-1">
+        {/* ── COMPACT SIDE-BY-SIDE C++ CONTROL TERMINAL (ZERO SCROLLING, STAGE ALWAYS VISIBLE!) ── */}
+        <div className="p-2.5 sm:p-3">
+          <div className="space-y-2 rounded-sm border border-slate-700/80 bg-[#060b14] p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span
-                className={`text-[11px] font-black uppercase tracking-wider ${
-                  currentEncounter.isBoss
-                    ? 'text-red-400'
-                    : travelerView.isCloakedSpy
-                      ? 'text-purple-300'
-                      : 'text-amber-300'
-                }`}
-              >
-                {travelerView.isCloakedSpy
-                  ? 'Hooded Traveler (Suspicious)'
-                  : `${currentEncounter.traveler.name} · ${currentEncounter.traveler.role}`}
-              </span>
-              <span className="shrink-0 rounded-sm border border-sky-700/70 bg-sky-950/70 px-2.5 py-0.5 text-[10px] font-bold text-sky-200">
-                {currentEncounter.question.cloCode} · {currentEncounter.question.concept}
-              </span>
-            </div>
-            <p className="whitespace-normal break-words text-xs sm:text-sm italic leading-relaxed text-amber-100/95">
-              &ldquo;
-              {currentEncounter.isBoss
-                ? currentEncounter.question.bossLine
-                : currentEncounter.kind === 'ally'
-                  ? currentEncounter.question.allyLine
-                  : currentEncounter.question.spyLine}
-              &rdquo;
-            </p>
-          </div>
-
-          {/* C++ Conditional Gate Terminal */}
-          <div className="space-y-3 rounded-sm border border-slate-700/80 bg-[#060b14] p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-amber-300">
-                <Code2 size={15} />
+              <div className="flex items-center gap-2 text-[11px] sm:text-xs font-black uppercase tracking-wider text-amber-300">
+                <Code2 size={14} />
                 <span>
                   {currentEncounter.mode === 'coding'
-                    ? 'C++ Gate Control Terminal · Quick-Tap or Live Code'
+                    ? 'C++ Gate Control Terminal · Live Code'
                     : 'Evaluate C++ Gate Condition'}
                 </span>
               </div>
-              <span className="text-[11px] font-mono text-slate-400">
+              <span className="text-[10px] sm:text-[11px] font-mono text-slate-400">
                 {currentEncounter.isBoss
                   ? 'Solve to fire the Arcane Logic Staff!'
                   : 'TRUE -> Golden Lever (Open Gate) · FALSE -> Red Lever (Trapdoor)'}
               </span>
             </div>
 
-            <p className="whitespace-normal break-words text-xs sm:text-sm font-bold leading-relaxed text-slate-100">
-              {currentEncounter.mode === 'coding'
-                ? currentEncounter.question.codingChallenge.instruction
-                : currentEncounter.question.prompt}
-            </p>
-
-            {/* Always show the live C++ conditional snippet so students read the actual if/else rule */}
-            <pre className="overflow-x-auto rounded-sm border border-slate-700/80 bg-[#03070f] px-3.5 py-2.5 font-mono text-xs sm:text-[13px] leading-relaxed text-emerald-300">
-              <code>{currentEncounter.question.code}</code>
-            </pre>
-
-            {currentEncounter.mode === 'multiple_choice' ? (
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                {currentEncounter.shuffledOptions.map((opt, idx) => {
-                  const isSelected = selectedOptionId === opt.id;
-                  const letter = ['A', 'B', 'C'][idx] ?? '•';
-                  let btnClass =
-                    'border-slate-700 bg-[#111b2e] text-slate-100 hover:border-amber-400 hover:bg-[#182640]';
-                  if (answerResolved) {
-                    if (opt.isCorrect) {
-                      btnClass = 'border-emerald-400 bg-emerald-950/90 text-emerald-200';
-                    } else if (isSelected && !opt.isCorrect) {
-                      btnClass = 'border-red-500 bg-red-950/90 text-red-200';
-                    } else {
-                      btnClass = 'border-slate-800 bg-slate-900/50 text-slate-500';
-                    }
-                  }
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      disabled={!canInteract}
-                      onClick={() => handleSelectOption(opt.id, opt.isCorrect)}
-                      className={`rounded-sm border-2 px-3.5 py-2.5 text-left font-mono text-xs sm:text-sm font-bold transition disabled:cursor-not-allowed ${btnClass}`}
-                    >
-                      <span className="mr-2 inline-block border border-amber-400/60 px-1.5 py-0.5 text-[10px] font-black text-amber-300">
-                        {letter}
-                      </span>
-                      <span>{opt.label}</span>
-                    </button>
-                  );
-                })}
+            <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-12 lg:items-stretch">
+              {/* Left Column: Prompt + Live C++ Code Reference */}
+              <div className="flex flex-col gap-1.5 lg:col-span-5">
+                <p className="whitespace-normal break-words text-xs sm:text-[13px] font-bold leading-snug text-slate-100">
+                  {currentEncounter.mode === 'coding'
+                    ? currentEncounter.question.codingChallenge.instruction
+                    : currentEncounter.question.prompt}
+                </p>
+                <pre className="flex-1 overflow-x-auto rounded-sm border border-slate-700/80 bg-[#03070f] px-3 py-2 font-mono text-[11px] sm:text-xs leading-snug text-emerald-300">
+                  <code>{currentEncounter.question.code}</code>
+                </pre>
               </div>
-            ) : (
-              <div className="space-y-3">
-                {/* RESTORED QUICK-TAP TRUE / FALSE CONDITIONAL CONTROLS */}
-                <div className="rounded-sm border border-amber-500/40 bg-[#0b1426] p-3 space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-black uppercase tracking-wider text-amber-300">
-                    <span>Quick-Tap C++ Conditional Decision</span>
-                    <span className="font-mono text-[10px] text-slate-400">
-                      if (condition) &#123; TRUE &#125; else &#123; FALSE &#125;
-                    </span>
+
+              {/* Right Column: Student Coding Editor OR Multiple-Choice Options */}
+              <div className="flex flex-col justify-between gap-2 lg:col-span-7">
+                {currentEncounter.mode === 'multiple_choice' ? (
+                  <div className="grid grid-cols-1 gap-2 my-auto">
+                    {currentEncounter.shuffledOptions.map((opt, idx) => {
+                      const isSelected = selectedOptionId === opt.id;
+                      const letter = ['A', 'B', 'C'][idx] ?? '•';
+                      let btnClass =
+                        'border-slate-700 bg-[#111b2e] text-slate-100 hover:border-amber-400 hover:bg-[#182640]';
+                      if (answerResolved) {
+                        if (opt.isCorrect) {
+                          btnClass = 'border-emerald-400 bg-emerald-950/90 text-emerald-200';
+                        } else if (isSelected && !opt.isCorrect) {
+                          btnClass = 'border-red-500 bg-red-950/90 text-red-200';
+                        } else {
+                          btnClass = 'border-slate-800 bg-slate-900/50 text-slate-500';
+                        }
+                      }
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          disabled={!canInteract}
+                          onClick={() => handleSelectOption(opt.id, opt.isCorrect)}
+                          className={`rounded-sm border-2 px-3 py-2 text-left font-mono text-xs sm:text-[13px] font-bold transition disabled:cursor-not-allowed ${btnClass}`}
+                        >
+                          <span className="mr-2 inline-block border border-amber-400/60 px-1.5 py-0.5 text-[10px] font-black text-amber-300">
+                            {letter}
+                          </span>
+                          <span>{opt.label}</span>
+                        </button>
+                      );
+                    })}
                   </div>
-                  {currentEncounter.isBoss ? (
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                      {currentEncounter.shuffledOptions.map((opt, idx) => {
-                        const letter = ['A', 'B', 'C'][idx] ?? '•';
-                        return (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            disabled={!canInteract}
-                            onClick={() => handleSelectOption(opt.id, opt.isCorrect)}
-                            className="rounded-sm border-2 border-sky-500/70 bg-indigo-950/80 px-3 py-2 text-left font-mono text-xs font-bold text-sky-100 hover:border-amber-400 hover:bg-indigo-900/90 transition disabled:opacity-50"
-                          >
-                            <span className="mr-2 inline-block border border-sky-400/60 px-1.5 py-0.5 text-[10px] font-black text-amber-300">
-                              {letter}
-                            </span>
-                            {opt.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                      <button
-                        type="button"
-                        disabled={!canInteract}
-                        onClick={() => handleQuickTapConditional(true)}
-                        className="flex items-center justify-between gap-2 rounded-sm border-2 border-amber-400/80 bg-amber-950/55 px-3.5 py-2.5 text-left transition hover:bg-amber-900/70 disabled:opacity-50"
-                      >
-                        <div className="flex items-center gap-2">
-                          <DoorOpen size={16} className="shrink-0 text-amber-300" />
-                          <div>
-                            <div className="font-mono text-xs font-black text-amber-200">
-                              TRUE · Golden Lever
-                            </div>
-                            <div className="text-[11px] text-amber-100/80">
-                              Condition is true — Open Portcullis
-                            </div>
-                          </div>
+                ) : (
+                  <div className="flex flex-1 flex-col justify-between gap-1.5">
+                    {commentTip && (
+                      <p className="font-mono text-[11px] text-sky-300/90">{commentTip}</p>
+                    )}
+                    <textarea
+                      value={codingInput}
+                      onChange={(e) => setCodingInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && canInteract && codingInput.trim()) {
+                          e.preventDefault();
+                          handleSubmitCoding();
+                        }
+                      }}
+                      disabled={answerResolved}
+                      rows={3}
+                      spellCheck={false}
+                      placeholder="Write your C++ if / else / switch logic here... (Ctrl+Enter to run)"
+                      className="min-h-[74px] flex-1 w-full rounded-sm border-2 border-slate-700 bg-[#040812] p-2.5 font-mono text-xs text-emerald-200 focus:border-amber-400 focus:outline-none disabled:opacity-60"
+                    />
+                    {!answerResolved && (
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <div className="flex flex-wrap items-center gap-1">
+                          <span className="mr-0.5 text-[10px] font-bold uppercase text-slate-400">
+                            Tokens:
+                          </span>
+                          {CPP_QUICK_CHIPS.map((chip) => (
+                            <button
+                              key={chip}
+                              type="button"
+                              disabled={!canInteract}
+                              onClick={() => handleAppendChip(chip)}
+                              className="border border-slate-700 bg-[#0d1628] px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-300 hover:border-amber-400 hover:text-amber-200 disabled:opacity-40"
+                            >
+                              {chip}
+                            </button>
+                          ))}
                         </div>
-                        <span className="font-mono text-[10px] font-bold text-emerald-300">
-                          if (true)
-                        </span>
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={!canInteract}
-                        onClick={() => handleQuickTapConditional(false)}
-                        className="flex items-center justify-between gap-2 rounded-sm border-2 border-red-500/80 bg-red-950/55 px-3.5 py-2.5 text-left transition hover:bg-red-900/70 disabled:opacity-50"
-                      >
-                        <div className="flex items-center gap-2">
-                          <ArrowDownToLine size={16} className="shrink-0 text-red-300" />
-                          <div>
-                            <div className="font-mono text-xs font-black text-red-200">
-                              FALSE · Red Lever
-                            </div>
-                            <div className="text-[11px] text-red-100/80">
-                              Condition is false — Trigger Trapdoor
-                            </div>
-                          </div>
-                        </div>
-                        <span className="font-mono text-[10px] font-bold text-red-300">
-                          else
-                        </span>
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                {/* Optional Direct C++ Terminal + Quick-Insert Chips */}
-                <div className="space-y-2">
-                  {commentTip && (
-                    <p className="font-mono text-[11px] text-sky-300/90">{commentTip}</p>
-                  )}
-                  <textarea
-                    value={codingInput}
-                    onChange={(e) => setCodingInput(e.target.value)}
-                    disabled={answerResolved}
-                    rows={2}
-                    spellCheck={false}
-                    placeholder="Or type your C++ if / else / switch statement directly..."
-                    className="w-full rounded-sm border-2 border-slate-700 bg-[#040812] p-2.5 font-mono text-xs text-emerald-200 focus:border-amber-400 focus:outline-none disabled:opacity-60"
-                  />
-                  {!answerResolved && (
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-1">
-                        <span className="mr-1 text-[10px] font-bold uppercase text-slate-400">
-                          Quick Insert:
-                        </span>
-                        {CPP_QUICK_CHIPS.map((chip) => (
-                          <button
-                            key={chip}
-                            type="button"
-                            disabled={!canInteract}
-                            onClick={() => handleAppendChip(chip)}
-                            className="border border-slate-700 bg-[#0d1628] px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-300 hover:border-amber-400 hover:text-amber-200 disabled:opacity-40"
-                          >
-                            {chip}
-                          </button>
-                        ))}
+                        <button
+                          type="button"
+                          disabled={!canInteract || !codingInput.trim()}
+                          onClick={handleSubmitCoding}
+                          className="inline-flex items-center gap-1.5 rounded-sm border border-amber-400 bg-amber-400 px-3.5 py-1.5 text-xs font-black uppercase tracking-wider text-amber-950 hover:bg-amber-300 transition disabled:opacity-50"
+                        >
+                          {currentEncounter.isBoss ? (
+                            <>
+                              <Wand2 size={13} /> Cast Arcane Blast
+                            </>
+                          ) : (
+                            <>
+                              <Sparkles size={13} /> Run C++ Logic
+                            </>
+                          )}
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        disabled={!canInteract || !codingInput.trim()}
-                        onClick={handleSubmitCoding}
-                        className="inline-flex items-center gap-2 rounded-sm border border-amber-400 bg-amber-400 px-4 py-1.5 text-xs font-black uppercase tracking-wider text-amber-950 hover:bg-amber-300 transition disabled:opacity-50"
-                      >
-                        {currentEncounter.isBoss ? (
-                          <>
-                            <Wand2 size={14} /> Cast Arcane Blast
-                          </>
-                        ) : (
-                          <>
-                            <Sparkles size={14} /> Run C++ Logic
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  )}
-                </div>
+                    )}
+                  </div>
+                )}
               </div>
-            )}
+            </div>
 
             {/* Feedback + Synchronized Next Button (enabled ONLY after full visual resolution completes!) */}
             {answerResolved && (
               <div
-                className={`flex flex-wrap items-center justify-between gap-3 rounded-sm border-2 px-4 py-3 ${
+                className={`flex flex-wrap items-center justify-between gap-2.5 rounded-sm border-2 px-3 py-2 ${
                   lastWasCorrect
                     ? 'border-emerald-500/80 bg-emerald-950/75 text-emerald-100'
                     : 'border-red-500/80 bg-red-950/75 text-red-100'
                 }`}
               >
-                <div className="flex min-w-0 flex-1 items-start gap-2.5 text-xs sm:text-sm leading-relaxed">
+                <div className="flex min-w-0 flex-1 items-start gap-2 text-xs leading-snug">
                   {lastWasCorrect ? (
-                    <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-400" />
+                    <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-400" />
                   ) : (
-                    <XCircle size={16} className="mt-0.5 shrink-0 text-red-400" />
+                    <XCircle size={15} className="mt-0.5 shrink-0 text-red-400" />
                   )}
                   <span className="whitespace-normal break-words">{feedbackText}</span>
                 </div>
@@ -1536,7 +1447,7 @@ export function LogicGateKeepGame({
                     type="button"
                     disabled={!resolutionComplete}
                     onClick={handleNextEncounter}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-sm border border-amber-400 bg-amber-400 px-4 py-2 text-xs font-black uppercase tracking-wider text-amber-950 hover:bg-amber-300 transition disabled:cursor-wait disabled:opacity-50"
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-sm border border-amber-400 bg-amber-400 px-3.5 py-1.5 text-xs font-black uppercase tracking-wider text-amber-950 hover:bg-amber-300 transition disabled:cursor-wait disabled:opacity-50"
                   >
                     <span>
                       {!resolutionComplete
@@ -1545,7 +1456,7 @@ export function LogicGateKeepGame({
                           ? 'Claim Logic Gate Gem'
                           : 'I Understand — Continue'}
                     </span>
-                    <ArrowRight size={14} />
+                    <ArrowRight size={13} />
                   </button>
                 ) : null}
               </div>
