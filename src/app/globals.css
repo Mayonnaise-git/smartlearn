@@ -1973,8 +1973,15 @@ svg.w-5, svg.h-5 { width: 1.375rem; height: 1.375rem; }
 }
 
 @keyframes sv-bg-traverse-scroll {
-  0% { transform: translate3d(0px, 0, 0); }
-  100% { transform: translate3d(-24px, 0, 0); }
+  0% { transform: translate3d(0%, 0, 0); }
+  100% { transform: translate3d(-50%, 0, 0); }
+}
+
+@keyframes sv-speed-line-zip {
+  0% { transform: translate3d(120%, 0, 0); opacity: 0; }
+  20% { opacity: 0.65; }
+  80% { opacity: 0.55; }
+  100% { transform: translate3d(-140%, 0, 0); opacity: 0; }
 }
 
 .sv-slime-breathe {
@@ -2000,7 +2007,12 @@ svg.w-5, svg.h-5 { width: 1.375rem; height: 1.375rem; }
 }
 
 .sv-bg-traverse {
-  animation: sv-bg-traverse-scroll 0.55s linear infinite;
+  animation: sv-bg-traverse-scroll 2.35s linear infinite;
+  will-change: transform;
+}
+
+.sv-speed-line {
+  animation: sv-speed-line-zip 0.65s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

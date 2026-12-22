@@ -209,13 +209,13 @@ export function IntroCutsceneStage({
         />
       ))}
 
-      {/* SCENE 0: LIVE 60 FPS BRIDGE CHASE */}
+      {/* SCENE 0: LIVE 60 FPS BRIDGE CHASE (Seamless scrolling stone bridge + high-speed sprinting!) */}
       {step === 0 && (
         <div className="relative z-10 h-full w-full">
           <div
             className="absolute bottom-[15.8%] z-20"
             style={{
-              left: `${24 + Math.sin(t * 3.2) * 3.5}%`,
+              left: `${25 + Math.min(8, t * 2.1)}%`,
               transform: 'translateX(-50%)',
             }}
           >
@@ -224,15 +224,16 @@ export function IntroCutsceneStage({
           <div
             className="absolute bottom-[15.8%] z-20"
             style={{
-              left: `${71 + Math.sin(t * 3.2 + 0.6) * 2.5}%`,
-              transform: 'translateX(-50%)',
+              left: `${72 + Math.min(5, t * 1.1)}%`,
+              transform: 'translateX(-50%) rotate(4deg)',
+              transformOrigin: 'bottom center',
             }}
           >
             {characterReady && (
               <BattlePixelHero
                 config={characterConfig}
                 animState="RUN"
-                animFrame={Math.floor(t * 11) % 6}
+                animFrame={Math.floor(t * 13) % 6}
                 hasSword={false}
                 scale={2.05}
               />

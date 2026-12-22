@@ -264,23 +264,57 @@ export function PixelForestStageBackdrop({
       className="pointer-events-none absolute inset-0 overflow-hidden bg-[#0a0d16]"
       aria-hidden="true"
     >
-      {/* Main 16-bit Pixel-Art Arena Layer — exact 100% height fill so stone bridge deck stays locked at bottom: 15.8% across ALL viewports! */}
-      <div
-        className={`absolute inset-y-0 -inset-x-6 transition-transform duration-150 ease-out ${
-          scrolling ? 'sv-bg-traverse' : ''
-        }`}
-        style={{
-          transform: scrolling ? undefined : `translate3d(${-cameraOffsetX}px, 0, 0)`,
-        }}
-      >
-        <img
-          src={bgSrc}
-          alt=""
-          draggable={false}
-          className="h-full w-full object-fill"
-          style={PIXEL_IMG_STYLE}
-        />
-      </div>
+      {/* Main 16-bit Pixel-Art Arena Layer — seamless double-wide scrolling track during chases & traversal! */}
+      {scrolling ? (
+        <div className="sv-bg-traverse absolute inset-y-0 left-0 flex w-[200%]">
+          <img
+            src={bgSrc}
+            alt=""
+            draggable={false}
+            className="h-full w-1/2 shrink-0 object-fill"
+            style={PIXEL_IMG_STYLE}
+          />
+          <img
+            src={bgSrc}
+            alt=""
+            draggable={false}
+            className="h-full w-1/2 shrink-0 object-fill"
+            style={PIXEL_IMG_STYLE}
+          />
+        </div>
+      ) : (
+        <div
+          className="absolute inset-y-0 -inset-x-6 transition-transform duration-150 ease-out"
+          style={{
+            transform: `translate3d(${-cameraOffsetX}px, 0, 0)`,
+          }}
+        >
+          <img
+            src={bgSrc}
+            alt=""
+            draggable={false}
+            className="h-full w-full object-fill"
+            style={PIXEL_IMG_STYLE}
+          />
+        </div>
+      )}
+
+      {/* High-Speed Chase Wind / Motion Streaks when sprinting across the bridge */}
+      {scrolling && (
+        <div className="pointer-events-none absolute inset-0 overflow-hidden">
+          {[22, 44, 62, 76].map((topPct, idx) => (
+            <span
+              key={`zip-${topPct}`}
+              className="sv-speed-line absolute h-[2px] w-24 bg-gradient-to-r from-transparent via-white/70 to-transparent"
+              style={{
+                top: `${topPct}%`,
+                left: `${idx * 18}%`,
+                animationDelay: `${idx * 0.17}s`,
+              }}
+            />
+          ))}
+        </div>
+      )}
 
       {/* Center Floating Crystal & Twin Obelisk Rune Pulse Overlay */}
       <div

@@ -1334,9 +1334,10 @@ export function SyntaxValleyGame({
             progressRatio={encounters.length > 1 ? currentIndex / (encounters.length - 1) : 0}
             cameraOffsetX={phys.cameraOffsetX}
             scrolling={
-              defeatCutscenePhase === 'none' &&
               victoryCutscenePhase === 'none' &&
-              (phys.scrollSpeed > 25 || scenePhase !== 'active')
+              (defeatCutscenePhase === 'flee' ||
+                (defeatCutscenePhase === 'none' &&
+                  (phys.scrollSpeed > 25 || scenePhase !== 'active')))
             }
           />
 
