@@ -2,8 +2,6 @@
 
 import React, { useMemo, useState } from 'react';
 import {
-  ArrowDown,
-  ArrowLeft,
   BookOpen,
   CheckCircle2,
   Circle,
@@ -37,10 +35,6 @@ interface StudyHallViewProps {
   materials: StudyScrollMaterial[];
   readScrollIds: Set<string>;
   onToggleRead: (scrollId: string, nextRead: boolean) => void;
-  /** Optional back/jump handler (scrolls to Realms when rendered inline, or navigates back) */
-  onBack?: () => void;
-  backLabel?: string;
-  inlineMode?: boolean;
 }
 
 function estimateReadMinutes(material: StudyScrollMaterial): number {
@@ -93,9 +87,6 @@ export function StudyHallView({
   materials,
   readScrollIds,
   onToggleRead,
-  onBack,
-  backLabel = 'JUMP TO REALMS',
-  inlineMode = true,
 }: StudyHallViewProps) {
   const [archiveFilter, setArchiveFilter] = useState<ArchiveFilter>('all');
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
@@ -283,41 +274,20 @@ export function StudyHallView({
           ))}
         </div>
 
-        {/* ── A. TOP NAVIGATION & HEADER OVER CANOPY ── */}
-        <div className="absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-3 px-4 pt-3">
-          {onBack ? (
-            <button
-              type="button"
-              onClick={onBack}
-              className="inline-flex shrink-0 items-center gap-1.5 border-2 border-[#c69d5a] bg-gradient-to-b from-[#5c3d20] to-[#3a2410] px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-amber-100 shadow-[0_3px_0_#1a0f06] transition hover:brightness-110"
-            >
-              {inlineMode ? (
-                <ArrowDown size={13} className="text-amber-300" />
-              ) : (
-                <ArrowLeft size={13} className="text-amber-300" />
-              )}
-              <span>{backLabel}</span>
-            </button>
-          ) : (
-            <div className="w-[120px] shrink-0" />
-          )}
-
-          <div className="flex-1 text-center">
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              <span className="inline-flex items-center gap-1.5 text-sm font-black uppercase tracking-[0.14em] text-emerald-200 drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] lg:text-base">
-                <BookOpen size={16} className="text-amber-300" />
-                <span>STUDY HALL &bull; PREPARE BEFORE ENTERING THE REALMS</span>
-              </span>
-              <span className="border border-[#c99e56] bg-[#36220e]/92 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-amber-200 shadow">
-                {subjectCode} - {subjectName.toUpperCase()}
-              </span>
-            </div>
-            <p className="mx-auto mt-1 max-w-2xl text-[11px] leading-4 text-emerald-100/90 drop-shadow-[0_1px_3px_rgba(0,0,0,0.98)]">
-              Review this week&apos;s Lecture Notes, Video Guides &amp; Lab Handouts before challenging a Realm. New weekly scrolls drop automatically every Sunday at 5:00 PM.
-            </p>
+        {/* ── A. TOP HEADER OVER CANOPY (NO DUPLICATE BACK BUTTON) ── */}
+        <div className="absolute inset-x-0 top-0 z-20 flex flex-col items-center px-4 pt-3 text-center">
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <span className="inline-flex items-center gap-1.5 text-sm font-black uppercase tracking-[0.14em] text-emerald-200 drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] lg:text-base">
+              <BookOpen size={16} className="text-amber-300" />
+              <span>STUDY HALL &bull; PREPARE BEFORE ENTERING THE REALMS</span>
+            </span>
+            <span className="border border-[#c99e56] bg-[#36220e]/92 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-amber-200 shadow">
+              {subjectCode} - {subjectName.toUpperCase()}
+            </span>
           </div>
-
-          <div className="w-[120px] shrink-0" aria-hidden="true" />
+          <p className="mx-auto mt-1 max-w-2xl text-[11px] leading-4 text-emerald-100/90 drop-shadow-[0_1px_3px_rgba(0,0,0,0.98)]">
+            Review this week&apos;s Lecture Notes, Video Guides &amp; Lab Handouts before challenging a Realm. New weekly scrolls drop automatically every Sunday at 5:00 PM.
+          </p>
         </div>
 
         {/* ── B1. LEFT BUILDING OVERLAY: STUDY HALL ARCHIVE (LANDS DIRECTLY ON THE PIXEL-ART LODGE) ── */}

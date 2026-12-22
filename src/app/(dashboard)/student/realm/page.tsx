@@ -974,11 +974,6 @@ export default function GameRealmPage() {
             materials={studyMaterials}
             readScrollIds={readScrollIds}
             onToggleRead={(scrollId, nextRead) => void handleToggleScrollRead(scrollId, nextRead)}
-            inlineMode={true}
-            backLabel="GO TO REALMS"
-            onBack={() => {
-              document.getElementById('adventure-realms-section')?.scrollIntoView({ behavior: 'smooth' });
-            }}
           />
 
           <section id="adventure-realms-section" className="scroll-mt-20 space-y-4">
