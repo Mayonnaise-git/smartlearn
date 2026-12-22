@@ -31,6 +31,13 @@ import {
   generateLogicGateKeepRun,
 } from '@/lib/game-engine/logic-gate-keep-bank';
 import {
+  GATEHOUSE_ANCHORS,
+  LOGIC_GATE_SETTINGS,
+  LogicGateSettingId,
+  settingIdForTier,
+} from '@/lib/game-engine/logic-gate-keep-settings';
+import { LogicGateKeepStage } from '@/components/game/LogicGateKeepStage';
+import {
   LogicGateDefeatCutscene,
   LogicGateIntroCutscene,
   LogicGateVictoryCutscene,
@@ -59,7 +66,7 @@ type GamePhase =
   | 'defeat_cutscene'
   | 'defeat';
 
-type StageActionState =
+type EncounterMachineState =
   | 'approaching'
   | 'inspecting'
   | 'ally_allow'
@@ -104,6 +111,11 @@ export function LogicGateKeepGame({
   onExit,
 }: LogicGateKeepGameProps) {
   const tierConfig = LOGIC_GATE_TIERS[tier];
+  const baseSettingId: LogicGateSettingId = settingIdForTier(tier);
+  // If replaying an already-purified realm, still let them experience the active tier setting;
+  // Eden is rendered for purification & victory (and can also be previewed when purified).
+  const activeSettingId: LogicGateSettingId = baseSettingId;
+  const activeSetting = LOGIC_GATE_SETTINGS[activeSettingId];
 
   // Randomized run encounters
   const [encounters, setEncounters] = useState<GeneratedGateEncounter[]>(() =>
@@ -125,15 +137,16 @@ export function LogicGateKeepGame({
   const [sfxMuted, setSfxMuted] = useState(false);
   const [bgmOn, setBgmOn] = useState(true);
 
-  // Encounter interaction state
-  const [stageAction, setStageAction] = useState<StageActionState>('approaching');
+  // Encounter state machine
+  const [machineState, setMachineState] = useState<EncounterMachineState>('approaching');
   const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
   const [codingInput, setCodingInput] = useState('');
   const [answerResolved, setAnswerResolved] = useState(false);
   const [lastWasCorrect, setLastWasCorrect] = useState<boolean | null>(null);
   const [feedbackText, setFeedbackText] = useState('');
   const [screenShake, setScreenShake] = useState(false);
-  const [bossBlastFrame, setBossBlastFrame] = useState<0 | 1 | 2>(0); // 0=idle, 1=charging, 2=firing
+  const [bossBlastFrame, setBossBlastFrame] = useState<0 | 1 | 2>(0);
+  const [showMoatSplash, setShowMoatSplash] = useState(false);
 
   const resolvingRef = useRef(false);
   const currentEncounter = encounters[currentIdx] ?? encounters[0];
@@ -156,7 +169,7 @@ export function LogicGateKeepGame({
     };
   }, [phase, currentEncounter?.isBoss, sfxMuted, bgmOn]);
 
-  // Reset encounter UI whenever currentIdx changes
+  // Reset encounter UI & animate walk-in whenever currentIdx changes
   useEffect(() => {
     if (phase !== 'playing' || !currentEncounter) return;
     resolvingRef.current = false;
@@ -165,7 +178,8 @@ export function LogicGateKeepGame({
     setLastWasCorrect(null);
     setFeedbackText('');
     setBossBlastFrame(0);
-    setStageAction('approaching');
+    setShowMoatSplash(false);
+    setMachineState('approaching');
 
     const { editableCode } = splitStarterCode(currentEncounter.question.codingChallenge.starterCode);
     setCodingInput(editableCode);
@@ -175,8 +189,8 @@ export function LogicGateKeepGame({
     }
 
     const arriveTimer = window.setTimeout(() => {
-      setStageAction('inspecting');
-    }, 650);
+      setMachineState('inspecting');
+    }, 600);
 
     return () => window.clearTimeout(arriveTimer);
   }, [currentIdx, phase, currentEncounter]);
@@ -221,36 +235,36 @@ export function LogicGateKeepGame({
 
         if (currentEncounter.isBoss) {
           // FINAL BOSS TWIST: Arcane Logic Staff Blast!
-          setStageAction('boss_blast');
+          setMachineState('boss_blast');
           setBossBlastFrame(1);
           pixelSfx.playHintScroll();
           window.setTimeout(() => {
             setBossBlastFrame(2);
             pixelSfx.playCriticalSlash();
             triggerShake();
-          }, 550);
+          }, 520);
         } else if (currentEncounter.kind === 'ally') {
-          setStageAction('ally_allow');
+          setMachineState('ally_allow');
           pixelSfx.playNpcHelp();
         } else {
-          setStageAction('spy_trapdoor');
+          setMachineState('spy_trapdoor');
           pixelSfx.playStampCorrect();
+          window.setTimeout(() => setShowMoatSplash(true), 240);
         }
       } else {
         const nextShields = Math.max(0, shields - 1);
         setShields(nextShields);
         setStreak(0);
-        setMissedConcepts((prev) =>
-          prev.includes(q.concept) ? prev : [...prev, q.concept]
-        );
+        setMissedConcepts((prev) => (prev.includes(q.concept) ? prev : [...prev, q.concept]));
         setFeedbackText(customFeedback || q.explanation);
         triggerShake();
 
         if (currentEncounter.kind === 'ally') {
-          setStageAction('wrong_ally_dropped');
+          setMachineState('wrong_ally_dropped');
           pixelSfx.playNpcFail();
+          window.setTimeout(() => setShowMoatSplash(true), 240);
         } else {
-          setStageAction('wrong_gate_smash');
+          setMachineState('wrong_gate_smash');
           pixelSfx.playShieldBreak();
         }
 
@@ -267,21 +281,23 @@ export function LogicGateKeepGame({
   );
 
   const handleSelectOption = (optionId: string, isCorrect: boolean) => {
-    if (answerResolved || stageAction === 'approaching') return;
+    if (answerResolved || machineState === 'approaching') return;
     setSelectedOptionId(optionId);
     handleResolveOutcome(isCorrect);
   };
 
   const handleSubmitCoding = () => {
-    if (answerResolved || stageAction === 'approaching' || !currentEncounter) return;
+    if (answerResolved || machineState === 'approaching' || !currentEncounter) return;
     const result = evaluateLogicCodingAnswer(currentEncounter.question, codingInput);
-    handleResolveOutcome(result.passed, `${result.feedback} ${currentEncounter.question.explanation}`);
+    handleResolveOutcome(
+      result.passed,
+      `${result.feedback} ${currentEncounter.question.explanation}`
+    );
   };
 
   const handleNextEncounter = () => {
     if (shields <= 0) return;
     if (currentIdx + 1 >= encounters.length) {
-      // Completed the Final Boss -> trigger Logic Gate Keep Victory Incantation Cutscene!
       setPhase('victory_cutscene');
       void onComplete(correctCount, encounters.length);
     } else {
@@ -300,74 +316,102 @@ export function LogicGateKeepGame({
     setPhase('intro');
   };
 
-  // Compute Balcony Hero position, pose, and facing dynamically
-  const heroBalconyState = useMemo((): {
+  // Compute Balcony Hero position (strictly BEHIND railing mask!), pose, and active lever
+  const balconyHero = useMemo((): {
     leftPct: number;
     pose: BattleHeroPose;
     facing: 1 | -1;
     showStaff: boolean;
+    activeLever: 'none' | 'golden' | 'red';
   } => {
-    if (stageAction === 'boss_blast') {
-      return { leftPct: 56, pose: 'cheer', facing: -1, showStaff: true };
+    if (machineState === 'boss_blast') {
+      return {
+        leftPct: GATEHOUSE_ANCHORS.balconyCenterX - 3,
+        pose: 'cheer',
+        facing: -1,
+        showStaff: true,
+        activeLever: 'none',
+      };
     }
-    if (stageAction === 'ally_allow') {
-      return { leftPct: 50, pose: 'cheer', facing: -1, showStaff: false };
+    if (machineState === 'ally_allow') {
+      return {
+        leftPct: GATEHOUSE_ANCHORS.balconyGoldenLeverX,
+        pose: 'cheer',
+        facing: -1,
+        showStaff: false,
+        activeLever: 'golden',
+      };
     }
-    if (stageAction === 'spy_trapdoor' || stageAction === 'wrong_ally_dropped') {
-      return { leftPct: 68, pose: 'swing', facing: 1, showStaff: false };
+    if (machineState === 'spy_trapdoor' || machineState === 'wrong_ally_dropped') {
+      return {
+        leftPct: GATEHOUSE_ANCHORS.balconyRedLeverX,
+        pose: 'swing',
+        facing: 1,
+        showStaff: false,
+        activeLever: 'red',
+      };
     }
-    if (stageAction === 'wrong_gate_smash') {
-      return { leftPct: 58, pose: 'hurt', facing: -1, showStaff: currentEncounter?.isBoss ?? false };
+    if (machineState === 'wrong_gate_smash') {
+      return {
+        leftPct: GATEHOUSE_ANCHORS.balconyCenterX,
+        pose: 'hurt',
+        facing: -1,
+        showStaff: currentEncounter?.isBoss ?? false,
+        activeLever: 'none',
+      };
     }
     return {
-      leftPct: 59,
+      leftPct: GATEHOUSE_ANCHORS.balconyCenterX,
       pose: currentEncounter?.isBoss ? 'idle' : 'casual',
       facing: -1,
       showStaff: currentEncounter?.isBoss ?? false,
+      activeLever: 'none',
     };
-  }, [stageAction, currentEncounter?.isBoss]);
+  }, [machineState, currentEncounter?.isBoss]);
 
-  // Compute Traveler position, sprite, and animations
-  const travelerStyle = useMemo(() => {
+  // Compute Traveler / Spy / 3x Boss animation coordinates
+  const travelerView = useMemo(() => {
     const isBoss = currentEncounter?.isBoss ?? false;
     const isCloakedSpy =
       currentEncounter?.kind === 'spy' &&
       currentEncounter.startsCloaked &&
-      stageAction !== 'spy_trapdoor' &&
-      stageAction !== 'wrong_gate_smash';
+      machineState !== 'spy_trapdoor' &&
+      machineState !== 'wrong_gate_smash';
 
     const spriteSrc = isCloakedSpy
       ? '/images/logic-gate-keep/spy-cloaked.png'
       : currentEncounter?.traveler.spritePath || '/images/logic-gate-keep/ally-merchant.png';
 
-    let leftPct = 44;
-    let bottomPct = 13;
+    let leftPct: number = isBoss
+      ? GATEHOUSE_ANCHORS.bossStopXPct
+      : GATEHOUSE_ANCHORS.travelerStopXPct;
+    let bottomPct: number = GATEHOUSE_ANCHORS.bridgeGroundBottomPct;
     let opacity = 1;
-    let transform = 'none';
+    let transform = 'translateX(-50%)';
 
-    if (stageAction === 'approaching') {
-      leftPct = -8;
-    } else if (stageAction === 'ally_allow') {
-      leftPct = 64;
+    if (machineState === 'approaching') {
+      leftPct = -6;
+    } else if (machineState === 'ally_allow') {
+      // Walk into the open dark castle archway
+      leftPct = 63.5;
+      bottomPct = 21;
       opacity = 0;
-    } else if (stageAction === 'spy_trapdoor' || stageAction === 'wrong_ally_dropped') {
-      leftPct = 46;
-      bottomPct = -16;
+      transform = 'translateX(-50%) scale(0.82)';
+    } else if (machineState === 'spy_trapdoor' || machineState === 'wrong_ally_dropped') {
+      // Drop straight through the double-leaf wooden trapdoor into the moat
+      leftPct = GATEHOUSE_ANCHORS.travelerStopXPct;
+      bottomPct = -18;
       opacity = 0;
-      transform = 'rotate(22deg) scale(0.85)';
-    } else if (stageAction === 'wrong_gate_smash') {
-      leftPct = isBoss ? 36 : 54;
-      transform = 'scale(1.08)';
-    } else if (stageAction === 'boss_blast') {
-      leftPct = 24;
+      transform = 'translateX(-50%) rotate(22deg) scale(0.84)';
+    } else if (machineState === 'wrong_gate_smash') {
+      leftPct = isBoss ? 44 : 58;
+      transform = 'translateX(-50%) scale(1.08)';
+    } else if (machineState === 'boss_blast') {
+      leftPct = GATEHOUSE_ANCHORS.bossStopXPct;
       if (bossBlastFrame === 2) {
         opacity = 0;
-        transform = 'scale(1.25) rotate(-8deg)';
+        transform = 'translateX(-50%) scale(1.22) rotate(-8deg)';
       }
-    } else if (isBoss) {
-      // Towering 3x-scale Final Boss positioned prominently on the bridge left-center!
-      leftPct = 22;
-      bottomPct = 12;
     }
 
     return {
@@ -379,7 +423,7 @@ export function LogicGateKeepGame({
       opacity,
       transform,
     };
-  }, [currentEncounter, stageAction, bossBlastFrame]);
+  }, [currentEncounter, machineState, bossBlastFrame]);
 
   // ── CUTSCENE PHASES ─────────────────────────────────────────────────────────
   if (phase === 'intro') {
@@ -413,116 +457,124 @@ export function LogicGateKeepGame({
     );
   }
 
-  // ── VICTORY SUMMARY (WITH DANCING AVATAR CLEARLY VISIBLE ON PURIFIED KEEP!) ─
+  // ── VICTORY SUMMARY (EDEN PURIFIED STAGE + DANCING AVATAR VISIBLE!) ─────────
   if (phase === 'victory') {
     const accuracy =
       encounters.length > 0 ? Math.round((correctCount / encounters.length) * 100) : 100;
     const stars = accuracy >= 90 ? 3 : accuracy >= 70 ? 2 : 1;
+    const edenSetting = LOGIC_GATE_SETTINGS.eden;
 
     return (
-      <div className="space-y-4">
-        {/* Sunlit Purified Golden Dawn Stage with Celebrating Dancing Avatar */}
-        <div className="relative w-full overflow-hidden rounded-sm border-2 border-amber-400 bg-[#0b1b26] shadow-[0_10px_0_#040c12]">
-          <div className="relative aspect-[16/9] w-full overflow-hidden select-none">
-            <img
-              src="/images/logic-gate-keep/bg-keep-purified.png"
-              alt="Purified Logic Gate Keep"
-              className="h-full w-full object-cover"
-              style={{ imageRendering: 'pixelated' }}
-            />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#081520]/85 via-transparent to-black/35" />
-
-            {/* Top Purified Banner */}
-            <div className="absolute inset-x-0 top-3 z-20 flex justify-center">
-              <div className="inline-flex items-center gap-2 border-2 border-amber-300 bg-[#0b1e2d]/90 px-4 py-1.5 text-xs sm:text-sm font-black uppercase tracking-[0.2em] text-amber-200 shadow-lg">
-                <Trophy size={16} className="text-amber-300" />
-                <span>Logic Gate Keep Purified!</span>
-                <Sparkles size={16} className="text-sky-300" />
-              </div>
-            </div>
-
-            {/* Activated Logic Gate Gem hovering on the right side of the bridge */}
-            <div
-              className="absolute z-20 animate-bounce"
-              style={{
-                left: '58%',
-                bottom: '22%',
-                width: '9%',
-                filter:
-                  'drop-shadow(0 0 22px rgba(56,189,248,0.95)) drop-shadow(0 0 36px rgba(251,191,36,0.9))',
-              }}
-            >
-              <img
-                src="/images/logic-gate-keep/relic-royal-gem.png"
-                alt="Activated Logic Gate Gem"
-                className="w-full h-auto"
-                style={{ imageRendering: 'pixelated' }}
-              />
-            </div>
-
-            {/* Dancing Player Avatar clearly visible on the sunlit bridge! */}
-            <div className="absolute z-20" style={{ left: '41%', bottom: '13%' }}>
-              <div className="relative">
-                <div className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-sm border border-amber-300 bg-amber-950/95 px-2.5 py-0.5 text-[10px] font-black text-amber-200 shadow">
-                  GREAT JOB! ♪
-                </div>
-                <BattlePixelHero
-                  config={characterConfig}
-                  pose="dance"
-                  facing={1}
-                  scale={1.55}
-                  hasSword={false}
+      <div className="space-y-3">
+        <LogicGateKeepStage
+          settingId="eden"
+          portcullisOpen
+          bridgeLayer={
+            <>
+              {/* Activated Logic Gate Gem hovering above the sunlit bridge */}
+              <div
+                className="absolute animate-bounce"
+                style={{
+                  left: '58%',
+                  bottom: '22%',
+                  width: '8.5%',
+                  transform: 'translateX(-50%)',
+                  filter:
+                    'drop-shadow(0 0 20px rgba(56,189,248,0.95)) drop-shadow(0 0 32px rgba(251,191,36,0.9))',
+                }}
+              >
+                <img
+                  src="/images/logic-gate-keep/relic-royal-gem.png"
+                  alt="Activated Logic Gate Gem"
+                  className="w-full h-auto"
+                  style={{ imageRendering: 'pixelated' }}
                 />
               </div>
-            </div>
 
-            {/* Compact Score Bar along bottom */}
-            <div className="absolute inset-x-4 bottom-3 z-30 flex flex-wrap items-center justify-between gap-2 rounded-sm border border-amber-400/70 bg-[#07131e]/92 px-4 py-2.5">
-              <div className="flex items-center gap-4 text-xs">
-                <span className="font-black text-amber-300">
-                  {'★'.repeat(stars)}
-                  {'☆'.repeat(3 - stars)}
-                </span>
-                <span className="font-bold text-emerald-200">
-                  Score: {correctCount}/{encounters.length} ({accuracy}%)
-                </span>
-                <span className="font-mono text-sky-200">
-                  Boss Vanquished: {tierConfig.boss.name}
-                </span>
+              {/* Celebrating Dancing Player Avatar clearly visible in Eden */}
+              <div
+                className="absolute"
+                style={{
+                  left: '43%',
+                  bottom: `${GATEHOUSE_ANCHORS.bridgeGroundBottomPct}%`,
+                  transform: 'translateX(-50%)',
+                  filter: edenSetting.spriteFilter,
+                }}
+              >
+                <div className="relative">
+                  <div className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-sm border border-amber-300 bg-amber-950/95 px-2.5 py-0.5 text-[10px] font-black text-amber-200 shadow">
+                    GREAT JOB! ♪
+                  </div>
+                  <BattlePixelHero
+                    config={characterConfig}
+                    pose="dance"
+                    facing={1}
+                    scale={1.85}
+                    hasSword={false}
+                  />
+                </div>
               </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleRestart}
-                  className="inline-flex items-center gap-1.5 border border-sky-400/70 bg-sky-950/80 px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-sky-200 hover:bg-sky-400 hover:text-sky-950 transition"
-                >
-                  <RotateCcw size={12} /> Replay
-                </button>
-                <button
-                  type="button"
-                  onClick={onExit}
-                  className="inline-flex items-center gap-1.5 border border-amber-400 bg-amber-400 px-3.5 py-1.5 text-[10px] font-black uppercase tracking-wider text-amber-950 hover:bg-amber-300 transition"
-                >
-                  <LogOut size={12} /> Return to Map
-                </button>
+            </>
+          }
+          overlayLayer={
+            <div className="absolute inset-x-0 top-3 flex justify-center">
+              <div className="inline-flex items-center gap-2 border-2 border-amber-300 bg-[#0b1e2d]/90 px-4 py-1 text-xs sm:text-sm font-black uppercase tracking-[0.2em] text-amber-200 shadow-lg">
+                <Trophy size={15} className="text-amber-300" />
+                <span>Eden · Logic Gate Keep Purified!</span>
+                <Sparkles size={15} className="text-sky-300" />
               </div>
             </div>
+          }
+        />
+
+        {/* Compact Score & Action Bar cleanly below Eden stage */}
+        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2 rounded-sm border-2 border-amber-400/70 bg-[#07131e] px-4 py-2.5">
+          <div className="flex flex-wrap items-center gap-4 text-xs">
+            <span className="font-black text-amber-300">
+              {'★'.repeat(stars)}
+              {'☆'.repeat(3 - stars)}
+            </span>
+            <span className="font-bold text-emerald-200">
+              Score: {correctCount}/{encounters.length} ({accuracy}%)
+            </span>
+            <span className="font-mono text-sky-200">
+              Boss Vanquished: {tierConfig.boss.name}
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleRestart}
+              className="inline-flex items-center gap-1.5 border border-sky-400/70 bg-sky-950/80 px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-sky-200 hover:bg-sky-400 hover:text-sky-950 transition"
+            >
+              <RotateCcw size={12} /> Replay
+            </button>
+            <button
+              type="button"
+              onClick={onExit}
+              className="inline-flex items-center gap-1.5 border border-amber-400 bg-amber-400 px-3.5 py-1.5 text-[10px] font-black uppercase tracking-wider text-amber-950 hover:bg-amber-300 transition"
+            >
+              <LogOut size={12} /> Return to Map
+            </button>
           </div>
         </div>
 
         {/* AI Study Coach Card */}
-        <div className="rounded-sm border border-emerald-700/80 bg-[#0b1f18] p-4">
+        <div className="mx-auto max-w-4xl rounded-sm border border-emerald-700/80 bg-[#0b1f18] p-3.5">
           <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-emerald-300">
             <Brain size={15} /> AI Study Coach · CP1-CLO2 Control Structures Debrief
           </div>
           {missedConcepts.length === 0 ? (
-            <p className="mt-2 text-xs text-emerald-100/90 leading-relaxed">
-              Flawless gatekeeping! You mastered every C++ branching condition (`if / else`, logical operators, and `switch`) and obliterated <strong>{tierConfig.boss.name}</strong> with the Arcane Logic Staff.
+            <p className="mt-1.5 text-xs text-emerald-100/90 leading-relaxed">
+              Flawless gatekeeping! You mastered every C++ branching condition (`if / else`, logical
+              operators, and `switch`) and obliterated <strong>{tierConfig.boss.name}</strong> with
+              the Arcane Logic Staff.
             </p>
           ) : (
-            <div className="mt-2 space-y-1.5 text-xs text-amber-100/90">
+            <div className="mt-1.5 space-y-1.5 text-xs text-amber-100/90">
               <p>
-                Great victory! To push toward 100% mastery in CP1 Control Structures, review these concepts you missed during this shift:
+                Great victory! To push toward 100% mastery in CP1 Control Structures, review these
+                concepts you missed during this shift:
               </p>
               <div className="flex flex-wrap gap-1.5 pt-1">
                 {missedConcepts.map((c) => (
@@ -544,7 +596,7 @@ export function LogicGateKeepGame({
   // ── DEFEAT SUMMARY ──────────────────────────────────────────────────────────
   if (phase === 'defeat') {
     return (
-      <div className="rounded-sm border-2 border-red-600 bg-[#18070b] p-6 text-center shadow-[0_8px_0_#090204]">
+      <div className="mx-auto max-w-2xl rounded-sm border-2 border-red-600 bg-[#18070b] p-6 text-center shadow-[0_8px_0_#090204]">
         <div className="mx-auto w-24">
           <img
             src="/images/logic-gate-keep/npc-citadel-judge.png"
@@ -558,9 +610,10 @@ export function LogicGateKeepGame({
         </h2>
         <p className="mx-auto mt-2 max-w-lg text-xs text-red-100/80 leading-relaxed">
           {failReason === 'timeout'
-            ? 'Time ran out before the Keep was secured.'
-            : 'All 3 Castle Shields shattered when faulty C++ logic breached Logic Gate Keep.'}{' '}
-          You cleared <strong>{correctCount}</strong> of <strong>{encounters.length}</strong> inspections.
+            ? `Time ran out before ${activeSetting.name} was secured.`
+            : `All 3 Castle Shields shattered when faulty C++ logic breached ${activeSetting.name}.`}{' '}
+          You cleared <strong>{correctCount}</strong> of <strong>{encounters.length}</strong>{' '}
+          inspections.
         </p>
         {missedConcepts.length > 0 && (
           <div className="mx-auto mt-4 max-w-lg rounded-sm border border-red-800/80 bg-black/40 p-3 text-left">
@@ -602,20 +655,22 @@ export function LogicGateKeepGame({
   // ── ACTIVE GAMEPLAY VIEW ────────────────────────────────────────────────────
   const { commentTip } = splitStarterCode(currentEncounter.question.codingChallenge.starterCode);
   const trapdoorOpen =
-    stageAction === 'spy_trapdoor' || stageAction === 'wrong_ally_dropped';
-  const portcullisOpen = stageAction === 'ally_allow';
+    machineState === 'spy_trapdoor' || machineState === 'wrong_ally_dropped';
+  const portcullisOpen = machineState === 'ally_allow';
 
   return (
-    <div className="space-y-3">
-      {/* ── TOP HUD BAR ── */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-sm border-2 border-amber-600/70 bg-[#0d1424] px-3.5 py-2 shadow-[0_4px_0_#050811]">
+    <div className="space-y-2.5">
+      {/* ── COMPACT TOP HUD BAR ── */}
+      <div
+        className={`flex flex-wrap items-center justify-between gap-2 rounded-sm border-2 ${activeSetting.hudBorderClass} ${activeSetting.hudBgClass} px-3.5 py-1.5 shadow-[0_4px_0_#050811]`}
+      >
         <div className="flex items-center gap-3">
           {/* Castle Shields */}
           <div className="flex items-center gap-1" title="Castle Shields">
             {[0, 1, 2].map((i) => (
               <Shield
                 key={i}
-                size={18}
+                size={17}
                 className={
                   i < shields
                     ? 'fill-sky-400 text-sky-200 drop-shadow-[0_0_6px_rgba(56,189,248,0.7)]'
@@ -629,6 +684,7 @@ export function LogicGateKeepGame({
 
           <div className="text-xs font-black uppercase tracking-wider text-amber-200">
             Logic Gate Keep ·{' '}
+            <span className="text-amber-400">{activeSetting.name}</span> ·{' '}
             <span className="text-sky-300">
               {currentEncounter.isBoss
                 ? 'FINAL BOSS'
@@ -638,19 +694,19 @@ export function LogicGateKeepGame({
 
           {streak >= 2 && (
             <span className="inline-flex items-center gap-1 rounded-sm border border-orange-500/70 bg-orange-950/80 px-2 py-0.5 text-[10px] font-black text-orange-300">
-              <Flame size={11} /> {streak}x Streak
+              <Flame size={11} /> {streak}x
             </span>
           )}
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1 rounded-sm border border-slate-700 bg-slate-900 px-2.5 py-1 font-mono text-xs font-bold text-amber-200">
+        <div className="flex items-center gap-1.5">
+          <span className="inline-flex items-center gap-1 rounded-sm border border-slate-700 bg-slate-900 px-2 py-0.5 font-mono text-xs font-bold text-amber-200">
             <Clock size={12} className="text-amber-400" /> {formatClock(timeLeft)}
           </span>
           <button
             type="button"
             onClick={() => setSfxMuted((m) => !m)}
-            className="rounded-sm border border-slate-700 bg-slate-900 p-1.5 text-slate-300 hover:border-amber-400 hover:text-amber-300"
+            className="rounded-sm border border-slate-700 bg-slate-900 p-1 text-slate-300 hover:border-amber-400 hover:text-amber-300"
             title={sfxMuted ? 'Unmute SFX' : 'Mute SFX'}
           >
             {sfxMuted ? <VolumeX size={14} /> : <Volume2 size={14} />}
@@ -658,7 +714,7 @@ export function LogicGateKeepGame({
           <button
             type="button"
             onClick={() => setBgmOn((b) => !b)}
-            className={`rounded-sm border p-1.5 ${
+            className={`rounded-sm border p-1 ${
               bgmOn
                 ? 'border-amber-500/70 bg-amber-950/60 text-amber-300'
                 : 'border-slate-700 bg-slate-900 text-slate-500'
@@ -670,206 +726,78 @@ export function LogicGateKeepGame({
           <button
             type="button"
             onClick={onExit}
-            className="inline-flex items-center gap-1 rounded-sm border border-red-800 bg-red-950/60 px-2.5 py-1 text-[10px] font-black uppercase text-red-200 hover:bg-red-800"
+            className="inline-flex items-center gap-1 rounded-sm border border-red-800 bg-red-950/60 px-2.5 py-0.5 text-[10px] font-black uppercase text-red-200 hover:bg-red-800"
           >
             <LogOut size={12} /> Exit
           </button>
         </div>
       </div>
 
-      {/* ── MAIN 16:9 ROYAL GATEHOUSE STAGE ── */}
-      <div
-        className={`relative w-full overflow-hidden rounded-sm border-2 ${
-          currentEncounter.isBoss ? 'border-red-500 shadow-[0_8px_0_#2b070c]' : 'border-amber-500/80 shadow-[0_8px_0_#070b14]'
-        } bg-[#090d16] ${screenShake ? 'animate-[shake_0.35s_ease-in-out_1]' : ''}`}
-      >
-        <div className="relative aspect-[16/9] w-full overflow-hidden select-none">
-          {/* Gatehouse Background */}
-          <img
-            src={tierConfig.bgPath}
-            alt={tierConfig.title}
-            className="h-full w-full object-cover"
-            style={{ imageRendering: 'pixelated' }}
-          />
-
-          {/* Final Boss Warning Banner */}
-          {currentEncounter.isBoss && (
-            <div className="absolute inset-x-0 top-2 z-30 flex justify-center px-3">
-              <div className="inline-flex items-center gap-2 rounded-sm border-2 border-red-500 bg-[#2a060b]/95 px-3.5 py-1 text-[10px] sm:text-xs font-black uppercase tracking-[0.18em] text-red-200 shadow-lg">
-                <AlertTriangle size={14} className="text-amber-300 animate-pulse" />
-                <span>
-                  FINAL BOSS: {currentEncounter.traveler.name} · USE ARCANE LOGIC STAFF!
-                </span>
-                <Wand2 size={14} className="text-sky-300" />
-              </div>
-            </div>
-          )}
-
-          {/* Glowing Rune Status Indicator above the Portcullis Arch */}
-          {(stageAction === 'ally_allow' ||
-            stageAction === 'spy_trapdoor' ||
-            stageAction === 'boss_blast' ||
-            stageAction === 'wrong_gate_smash' ||
-            stageAction === 'wrong_ally_dropped') && (
-            <div
-              className="pointer-events-none absolute z-30 -translate-x-1/2"
-              style={{ left: '63.5%', top: '44%' }}
-            >
-              <div
-                className={`rounded-sm border-2 px-3 py-0.5 text-xs font-black uppercase tracking-widest shadow-lg ${
-                  stageAction === 'ally_allow'
-                    ? 'border-emerald-300 bg-emerald-950/90 text-emerald-300'
-                    : stageAction === 'boss_blast'
-                      ? 'border-sky-300 bg-indigo-950/95 text-sky-200'
-                      : 'border-red-400 bg-red-950/95 text-red-200'
-                }`}
-              >
-                {stageAction === 'ally_allow'
-                  ? 'TRUE · GATE OPEN'
-                  : stageAction === 'spy_trapdoor'
-                    ? 'FALSE · TRAPDOOR!'
-                    : stageAction === 'boss_blast'
-                      ? 'ARCANE STAFF BLAST!'
-                      : 'LOGIC BREACH! -1 SHIELD'}
-              </div>
-            </div>
-          )}
-
-          {/* Animated Open Portcullis Dark Archway Overlay (when TRUE lever pulled) */}
-          {portcullisOpen && (
-            <div
-              className="pointer-events-none absolute z-10 rounded-t-full bg-[#090d16]/90 transition-all duration-500"
-              style={{
-                left: '58.2%',
-                bottom: '20.5%',
-                width: '10.6%',
-                height: '25.5%',
-                boxShadow: 'inset 0 0 18px rgba(16,185,129,0.5)',
-              }}
-            />
-          )}
-
-          {/* Animated Double-Leaf Trapdoor Pit Opening (when FALSE lever pulled) */}
-          {trapdoorOpen && (
-            <div
-              className="pointer-events-none absolute z-10"
-              style={{
-                left: '40.5%',
-                bottom: '9.5%',
-                width: '23%',
-                height: '6%',
-              }}
-            >
-              <div className="h-full w-full bg-[#04070d] border border-red-500/60 shadow-[inset_0_4px_12px_rgba(0,0,0,0.95)]" />
-            </div>
-          )}
-
-          {/* Player Avatar standing on the Guardhouse Balcony */}
+      {/* ── SHARED 16:9 ROYAL GATEHOUSE STAGE (DUSK / DREAD / BLIGHT / EDEN) ── */}
+      <LogicGateKeepStage
+        settingId={activeSettingId}
+        portcullisOpen={portcullisOpen}
+        trapdoorOpen={trapdoorOpen}
+        activeLever={balconyHero.activeLever}
+        shaking={screenShake}
+        borderClassOverride={
+          currentEncounter.isBoss
+            ? 'border-red-500 shadow-[0_6px_0_#2b070c]'
+            : undefined
+        }
+        balconyLayer={
           <div
-            className="absolute z-20 transition-all duration-500"
+            className="absolute transition-all duration-500"
             style={{
-              left: `${heroBalconyState.leftPct}%`,
-              bottom: '57.5%',
+              left: `${balconyHero.leftPct}%`,
+              bottom: `${GATEHOUSE_ANCHORS.balconyFloorBottomPct}%`,
               transform: 'translateX(-50%)',
             }}
           >
             <div className="relative">
               <BattlePixelHero
                 config={characterConfig}
-                pose={heroBalconyState.pose}
-                facing={heroBalconyState.facing}
-                scale={1.08}
+                pose={balconyHero.pose}
+                facing={balconyHero.facing}
+                scale={1.06}
                 hasSword={false}
               />
-              {/* Arcane Logic Staff equipped during Final Boss encounter! */}
-              {heroBalconyState.showStaff && (
+              {balconyHero.showStaff && (
                 <img
                   src="/images/logic-gate-keep/prop-arcane-staff.png"
                   alt="Arcane Logic Staff"
-                  className={`pointer-events-none absolute -left-7 -top-4 w-11 h-auto -rotate-12 transition-transform duration-300 ${
+                  className={`pointer-events-none absolute -left-6 -top-4 w-9 h-auto -rotate-12 transition-transform duration-300 ${
                     bossBlastFrame >= 1 ? 'scale-125' : ''
                   }`}
                   style={{
                     imageRendering: 'pixelated',
                     filter:
                       bossBlastFrame >= 1
-                        ? 'drop-shadow(0 0 18px rgba(56,189,248,1)) drop-shadow(0 0 32px rgba(168,85,247,0.95))'
-                        : 'drop-shadow(0 0 10px rgba(56,189,248,0.8))',
+                        ? 'drop-shadow(0 0 18px rgba(56,189,248,1)) drop-shadow(0 0 30px rgba(168,85,247,0.95))'
+                        : 'drop-shadow(0 0 10px rgba(56,189,248,0.85))',
                   }}
                 />
               )}
             </div>
           </div>
-
-          {/* ── ARCANE LOGIC STAFF BEAM BLAST VFX (FINAL BOSS TWIST!) ── */}
-          {stageAction === 'boss_blast' && bossBlastFrame === 2 && (
-            <>
-              <svg
-                className="pointer-events-none absolute inset-0 z-30 h-full w-full"
-                viewBox="0 0 100 56.25"
-                preserveAspectRatio="none"
-              >
-                <defs>
-                  <linearGradient id="staffBeamGrad" x1="1" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#e0f2fe" />
-                    <stop offset="45%" stopColor="#38bdf8" />
-                    <stop offset="100%" stopColor="#a855f7" />
-                  </linearGradient>
-                </defs>
-                {/* Outer arcane aura beam */}
-                <line
-                  x1="54"
-                  y1="18"
-                  x2="31"
-                  y2="37"
-                  stroke="url(#staffBeamGrad)"
-                  strokeWidth="6.5"
-                  strokeLinecap="round"
-                  opacity="0.7"
-                />
-                {/* Pure white-blue core beam */}
-                <line
-                  x1="54"
-                  y1="18"
-                  x2="31"
-                  y2="37"
-                  stroke="#ffffff"
-                  strokeWidth="2.4"
-                  strokeLinecap="round"
-                />
-              </svg>
-              <div
-                className="pointer-events-none absolute z-30 animate-ping"
-                style={{ left: '22%', bottom: '18%', width: '22%' }}
-              >
-                <img
-                  src="/images/logic-gate-keep/vfx-impact-smash.png"
-                  alt="Arcane Staff Blast Impact"
-                  className="w-full h-auto"
-                  style={{
-                    imageRendering: 'pixelated',
-                    filter: 'hue-rotate(190deg) brightness(1.3)',
-                  }}
-                />
-              </div>
-            </>
-          )}
-
-          {/* ── TRAVELER / SPY / 3x-SIZE FINAL BOSS ON THE STONE BRIDGE ── */}
+        }
+        bridgeLayer={
           <div
-            className="absolute z-20 transition-all duration-700 ease-in-out"
+            className="absolute transition-all duration-700 ease-in-out flex items-end justify-center"
             style={{
-              left: `${travelerStyle.leftPct}%`,
-              bottom: `${travelerStyle.bottomPct}%`,
+              left: `${travelerView.leftPct}%`,
+              bottom: `${travelerView.bottomPct}%`,
               // Final Boss is 3x the size of normal NPCs/monsters!
-              height: travelerStyle.isBoss ? '49%' : '16.5%',
-              opacity: travelerStyle.opacity,
-              transform: travelerStyle.transform,
+              height: travelerView.isBoss ? '50%' : '18.5%',
+              minWidth: travelerView.isBoss ? '110px' : '46px',
+              opacity: travelerView.opacity,
+              transform: travelerView.transform,
+              filter: activeSetting.spriteFilter,
             }}
           >
             {/* Floating Parchment Variable Badge above Traveler while inspecting */}
-            {stageAction === 'inspecting' && (
-              <div className="pointer-events-none absolute -top-14 left-1/2 z-30 -translate-x-1/2 whitespace-nowrap rounded-sm border border-amber-400/80 bg-[#1a130b]/95 px-2.5 py-1 shadow-lg">
+            {machineState === 'inspecting' && (
+              <div className="pointer-events-none absolute -top-11 left-1/2 z-30 -translate-x-1/2 whitespace-nowrap rounded-sm border border-amber-400/90 bg-[#140f08]/95 px-2.5 py-1 shadow-lg">
                 <div className="flex items-center gap-1.5">
                   <img
                     src={
@@ -890,89 +818,211 @@ export function LogicGateKeepGame({
               </div>
             )}
 
-            {/* Cloaked Spy unmasking burst ("!!") when dropped */}
-            {stageAction === 'spy_trapdoor' && (
-              <div className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 rounded-sm bg-red-600 px-1.5 py-0.5 text-xs font-black text-white">
+            {/* Cloaked Spy unmasking callout */}
+            {machineState === 'spy_trapdoor' && (
+              <div className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-sm bg-red-600 px-1.5 py-0.5 text-[10px] font-black text-white shadow">
                 !! UNMASKED!
               </div>
             )}
 
             <img
-              src={travelerStyle.spriteSrc}
+              src={travelerView.spriteSrc}
               alt={currentEncounter.traveler.name}
-              className="h-full w-auto object-contain drop-shadow-[0_6px_8px_rgba(0,0,0,0.75)]"
+              className="h-full w-auto max-w-none object-contain"
               style={{ imageRendering: 'pixelated' }}
             />
           </div>
+        }
+        vfxLayer={
+          <>
+            {/* Arcane Logic Staff Diagonal Beam Blast (FINAL BOSS TWIST) */}
+            {machineState === 'boss_blast' && bossBlastFrame === 2 && (
+              <>
+                <svg
+                  className="pointer-events-none absolute inset-0 h-full w-full"
+                  viewBox="0 0 100 56.25"
+                  preserveAspectRatio="none"
+                >
+                  <defs>
+                    <linearGradient id="staffBeamGrad" x1="1" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#e0f2fe" />
+                      <stop offset="45%" stopColor="#38bdf8" />
+                      <stop offset="100%" stopColor="#a855f7" />
+                    </linearGradient>
+                  </defs>
+                  <line
+                    x1="57"
+                    y1="17"
+                    x2="34"
+                    y2="37"
+                    stroke="url(#staffBeamGrad)"
+                    strokeWidth="6.5"
+                    strokeLinecap="round"
+                    opacity="0.75"
+                  />
+                  <line
+                    x1="57"
+                    y1="17"
+                    x2="34"
+                    y2="37"
+                    stroke="#ffffff"
+                    strokeWidth="2.4"
+                    strokeLinecap="round"
+                  />
+                </svg>
+                <div
+                  className="pointer-events-none absolute animate-ping"
+                  style={{
+                    left: '34%',
+                    bottom: '18%',
+                    width: '20%',
+                    transform: 'translateX(-50%)',
+                  }}
+                >
+                  <img
+                    src="/images/logic-gate-keep/vfx-impact-smash.png"
+                    alt="Arcane Staff Blast Impact"
+                    className="w-full h-auto mix-blend-screen"
+                    style={{
+                      imageRendering: 'pixelated',
+                      filter: 'hue-rotate(190deg) brightness(1.3)',
+                    }}
+                  />
+                </div>
+              </>
+            )}
 
-          {/* Moat Water Splash VFX when someone falls through the trapdoor */}
-          {trapdoorOpen && (
-            <div
-              className="pointer-events-none absolute z-30 animate-bounce"
-              style={{ left: '43%', bottom: '1%', width: '16%' }}
-            >
-              <img
-                src="/images/logic-gate-keep/vfx-water-splash.png"
-                alt="Moat Splash"
-                className="w-full h-auto"
-                style={{ imageRendering: 'pixelated' }}
-              />
-            </div>
-          )}
-
-          {/* Gate Impact Smash VFX when a spy/boss hits the Castle Gate */}
-          {stageAction === 'wrong_gate_smash' && (
-            <div
-              className="pointer-events-none absolute z-30 animate-ping"
-              style={{ left: '55%', bottom: '20%', width: '17%' }}
-            >
-              <img
-                src="/images/logic-gate-keep/vfx-impact-smash.png"
-                alt="Gate Impact"
-                className="w-full h-auto"
-                style={{ imageRendering: 'pixelated' }}
-              />
-            </div>
-          )}
-
-          {/* Traveler Nameplate & Dialogue Strip */}
-          <div className="absolute bottom-2 left-2 right-2 z-20 flex items-center justify-between gap-2 rounded-sm border border-slate-700/80 bg-[#080e1a]/90 px-3 py-1.5">
-            <div className="min-w-0">
-              <span
-                className={`text-[10px] font-black uppercase tracking-wider ${
-                  currentEncounter.isBoss
-                    ? 'text-red-400'
-                    : travelerStyle.isCloakedSpy
-                      ? 'text-purple-300'
-                      : 'text-amber-300'
-                }`}
+            {/* Moat Water Splash positioned directly in the river arch below the trapdoor */}
+            {showMoatSplash && trapdoorOpen && (
+              <div
+                className="pointer-events-none absolute animate-bounce"
+                style={{
+                  left: `${GATEHOUSE_ANCHORS.moatSplashXPct}%`,
+                  bottom: `${GATEHOUSE_ANCHORS.moatSplashBottomPct}%`,
+                  width: '13%',
+                  transform: 'translateX(-50%)',
+                }}
               >
-                {travelerStyle.isCloakedSpy
-                  ? 'Hooded Traveler (Suspicious)'
-                  : `${currentEncounter.traveler.name} · ${currentEncounter.traveler.role}`}
-              </span>
-              <p className="truncate text-xs text-slate-100">
-                &ldquo;
-                {currentEncounter.isBoss
-                  ? currentEncounter.question.bossLine
-                  : currentEncounter.kind === 'ally'
-                    ? currentEncounter.question.allyLine
-                    : currentEncounter.question.spyLine}
-                &rdquo;
-              </p>
-            </div>
-            <span className="shrink-0 rounded-sm border border-sky-700/70 bg-sky-950/70 px-2 py-0.5 text-[10px] font-bold text-sky-200">
-              {currentEncounter.question.concept}
-            </span>
-          </div>
+                <img
+                  src="/images/logic-gate-keep/vfx-water-splash.png"
+                  alt="Moat Splash"
+                  className="w-full h-auto"
+                  style={{
+                    imageRendering: 'pixelated',
+                    filter: activeSetting.splashFilter,
+                  }}
+                />
+              </div>
+            )}
+
+            {/* Gate Impact Starburst VFX when a spy/boss hits the Castle Gate */}
+            {machineState === 'wrong_gate_smash' && (
+              <div
+                className="pointer-events-none absolute animate-ping"
+                style={{
+                  left: '63%',
+                  bottom: '22%',
+                  width: '15%',
+                  transform: 'translateX(-50%)',
+                }}
+              >
+                <img
+                  src="/images/logic-gate-keep/vfx-impact-smash.png"
+                  alt="Gate Impact"
+                  className="w-full h-auto mix-blend-screen"
+                  style={{
+                    imageRendering: 'pixelated',
+                    filter: activeSetting.impactFilter,
+                  }}
+                />
+              </div>
+            )}
+          </>
+        }
+        overlayLayer={
+          <>
+            {/* Final Boss Warning Banner */}
+            {currentEncounter.isBoss && (
+              <div className="pointer-events-none absolute inset-x-0 top-2 flex justify-center px-3">
+                <div className="inline-flex items-center gap-2 rounded-sm border-2 border-red-500 bg-[#2a060b]/95 px-3 py-0.5 text-[10px] sm:text-xs font-black uppercase tracking-[0.16em] text-red-200 shadow-lg">
+                  <AlertTriangle size={13} className="text-amber-300 animate-pulse" />
+                  <span>
+                    FINAL BOSS: {currentEncounter.traveler.name} · USE ARCANE LOGIC STAFF!
+                  </span>
+                  <Wand2 size={13} className="text-sky-300" />
+                </div>
+              </div>
+            )}
+
+            {/* Glowing Rune Status Indicator above the Portcullis Arch */}
+            {(machineState === 'ally_allow' ||
+              machineState === 'spy_trapdoor' ||
+              machineState === 'boss_blast' ||
+              machineState === 'wrong_gate_smash' ||
+              machineState === 'wrong_ally_dropped') && (
+              <div
+                className="pointer-events-none absolute -translate-x-1/2"
+                style={{ left: '63.5%', top: '46%' }}
+              >
+                <div
+                  className={`whitespace-nowrap rounded-sm border-2 px-2.5 py-0.5 text-[10px] sm:text-xs font-black uppercase tracking-widest shadow-lg ${
+                    machineState === 'ally_allow'
+                      ? 'border-emerald-300 bg-emerald-950/90 text-emerald-300'
+                      : machineState === 'boss_blast'
+                        ? 'border-sky-300 bg-indigo-950/95 text-sky-200'
+                        : 'border-red-400 bg-red-950/95 text-red-200'
+                  }`}
+                >
+                  {machineState === 'ally_allow'
+                    ? 'TRUE · GATE OPEN'
+                    : machineState === 'spy_trapdoor'
+                      ? 'FALSE · TRAPDOOR!'
+                      : machineState === 'boss_blast'
+                        ? 'ARCANE STAFF BLAST!'
+                        : 'LOGIC BREACH! -1 SHIELD'}
+                </div>
+              </div>
+            )}
+          </>
+        }
+      />
+
+      {/* ── TRAVELER DIALOGUE BAR (CLEANLY BELOW THE STAGE — NEVER COVERS MOAT!) ── */}
+      <div className="flex items-center justify-between gap-3 rounded-sm border border-slate-700/90 bg-[#080e1a] px-3.5 py-2">
+        <div className="min-w-0">
+          <span
+            className={`text-[10px] font-black uppercase tracking-wider ${
+              currentEncounter.isBoss
+                ? 'text-red-400'
+                : travelerView.isCloakedSpy
+                  ? 'text-purple-300'
+                  : 'text-amber-300'
+            }`}
+          >
+            {travelerView.isCloakedSpy
+              ? 'Hooded Traveler (Suspicious)'
+              : `${currentEncounter.traveler.name} · ${currentEncounter.traveler.role}`}
+          </span>
+          <p className="truncate text-xs text-slate-100">
+            &ldquo;
+            {currentEncounter.isBoss
+              ? currentEncounter.question.bossLine
+              : currentEncounter.kind === 'ally'
+                ? currentEncounter.question.allyLine
+                : currentEncounter.question.spyLine}
+            &rdquo;
+          </p>
         </div>
+        <span className="shrink-0 rounded-sm border border-sky-700/70 bg-sky-950/70 px-2 py-0.5 text-[10px] font-bold text-sky-200">
+          {currentEncounter.question.concept}
+        </span>
       </div>
 
-      {/* ── BOTTOM C++ CONTROL-STRUCTURE CHALLENGE PANEL ── */}
-      <div className="rounded-sm border-2 border-slate-700 bg-[#0b1220] p-4 shadow-[0_6px_0_#05080f]">
+      {/* ── COMPACT C++ CONTROL-STRUCTURE TERMINAL (FITS IN VIEWPORT!) ── */}
+      <div className="rounded-sm border-2 border-slate-700 bg-[#0b1220] p-3.5 shadow-[0_5px_0_#05080f]">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-amber-300">
-            <Code2 size={15} />
+            <Code2 size={14} />
             <span>
               {currentEncounter.mode === 'coding'
                 ? 'Live C++ Gate Control Terminal'
@@ -988,22 +1038,20 @@ export function LogicGateKeepGame({
           </span>
         </div>
 
-        <p className="mt-2 text-xs sm:text-sm font-bold text-slate-100">
+        <p className="mt-1.5 text-xs sm:text-sm font-bold text-slate-100">
           {currentEncounter.mode === 'coding'
             ? currentEncounter.question.codingChallenge.instruction
             : currentEncounter.question.prompt}
         </p>
 
-        {/* Code Snippet Display */}
         {currentEncounter.mode === 'multiple_choice' && (
-          <pre className="mt-2.5 overflow-x-auto rounded-sm border border-slate-700/80 bg-[#050912] p-3 font-mono text-xs text-emerald-300 leading-relaxed">
+          <pre className="mt-2 overflow-x-auto rounded-sm border border-slate-700/80 bg-[#050912] px-3 py-2 font-mono text-xs text-emerald-300 leading-snug">
             {currentEncounter.question.code}
           </pre>
         )}
 
-        {/* Multiple-Choice Options */}
         {currentEncounter.mode === 'multiple_choice' ? (
-          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-3">
             {currentEncounter.shuffledOptions.map((opt) => {
               const isSelected = selectedOptionId === opt.id;
               let btnClass =
@@ -1021,9 +1069,9 @@ export function LogicGateKeepGame({
                 <button
                   key={opt.id}
                   type="button"
-                  disabled={answerResolved || stageAction === 'approaching'}
+                  disabled={answerResolved || machineState === 'approaching'}
                   onClick={() => handleSelectOption(opt.id, opt.isCorrect)}
-                  className={`rounded-sm border-2 px-3 py-2.5 text-left font-mono text-xs font-bold transition ${btnClass}`}
+                  className={`rounded-sm border-2 px-3 py-2 text-left font-mono text-xs font-bold transition ${btnClass}`}
                 >
                   {opt.label}
                 </button>
@@ -1031,26 +1079,23 @@ export function LogicGateKeepGame({
             })}
           </div>
         ) : (
-          /* Live C++ Coding Challenge */
-          <div className="mt-3 space-y-2">
-            {commentTip && (
-              <p className="font-mono text-[11px] text-sky-300/90">{commentTip}</p>
-            )}
+          <div className="mt-2.5 space-y-2">
+            {commentTip && <p className="font-mono text-[11px] text-sky-300/90">{commentTip}</p>}
             <textarea
               value={codingInput}
               onChange={(e) => setCodingInput(e.target.value)}
               disabled={answerResolved}
-              rows={3}
+              rows={2}
               spellCheck={false}
               placeholder="Write your C++ if / else / switch statement here..."
-              className="w-full rounded-sm border-2 border-slate-700 bg-[#050912] p-3 font-mono text-xs text-emerald-200 focus:border-amber-400 focus:outline-none"
+              className="w-full rounded-sm border-2 border-slate-700 bg-[#050912] p-2.5 font-mono text-xs text-emerald-200 focus:border-amber-400 focus:outline-none"
             />
             {!answerResolved && (
               <button
                 type="button"
-                disabled={stageAction === 'approaching'}
+                disabled={machineState === 'approaching'}
                 onClick={handleSubmitCoding}
-                className="inline-flex items-center gap-2 rounded-sm border border-amber-400 bg-amber-400 px-4 py-2 text-xs font-black uppercase tracking-wider text-amber-950 hover:bg-amber-300 transition"
+                className="inline-flex items-center gap-2 rounded-sm border border-amber-400 bg-amber-400 px-4 py-1.5 text-xs font-black uppercase tracking-wider text-amber-950 hover:bg-amber-300 transition"
               >
                 {currentEncounter.isBoss ? (
                   <>
@@ -1069,17 +1114,17 @@ export function LogicGateKeepGame({
         {/* Feedback + Next Button */}
         {answerResolved && (
           <div
-            className={`mt-3 flex flex-wrap items-center justify-between gap-3 rounded-sm border px-3.5 py-2.5 ${
+            className={`mt-2.5 flex flex-wrap items-center justify-between gap-2.5 rounded-sm border px-3 py-2 ${
               lastWasCorrect
                 ? 'border-emerald-500/80 bg-emerald-950/70 text-emerald-100'
                 : 'border-red-500/80 bg-red-950/70 text-red-100'
             }`}
           >
-            <div className="flex items-start gap-2 text-xs leading-relaxed">
+            <div className="flex items-start gap-2 text-xs leading-snug">
               {lastWasCorrect ? (
-                <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-400" />
+                <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-400" />
               ) : (
-                <XCircle size={16} className="mt-0.5 shrink-0 text-red-400" />
+                <XCircle size={15} className="mt-0.5 shrink-0 text-red-400" />
               )}
               <span>{feedbackText}</span>
             </div>
@@ -1088,7 +1133,7 @@ export function LogicGateKeepGame({
               <button
                 type="button"
                 onClick={handleNextEncounter}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-sm border border-amber-400 bg-amber-400 px-4 py-2 text-xs font-black uppercase tracking-wider text-amber-950 hover:bg-amber-300 transition"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-sm border border-amber-400 bg-amber-400 px-3.5 py-1.5 text-xs font-black uppercase tracking-wider text-amber-950 hover:bg-amber-300 transition"
               >
                 <span>
                   {currentIdx + 1 >= encounters.length
