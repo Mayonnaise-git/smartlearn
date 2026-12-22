@@ -693,20 +693,24 @@ export function LogicGateVictoryCelebrationStage({
   centerBanner?: React.ReactNode;
   onSkip?: () => void;
 }) {
-  // Animated slices of the ACTUAL painted bystander crowds in bg-cutscene-victory.png
-  // so the real townspeople on both sides jump and cheer for the adventurer!
-  const crowdSlices = [
-    { id: 'crowd-l1', inset: 'inset(64% 82% 0% 0%)', delay: '0s', dur: '0.68s' },
-    { id: 'crowd-l2', inset: 'inset(62% 65% 0% 17%)', delay: '0.24s', dur: '0.64s' },
-    { id: 'crowd-r1', inset: 'inset(62% 17% 0% 65%)', delay: '0.12s', dur: '0.66s' },
-    { id: 'crowd-r2', inset: 'inset(64% 0% 0% 82%)', delay: '0.32s', dur: '0.70s' },
-  ];
-
   const crowdCheers = [
     { id: 'ch-1', left: '10%', bottom: '32%', text: 'HUZZAH!', delay: '0s' },
     { id: 'ch-2', left: '24%', bottom: '36%', text: 'OUR HERO! ♪', delay: '0.35s' },
     { id: 'ch-3', left: '75%', bottom: '35%', text: 'BRAVO!', delay: '0.18s' },
     { id: 'ch-4', left: '89%', bottom: '31%', text: 'CHEERS! ♪', delay: '0.48s' },
+  ];
+
+  const confettiPieces = [
+    { left: '8%', delay: '0s', dur: '2.6s', color: '#facc15' },
+    { left: '15%', delay: '0.7s', dur: '2.9s', color: '#38bdf8' },
+    { left: '22%', delay: '0.3s', dur: '2.4s', color: '#f87171' },
+    { left: '30%', delay: '1.1s', dur: '2.7s', color: '#34d399' },
+    { left: '38%', delay: '0.5s', dur: '2.5s', color: '#fbbf24' },
+    { left: '62%', delay: '0.2s', dur: '2.8s', color: '#c084fc' },
+    { left: '70%', delay: '0.9s', dur: '2.5s', color: '#38bdf8' },
+    { left: '78%', delay: '0.4s', dur: '2.7s', color: '#facc15' },
+    { left: '85%', delay: '1.2s', dur: '2.4s', color: '#f87171' },
+    { left: '92%', delay: '0.6s', dur: '2.9s', color: '#34d399' },
   ];
 
   return (
@@ -718,25 +722,32 @@ export function LogicGateVictoryCelebrationStage({
       {(heroScale) => (
         <>
           <style jsx>{`
-            @keyframes lgkBystanderCrowdJump {
-              0%, 100% {
-                transform: translateY(0px);
-              }
-              42% {
-                transform: translateY(-7px);
-              }
-              78% {
-                transform: translateY(1px);
-              }
-            }
             @keyframes lgkCheerBubbleBob {
               0%, 100% {
                 transform: translateX(-50%) translateY(0px);
-                opacity: 0.92;
+                opacity: 0.94;
               }
               50% {
                 transform: translateX(-50%) translateY(-6px);
                 opacity: 1;
+              }
+            }
+            @keyframes lgkConfettiFall {
+              0% {
+                top: -6%;
+                transform: translateX(0px) rotate(0deg);
+                opacity: 0;
+              }
+              10% {
+                opacity: 0.95;
+              }
+              90% {
+                opacity: 0.9;
+              }
+              100% {
+                top: 96%;
+                transform: translateX(18px) rotate(320deg);
+                opacity: 0;
               }
             }
             @keyframes lgkJudgeChuckle {
@@ -755,31 +766,29 @@ export function LogicGateVictoryCelebrationStage({
           {/* Golden celebration glow */}
           <div className="pointer-events-none absolute inset-0 z-[5] animate-pulse bg-gradient-to-t from-amber-300/12 via-transparent to-sky-200/10" />
 
-          {/* Jumping bystander crowd slices from the actual victory courtyard artwork */}
-          {crowdSlices.map((slice) => (
-            <img
-              key={slice.id}
-              src="/images/logic-gate-keep/bg-cutscene-victory.png"
-              alt=""
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 z-[16] h-full w-full object-fill"
+          {/* Drifting celebration confetti over the courtyard & cheering crowd */}
+          {confettiPieces.map((p, idx) => (
+            <span
+              key={`conf-${idx}`}
+              className="pointer-events-none absolute z-[17] h-2 w-1.5 rounded-[1px]"
               style={{
-                imageRendering: 'pixelated',
-                clipPath: slice.inset,
-                animation: `lgkBystanderCrowdJump ${slice.dur} ease-in-out ${slice.delay} infinite`,
+                left: p.left,
+                top: '-6%',
+                backgroundColor: p.color,
+                animation: `lgkConfettiFall ${p.dur} linear ${p.delay} infinite`,
               }}
             />
           ))}
 
-          {/* Floating cheer callouts rising from the jumping bystander crowds */}
+          {/* Floating cheer callouts rising from the bystander crowds */}
           {crowdCheers.map((c) => (
             <div
               key={c.id}
-              className="pointer-events-none absolute z-[19] w-max whitespace-nowrap rounded-sm border border-amber-300/85 bg-[#0b192c]/90 px-2 py-0.5 text-[9px] font-black tracking-wide text-amber-200 shadow-md"
+              className="pointer-events-none absolute z-[19] w-max whitespace-nowrap rounded-sm border border-amber-300/85 bg-[#0b192c]/92 px-2 py-0.5 text-[9px] font-black tracking-wide text-amber-200 shadow-md"
               style={{
                 left: c.left,
                 bottom: c.bottom,
-                animation: `lgkCheerBubbleBob 1.2s ease-in-out ${c.delay} infinite`,
+                animation: `lgkCheerBubbleBob 1.15s ease-in-out ${c.delay} infinite`,
               }}
             >
               {c.text}
@@ -843,7 +852,7 @@ export function LogicGateVictoryCelebrationStage({
               animation: 'lgkJudgeChuckle 2.4s ease-in-out infinite',
             }}
           >
-            <div className="pointer-events-none absolute -top-10 left-1/2 w-max max-w-[190px] -translate-x-1/2 rounded-sm border border-amber-400/90 bg-[#1a0b10]/92 px-2.5 py-1 text-center shadow-lg">
+            <div className="pointer-events-none absolute -top-11 left-1/2 w-max max-w-[195px] -translate-x-1/2 rounded-sm border-2 border-amber-400 bg-[#18080e]/95 px-2.5 py-1 text-center shadow-lg">
               <div className="text-[8px] font-black uppercase tracking-wider text-amber-300">
                 Grand Citadel Judge
               </div>
