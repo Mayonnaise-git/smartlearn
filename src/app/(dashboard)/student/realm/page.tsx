@@ -70,6 +70,7 @@ import { FeedbackDialog } from '@/components/game/FeedbackDialog';
 import { RealmCompletionScreen } from '@/components/game/RealmCompletionScreen';
 import { RealmCard } from '@/components/game/RealmCard';
 import { StudyScrollModal } from '@/components/game/StudyScrollModal';
+import { StudyHallView } from '@/components/game/StudyHallView';
 import {
   StudyScrollMaterial,
   StudyTermPeriod,
@@ -166,6 +167,7 @@ export default function GameRealmPage() {
 
   // Active game session state (null = viewing realm selection)
   const [activeScenarioId, setActiveScenarioId] = useState<string | null>(null);
+  const [showStudyHall, setShowStudyHall] = useState(false);
   const [activeEntrancePass, setActiveEntrancePass] = useState<{
     topicId: Cp1TopicId;
     realmTitle: string;
@@ -904,6 +906,19 @@ export default function GameRealmPage() {
           }}
           onExit={() => setActiveEntrancePass(null)}
         />
+      ) : !activeScenario && showStudyHall ? (
+        /* ─────────────────────────────────────────────────────────────────── */
+        /* VIEW A-1: FULL-SCENE PIXEL-ART STUDY HALL TAB                       */
+        /* ─────────────────────────────────────────────────────────────────── */
+        <StudyHallView
+          subjectCode={selectedSubject?.code || 'CP1'}
+          subjectName={selectedSubject?.name || 'Computer Programming 1'}
+          activeWeek={learningNeedsReport.syllabusWindow.activeWeek}
+          materials={studyMaterials}
+          readScrollIds={readScrollIds}
+          onToggleRead={(scrollId, nextRead) => void handleToggleScrollRead(scrollId, nextRead)}
+          onBack={() => setShowStudyHall(false)}
+        />
       ) : !activeScenario ? (
         <>
           {/* Main Hero Header */}
@@ -965,183 +980,69 @@ export default function GameRealmPage() {
             </div>
           </header>
 
-          {/* Study Hall: Dedicated pre-realm study hub (replaces cramped per-realm buttons & empty subject slots) */}
+          {/* Compact Living Study Hall Entry Banner (Opens the Full-Scene Pixel-Art Study Hall Tab) */}
           {(() => {
             const activeWeek = learningNeedsReport.syllabusWindow.activeWeek;
             const unlockedScrolls = studyMaterials.filter((m) =>
               isScrollVisibleToStudent(m, activeWeek)
             );
-            const thisWeekScrolls = unlockedScrolls.filter(
-              (m) => resolveScrollWeek(m) === activeWeek
-            );
             const unreadTotal = unlockedScrolls.filter((m) => !readScrollIds.has(m.id)).length;
-            const thisWeekUnread = thisWeekScrolls.filter((m) => !readScrollIds.has(m.id)).length;
             const completedTotal = unlockedScrolls.length - unreadTotal;
-            const readPct =
-              unlockedScrolls.length > 0
-                ? Math.round((completedTotal / unlockedScrolls.length) * 100)
-                : 0;
-
-            const openStudyHall = (
-              term: 'all' | StudyTermPeriod = 'all',
-              status: 'all' | 'this-week' | 'past' | 'unread' | 'completed' = 'all'
-            ) =>
-              setActiveStudyScroll({
-                topicId: 'all',
-                realmName: 'Study Hall · CP1 Study Scrolls',
-                topicName: 'Prelims · Midterms · Finals (Week-by-Week)',
-                scenarioId: '',
-                canEnter: false,
-                aiFocusNote: null,
-                initialTermFilter: term,
-                initialStatusFilter: status,
-              });
 
             return (
-              <section className="space-y-4">
-                <div className="flex flex-wrap items-end justify-between gap-2">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2 text-emerald-300">
-                      <BookOpen size={16} />
-                      <h2 className="text-xs font-black uppercase tracking-[.2em]">
-                        Study Hall · Prepare Before Entering the Realms
-                      </h2>
-                      <span className="border border-amber-500/60 bg-amber-950/70 px-2 py-0.5 text-[9px] font-black uppercase text-amber-200">
-                        {selectedSubject?.code || 'CP1'} · {selectedSubject?.name || 'Computer Programming 1'}
+              <section
+                onClick={() => setShowStudyHall(true)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') setShowStudyHall(true);
+                }}
+                className="group relative cursor-pointer overflow-hidden border-2 border-[#b78d4a] bg-[#0b1912] shadow-[0_6px_0_#050c08] transition hover:-translate-y-0.5 hover:border-amber-300"
+              >
+                <div
+                  className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-55 transition duration-500 group-hover:scale-[1.02] group-hover:opacity-65"
+                  style={{
+                    backgroundImage: "url('/images/study-hall-scene.jpg')",
+                    imageRendering: 'pixelated',
+                  }}
+                />
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#08150e]/95 via-[#0b1c13]/80 to-[#08150e]/90" />
+
+                <div className="relative z-10 flex flex-wrap items-center justify-between gap-4 px-5 py-4">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-[0.18em] text-amber-300">
+                        <BookOpen size={15} />
+                        <span>Study Hall · Prepare Before Entering the Realms</span>
                       </span>
+                      <span className="border border-amber-400/70 bg-amber-950/85 px-2 py-0.5 text-[9px] font-black uppercase text-amber-200">
+                        WEEK {activeWeek} · {unlockedScrolls.length} SCROLLS
+                      </span>
+                      {unreadTotal > 0 ? (
+                        <span className="border border-emerald-400 bg-emerald-950 px-2 py-0.5 text-[9px] font-black uppercase text-emerald-200">
+                          {unreadTotal} NEW UNREAD
+                        </span>
+                      ) : (
+                        <span className="border border-emerald-600/70 bg-emerald-950/70 px-2 py-0.5 text-[9px] font-bold uppercase text-emerald-300">
+                          ALL READ ✓
+                        </span>
+                      )}
                     </div>
-                    <p className="mt-1 text-[11px] text-emerald-100/65">
-                      Review this week&apos;s Lecture Notes, Video Guides &amp; Lab Handouts before challenging a Realm. New weekly scrolls drop automatically every Sunday at 5:00 PM.
+                    <p className="mt-1 text-xs text-emerald-100/85">
+                      Visit the Study Hall Archive &amp; Scroll Kiosk to read Week {activeWeek} Lecture Notes, Video Guides &amp; Lab Handouts ({completedTotal}/{unlockedScrolls.length} read · Next auto-drop: Sun 5:00 PM).
                     </p>
                   </div>
-                  {PILOT_SUBJECTS.length > 1 && (
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {PILOT_SUBJECTS.map((subject) => (
-                        <button
-                          key={subject.code}
-                          type="button"
-                          onClick={() => setSelectedSubjectCode(subject.code)}
-                          className={`border px-2.5 py-1 text-[10px] font-black uppercase transition ${
-                            selectedSubjectCode === subject.code
-                              ? 'border-amber-400 bg-amber-400 text-amber-950'
-                              : 'border-emerald-800 bg-[#0d2018] text-emerald-200 hover:border-emerald-500'
-                          }`}
-                        >
-                          {subject.code}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
 
-                <div className="grid gap-3 md:grid-cols-3">
-                  {/* Card 1: This Week's Dedicated Study Pack */}
                   <button
                     type="button"
-                    onClick={() => openStudyHall('all', thisWeekScrolls.length > 0 ? 'this-week' : 'all')}
-                    className="group flex flex-col justify-between border-2 border-amber-400 bg-gradient-to-br from-[#2b1b0b] via-[#1c140a] to-[#121a12] p-4 text-left shadow-[0_4px_0_#100a04] transition hover:-translate-y-0.5 hover:border-amber-300"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setShowStudyHall(true);
+                    }}
+                    className="inline-flex shrink-0 items-center gap-2 border-2 border-amber-300 bg-gradient-to-b from-amber-400 to-amber-500 px-4 py-2.5 text-xs font-black uppercase tracking-wider text-amber-950 shadow-[0_3px_0_#78350f] transition group-hover:brightness-110"
                   >
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="border border-amber-400/70 bg-amber-950/80 px-2 py-0.5 text-[9px] font-black uppercase tracking-widest text-amber-200">
-                          ★ THIS WEEK · WEEK {activeWeek}
-                        </span>
-                        {thisWeekUnread > 0 ? (
-                          <span className="border border-emerald-400 bg-emerald-950 px-2 py-0.5 text-[9px] font-black uppercase text-emerald-200">
-                            {thisWeekUnread} NEW
-                          </span>
-                        ) : (
-                          <span className="border border-emerald-700/70 bg-emerald-950/60 px-2 py-0.5 text-[9px] font-bold uppercase text-emerald-300">
-                            {thisWeekScrolls.length > 0 ? 'ALL READ ✓' : 'READY'}
-                          </span>
-                        )}
-                      </div>
-                      <h3 className="mt-2.5 text-sm font-black text-amber-100 group-hover:text-white">
-                        {thisWeekScrolls.length > 0
-                          ? `Week ${activeWeek} Study Pack (${thisWeekScrolls.length} Materials)`
-                          : `Week ${activeWeek} Study Scrolls`}
-                      </h3>
-                      <p className="mt-1 text-[11px] leading-4 text-amber-100/75">
-                        Lecture Notes, Video / Reference Guide &amp; Lab Handout dedicated to this week.
-                      </p>
-                    </div>
-                    <span className="mt-3 inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-amber-300 group-hover:text-amber-200">
-                      <BookOpen size={12} /> Open Week {activeWeek} Scrolls →
-                    </span>
-                  </button>
-
-                  {/* Card 2: Prelims / Midterms / Finals Archive Filter */}
-                  <div className="flex flex-col justify-between border-2 border-emerald-800 bg-[#0c1e16] p-4 text-left shadow-[0_4px_0_#06100b]">
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[9px] font-black uppercase tracking-widest text-sky-300">
-                          TERM ARCHIVE · WEEK-BY-WEEK
-                        </span>
-                        <span className="text-[9px] font-mono text-emerald-300/80">
-                          {unlockedScrolls.length} UNLOCKED
-                        </span>
-                      </div>
-                      <h3 className="mt-2 text-sm font-black text-emerald-50">
-                        Prelims · Midterms · Finals
-                      </h3>
-                      <p className="mt-1 text-[11px] leading-4 text-emerald-100/65">
-                        Review past weeks anytime without spoilers from future locked Realms.
-                      </p>
-                    </div>
-                    <div className="mt-3 flex flex-wrap gap-1.5">
-                      {(['prelim', 'midterm', 'finals'] as StudyTermPeriod[]).map((term) => (
-                        <button
-                          key={term}
-                          type="button"
-                          onClick={() => openStudyHall(term, 'all')}
-                          className="border border-sky-600/70 bg-sky-950/70 px-2.5 py-1 text-[9px] font-black uppercase text-sky-200 transition hover:bg-sky-400 hover:text-slate-950"
-                        >
-                          {STUDY_TERM_META[term].label}
-                        </button>
-                      ))}
-                      <button
-                        type="button"
-                        onClick={() => openStudyHall('all', 'past')}
-                        className="border border-emerald-700 bg-emerald-950/70 px-2.5 py-1 text-[9px] font-black uppercase text-emerald-200 transition hover:border-amber-400 hover:text-amber-200"
-                      >
-                        Past Archive
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Card 3: Reading Progress & Next Sunday Drop */}
-                  <button
-                    type="button"
-                    onClick={() => openStudyHall('all', unreadTotal > 0 ? 'unread' : 'completed')}
-                    className="group flex flex-col justify-between border-2 border-emerald-800 bg-[#0c1e16] p-4 text-left shadow-[0_4px_0_#06100b] transition hover:-translate-y-0.5 hover:border-emerald-500"
-                  >
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[9px] font-black uppercase tracking-widest text-emerald-300">
-                          MY STUDY PROGRESS
-                        </span>
-                        <span className="text-[10px] font-black text-amber-300">
-                          {completedTotal}/{unlockedScrolls.length} READ
-                        </span>
-                      </div>
-                      <div className="mt-2.5 h-2 w-full overflow-hidden border border-emerald-900 bg-[#06110c]">
-                        <div
-                          className="h-full bg-gradient-to-r from-emerald-400 to-amber-300 transition-all duration-300"
-                          style={{ width: `${readPct}%` }}
-                        />
-                      </div>
-                      <p className="mt-2 text-[11px] leading-4 text-emerald-100/70">
-                        {unreadTotal > 0
-                          ? `${unreadTotal} unread scroll${unreadTotal > 1 ? 's' : ''} waiting — mark as Read ✓ as you finish.`
-                          : 'You are all caught up on unlocked Study Scrolls!'}
-                      </p>
-                    </div>
-                    <div className="mt-3 flex items-center justify-between text-[10px] font-bold text-sky-300">
-                      <span>Next Auto-Drop: Sun · 5:00 PM</span>
-                      <span className="uppercase text-amber-300 group-hover:underline">
-                        {unreadTotal > 0 ? 'View Unread →' : 'Review All →'}
-                      </span>
-                    </div>
+                    <BookOpen size={14} />
+                    <span>Enter Study Hall →</span>
                   </button>
                 </div>
               </section>
