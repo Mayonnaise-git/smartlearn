@@ -188,7 +188,7 @@ export function StudyHallView({
   return (
     <section
       aria-label="Study Hall"
-      className="relative overflow-hidden border-2 border-[#7e5b31] bg-[#07150e] shadow-[0_12px_34px_rgba(0,0,0,0.68)]"
+      className="relative mx-auto w-full max-w-[860px] overflow-hidden border-2 border-[#7e5b31] bg-[#07150e] shadow-[0_12px_34px_rgba(0,0,0,0.68)]"
     >
       {/* Ambient pixel-world animations (smoke, lantern glow, fireflies) */}
       <style>{`
@@ -271,17 +271,17 @@ export function StudyHallView({
         </div>
 
         {/* ── A. TOP HEADER OVER CANOPY (NO DUPLICATE BACK BUTTON) ── */}
-        <div className="absolute inset-x-0 top-0 z-20 flex flex-col items-center px-4 pt-3 text-center">
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <span className="inline-flex items-center gap-1.5 text-sm font-black uppercase tracking-[0.14em] text-emerald-200 drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] lg:text-base">
-              <BookOpen size={16} className="text-amber-300" />
+        <div className="absolute inset-x-0 top-0 z-20 flex flex-col items-center px-3 pt-2 text-center">
+          <div className="flex flex-wrap items-center justify-center gap-1.5">
+            <span className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-[0.12em] text-emerald-200 drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] lg:text-sm">
+              <BookOpen size={14} className="text-amber-300" />
               <span>STUDY HALL &bull; PREPARE BEFORE ENTERING THE REALMS</span>
             </span>
-            <span className="border border-[#c99e56] bg-[#36220e]/92 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-amber-200 shadow">
+            <span className="border border-[#c99e56] bg-[#36220e]/92 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-amber-200 shadow">
               {subjectCode} - {subjectName.toUpperCase()}
             </span>
           </div>
-          <p className="mx-auto mt-1 max-w-2xl text-[11px] leading-4 text-emerald-100/90 drop-shadow-[0_1px_3px_rgba(0,0,0,0.98)]">
+          <p className="mx-auto mt-0.5 max-w-xl text-[10px] leading-3.5 text-emerald-100/90 drop-shadow-[0_1px_3px_rgba(0,0,0,0.98)]">
             Review this week&apos;s Lecture Notes, Video Guides &amp; Lab Handouts before challenging a Realm. New weekly scrolls drop automatically every Sunday at 5:00 PM.
           </p>
         </div>
@@ -545,9 +545,9 @@ export function StudyHallView({
       {/* ═══════════════════════════════════════════════════════════════════ */}
       {/* C. FOREGROUND PIXEL-ART PARCHMENT SCROLL CARDS                     */}
       {/* ═══════════════════════════════════════════════════════════════════ */}
-      <div className="relative z-20 space-y-3 bg-gradient-to-b from-[#0b1f14] via-[#091a11] to-[#06120c] px-3 pb-3.5 md:-mt-10 md:bg-transparent md:px-5 md:pb-4">
+      <div className="relative z-20 space-y-2 bg-gradient-to-b from-[#0b1f14] via-[#091a11] to-[#06120c] px-3 pb-2.5 md:-mt-12 md:bg-transparent md:px-4 md:pb-3">
         {displayedMaterials.length > 0 ? (
-          <div className="grid gap-3 md:grid-cols-3">
+          <div className="grid gap-2.5 md:grid-cols-3">
             {displayedMaterials.map((item, idx) => {
               const cat = getCategoryMeta(item);
               const CatIcon = cat.icon;
@@ -574,20 +574,20 @@ export function StudyHallView({
                   />
 
                   {/* Dynamic Study Material Content Seated Inside the Cream Parchment Area */}
-                  <div className="relative z-10 flex h-full w-full flex-col justify-between px-[16.5%] pb-[19%] pt-[20%] text-[#26180b]">
+                  <div className="relative z-10 flex h-full w-full flex-col justify-between px-[15%] pb-[17.5%] pt-[18.5%] text-[#26180b]">
                     <div>
                       {/* Top Row: Category Badge + Status + Duration */}
                       <div className="flex items-start justify-between gap-1">
                         <span
-                          className={`inline-flex shrink-0 items-center gap-1 rounded-[3px] border px-2 py-0.5 text-[8.5px] font-black uppercase tracking-wider shadow-sm lg:text-[9px] ${cat.pillClass}`}
+                          className={`inline-flex shrink-0 items-center gap-1 rounded-[3px] border px-1.5 py-0.5 text-[7.5px] font-black uppercase tracking-wider shadow-sm lg:text-[8px] ${cat.pillClass}`}
                         >
-                          <CatIcon size={10} />
+                          <CatIcon size={9} />
                           <span>{cat.label}</span>
                         </span>
 
-                        <div className="flex flex-col items-end gap-0.5 text-[8px] font-extrabold leading-none lg:text-[8.5px]">
+                        <div className="flex flex-col items-end gap-0.5 text-[7.5px] font-extrabold leading-none">
                           <span
-                            className={`rounded-[2px] border px-1.5 py-0.5 uppercase ${
+                            className={`rounded-[2px] border px-1 py-0.5 uppercase ${
                               isRead
                                 ? 'border-emerald-700/60 bg-emerald-100 text-emerald-900'
                                 : 'border-[#b4833e] bg-[#fbf1d6] text-[#7c4209]'
@@ -596,25 +596,25 @@ export function StudyHallView({
                             {isRead ? 'READ ✓' : `W${week} · UNREAD`}
                           </span>
                           <span className="inline-flex items-center gap-0.5 pt-0.5 text-[#6b4f2e]">
-                            <Clock size={9} />
+                            <Clock size={8} />
                             {estMin} min
                           </span>
                         </div>
                       </div>
 
                       {/* Title */}
-                      <h4 className="mt-1.5 line-clamp-2 text-[12.5px] font-black leading-tight text-[#221509] group-hover:text-[#7c3a04] lg:text-[13.5px]">
+                      <h4 className="mt-1 line-clamp-2 text-[11px] font-black leading-tight text-[#221509] group-hover:text-[#7c3a04] lg:text-[11.5px]">
                         {numPrefix}. {item.title}
                       </h4>
 
                       {/* Short Description */}
-                      <p className="mt-1 line-clamp-2 text-[10px] leading-[14px] text-[#4a3620] lg:text-[10.5px]">
+                      <p className="mt-0.5 line-clamp-2 text-[9px] leading-[12.5px] text-[#4a3620] lg:text-[9.5px]">
                         {cleanSummary}
                       </p>
                     </div>
 
                     {/* Centered Click Prompt */}
-                    <div className="pt-0.5 text-center text-[9.5px] lg:text-[10px]">
+                    <div className="text-center text-[8.5px] lg:text-[9px]">
                       <span className="italic text-[#6b5030] group-hover:text-[#231407]">
                         ( Click scroll to open )
                       </span>
@@ -649,10 +649,10 @@ export function StudyHallView({
         {/* ═══════════════════════════════════════════════════════════════════ */}
         {/* D. BOTTOM MEDIEVAL STUDY PROGRESS STATUS BAR                       */}
         {/* ═══════════════════════════════════════════════════════════════════ */}
-        <div className="border-2 border-[#b78d4a] bg-[#0c1724]/95 px-4 py-2.5 shadow-[0_6px_0_#050a10]">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] font-black uppercase tracking-wider">
-            <span className="inline-flex items-center gap-2 text-amber-100">
-              <BookOpen size={14} className="text-amber-300" />
+        <div className="border-2 border-[#b78d4a] bg-[#0c1724]/95 px-3.5 py-2 shadow-[0_5px_0_#050a10]">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[9.5px] font-black uppercase tracking-wider">
+            <span className="inline-flex items-center gap-1.5 text-amber-100">
+              <BookOpen size={13} className="text-amber-300" />
               <span>
                 MY STUDY PROGRESS: {readCount} / {totalUnlocked} READ
               </span>
@@ -664,10 +664,10 @@ export function StudyHallView({
             </span>
           </div>
 
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+          <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2.5">
             {/* Segmented Medieval RPG Progress Bar */}
-            <div className="flex min-w-[220px] flex-1 items-center gap-2.5">
-              <div className="grid h-3.5 flex-1 grid-cols-[repeat(32,minmax(0,1fr))] gap-[2px] rounded-sm border border-[#8e6d39] bg-[#132234] p-[2px]">
+            <div className="flex min-w-[200px] flex-1 items-center gap-2">
+              <div className="grid h-3 flex-1 grid-cols-[repeat(32,minmax(0,1fr))] gap-[2px] rounded-sm border border-[#8e6d39] bg-[#132234] p-[2px]">
                 {Array.from({ length: segmentedTicks }).map((_, i) => (
                   <span
                     key={i}
@@ -679,13 +679,13 @@ export function StudyHallView({
                   />
                 ))}
               </div>
-              <span className="w-10 text-right font-mono text-xs font-black text-amber-200">
+              <span className="w-9 text-right font-mono text-[11px] font-black text-amber-200">
                 {progressPct}%
               </span>
             </div>
 
-            <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-emerald-300">
-              <CheckCircle2 size={12} />
+            <span className="inline-flex items-center gap-1 text-[9.5px] font-bold text-emerald-300">
+              <CheckCircle2 size={11} />
               <span>Mark scrolls as Read after reviewing</span>
             </span>
           </div>
