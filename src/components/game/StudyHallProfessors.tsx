@@ -9,12 +9,13 @@ interface ProfRuntime {
   id: ProfId;
   name: string;
   x: number; // percentage 3..95 across full-width stage
-  y: number; // bottom offset in % (2..8) for depth layering
+  y: number; // bottom offset in % (1.4..3.2) for depth layering
   targetX: number;
   facing: 1 | -1; // 1 = right, -1 = left
   state: ProfState;
   timer: number; // seconds remaining in current state
   speed: number; // % per second
+  walkPhase: number; // accumulated stride distance for crisp pixel-step frame switching
   bubble: string | null;
   bubbleTimer: number;
   // Smith-only anvil state
@@ -51,7 +52,8 @@ const INITIAL_PROFS: ProfRuntime[] = [
     facing: 1,
     state: 'idle',
     timer: 2.2,
-    speed: 4.6,
+    speed: 4.4,
+    walkPhase: 0,
     bubble: null,
     bubbleTimer: 0,
   },
@@ -64,7 +66,8 @@ const INITIAL_PROFS: ProfRuntime[] = [
     facing: 1,
     state: 'action',
     timer: 3.0,
-    speed: 4.1,
+    speed: 3.9,
+    walkPhase: 0,
     bubble: '📖 Study up!',
     bubbleTimer: 2.6,
   },
@@ -77,7 +80,8 @@ const INITIAL_PROFS: ProfRuntime[] = [
     facing: -1,
     state: 'idle',
     timer: 2.8,
-    speed: 4.3,
+    speed: 4.1,
+    walkPhase: 0,
     bubble: null,
     bubbleTimer: 0,
   },
@@ -90,7 +94,8 @@ const INITIAL_PROFS: ProfRuntime[] = [
     facing: -1,
     state: 'idle',
     timer: 1.9,
-    speed: 5.0,
+    speed: 4.5,
+    walkPhase: 0,
     bubble: null,
     bubbleTimer: 0,
   },
@@ -103,7 +108,8 @@ const INITIAL_PROFS: ProfRuntime[] = [
     facing: -1,
     state: 'action',
     timer: 3.6,
-    speed: 4.4,
+    speed: 4.2,
+    walkPhase: 0,
     bubble: '🔨 CLANG!',
     bubbleTimer: 2.5,
   },
@@ -131,6 +137,18 @@ export function StudyHallProfessors() {
 
   const profsRef = useRef<ProfRuntime[]>(INITIAL_PROFS);
   const anvilRef = useRef(anvilPos);
+
+  // Preload all walk/idle/action frames so sprite swaps are instant with zero flicker
+  useEffect(() => {
+    const ids: ProfId[] = ['wizard', 'judge', 'mage', 'smith', 'scholar'];
+    const poses = ['idle', 'action', 'walk1', 'walk2'];
+    ids.forEach((id) => {
+      poses.forEach((pose) => {
+        const img = new window.Image();
+        img.src = `/images/study-hall-chibi/${id}-${pose}.png`;
+      });
+    });
+  }, []);
 
   useEffect(() => {
     let rafId = 0;
@@ -210,6 +228,8 @@ export function StudyHallProfessors() {
           } else {
             p.x += Math.sign(dx) * stepDist;
             p.facing = dx >= 0 ? 1 : -1;
+            // Advance pixel stride cadence proportionally to actual ground distance covered
+            p.walkPhase += stepDist * 1.15;
           }
         } else {
           // Currently in 'idle' or 'action'
@@ -338,37 +358,27 @@ export function StudyHallProfessors() {
   return (
     <div className="pointer-events-none absolute inset-0 z-25 overflow-hidden">
       <style>{`
-        @keyframes prof-idle-bob {
-          0%, 100% { transform: translateY(0px) scaleY(1); }
-          50% { transform: translateY(-2px) scaleY(1.02); }
+        @keyframes prof-pixel-breathe {
+          0%, 100% { transform: translateY(0px); }
+          50% { transform: translateY(-1px); }
         }
-        @keyframes prof-walk-waddle {
-          0%, 100% { transform: translateY(0px) rotate(-3deg); }
-          25% { transform: translateY(-4px) rotate(0deg); }
-          50% { transform: translateY(0px) rotate(3deg); }
-          75% { transform: translateY(-4px) rotate(0deg); }
-        }
-        @keyframes prof-action-cast {
-          0%, 100% { transform: translateY(0px) scale(1); }
-          50% { transform: translateY(-3px) scale(1.03); }
-        }
-        @keyframes prof-mage-hover {
-          0%, 100% { transform: translateY(-1px); }
-          50% { transform: translateY(-6px); }
+        @keyframes prof-pixel-action {
+          0%, 100% { transform: translateY(0px); }
+          50% { transform: translateY(-1.5px); }
         }
         @keyframes prof-smith-hammer {
           0%, 100% { transform: translateY(0px) rotate(0deg); }
-          35% { transform: translateY(-2px) rotate(-4deg); }
-          60% { transform: translateY(1px) rotate(4deg); }
+          45% { transform: translateY(-1px) rotate(-2deg); }
+          65% { transform: translateY(0px) rotate(2deg); }
         }
         @keyframes prof-spark-pop {
           0% { opacity: 0; transform: translate(0, 0) scale(0.5); }
           30% { opacity: 1; transform: translate(6px, -8px) scale(1.1); }
           100% { opacity: 0; transform: translate(14px, -16px) scale(0.3); }
         }
-        @keyframes prof-carry-bob {
+        @keyframes prof-carry-step {
           0%, 100% { transform: translateY(0px); }
-          50% { transform: translateY(-3px); }
+          50% { transform: translateY(-1px); }
         }
       `}</style>
 
@@ -398,22 +408,23 @@ export function StudyHallProfessors() {
       {profs.map((p) => {
         const isAction = p.state === 'action';
         const isWalking = p.state === 'walk' || p.state === 'carry_anvil';
-        const spriteSrc =
-          isAction
+        const walkFrame = Math.floor(p.walkPhase) % 2 === 0 ? 1 : 2;
+        const spriteSrc = isWalking
+          ? `/images/study-hall-chibi/${p.id}-walk${walkFrame}.png`
+          : isAction
             ? `/images/study-hall-chibi/${p.id}-action.png`
             : `/images/study-hall-chibi/${p.id}-idle.png`;
 
-        let animStyle = 'prof-idle-bob 2.2s ease-in-out infinite';
+        // Grounded real-world physics: crisp 1px stepped pixel cadence, ZERO goofy jumping!
+        let animStyle = 'prof-pixel-breathe 1.8s steps(1) infinite';
         if (isWalking) {
-          animStyle =
-            p.id === 'mage'
-              ? 'prof-mage-hover 1.1s ease-in-out infinite'
-              : 'prof-walk-waddle 0.48s ease-in-out infinite';
+          // Boots stay planted on the ground; sprite alternates walk1 <-> walk2 with crisp 1px footstep cadence
+          animStyle = 'none';
         } else if (isAction) {
-          if (p.id === 'smith') animStyle = 'prof-smith-hammer 0.55s ease-in-out infinite';
-          else if (p.id === 'mage') animStyle = 'prof-mage-hover 1.3s ease-in-out infinite';
-          else animStyle = 'prof-action-cast 1.2s ease-in-out infinite';
+          if (p.id === 'smith') animStyle = 'prof-smith-hammer 0.55s steps(2) infinite';
+          else animStyle = 'prof-pixel-action 1.1s steps(1) infinite';
         }
+        const walkStepOffsetY = isWalking && walkFrame === 2 ? -1 : 0;
 
         return (
           <button
@@ -440,7 +451,7 @@ export function StudyHallProfessors() {
               {p.name}
             </div>
 
-            {/* If Runesmith is hilariously carrying his anvil to a new spot, show it bobbing overhead! */}
+            {/* If Runesmith is hilariously carrying his anvil to a new spot, show it resting overhead! */}
             {p.id === 'smith' && p.state === 'carry_anvil' && (
               <img
                 src="/images/study-hall-chibi/smith-anvil.png"
@@ -449,7 +460,7 @@ export function StudyHallProfessors() {
                 className="pointer-events-none absolute -top-5 left-1/2 z-10 h-5 w-auto -translate-x-1/2 object-contain drop-shadow-[0_3px_4px_rgba(0,0,0,0.85)]"
                 style={{
                   imageRendering: 'pixelated',
-                  animation: 'prof-carry-bob 0.45s ease-in-out infinite',
+                  animation: 'prof-carry-step 0.4s steps(1) infinite',
                 }}
               />
             )}
@@ -471,12 +482,15 @@ export function StudyHallProfessors() {
             {/* Crisp Pixel-Art Character Sprite */}
             <div
               className="relative flex flex-col items-center"
-              style={{ animation: animStyle }}
+              style={{
+                animation: animStyle,
+                transform: walkStepOffsetY !== 0 ? `translateY(${walkStepOffsetY}px)` : undefined,
+              }}
             >
               <img
                 src={spriteSrc}
                 alt={p.name}
-                className="h-12 w-auto object-contain drop-shadow-[0_3px_4px_rgba(0,0,0,0.85)] transition-transform lg:h-[54px]"
+                className="h-12 w-auto object-contain drop-shadow-[0_3px_4px_rgba(0,0,0,0.85)] lg:h-[54px]"
                 style={{
                   imageRendering: 'pixelated',
                   transform: p.facing === -1 ? 'scaleX(-1)' : 'scaleX(1)',
