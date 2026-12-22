@@ -690,7 +690,7 @@ export function SyntaxValleyGame({
     }
   };
 
-  const handleSubmitAnswer = () => {
+  const handleSubmitAnswer = (overrideOptionId?: string) => {
     if (!currentEncounter || feedback || runEnded !== 'none' || scenePhase !== 'active') return;
 
     let isCorrect = false;
@@ -705,8 +705,9 @@ export function SyntaxValleyGame({
       message = result.feedback;
       sampleSolution = currentEncounter.question.codingChallenge.sampleSolution;
     } else {
-      if (!selectedOptionId) return;
-      const chosen = currentEncounter.shuffledOptions.find((o) => o.id === selectedOptionId);
+      const activeOptionId = overrideOptionId ?? selectedOptionId;
+      if (!activeOptionId) return;
+      const chosen = currentEncounter.shuffledOptions.find((o) => o.id === activeOptionId);
       if (!chosen) return;
       isCorrect = chosen.isCorrect;
       if (isCorrect) {
@@ -1974,7 +1975,7 @@ export function SyntaxValleyGame({
                         </div>
                         <button
                           type="button"
-                          onClick={handleSubmitAnswer}
+                          onClick={() => handleSubmitAnswer()}
                           disabled={!studentCode.trim()}
                           className={REALM_UI_TOKENS.primaryCtaBtn}
                         >
@@ -1989,62 +1990,39 @@ export function SyntaxValleyGame({
                     )}
                   </div>
                 ) : (
-                  <div className="flex flex-1 flex-col justify-between gap-2">
-                    <div className="grid grid-cols-1 gap-2 my-auto">
-                      {currentEncounter.shuffledOptions.map((option, optIdx) => {
-                        const isSelected = selectedOptionId === option.id;
-                        const isEliminated = eliminatedOptionId === option.id;
-                        const letter = ['A', 'B', 'C'][optIdx];
-                        const stateCls =
-                          isEliminated && !feedback
-                            ? 'border-slate-800 bg-slate-950/60 text-slate-600 line-through opacity-50'
-                            : feedback
-                              ? option.isCorrect
-                                ? REALM_UI_TOKENS.optionCorrect
-                                : isSelected
-                                  ? REALM_UI_TOKENS.optionWrong
-                                  : REALM_UI_TOKENS.optionMuted
+                  <div className="grid grid-cols-1 gap-2 my-auto">
+                    {currentEncounter.shuffledOptions.map((option, optIdx) => {
+                      const isSelected = selectedOptionId === option.id;
+                      const isEliminated = eliminatedOptionId === option.id;
+                      const letter = ['A', 'B', 'C'][optIdx];
+                      const stateCls =
+                        isEliminated && !feedback
+                          ? 'border-slate-800 bg-slate-950/60 text-slate-600 line-through opacity-50'
+                          : feedback
+                            ? option.isCorrect
+                              ? REALM_UI_TOKENS.optionCorrect
                               : isSelected
-                                ? REALM_UI_TOKENS.optionSelected
-                                : REALM_UI_TOKENS.optionIdle;
-                        return (
-                          <button
-                            key={option.id}
-                            type="button"
-                            disabled={Boolean(feedback) || isEliminated}
-                            onClick={() => setSelectedOptionId(option.id)}
-                            className={`${REALM_UI_TOKENS.optionBase} ${stateCls}`}
-                          >
-                            <span className={REALM_UI_TOKENS.optionLetterBadge}>{letter}</span>
-                            <span>{option.label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {!feedback && (
-                      <div className="flex justify-end">
+                                ? REALM_UI_TOKENS.optionWrong
+                                : REALM_UI_TOKENS.optionMuted
+                            : isSelected
+                              ? REALM_UI_TOKENS.optionSelected
+                              : REALM_UI_TOKENS.optionIdle;
+                      return (
                         <button
+                          key={option.id}
                           type="button"
-                          onClick={handleSubmitAnswer}
-                          disabled={!selectedOptionId}
-                          className={REALM_UI_TOKENS.primaryCtaBtn}
+                          disabled={Boolean(feedback) || isEliminated || scenePhase !== 'active'}
+                          onClick={() => {
+                            setSelectedOptionId(option.id);
+                            handleSubmitAnswer(option.id);
+                          }}
+                          className={`${REALM_UI_TOKENS.optionBase} ${stateCls}`}
                         >
-                          {currentEncounter.kind === 'monster' ? (
-                            <Sword size={13} />
-                          ) : (
-                            <Sparkles size={13} />
-                          )}
-                          <span>
-                            {currentEncounter.kind === 'monster'
-                              ? currentEncounter.isBoss
-                                ? `Strike ${activeMonsterName}`
-                                : 'Confirm Strike'
-                              : 'Answer Villager'}
-                          </span>
+                          <span className={REALM_UI_TOKENS.optionLetterBadge}>{letter}</span>
+                          <span>{option.label}</span>
                         </button>
-                      </div>
-                    )}
+                      );
+                    })}
                   </div>
                 )}
               </div>
