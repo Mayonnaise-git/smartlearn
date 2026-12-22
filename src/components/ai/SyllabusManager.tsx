@@ -20,7 +20,22 @@ import {
   Hammer,
   Star,
   ScrollText,
+  Plus,
+  Trash2,
+  Eye,
+  EyeOff,
+  ExternalLink,
 } from 'lucide-react';
+import { useProfile } from '@/hooks/useProfile';
+import {
+  STUDY_MATERIAL_TYPE_META,
+  StudyMaterialType,
+  StudyScrollMaterial,
+  createStudyScrollMaterial,
+  deleteStudyScrollMaterial,
+  loadStudyScrollMaterials,
+  toggleStudyScrollPublished,
+} from '@/lib/study-scrolls';
 import { CANONICAL_TOPICS, PILOT_SUBJECTS } from '@/lib/constants';
 import {
   ActiveSyllabusWindow,
@@ -104,6 +119,7 @@ const PROFESSOR_BADGE_STYLES: Record<
 };
 
 export function SyllabusManager() {
+  const { profile } = useProfile();
   const [windowConfig, setWindowConfig] = useState<ActiveSyllabusWindow>({
     activeTerm: 'prelim',
     activeWeek: 4,
@@ -125,14 +141,29 @@ export function SyllabusManager() {
   const [showEntrancePassPanel, setShowEntrancePassPanel] = useState(false);
   const [entranceRealmFilter, setEntranceRealmFilter] = useState<'all' | Cp1TopicId>('all');
 
+  // Study Scroll (Professor-Posted Realm Modules & Materials)
+  const [showStudyScrollPanel, setShowStudyScrollPanel] = useState(false);
+  const [scrollRealmFilter, setScrollRealmFilter] = useState<'all' | Cp1TopicId>('all');
+  const [studyMaterials, setStudyMaterials] = useState<StudyScrollMaterial[]>([]);
+  const [savingScroll, setSavingScroll] = useState(false);
+  const [scrollTopicId, setScrollTopicId] = useState<Cp1TopicId>('cp1_variables');
+  const [scrollType, setScrollType] = useState<StudyMaterialType>('notes');
+  const [scrollTitle, setScrollTitle] = useState('');
+  const [scrollContent, setScrollContent] = useState('');
+  const [scrollCode, setScrollCode] = useState('');
+  const [scrollAttachmentUrl, setScrollAttachmentUrl] = useState('');
+  const [scrollAttachmentLabel, setScrollAttachmentLabel] = useState('');
+  const [scrollPublishNow, setScrollPublishNow] = useState(true);
+
   useEffect(() => {
     let active = true;
     (async () => {
       setLoading(true);
-      const [loaded, epModes, epResults] = await Promise.all([
+      const [loaded, epModes, epResults, scrolls] = await Promise.all([
         loadSyllabusConfig(),
         getEntrancePassAccessModes(),
         loadAllEntrancePassResults(),
+        loadStudyScrollMaterials(),
       ]);
       if (!active) return;
       setWindowConfig(loaded.window);
@@ -141,12 +172,55 @@ export function SyllabusManager() {
       setDataSource(loaded.source);
       setEntranceModes(epModes);
       setEntranceResults(epResults);
+      setStudyMaterials(scrolls);
       setLoading(false);
     })();
     return () => {
       active = false;
     };
   }, []);
+
+  const handleCreateStudyScroll = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!scrollTitle.trim()) return;
+    setSavingScroll(true);
+    const created = await createStudyScrollMaterial({
+      subjectCode: 'CP1',
+      topicId: scrollTopicId,
+      title: scrollTitle,
+      materialType: scrollType,
+      content: scrollContent,
+      codeSnippet: scrollCode,
+      attachmentUrl: scrollAttachmentUrl,
+      attachmentLabel: scrollAttachmentLabel,
+      isPublished: scrollPublishNow,
+      authorId: profile?.id,
+      authorName: profile?.display_name || profile?.email?.split('@')[0] || 'Professor',
+    });
+    setStudyMaterials((prev) => [created, ...prev]);
+    setScrollTitle('');
+    setScrollContent('');
+    setScrollCode('');
+    setScrollAttachmentUrl('');
+    setScrollAttachmentLabel('');
+    setStatusMessage(`Posted "${created.title}" to Study Scroll.`);
+    setSavingScroll(false);
+  };
+
+  const handleToggleScrollPublished = async (item: StudyScrollMaterial) => {
+    const next = !item.isPublished;
+    await toggleStudyScrollPublished(item.id, next);
+    setStudyMaterials((prev) =>
+      prev.map((m) => (m.id === item.id ? { ...m, isPublished: next } : m))
+    );
+    setStatusMessage(`"${item.title}" is now ${next ? 'Published to Students' : 'Saved as Draft'}.`);
+  };
+
+  const handleDeleteStudyScroll = async (item: StudyScrollMaterial) => {
+    await deleteStudyScrollMaterial(item.id);
+    setStudyMaterials((prev) => prev.filter((m) => m.id !== item.id));
+    setStatusMessage(`Deleted "${item.title}" from Study Scroll.`);
+  };
 
   const handleEntranceModeChange = async (topicId: Cp1TopicId, mode: RealmAccessMode) => {
     setSavingEntranceTopicId(topicId);
@@ -421,9 +495,10 @@ export function SyllabusManager() {
                 onClick={() => {
                   setSelectedSubject(subj.code as 'CP1' | 'DS' | 'DBM');
                   setShowEntrancePassPanel(false);
+                  setShowStudyScrollPanel(false);
                 }}
                 className={`border px-3 py-1.5 text-xs font-bold ${
-                  selectedSubject === subj.code && !showEntrancePassPanel
+                  selectedSubject === subj.code && !showEntrancePassPanel && !showStudyScrollPanel
                     ? 'border-amber-400 bg-amber-400 text-amber-950'
                     : 'border-emerald-800 bg-[#07150f] text-emerald-200 hover:border-emerald-500'
                 }`}
@@ -435,7 +510,10 @@ export function SyllabusManager() {
             {/* Integrated Entrance Pass Button (Inside Subject Syllabus & CLO Mapping — No Separate Tab!) */}
             <button
               type="button"
-              onClick={() => setShowEntrancePassPanel((prev) => !prev)}
+              onClick={() => {
+                setShowStudyScrollPanel(false);
+                setShowEntrancePassPanel((prev) => !prev);
+              }}
               className={`inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-black uppercase tracking-wider transition ${
                 showEntrancePassPanel
                   ? 'border-purple-300 bg-purple-500 text-white shadow-[0_0_14px_rgba(168,85,247,0.5)]'
@@ -448,10 +526,297 @@ export function SyllabusManager() {
                 {entranceResults.length} PASSED
               </span>
             </button>
+
+            {/* Integrated Study Scroll Button (Post Modules & Materials Directly Per Realm) */}
+            <button
+              type="button"
+              onClick={() => {
+                setShowEntrancePassPanel(false);
+                setShowStudyScrollPanel((prev) => !prev);
+              }}
+              className={`inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-black uppercase tracking-wider transition ${
+                showStudyScrollPanel
+                  ? 'border-amber-300 bg-amber-400 text-amber-950 shadow-[0_0_14px_rgba(251,191,36,0.45)]'
+                  : 'border-amber-500/80 bg-amber-950/70 text-amber-200 hover:border-amber-300 hover:text-amber-100'
+              }`}
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              <span>Study Scroll</span>
+              <span className="border border-current/40 bg-black/30 px-1.5 py-0.5 text-[9px]">
+                {studyMaterials.length} POSTED
+              </span>
+            </button>
           </div>
         </div>
 
-        {showEntrancePassPanel ? (
+        {showStudyScrollPanel ? (
+          <div className="space-y-4">
+            {/* Uniform 6-Column Realm Filter Bar */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+              <button
+                type="button"
+                onClick={() => setScrollRealmFilter('all')}
+                className={`flex items-center justify-center gap-1.5 border px-2 py-2 text-[10px] font-black uppercase transition ${
+                  scrollRealmFilter === 'all'
+                    ? 'border-amber-400 bg-amber-400 text-amber-950'
+                    : 'border-amber-900 bg-[#120e07] text-amber-200 hover:border-amber-400'
+                }`}
+              >
+                <span>All ({studyMaterials.length})</span>
+              </button>
+              {(Object.keys(REALM_PROFESSORS) as Cp1TopicId[]).map((tid) => {
+                const prof = REALM_PROFESSORS[tid];
+                const style = PROFESSOR_BADGE_STYLES[tid];
+                const count = studyMaterials.filter((m) => m.topicId === tid).length;
+                const active = scrollRealmFilter === tid;
+                return (
+                  <button
+                    key={tid}
+                    type="button"
+                    onClick={() => {
+                      setScrollRealmFilter(tid);
+                      setScrollTopicId(tid);
+                    }}
+                    className={`flex items-center justify-center gap-1.5 border px-2 py-1.5 text-[10px] font-bold transition ${
+                      active
+                        ? `${style.border} ${style.pill} ${style.glow}`
+                        : 'border-emerald-900 bg-[#07150f] text-emerald-200/80 hover:border-amber-500'
+                    }`}
+                  >
+                    <img
+                      src={prof.iconImage}
+                      alt={prof.name}
+                      className="h-5 w-5 shrink-0 object-cover"
+                      style={{ imageRendering: 'pixelated' }}
+                    />
+                    <span className="truncate">{prof.name.split(' ').slice(-1)[0]}</span>
+                    <span className="font-mono text-[9px] opacity-80">({count})</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Post New Study Material Form */}
+            <form
+              onSubmit={handleCreateStudyScroll}
+              className="border border-amber-700/70 bg-[#12100a] p-4 space-y-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-black uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+                  <Plus className="w-4 h-4" />
+                  Post New Module / Study Material
+                </p>
+                <span className="text-[10px] text-amber-200/65">
+                  Students see published items immediately inside that Realm&apos;s Study Scroll.
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <label className="text-[11px] font-bold text-amber-200/80 space-y-1">
+                  <span>Target Realm</span>
+                  <select
+                    value={scrollTopicId}
+                    onChange={(e) => setScrollTopicId(e.target.value as Cp1TopicId)}
+                    className="w-full border border-amber-800 bg-[#080705] px-2.5 py-2 text-xs text-amber-50"
+                  >
+                    {(Object.keys(REALM_PROFESSORS) as Cp1TopicId[]).map((tid) => {
+                      const topic = CANONICAL_TOPICS.find((t) => t.id === tid);
+                      return (
+                        <option key={tid} value={tid}>
+                          {topic?.realm_title || tid} — {topic?.name || tid}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </label>
+
+                <label className="text-[11px] font-bold text-amber-200/80 space-y-1">
+                  <span>Material Type</span>
+                  <select
+                    value={scrollType}
+                    onChange={(e) => setScrollType(e.target.value as StudyMaterialType)}
+                    className="w-full border border-amber-800 bg-[#080705] px-2.5 py-2 text-xs text-amber-50"
+                  >
+                    {(Object.keys(STUDY_MATERIAL_TYPE_META) as StudyMaterialType[]).map((t) => (
+                      <option key={t} value={t}>
+                        {STUDY_MATERIAL_TYPE_META[t].label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="text-[11px] font-bold text-amber-200/80 space-y-1">
+                  <span>Title *</span>
+                  <input
+                    type="text"
+                    required
+                    value={scrollTitle}
+                    onChange={(e) => setScrollTitle(e.target.value)}
+                    placeholder="e.g., Week 4 Lecture: If-Else & Switch Guide"
+                    className="w-full border border-amber-800 bg-[#080705] px-2.5 py-2 text-xs text-amber-50 placeholder:text-stone-500"
+                  />
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <label className="text-[11px] font-bold text-amber-200/80 space-y-1">
+                  <span>Lecture Notes / Instructions</span>
+                  <textarea
+                    rows={3}
+                    value={scrollContent}
+                    onChange={(e) => setScrollContent(e.target.value)}
+                    placeholder="Summarize key concepts, reminders, or reading guide for students..."
+                    className="w-full border border-amber-800 bg-[#080705] px-2.5 py-2 text-xs text-amber-50 placeholder:text-stone-500"
+                  />
+                </label>
+
+                <label className="text-[11px] font-bold text-amber-200/80 space-y-1">
+                  <span>Optional Code Example (C++)</span>
+                  <textarea
+                    rows={3}
+                    value={scrollCode}
+                    onChange={(e) => setScrollCode(e.target.value)}
+                    placeholder={'if (score >= 75) {\n  cout << "Passed";\n}'}
+                    className="w-full border border-amber-800 bg-[#080705] px-2.5 py-2 font-mono text-xs text-emerald-200 placeholder:text-stone-500"
+                  />
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+                <label className="text-[11px] font-bold text-amber-200/80 space-y-1">
+                  <span>Attachment / Slides / Video URL (Optional)</span>
+                  <input
+                    type="url"
+                    value={scrollAttachmentUrl}
+                    onChange={(e) => setScrollAttachmentUrl(e.target.value)}
+                    placeholder="https://drive.google.com/... or YouTube link"
+                    className="w-full border border-amber-800 bg-[#080705] px-2.5 py-2 text-xs text-amber-50 placeholder:text-stone-500"
+                  />
+                </label>
+
+                <label className="text-[11px] font-bold text-amber-200/80 space-y-1">
+                  <span>Attachment Button Label</span>
+                  <input
+                    type="text"
+                    value={scrollAttachmentLabel}
+                    onChange={(e) => setScrollAttachmentLabel(e.target.value)}
+                    placeholder="e.g., Download PDF Slides"
+                    className="w-full border border-amber-800 bg-[#080705] px-2.5 py-2 text-xs text-amber-50 placeholder:text-stone-500"
+                  />
+                </label>
+
+                <div className="flex items-center justify-between gap-2">
+                  <label className="inline-flex items-center gap-2 text-xs text-amber-100 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={scrollPublishNow}
+                      onChange={(e) => setScrollPublishNow(e.target.checked)}
+                      className="accent-amber-400"
+                    />
+                    <span>Publish now</span>
+                  </label>
+                  <button
+                    type="submit"
+                    disabled={savingScroll || !scrollTitle.trim()}
+                    className="inline-flex items-center gap-1.5 border border-amber-400 bg-amber-400 px-3.5 py-2 text-xs font-black uppercase text-amber-950 hover:bg-amber-300 disabled:opacity-50"
+                  >
+                    {savingScroll ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
+                    <span>Post Scroll</span>
+                  </button>
+                </div>
+              </div>
+            </form>
+
+            {/* Posted Materials List */}
+            <div className="space-y-2.5">
+              {studyMaterials.filter(
+                (m) => scrollRealmFilter === 'all' || m.topicId === scrollRealmFilter
+              ).length === 0 ? (
+                <div className="border border-emerald-900/70 bg-[#07150f] p-4 text-xs text-emerald-200/70">
+                  No custom professor materials posted for this filter yet. Students still have access to the built-in Core CP1 Reference Scroll for every Realm.
+                </div>
+              ) : (
+                studyMaterials
+                  .filter((m) => scrollRealmFilter === 'all' || m.topicId === scrollRealmFilter)
+                  .map((item) => {
+                    const prof = REALM_PROFESSORS[item.topicId as Cp1TopicId];
+                    const style = PROFESSOR_BADGE_STYLES[item.topicId as Cp1TopicId];
+                    const meta = STUDY_MATERIAL_TYPE_META[item.materialType] || STUDY_MATERIAL_TYPE_META.notes;
+                    const topic = CANONICAL_TOPICS.find((t) => t.id === item.topicId);
+                    return (
+                      <div
+                        key={item.id}
+                        className={`border border-emerald-800/80 bg-[#081711] p-3.5 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 ${style?.leftBar || ''}`}
+                      >
+                        <div className="flex items-start gap-3 min-w-0 flex-1">
+                          {prof && (
+                            <img
+                              src={prof.iconImage}
+                              alt={prof.name}
+                              className={`h-10 w-10 shrink-0 object-cover border ${style.border}`}
+                              style={{ imageRendering: 'pixelated' }}
+                            />
+                          )}
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className={`border px-1.5 py-0.5 text-[9px] font-black uppercase ${meta.badgeClass}`}>
+                                {meta.label}
+                              </span>
+                              <span className="text-[10px] font-bold text-amber-200">
+                                {topic?.realm_title || item.topicId}
+                              </span>
+                              <span
+                                className={`border px-1.5 py-0.5 text-[9px] font-black uppercase ${
+                                  item.isPublished
+                                    ? 'border-emerald-500/60 bg-emerald-950/70 text-emerald-300'
+                                    : 'border-stone-600 bg-stone-900 text-stone-300'
+                                }`}
+                              >
+                                {item.isPublished ? 'Published' : 'Draft'}
+                              </span>
+                            </div>
+                            <h4 className="text-sm font-black text-emerald-50">{item.title}</h4>
+                            {item.content && (
+                              <p className="text-xs text-emerald-100/75 line-clamp-2">{item.content}</p>
+                            )}
+                            {item.attachmentUrl && (
+                              <a
+                                href={item.attachmentUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-[11px] font-bold text-sky-300 hover:underline"
+                              >
+                                <ExternalLink className="w-3 h-3" />
+                                <span>{item.attachmentLabel || item.attachmentUrl}</span>
+                              </a>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => void handleToggleScrollPublished(item)}
+                            className="inline-flex items-center gap-1 border border-emerald-700 bg-[#05100b] px-2.5 py-1.5 text-[10px] font-bold uppercase text-emerald-200 hover:border-amber-400 hover:text-amber-200"
+                          >
+                            {item.isPublished ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                            <span>{item.isPublished ? 'Unpublish' : 'Publish'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteStudyScroll(item)}
+                            className="inline-flex items-center gap-1 border border-rose-800 bg-rose-950/60 px-2.5 py-1.5 text-[10px] font-bold uppercase text-rose-200 hover:bg-rose-600 hover:text-white"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                            <span>Delete</span>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })
+              )}
+            </div>
+          </div>
+        ) : showEntrancePassPanel ? (
           <div className="space-y-4">
             {/* Per-Realm Individual Entrance Pass Controls (Consistent 5-Row Layout Matching Syllabus Mapping) */}
             <div className="space-y-2.5">
@@ -747,18 +1112,36 @@ export function SyllabusManager() {
                             </span>
                           ))}
                           {prof && profStyle && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEntranceRealmFilter(alignment.topicId as Cp1TopicId);
-                                setShowEntrancePassPanel(true);
-                              }}
-                              className={`inline-flex items-center gap-1 text-[9px] font-black uppercase px-2 py-0.5 border transition hover:brightness-125 ${profStyle.pill}`}
-                            >
-                              <ProfIcon className="w-3 h-3" />
-                              <span>{prof.name}</span>
-                              <span className="opacity-75">· {realmPassCount} passed</span>
-                            </button>
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEntranceRealmFilter(alignment.topicId as Cp1TopicId);
+                                  setShowStudyScrollPanel(false);
+                                  setShowEntrancePassPanel(true);
+                                }}
+                                className={`inline-flex items-center gap-1 text-[9px] font-black uppercase px-2 py-0.5 border transition hover:brightness-125 ${profStyle.pill}`}
+                              >
+                                <ProfIcon className="w-3 h-3" />
+                                <span>{prof.name}</span>
+                                <span className="opacity-75">· {realmPassCount} passed</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setScrollRealmFilter(alignment.topicId as Cp1TopicId);
+                                  setScrollTopicId(alignment.topicId as Cp1TopicId);
+                                  setShowEntrancePassPanel(false);
+                                  setShowStudyScrollPanel(true);
+                                }}
+                                className="inline-flex items-center gap-1 text-[9px] font-black uppercase px-2 py-0.5 border border-amber-500/60 bg-amber-950/60 text-amber-200 transition hover:border-amber-300 hover:bg-amber-400 hover:text-amber-950"
+                              >
+                                <BookOpen className="w-3 h-3" />
+                                <span>
+                                  Scrolls ({studyMaterials.filter((m) => m.topicId === alignment.topicId).length})
+                                </span>
+                              </button>
+                            </>
                           )}
                           {access.isOpen ? (
                             <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase px-2 py-0.5 border border-emerald-500/70 bg-emerald-950/80 text-emerald-300">

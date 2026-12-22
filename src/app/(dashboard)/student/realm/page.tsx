@@ -69,6 +69,11 @@ import { CodeTerminal } from '@/components/game/CodeTerminal';
 import { FeedbackDialog } from '@/components/game/FeedbackDialog';
 import { RealmCompletionScreen } from '@/components/game/RealmCompletionScreen';
 import { RealmCard } from '@/components/game/RealmCard';
+import { StudyScrollModal } from '@/components/game/StudyScrollModal';
+import {
+  StudyScrollMaterial,
+  loadStudyScrollMaterials,
+} from '@/lib/study-scrolls';
 import {
   PixelCharacter,
   CharacterConfig,
@@ -165,6 +170,27 @@ export default function GameRealmPage() {
     DEFAULT_ENTRANCE_PASS_MODES
   );
   const [entrancePassLoaded, setEntrancePassLoaded] = useState(false);
+
+  // Study Scroll (Professor-posted modules & built-in CP1 reference per realm)
+  const [studyMaterials, setStudyMaterials] = useState<StudyScrollMaterial[]>([]);
+  const [activeStudyScroll, setActiveStudyScroll] = useState<{
+    topicId: string;
+    realmName: string;
+    topicName: string;
+    scenarioId: string;
+    canEnter: boolean;
+    aiFocusNote?: string | null;
+  } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    loadStudyScrollMaterials({ publishedOnly: true }).then((items) => {
+      if (active) setStudyMaterials(items);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // The player must physically reach and interact with the scene gate before the learning encounter appears.
   const [hasReachedGate, setHasReachedGate] = useState(false);
@@ -1241,6 +1267,25 @@ export default function GameRealmPage() {
                         completedTiersCount={completedTiersCount}
                         allTiersCompleted={allTiersCompleted}
                         scheduleTag={`${evaluation.alignment.termPeriod.toUpperCase()} W${evaluation.alignment.weekStart}–W${evaluation.alignment.weekEnd}`}
+                        studyMaterialCount={
+                          studyMaterials.filter((m) => m.topicId === scenario.topicId).length
+                        }
+                        onOpenStudyScroll={() => {
+                          const topicMeta = CANONICAL_TOPICS.find((t) => t.id === scenario.topicId);
+                          const focusNote = evaluation.isCurrentLearningNeed
+                            ? `Current AI Priority Focus (${evaluation.masteryScore}% mastery). ${
+                                evaluation.nextUnlockRule || 'Review the key rules and examples below before your next run.'
+                              }`
+                            : null;
+                          setActiveStudyScroll({
+                            topicId: scenario.topicId,
+                            realmName: scenario.realmName,
+                            topicName: topicMeta?.name || scenario.title,
+                            scenarioId: scenario.id,
+                            canEnter: true,
+                            aiFocusNote: focusNote,
+                          });
+                        }}
                       />
 
                       {evaluation.nextUnlockRule && (
@@ -1284,6 +1329,19 @@ export default function GameRealmPage() {
               or Pointer Peak) are added via modular scenario configurations without duplicating game engine code.
             </p>
           </section>
+
+          {activeStudyScroll && (
+            <StudyScrollModal
+              topicId={activeStudyScroll.topicId}
+              realmName={activeStudyScroll.realmName}
+              topicName={activeStudyScroll.topicName}
+              materials={studyMaterials.filter((m) => m.topicId === activeStudyScroll.topicId)}
+              aiFocusNote={activeStudyScroll.aiFocusNote}
+              canEnterRealm={activeStudyScroll.canEnter}
+              onEnterRealm={() => startRealm(activeStudyScroll.scenarioId)}
+              onClose={() => setActiveStudyScroll(null)}
+            />
+          )}
         </>
       ) : activeScenario.topicId === 'cp1_variables' ? (
         /* ─────────────────────────────────────────────────────────────────── */

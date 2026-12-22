@@ -15,6 +15,7 @@ import {
   Skull,
   Crown,
   Zap,
+  BookOpen,
 } from 'lucide-react';
 import { TopicDifficultyRating } from '@/types';
 import type { RealmAccessMode } from '@/lib/ai/syllabus';
@@ -36,6 +37,8 @@ interface RealmCardProps {
   opensWeek?: number;
   completedTiersCount?: number;
   allTiersCompleted?: boolean;
+  onOpenStudyScroll?: () => void;
+  studyMaterialCount?: number;
 }
 
 type VisualRealmState = 'cursed' | 'purified' | 'sanctuary' | 'destroyed' | 'locked';
@@ -508,6 +511,8 @@ export function RealmCard({
   opensWeek,
   completedTiersCount = 0,
   allTiersCompleted = false,
+  onOpenStudyScroll,
+  studyMaterialCount = 0,
 }: RealmCardProps) {
   const isCompleted = !isLocked && Boolean(savedProgress?.completed);
   const isDestroyed = isLocked && accessMode === 'closed';
@@ -727,6 +732,22 @@ export function RealmCard({
             {scenario.introStory}
           </p>
 
+          {onOpenStudyScroll && (
+            <button
+              type="button"
+              onClick={onOpenStudyScroll}
+              className="mb-2 flex w-full items-center justify-between gap-2 border border-amber-500/50 bg-[#15120b] px-3 py-2 text-[10px] font-black uppercase tracking-wider text-amber-200 transition hover:border-amber-300 hover:bg-amber-950/60"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <BookOpen size={13} className="text-amber-300" />
+                <span>Study Scroll &amp; Modules</span>
+              </span>
+              <span className="border border-amber-500/40 bg-black/40 px-1.5 py-0.5 text-[9px] text-amber-100">
+                {studyMaterialCount > 0 ? `${studyMaterialCount} Posted + Ref` : 'Core Ref'}
+              </span>
+            </button>
+          )}
+
           {isLocked ? (
             <div
               className={`mt-3 flex items-start gap-2 border px-3 py-2 text-[10px] leading-4 ${
@@ -823,6 +844,22 @@ export function RealmCard({
               <span>{scenario.relicReward.icon}</span>
               <span className="font-bold">{scenario.relicReward.name}</span>
             </div>
+          )}
+
+          {onOpenStudyScroll && (
+            <button
+              type="button"
+              onClick={onOpenStudyScroll}
+              className="mb-2 flex w-full items-center justify-between gap-2 border border-amber-500/50 bg-[#15120b] px-3 py-2 text-[10px] font-black uppercase tracking-wider text-amber-200 transition hover:border-amber-300 hover:bg-amber-950/60"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <BookOpen size={13} className="text-amber-300" />
+                <span>Study Scroll &amp; Modules</span>
+              </span>
+              <span className="border border-amber-500/40 bg-black/40 px-1.5 py-0.5 text-[9px] text-amber-100">
+                {studyMaterialCount > 0 ? `${studyMaterialCount} Posted + Ref` : 'Core Ref'}
+              </span>
+            </button>
           )}
 
           {isLocked ? (
