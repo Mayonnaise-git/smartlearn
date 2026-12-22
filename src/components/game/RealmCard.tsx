@@ -39,6 +39,7 @@ interface RealmCardProps {
   allTiersCompleted?: boolean;
   onOpenStudyScroll?: () => void;
   studyMaterialCount?: number;
+  unreadStudyCount?: number;
 }
 
 type VisualRealmState = 'cursed' | 'purified' | 'sanctuary' | 'destroyed' | 'locked';
@@ -513,6 +514,7 @@ export function RealmCard({
   allTiersCompleted = false,
   onOpenStudyScroll,
   studyMaterialCount = 0,
+  unreadStudyCount = 0,
 }: RealmCardProps) {
   const isCompleted = !isLocked && Boolean(savedProgress?.completed);
   const isDestroyed = isLocked && accessMode === 'closed';
@@ -742,8 +744,15 @@ export function RealmCard({
                 <BookOpen size={13} className="text-amber-300" />
                 <span>Study Scroll &amp; Modules</span>
               </span>
-              <span className="border border-amber-500/40 bg-black/40 px-1.5 py-0.5 text-[9px] text-amber-100">
-                {studyMaterialCount > 0 ? `${studyMaterialCount} Posted + Ref` : 'Core Ref'}
+              <span className="flex items-center gap-1.5">
+                {unreadStudyCount > 0 && (
+                  <span className="border border-emerald-400/80 bg-emerald-950 px-1.5 py-0.5 text-[9px] text-emerald-200">
+                    {unreadStudyCount} New
+                  </span>
+                )}
+                <span className="border border-amber-500/40 bg-black/40 px-1.5 py-0.5 text-[9px] text-amber-100">
+                  {studyMaterialCount > 0 ? `${studyMaterialCount} Posted + Ref` : 'Core Ref'}
+                </span>
               </span>
             </button>
           )}
@@ -856,8 +865,15 @@ export function RealmCard({
                 <BookOpen size={13} className="text-amber-300" />
                 <span>Study Scroll &amp; Modules</span>
               </span>
-              <span className="border border-amber-500/40 bg-black/40 px-1.5 py-0.5 text-[9px] text-amber-100">
-                {studyMaterialCount > 0 ? `${studyMaterialCount} Posted + Ref` : 'Core Ref'}
+              <span className="flex items-center gap-1.5">
+                {unreadStudyCount > 0 && (
+                  <span className="border border-emerald-400/80 bg-emerald-950 px-1.5 py-0.5 text-[9px] text-emerald-200">
+                    {unreadStudyCount} New
+                  </span>
+                )}
+                <span className="border border-amber-500/40 bg-black/40 px-1.5 py-0.5 text-[9px] text-amber-100">
+                  {studyMaterialCount > 0 ? `${studyMaterialCount} Posted + Ref` : 'Core Ref'}
+                </span>
               </span>
             </button>
           )}

@@ -28,15 +28,29 @@ import {
 } from 'lucide-react';
 import { useProfile } from '@/hooks/useProfile';
 import {
+  DAY_OF_WEEK_LABELS,
   STUDY_MATERIAL_TYPE_META,
+  STUDY_TERM_META,
   StudyMaterialType,
   StudyScrollMaterial,
-  aiAutoPublishRealmScrollPack,
+  StudyScrollScheduleConfig,
+  StudyTermPeriod,
+  VerifiedResourceTemplate,
+  aiPublishSingleWeekBlueprint,
+  aiSyncActiveWeekScrolls,
   buildAiDraftForTopic,
   createStudyScrollMaterial,
   deleteStudyScrollMaterial,
+  formatScheduledReleaseLabel,
+  formatTime12h,
+  getAllWeeklyBlueprints,
+  getDefaultStudyScrollSchedule,
+  inferStudyTermFromWeek,
   loadStudyScrollMaterials,
-  toggleStudyScrollPublished,
+  loadStudyScrollSchedule,
+  resolveScrollWeek,
+  saveStudyScrollSchedule,
+  updateStudyScrollStatus,
 } from '@/lib/study-scrolls';
 import { CANONICAL_TOPICS, PILOT_SUBJECTS } from '@/lib/constants';
 import {
@@ -143,12 +157,18 @@ export function SyllabusManager() {
   const [showEntrancePassPanel, setShowEntrancePassPanel] = useState(false);
   const [entranceRealmFilter, setEntranceRealmFilter] = useState<'all' | Cp1TopicId>('all');
 
-  // Study Scroll (Professor-Posted Realm Modules & Materials)
+  // Study Scroll (AI Week-by-Week Auto-Release + Optional Custom Modules)
   const [showStudyScrollPanel, setShowStudyScrollPanel] = useState(false);
   const [scrollRealmFilter, setScrollRealmFilter] = useState<'all' | Cp1TopicId>('all');
+  const [scrollTermFilter, setScrollTermFilter] = useState<'all' | StudyTermPeriod>('all');
+  const [showCustomScrollForm, setShowCustomScrollForm] = useState(false);
+  const [scrollSchedule, setScrollSchedule] = useState<StudyScrollScheduleConfig>(() =>
+    getDefaultStudyScrollSchedule(4)
+  );
   const [studyMaterials, setStudyMaterials] = useState<StudyScrollMaterial[]>([]);
   const [savingScroll, setSavingScroll] = useState(false);
   const [scrollTopicId, setScrollTopicId] = useState<Cp1TopicId>('cp1_variables');
+  const [scrollReleaseWeek, setScrollReleaseWeek] = useState<number>(4);
   const [scrollType, setScrollType] = useState<StudyMaterialType>('notes');
   const [scrollTitle, setScrollTitle] = useState('');
   const [scrollContent, setScrollContent] = useState('');
@@ -169,6 +189,8 @@ export function SyllabusManager() {
       ]);
       if (!active) return;
       setWindowConfig(loaded.window);
+      setScrollReleaseWeek(loaded.window.activeWeek);
+      setScrollSchedule(loadStudyScrollSchedule(loaded.window.activeWeek));
       setCompetencies(loaded.competencies);
       setAlignments(loaded.alignments);
       setDataSource(loaded.source);
@@ -182,10 +204,19 @@ export function SyllabusManager() {
     };
   }, []);
 
+  const handleScheduleChange = (patch: Partial<StudyScrollScheduleConfig>) => {
+    setScrollSchedule((prev) => {
+      const next = { ...prev, ...patch };
+      saveStudyScrollSchedule(next);
+      return next;
+    });
+  };
+
   const handleCreateStudyScroll = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!scrollTitle.trim()) return;
     setSavingScroll(true);
+    const isFutureAdvance = scrollPublishNow && scrollReleaseWeek > windowConfig.activeWeek;
     const created = await createStudyScrollMaterial({
       subjectCode: 'CP1',
       topicId: scrollTopicId,
@@ -196,6 +227,9 @@ export function SyllabusManager() {
       attachmentUrl: scrollAttachmentUrl,
       attachmentLabel: scrollAttachmentLabel,
       isPublished: scrollPublishNow,
+      releaseWeek: scrollReleaseWeek,
+      isAdvanceStudy: isFutureAdvance,
+      isHeld: !scrollPublishNow && scrollReleaseWeek <= windowConfig.activeWeek,
       authorId: profile?.id,
       authorName: profile?.display_name || profile?.email?.split('@')[0] || 'Professor',
     });
@@ -205,17 +239,37 @@ export function SyllabusManager() {
     setScrollCode('');
     setScrollAttachmentUrl('');
     setScrollAttachmentLabel('');
-    setStatusMessage(`Posted "${created.title}" to Study Scroll.`);
+    setShowCustomScrollForm(false);
+    setStatusMessage(
+      `Posted "${created.title}" to Week ${scrollReleaseWeek}${
+        isFutureAdvance ? ' (Advance Study)' : scrollPublishNow ? ' (Published)' : ' (Saved as Draft)'
+      }.`
+    );
     setSavingScroll(false);
   };
 
   const handleToggleScrollPublished = async (item: StudyScrollMaterial) => {
     const next = !item.isPublished;
-    await toggleStudyScrollPublished(item.id, next);
+    const week = resolveScrollWeek(item);
+    const isAdvance = next && week > windowConfig.activeWeek;
+    const isHeld = !next && week <= windowConfig.activeWeek;
+    await updateStudyScrollStatus(item.id, {
+      isPublished: next,
+      isAdvanceStudy: isAdvance,
+      isHeld,
+    });
     setStudyMaterials((prev) =>
-      prev.map((m) => (m.id === item.id ? { ...m, isPublished: next } : m))
+      prev.map((m) =>
+        m.id === item.id
+          ? { ...m, isPublished: next, isAdvanceStudy: isAdvance, isHeld }
+          : m
+      )
     );
-    setStatusMessage(`"${item.title}" is now ${next ? 'Published to Students' : 'Saved as Draft'}.`);
+    setStatusMessage(
+      next
+        ? `"${item.title}" is now ${isAdvance ? 'Released Early (Advance Study)' : 'Published to Students'}.`
+        : `"${item.title}" is now Held / Hidden from students.`
+    );
   };
 
   const handleDeleteStudyScroll = async (item: StudyScrollMaterial) => {
@@ -235,6 +289,7 @@ export function SyllabusManager() {
       lowCapabilityCount: lowCount,
       totalAttempts: topicResults.length,
       avgPercentage: avgPct,
+      activeWeek: windowConfig.activeWeek,
     };
   };
 
@@ -246,59 +301,69 @@ export function SyllabusManager() {
     setScrollCode(draft.codeSnippet || '');
     setScrollAttachmentUrl(draft.attachmentUrl || '');
     setScrollAttachmentLabel(draft.attachmentLabel || '');
-    setScrollPublishNow(true);
+    setScrollReleaseWeek(draft.releaseWeek);
+    setScrollPublishNow(draft.releaseWeek <= windowConfig.activeWeek);
     const topic = CANONICAL_TOPICS.find((t) => t.id === scrollTopicId);
     setStatusMessage(
-      `AI drafted a CLO-aligned Study Scroll for ${topic?.realm_title || scrollTopicId} — review or click Post Scroll!`
+      `AI drafted Week ${draft.releaseWeek} Study Scroll for ${topic?.realm_title || scrollTopicId} — review or click Post Scroll!`
     );
   };
 
-  const handleAiAutoPublishRealm = async () => {
+  const handleAiSyncUpToActiveWeek = async () => {
     setSavingScroll(true);
-    const created = await aiAutoPublishRealmScrollPack({
-      topicId: scrollTopicId,
+    const { created, releasedIds, updatedMaterials } = await aiSyncActiveWeekScrolls({
+      activeWeek: windowConfig.activeWeek,
       existingMaterials: studyMaterials,
-      classContext: getTopicClassContext(scrollTopicId),
+      topicIdFilter: scrollRealmFilter === 'all' ? undefined : scrollRealmFilter,
+      getClassContext: (tid) => getTopicClassContext(tid as Cp1TopicId),
       authorId: profile?.id,
       authorName: profile?.display_name || profile?.email?.split('@')[0] || 'Professor',
     });
-    if (created.length > 0) {
-      setStudyMaterials((prev) => [...created, ...prev]);
-      const topic = CANONICAL_TOPICS.find((t) => t.id === scrollTopicId);
+    setStudyMaterials(updatedMaterials);
+    const totalReleased = created.length + releasedIds.length;
+    if (totalReleased > 0) {
       setStatusMessage(
-        `AI auto-published ${created.length} verified Study Scroll module(s) for ${topic?.realm_title || scrollTopicId}!`
+        `AI Auto-Pilot published ${totalReleased} due weekly scroll(s) up to Active Week ${windowConfig.activeWeek}. Future Realms & weeks remain safely hidden until their ${DAY_OF_WEEK_LABELS[scrollSchedule.releaseDayOfWeek]} ${formatTime12h(scrollSchedule.releaseTime)} release.`
       );
     } else {
-      setStatusMessage('This Realm already has the full AI Study Scroll pack published.');
+      setStatusMessage(
+        `All weekly Study Scrolls up to Active Week ${windowConfig.activeWeek} are already published & synced! Future weeks remain hidden to prevent student overwhelm.`
+      );
     }
     setSavingScroll(false);
   };
 
-  const handleAiAutoPopulateAllRealms = async () => {
+  const handleAiPublishSingleWeek = async (
+    template: VerifiedResourceTemplate,
+    asAdvanceStudy = false
+  ) => {
     setSavingScroll(true);
-    const allCreated: StudyScrollMaterial[] = [];
-    let workingList = [...studyMaterials];
-    for (const tid of Object.keys(REALM_PROFESSORS) as Cp1TopicId[]) {
-      const created = await aiAutoPublishRealmScrollPack({
-        topicId: tid,
-        existingMaterials: workingList,
-        classContext: getTopicClassContext(tid),
-        authorId: profile?.id,
-        authorName: profile?.display_name || profile?.email?.split('@')[0] || 'Professor',
-      });
-      if (created.length > 0) {
-        allCreated.push(...created);
-        workingList = [...created, ...workingList];
-      }
-    }
-    if (allCreated.length > 0) {
-      setStudyMaterials(workingList);
-      setStatusMessage(
-        `AI auto-populated ${allCreated.length} verified Study Scroll modules across all 5 CP1 Realms!`
+    const { created, updatedId } = await aiPublishSingleWeekBlueprint({
+      template,
+      existingMaterials: studyMaterials,
+      activeWeek: windowConfig.activeWeek,
+      asAdvanceStudy,
+      classContext: getTopicClassContext(template.topicId as Cp1TopicId),
+      authorId: profile?.id,
+      authorName: profile?.display_name || profile?.email?.split('@')[0] || 'Professor',
+    });
+    if (created) {
+      setStudyMaterials((prev) => [created, ...prev]);
+    } else if (updatedId) {
+      const isFuture = template.releaseWeek > windowConfig.activeWeek;
+      setStudyMaterials((prev) =>
+        prev.map((m) =>
+          m.id === updatedId
+            ? { ...m, isPublished: true, isHeld: false, isAdvanceStudy: isFuture && asAdvanceStudy }
+            : m
+        )
       );
-    } else {
-      setStatusMessage('All 5 CP1 Realms already have their complete AI Study Scroll packs published.');
     }
+    setStatusMessage(
+      asAdvanceStudy && template.releaseWeek > windowConfig.activeWeek
+        ? `Released Week ${template.releaseWeek} ("${template.title}") early as Advance Study.`
+        : `Published Week ${template.releaseWeek} ("${template.title}") to students.`
+    );
     setSavingScroll(false);
   };
 
@@ -368,7 +433,22 @@ export function SyllabusManager() {
     setSavingWindow(true);
     setStatusMessage('');
     const result = await saveActiveSyllabusWindow(windowConfig);
-    setStatusMessage(result.message);
+    let extraNote = '';
+    if (scrollSchedule.autoReleaseEnabled) {
+      const { created, releasedIds, updatedMaterials } = await aiSyncActiveWeekScrolls({
+        activeWeek: windowConfig.activeWeek,
+        existingMaterials: studyMaterials,
+        getClassContext: (tid) => getTopicClassContext(tid as Cp1TopicId),
+        authorId: profile?.id,
+        authorName: profile?.display_name || profile?.email?.split('@')[0] || 'Professor',
+      });
+      setStudyMaterials(updatedMaterials);
+      const count = created.length + releasedIds.length;
+      if (count > 0) {
+        extraNote = ` AI Auto-Pilot also published ${count} due weekly Study Scroll(s) for Week ${windowConfig.activeWeek}.`;
+      }
+    }
+    setStatusMessage(`${result.message}${extraNote}`);
     if (result.persistedTo === 'supabase') setDataSource('supabase');
     setSavingWindow(false);
   };
@@ -631,327 +711,589 @@ export function SyllabusManager() {
 
         {showStudyScrollPanel ? (
           <div className="space-y-4">
-            {/* Uniform 6-Column Realm Filter Bar */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-              <button
-                type="button"
-                onClick={() => setScrollRealmFilter('all')}
-                className={`flex items-center justify-center gap-1.5 border px-2 py-2 text-[10px] font-black uppercase transition ${
-                  scrollRealmFilter === 'all'
-                    ? 'border-amber-400 bg-amber-400 text-amber-950'
-                    : 'border-amber-900 bg-[#120e07] text-amber-200 hover:border-amber-400'
-                }`}
-              >
-                <span>All ({studyMaterials.length})</span>
-              </button>
-              {(Object.keys(REALM_PROFESSORS) as Cp1TopicId[]).map((tid) => {
-                const prof = REALM_PROFESSORS[tid];
-                const style = PROFESSOR_BADGE_STYLES[tid];
-                const count = studyMaterials.filter((m) => m.topicId === tid).length;
-                const active = scrollRealmFilter === tid;
-                return (
+            {/* ── AI AUTO-PILOT SCHEDULE BAR (Sunday 5:00 PM Default, Anti-Overload Gated) ── */}
+            <div className="border border-purple-500/70 bg-gradient-to-r from-[#170d26] via-[#12101d] to-[#171209] p-4 space-y-3">
+              <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+                <div className="space-y-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1 border border-purple-400/70 bg-purple-950/90 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-purple-200">
+                      <Brain className="w-3 h-3" /> AI Auto-Pilot · Weekly Release
+                    </span>
+                    <span className="inline-flex items-center gap-1 border border-amber-400/60 bg-amber-950/70 px-2 py-0.5 text-[9px] font-black uppercase text-amber-200">
+                      <Clock className="w-3 h-3" /> Every {DAY_OF_WEEK_LABELS[scrollSchedule.releaseDayOfWeek]} · {formatTime12h(scrollSchedule.releaseTime)}
+                    </span>
+                    <span className="border border-sky-500/50 bg-sky-950/70 px-2 py-0.5 text-[9px] font-bold text-sky-200">
+                      Active Week {windowConfig.activeWeek} ({TERM_PERIOD_LABELS[windowConfig.activeTerm].label})
+                    </span>
+                  </div>
+                  <p className="text-xs text-purple-100/85">
+                    Auto-publishes <strong>only up to Week {windowConfig.activeWeek}</strong> every{' '}
+                    <strong>{DAY_OF_WEEK_LABELS[scrollSchedule.releaseDayOfWeek]} at {formatTime12h(scrollSchedule.releaseTime)}</strong>{' '}
+                    so students can review before Monday without feeling overwhelmed. Future Realms &amp; weeks stay hidden unless you click{' '}
+                    <strong className="text-amber-200">Release Early (Advance Study)</strong>.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <button
-                    key={tid}
                     type="button"
-                    onClick={() => {
-                      setScrollRealmFilter(tid);
-                      setScrollTopicId(tid);
-                    }}
-                    className={`flex items-center justify-center gap-1.5 border px-2 py-1.5 text-[10px] font-bold transition ${
-                      active
-                        ? `${style.border} ${style.pill} ${style.glow}`
-                        : 'border-emerald-900 bg-[#07150f] text-emerald-200/80 hover:border-amber-500'
+                    disabled={savingScroll}
+                    onClick={() => void handleAiSyncUpToActiveWeek()}
+                    className="inline-flex items-center gap-1.5 border border-emerald-400 bg-emerald-400 px-3 py-2 text-[10px] font-black uppercase text-emerald-950 hover:bg-emerald-300 disabled:opacity-50"
+                  >
+                    {savingScroll ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                    <span>AI Sync Up To Week {windowConfig.activeWeek}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowCustomScrollForm((prev) => !prev)}
+                    className={`inline-flex items-center gap-1.5 border px-3 py-2 text-[10px] font-black uppercase transition ${
+                      showCustomScrollForm
+                        ? 'border-amber-300 bg-amber-400 text-amber-950'
+                        : 'border-amber-500/70 bg-amber-950/70 text-amber-200 hover:border-amber-300'
                     }`}
                   >
-                    <img
-                      src={prof.iconImage}
-                      alt={prof.name}
-                      className="h-5 w-5 shrink-0 object-cover"
-                      style={{ imageRendering: 'pixelated' }}
-                    />
-                    <span className="truncate">{prof.name.split(' ').slice(-1)[0]}</span>
-                    <span className="font-mono text-[9px] opacity-80">({count})</span>
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{showCustomScrollForm ? 'Hide Custom Form' : '+ Add Custom Material (Optional)'}</span>
                   </button>
-                );
-              })}
-            </div>
-
-            {/* 1-Click AI Study Scroll Automation Bar */}
-            <div className="border border-purple-500/70 bg-gradient-to-r from-[#170d26] via-[#12101d] to-[#171209] p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-              <div className="space-y-1 min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1 border border-purple-400/70 bg-purple-950/90 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-purple-200">
-                    <Brain className="w-3 h-3" /> Smart AI Auto-Curator
-                  </span>
-                  {(() => {
-                    const ctx = getTopicClassContext(scrollTopicId);
-                    return ctx.totalAttempts > 0 ? (
-                      <span className="border border-sky-500/50 bg-sky-950/70 px-2 py-0.5 text-[9px] font-bold text-sky-200">
-                        {ctx.lowCapabilityCount > 0
-                          ? `AI detected ${ctx.lowCapabilityCount}/${ctx.totalAttempts} struggling · adapting notes`
-                          : `${ctx.totalAttempts} examinees (avg ${ctx.avgPercentage}%)`}
-                      </span>
-                    ) : (
-                      <span className="border border-emerald-600/50 bg-emerald-950/60 px-2 py-0.5 text-[9px] font-bold text-emerald-200">
-                        CLO-aligned verified C++ resources ready
-                      </span>
-                    );
-                  })()}
                 </div>
-                <p className="text-xs text-purple-100/85">
-                  No need to build PPTs or PDFs from scratch—let SmartLearn AI auto-generate lecture notes, C++ code examples, and verified study links in 1 click, or customize manually below.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  disabled={savingScroll}
-                  onClick={handleAiAutoFillScroll}
-                  className="inline-flex items-center gap-1.5 border border-purple-400/80 bg-purple-950/80 px-3 py-2 text-[10px] font-black uppercase text-purple-100 hover:bg-purple-500 hover:text-white disabled:opacity-50"
-                >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>AI Auto-Fill Draft</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={savingScroll}
-                  onClick={() => void handleAiAutoPublishRealm()}
-                  className="inline-flex items-center gap-1.5 border border-amber-400 bg-amber-400 px-3 py-2 text-[10px] font-black uppercase text-amber-950 hover:bg-amber-300 disabled:opacity-50"
-                >
-                  {savingScroll ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
-                  <span>AI Publish This Realm</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={savingScroll}
-                  onClick={() => void handleAiAutoPopulateAllRealms()}
-                  className="inline-flex items-center gap-1.5 border border-emerald-400 bg-emerald-500 px-3 py-2 text-[10px] font-black uppercase text-emerald-950 hover:bg-emerald-400 disabled:opacity-50"
-                >
-                  <Brain className="w-3.5 h-3.5" />
-                  <span>AI Populate All 5 Realms</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Post New Study Material Form */}
-            <form
-              onSubmit={handleCreateStudyScroll}
-              className="border border-amber-700/70 bg-[#12100a] p-4 space-y-3"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs font-black uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
-                  <Plus className="w-4 h-4" />
-                  Post New Module / Study Material
-                </p>
-                <span className="text-[10px] text-amber-200/65">
-                  Students see published items immediately inside that Realm&apos;s Study Scroll.
-                </span>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <label className="text-[11px] font-bold text-amber-200/80 space-y-1">
-                  <span>Target Realm</span>
-                  <select
-                    value={scrollTopicId}
-                    onChange={(e) => setScrollTopicId(e.target.value as Cp1TopicId)}
-                    className="w-full border border-amber-800 bg-[#080705] px-2.5 py-2 text-xs text-amber-50"
-                  >
-                    {(Object.keys(REALM_PROFESSORS) as Cp1TopicId[]).map((tid) => {
-                      const topic = CANONICAL_TOPICS.find((t) => t.id === tid);
-                      return (
-                        <option key={tid} value={tid}>
-                          {topic?.realm_title || tid} — {topic?.name || tid}
-                        </option>
-                      );
-                    })}
-                  </select>
+              {/* Compact Schedule Customizer Row */}
+              <div className="flex flex-wrap items-center gap-3 border-t border-purple-800/60 pt-3 text-[11px]">
+                <label className="inline-flex items-center gap-2 font-bold text-purple-100 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={scrollSchedule.autoReleaseEnabled}
+                    onChange={(e) => handleScheduleChange({ autoReleaseEnabled: e.target.checked })}
+                    className="accent-emerald-400"
+                  />
+                  <span>AI Auto-Release ON</span>
                 </label>
 
-                <label className="text-[11px] font-bold text-amber-200/80 space-y-1">
-                  <span>Material Type</span>
+                <label className="inline-flex items-center gap-1.5 text-purple-200/80">
+                  <span>Release Day:</span>
                   <select
-                    value={scrollType}
-                    onChange={(e) => setScrollType(e.target.value as StudyMaterialType)}
-                    className="w-full border border-amber-800 bg-[#080705] px-2.5 py-2 text-xs text-amber-50"
+                    value={scrollSchedule.releaseDayOfWeek}
+                    onChange={(e) => handleScheduleChange({ releaseDayOfWeek: Number(e.target.value) })}
+                    className="border border-purple-700 bg-[#0b0714] px-2 py-1 text-[11px] font-bold text-amber-200"
                   >
-                    {(Object.keys(STUDY_MATERIAL_TYPE_META) as StudyMaterialType[]).map((t) => (
-                      <option key={t} value={t}>
-                        {STUDY_MATERIAL_TYPE_META[t].label}
+                    {DAY_OF_WEEK_LABELS.map((day, idx) => (
+                      <option key={day} value={idx}>
+                        {day}
                       </option>
                     ))}
                   </select>
                 </label>
 
-                <label className="text-[11px] font-bold text-amber-200/80 space-y-1">
-                  <span>Title *</span>
+                <label className="inline-flex items-center gap-1.5 text-purple-200/80">
+                  <span>Time:</span>
                   <input
-                    type="text"
-                    required
-                    value={scrollTitle}
-                    onChange={(e) => setScrollTitle(e.target.value)}
-                    placeholder="e.g., Week 4 Lecture: If-Else & Switch Guide"
-                    className="w-full border border-amber-800 bg-[#080705] px-2.5 py-2 text-xs text-amber-50 placeholder:text-stone-500"
+                    type="time"
+                    value={scrollSchedule.releaseTime}
+                    onChange={(e) => handleScheduleChange({ releaseTime: e.target.value || '17:00' })}
+                    className="border border-purple-700 bg-[#0b0714] px-2 py-1 text-[11px] font-bold text-amber-200"
                   />
                 </label>
+
+                <span className="text-[10px] text-emerald-300/80 ml-auto">
+                  Tip: Advance <strong>Current Syllabus Week</strong> above &amp; click <strong>Apply Schedule</strong> to trigger live auto-release!
+                </span>
               </div>
+            </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <label className="text-[11px] font-bold text-amber-200/80 space-y-1">
-                  <span>Lecture Notes / Instructions</span>
-                  <textarea
-                    rows={3}
-                    value={scrollContent}
-                    onChange={(e) => setScrollContent(e.target.value)}
-                    placeholder="Summarize key concepts, reminders, or reading guide for students..."
-                    className="w-full border border-amber-800 bg-[#080705] px-2.5 py-2 text-xs text-amber-50 placeholder:text-stone-500"
-                  />
-                </label>
-
-                <label className="text-[11px] font-bold text-amber-200/80 space-y-1">
-                  <span>Optional Code Example (C++)</span>
-                  <textarea
-                    rows={3}
-                    value={scrollCode}
-                    onChange={(e) => setScrollCode(e.target.value)}
-                    placeholder={'if (score >= 75) {\n  cout << "Passed";\n}'}
-                    className="w-full border border-amber-800 bg-[#080705] px-2.5 py-2 font-mono text-xs text-emerald-200 placeholder:text-stone-500"
-                  />
-                </label>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
-                <label className="text-[11px] font-bold text-amber-200/80 space-y-1">
-                  <span>Attachment / Slides / Video URL (Optional)</span>
-                  <input
-                    type="url"
-                    value={scrollAttachmentUrl}
-                    onChange={(e) => setScrollAttachmentUrl(e.target.value)}
-                    placeholder="https://drive.google.com/... or YouTube link"
-                    className="w-full border border-amber-800 bg-[#080705] px-2.5 py-2 text-xs text-amber-50 placeholder:text-stone-500"
-                  />
-                </label>
-
-                <label className="text-[11px] font-bold text-amber-200/80 space-y-1">
-                  <span>Attachment Button Label</span>
-                  <input
-                    type="text"
-                    value={scrollAttachmentLabel}
-                    onChange={(e) => setScrollAttachmentLabel(e.target.value)}
-                    placeholder="e.g., Download PDF Slides"
-                    className="w-full border border-amber-800 bg-[#080705] px-2.5 py-2 text-xs text-amber-50 placeholder:text-stone-500"
-                  />
-                </label>
-
-                <div className="flex items-center justify-between gap-2">
-                  <label className="inline-flex items-center gap-2 text-xs text-amber-100 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={scrollPublishNow}
-                      onChange={(e) => setScrollPublishNow(e.target.checked)}
-                      className="accent-amber-400"
-                    />
-                    <span>Publish now</span>
-                  </label>
+            {/* ── COLLAPSIBLE OPTIONAL CUSTOM MATERIAL FORM ── */}
+            {showCustomScrollForm && (
+              <form
+                onSubmit={handleCreateStudyScroll}
+                className="border border-amber-700/70 bg-[#12100a] p-4 space-y-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-black uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+                    <Plus className="w-4 h-4" />
+                    Add Custom Professor Material (Optional Override)
+                  </p>
                   <button
-                    type="submit"
-                    disabled={savingScroll || !scrollTitle.trim()}
-                    className="inline-flex items-center gap-1.5 border border-amber-400 bg-amber-400 px-3.5 py-2 text-xs font-black uppercase text-amber-950 hover:bg-amber-300 disabled:opacity-50"
+                    type="button"
+                    onClick={handleAiAutoFillScroll}
+                    className="inline-flex items-center gap-1 border border-purple-400/70 bg-purple-950/80 px-2.5 py-1 text-[10px] font-black uppercase text-purple-100 hover:bg-purple-500 hover:text-white"
                   >
-                    {savingScroll ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
-                    <span>Post Scroll</span>
+                    <Sparkles className="w-3 h-3" />
+                    <span>AI Auto-Fill Draft</span>
                   </button>
                 </div>
-              </div>
-            </form>
 
-            {/* Posted Materials List */}
-            <div className="space-y-2.5">
-              {studyMaterials.filter(
-                (m) => scrollRealmFilter === 'all' || m.topicId === scrollRealmFilter
-              ).length === 0 ? (
-                <div className="border border-emerald-900/70 bg-[#07150f] p-4 text-xs text-emerald-200/70">
-                  No custom professor materials posted for this filter yet. Students still have access to the built-in Core CP1 Reference Scroll for every Realm.
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                  <label className="text-[11px] font-bold text-amber-200/80 space-y-1">
+                    <span>Target Realm</span>
+                    <select
+                      value={scrollTopicId}
+                      onChange={(e) => setScrollTopicId(e.target.value as Cp1TopicId)}
+                      className="w-full border border-amber-800 bg-[#080705] px-2.5 py-2 text-xs text-amber-50"
+                    >
+                      {(Object.keys(REALM_PROFESSORS) as Cp1TopicId[]).map((tid) => {
+                        const topic = CANONICAL_TOPICS.find((t) => t.id === tid);
+                        return (
+                          <option key={tid} value={tid}>
+                            {topic?.realm_title || tid}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </label>
+
+                  <label className="text-[11px] font-bold text-amber-200/80 space-y-1">
+                    <span>Dedicated Week (1–18)</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={18}
+                      value={scrollReleaseWeek}
+                      onChange={(e) =>
+                        setScrollReleaseWeek(Math.max(1, Math.min(18, Number(e.target.value) || 1)))
+                      }
+                      className="w-full border border-amber-800 bg-[#080705] px-2.5 py-2 text-xs text-amber-50"
+                    />
+                  </label>
+
+                  <label className="text-[11px] font-bold text-amber-200/80 space-y-1">
+                    <span>Material Type</span>
+                    <select
+                      value={scrollType}
+                      onChange={(e) => setScrollType(e.target.value as StudyMaterialType)}
+                      className="w-full border border-amber-800 bg-[#080705] px-2.5 py-2 text-xs text-amber-50"
+                    >
+                      {(Object.keys(STUDY_MATERIAL_TYPE_META) as StudyMaterialType[]).map((t) => (
+                        <option key={t} value={t}>
+                          {STUDY_MATERIAL_TYPE_META[t].label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="text-[11px] font-bold text-amber-200/80 space-y-1">
+                    <span>Title *</span>
+                    <input
+                      type="text"
+                      required
+                      value={scrollTitle}
+                      onChange={(e) => setScrollTitle(e.target.value)}
+                      placeholder="e.g., Week 4 Custom Slides: Branching"
+                      className="w-full border border-amber-800 bg-[#080705] px-2.5 py-2 text-xs text-amber-50 placeholder:text-stone-500"
+                    />
+                  </label>
                 </div>
-              ) : (
-                studyMaterials
-                  .filter((m) => scrollRealmFilter === 'all' || m.topicId === scrollRealmFilter)
-                  .map((item) => {
-                    const prof = REALM_PROFESSORS[item.topicId as Cp1TopicId];
-                    const style = PROFESSOR_BADGE_STYLES[item.topicId as Cp1TopicId];
-                    const meta = STUDY_MATERIAL_TYPE_META[item.materialType] || STUDY_MATERIAL_TYPE_META.notes;
-                    const topic = CANONICAL_TOPICS.find((t) => t.id === item.topicId);
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <label className="text-[11px] font-bold text-amber-200/80 space-y-1">
+                    <span>Lecture Notes / Instructions</span>
+                    <textarea
+                      rows={3}
+                      value={scrollContent}
+                      onChange={(e) => setScrollContent(e.target.value)}
+                      placeholder="Summarize key concepts, reminders, or reading guide for students..."
+                      className="w-full border border-amber-800 bg-[#080705] px-2.5 py-2 text-xs text-amber-50 placeholder:text-stone-500"
+                    />
+                  </label>
+
+                  <label className="text-[11px] font-bold text-amber-200/80 space-y-1">
+                    <span>Optional Code Example (C++)</span>
+                    <textarea
+                      rows={3}
+                      value={scrollCode}
+                      onChange={(e) => setScrollCode(e.target.value)}
+                      placeholder={'if (score >= 75) {\n  cout << "Passed";\n}'}
+                      className="w-full border border-amber-800 bg-[#080705] px-2.5 py-2 font-mono text-xs text-emerald-200 placeholder:text-stone-500"
+                    />
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+                  <label className="text-[11px] font-bold text-amber-200/80 space-y-1">
+                    <span>Attachment / Slides / Video URL (Optional)</span>
+                    <input
+                      type="url"
+                      value={scrollAttachmentUrl}
+                      onChange={(e) => setScrollAttachmentUrl(e.target.value)}
+                      placeholder="https://drive.google.com/... or YouTube link"
+                      className="w-full border border-amber-800 bg-[#080705] px-2.5 py-2 text-xs text-amber-50 placeholder:text-stone-500"
+                    />
+                  </label>
+
+                  <label className="text-[11px] font-bold text-amber-200/80 space-y-1">
+                    <span>Attachment Button Label</span>
+                    <input
+                      type="text"
+                      value={scrollAttachmentLabel}
+                      onChange={(e) => setScrollAttachmentLabel(e.target.value)}
+                      placeholder="e.g., Download PDF Slides"
+                      className="w-full border border-amber-800 bg-[#080705] px-2.5 py-2 text-xs text-amber-50 placeholder:text-stone-500"
+                    />
+                  </label>
+
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="inline-flex items-center gap-2 text-xs text-amber-100 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={scrollPublishNow}
+                        onChange={(e) => setScrollPublishNow(e.target.checked)}
+                        className="accent-amber-400"
+                      />
+                      <span>
+                        {scrollReleaseWeek > windowConfig.activeWeek
+                          ? 'Release Early (Advance Study)'
+                          : 'Publish now'}
+                      </span>
+                    </label>
+                    <button
+                      type="submit"
+                      disabled={savingScroll || !scrollTitle.trim()}
+                      className="inline-flex items-center gap-1.5 border border-amber-400 bg-amber-400 px-3.5 py-2 text-xs font-black uppercase text-amber-950 hover:bg-amber-300 disabled:opacity-50"
+                    >
+                      {savingScroll ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
+                      <span>Post Scroll</span>
+                    </button>
+                  </div>
+                </div>
+              </form>
+            )}
+
+            {/* ── PRELIMS / MIDTERMS / FINALS TERM FILTER + REALM FILTER ── */}
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setScrollTermFilter('all')}
+                    className={`border px-3 py-1.5 text-[10px] font-black uppercase transition ${
+                      scrollTermFilter === 'all'
+                        ? 'border-sky-400 bg-sky-400 text-slate-950'
+                        : 'border-sky-900 bg-[#071520] text-sky-200 hover:border-sky-500'
+                    }`}
+                  >
+                    All Terms (W1–18)
+                  </button>
+                  {(['prelim', 'midterm', 'finals'] as StudyTermPeriod[]).map((term) => (
+                    <button
+                      key={term}
+                      type="button"
+                      onClick={() => setScrollTermFilter(term)}
+                      className={`border px-3 py-1.5 text-[10px] font-black uppercase transition ${
+                        scrollTermFilter === term
+                          ? 'border-sky-400 bg-sky-400 text-slate-950'
+                          : 'border-sky-900 bg-[#071520] text-sky-200 hover:border-sky-500'
+                      }`}
+                    >
+                      {STUDY_TERM_META[term].shortLabel}
+                    </button>
+                  ))}
+                </div>
+                <span className="text-[10px] font-mono text-emerald-200/75">
+                  {studyMaterials.filter((m) => m.isPublished && !m.isHeld).length} LIVE ·{' '}
+                  {studyMaterials.filter((m) => m.isAdvanceStudy && m.isPublished).length} ADVANCE STUDY
+                </span>
+              </div>
+
+              {/* Uniform 6-Column Realm Filter Bar */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setScrollRealmFilter('all')}
+                  className={`flex items-center justify-center gap-1.5 border px-2 py-2 text-[10px] font-black uppercase transition ${
+                    scrollRealmFilter === 'all'
+                      ? 'border-amber-400 bg-amber-400 text-amber-950'
+                      : 'border-amber-900 bg-[#120e07] text-amber-200 hover:border-amber-400'
+                  }`}
+                >
+                  <span>All Realms ({studyMaterials.length})</span>
+                </button>
+                {(Object.keys(REALM_PROFESSORS) as Cp1TopicId[]).map((tid) => {
+                  const prof = REALM_PROFESSORS[tid];
+                  const style = PROFESSOR_BADGE_STYLES[tid];
+                  const count = studyMaterials.filter((m) => m.topicId === tid).length;
+                  const active = scrollRealmFilter === tid;
+                  return (
+                    <button
+                      key={tid}
+                      type="button"
+                      onClick={() => {
+                        setScrollRealmFilter(tid);
+                        setScrollTopicId(tid);
+                      }}
+                      className={`flex items-center justify-center gap-1.5 border px-2 py-1.5 text-[10px] font-bold transition ${
+                        active
+                          ? `${style.border} ${style.pill} ${style.glow}`
+                          : 'border-emerald-900 bg-[#07150f] text-emerald-200/80 hover:border-amber-500'
+                      }`}
+                    >
+                      <img
+                        src={prof.iconImage}
+                        alt={prof.name}
+                        className="h-5 w-5 shrink-0 object-cover"
+                        style={{ imageRendering: 'pixelated' }}
+                      />
+                      <span className="truncate">{prof.name.split(' ').slice(-1)[0]}</span>
+                      <span className="font-mono text-[9px] opacity-80">({count})</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* ── WEEK-BY-WEEK SEGREGATED TIMELINE (Week 1, Week 2, Week 3...) ── */}
+            {(() => {
+              const allBlueprints = getAllWeeklyBlueprints();
+              const weekNumbersSet = new Set<number>([
+                ...allBlueprints.map((b) => b.releaseWeek),
+                ...studyMaterials.map((m) => resolveScrollWeek(m)),
+              ]);
+              const sortedWeeks = Array.from(weekNumbersSet)
+                .sort((a, b) => a - b)
+                .filter((w) => {
+                  const term = inferStudyTermFromWeek(w);
+                  if (scrollTermFilter !== 'all' && term !== scrollTermFilter) return false;
+                  if (scrollRealmFilter !== 'all') {
+                    const hasBp = allBlueprints.some(
+                      (b) => b.releaseWeek === w && b.topicId === scrollRealmFilter
+                    );
+                    const hasMat = studyMaterials.some(
+                      (m) => resolveScrollWeek(m) === w && m.topicId === scrollRealmFilter
+                    );
+                    return hasBp || hasMat;
+                  }
+                  return true;
+                });
+
+              const nextUpcomingWeek = sortedWeeks.find((w) => w > windowConfig.activeWeek);
+
+              return (
+                <div className="space-y-3">
+                  {sortedWeeks.map((week) => {
+                    const term = inferStudyTermFromWeek(week);
+                    const blueprintsForWeek = allBlueprints.filter(
+                      (b) =>
+                        b.releaseWeek === week &&
+                        (scrollRealmFilter === 'all' || b.topicId === scrollRealmFilter)
+                    );
+                    const materialsForWeek = studyMaterials.filter(
+                      (m) =>
+                        resolveScrollWeek(m) === week &&
+                        (scrollRealmFilter === 'all' || m.topicId === scrollRealmFilter)
+                    );
+                    const primaryTopicId = (blueprintsForWeek[0]?.topicId ||
+                      materialsForWeek[0]?.topicId ||
+                      'cp1_variables') as Cp1TopicId;
+                    const topicMeta = CANONICAL_TOPICS.find((t) => t.id === primaryTopicId);
+                    const isCurrentWeek = week === windowConfig.activeWeek;
+                    const isPastWeek = week < windowConfig.activeWeek;
+                    const isFutureWeek = week > windowConfig.activeWeek;
+                    const isUpNext = week === nextUpcomingWeek;
+                    const hasPublished = materialsForWeek.some((m) => m.isPublished && !m.isHeld);
+                    const hasAdvance = materialsForWeek.some((m) => m.isPublished && m.isAdvanceStudy);
+                    const hasHeld = materialsForWeek.length > 0 && materialsForWeek.every((m) => m.isHeld || !m.isPublished);
+                    const releaseDateLabel = formatScheduledReleaseLabel(week, scrollSchedule);
+
                     return (
                       <div
-                        key={item.id}
-                        className={`border border-emerald-800/80 bg-[#081711] p-3.5 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 ${style?.leftBar || ''}`}
+                        key={week}
+                        className={`border p-3.5 space-y-2.5 ${
+                          isCurrentWeek
+                            ? 'border-amber-400/90 bg-[#14170c]'
+                            : isFutureWeek && !hasAdvance
+                              ? 'border-slate-800 bg-[#090d12]'
+                              : 'border-emerald-800/80 bg-[#081711]'
+                        }`}
                       >
-                        <div className="flex items-start gap-3 min-w-0 flex-1">
-                          {prof && (
-                            <img
-                              src={prof.iconImage}
-                              alt={prof.name}
-                              className={`h-10 w-10 shrink-0 object-cover border ${style.border}`}
-                              style={{ imageRendering: 'pixelated' }}
-                            />
-                          )}
-                          <div className="min-w-0 space-y-1">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className={`border px-1.5 py-0.5 text-[9px] font-black uppercase ${meta.badgeClass}`}>
-                                {meta.label}
+                        {/* Dedicated Week Header */}
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              className={`border px-2 py-0.5 text-[10px] font-black uppercase ${
+                                isCurrentWeek
+                                  ? 'border-amber-300 bg-amber-400 text-amber-950'
+                                  : isPastWeek
+                                    ? 'border-emerald-600/70 bg-emerald-950/80 text-emerald-200'
+                                    : 'border-slate-600 bg-slate-900 text-slate-200'
+                              }`}
+                            >
+                              WEEK {week}
+                            </span>
+                            <span className="border border-sky-700/60 bg-sky-950/60 px-1.5 py-0.5 text-[9px] font-bold uppercase text-sky-200">
+                              {STUDY_TERM_META[term].label}
+                            </span>
+                            <span className="text-xs font-black text-amber-100">
+                              {topicMeta?.realm_title || primaryTopicId}
+                            </span>
+                          </div>
+
+                          {/* Dedicated Week Status Pill */}
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {isCurrentWeek && hasPublished && (
+                              <span className="inline-flex items-center gap-1 border border-emerald-400 bg-emerald-950 px-2 py-0.5 text-[9px] font-black uppercase text-emerald-200">
+                                <CheckCircle2 className="w-3 h-3" /> This Week · Published ✓
                               </span>
-                              <span className="text-[10px] font-bold text-amber-200">
-                                {topic?.realm_title || item.topicId}
+                            )}
+                            {isPastWeek && hasPublished && (
+                              <span className="inline-flex items-center gap-1 border border-emerald-600/70 bg-emerald-950/70 px-2 py-0.5 text-[9px] font-black uppercase text-emerald-300">
+                                <CheckCircle2 className="w-3 h-3" /> Published ✓ (Past Week)
                               </span>
+                            )}
+                            {isFutureWeek && hasAdvance && (
+                              <span className="inline-flex items-center gap-1 border border-amber-400 bg-amber-950 px-2 py-0.5 text-[9px] font-black uppercase text-amber-200">
+                                <Sparkles className="w-3 h-3" /> Advance Study ✓
+                              </span>
+                            )}
+                            {hasHeld && (
+                              <span className="inline-flex items-center gap-1 border border-rose-500/70 bg-rose-950/70 px-2 py-0.5 text-[9px] font-black uppercase text-rose-200">
+                                <EyeOff className="w-3 h-3" /> Held / Paused
+                              </span>
+                            )}
+                            {!hasPublished && !hasHeld && isFutureWeek && (
                               <span
-                                className={`border px-1.5 py-0.5 text-[9px] font-black uppercase ${
-                                  item.isPublished
-                                    ? 'border-emerald-500/60 bg-emerald-950/70 text-emerald-300'
-                                    : 'border-stone-600 bg-stone-900 text-stone-300'
+                                className={`inline-flex items-center gap-1 border px-2 py-0.5 text-[9px] font-black uppercase ${
+                                  isUpNext
+                                    ? 'border-purple-400/80 bg-purple-950/80 text-purple-200'
+                                    : 'border-slate-700 bg-slate-900 text-slate-300'
                                 }`}
                               >
-                                {item.isPublished ? 'Published' : 'Draft'}
+                                {isUpNext ? <Clock className="w-3 h-3" /> : <Lock className="w-3 h-3" />}
+                                {isUpNext
+                                  ? `Up Next · ${releaseDateLabel}`
+                                  : `Locked (Auto-releases ${releaseDateLabel})`}
                               </span>
-                            </div>
-                            <h4 className="text-sm font-black text-emerald-50">{item.title}</h4>
-                            {item.content && (
-                              <p className="text-xs text-emerald-100/75 line-clamp-2">{item.content}</p>
                             )}
-                            {item.attachmentUrl && (
-                              <a
-                                href={item.attachmentUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 text-[11px] font-bold text-sky-300 hover:underline"
-                              >
-                                <ExternalLink className="w-3 h-3" />
-                                <span>{item.attachmentLabel || item.attachmentUrl}</span>
-                              </a>
+                            {!hasPublished && !hasHeld && !isFutureWeek && (
+                              <span className="inline-flex items-center gap-1 border border-amber-500/70 bg-amber-950/70 px-2 py-0.5 text-[9px] font-black uppercase text-amber-200">
+                                Ready to Publish
+                              </span>
                             )}
                           </div>
                         </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => void handleToggleScrollPublished(item)}
-                            className="inline-flex items-center gap-1 border border-emerald-700 bg-[#05100b] px-2.5 py-1.5 text-[10px] font-bold uppercase text-emerald-200 hover:border-amber-400 hover:text-amber-200"
-                          >
-                            {item.isPublished ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
-                            <span>{item.isPublished ? 'Unpublish' : 'Publish'}</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void handleDeleteStudyScroll(item)}
-                            className="inline-flex items-center gap-1 border border-rose-800 bg-rose-950/60 px-2.5 py-1.5 text-[10px] font-bold uppercase text-rose-200 hover:bg-rose-600 hover:text-white"
-                          >
-                            <Trash2 className="w-3 h-3" />
-                            <span>Delete</span>
-                          </button>
-                        </div>
+
+                        {/* Posted Materials in This Week */}
+                        {materialsForWeek.length > 0 ? (
+                          <div className="space-y-2">
+                            {materialsForWeek.map((item) => {
+                              const prof = REALM_PROFESSORS[item.topicId as Cp1TopicId];
+                              const style = PROFESSOR_BADGE_STYLES[item.topicId as Cp1TopicId];
+                              const meta =
+                                STUDY_MATERIAL_TYPE_META[item.materialType] ||
+                                STUDY_MATERIAL_TYPE_META.notes;
+                              return (
+                                <div
+                                  key={item.id}
+                                  className={`border border-emerald-900/80 bg-[#06120d] p-3 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 ${style?.leftBar || ''}`}
+                                >
+                                  <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                                    {prof && (
+                                      <img
+                                        src={prof.iconImage}
+                                        alt={prof.name}
+                                        className={`h-9 w-9 shrink-0 object-cover border ${style.border}`}
+                                        style={{ imageRendering: 'pixelated' }}
+                                      />
+                                    )}
+                                    <div className="min-w-0 space-y-1">
+                                      <div className="flex flex-wrap items-center gap-1.5">
+                                        <span className={`border px-1.5 py-0.5 text-[9px] font-black uppercase ${meta.badgeClass}`}>
+                                          {meta.label}
+                                        </span>
+                                        <span className="text-[10px] text-emerald-200/60">
+                                          by {item.authorName}
+                                        </span>
+                                      </div>
+                                      <h4 className="text-xs sm:text-sm font-black text-emerald-50">
+                                        {item.title}
+                                      </h4>
+                                      {item.content && (
+                                        <p className="text-[11px] text-emerald-100/75 line-clamp-2">
+                                          {item.content}
+                                        </p>
+                                      )}
+                                      {item.attachmentUrl && (
+                                        <a
+                                          href={item.attachmentUrl}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="inline-flex items-center gap-1 text-[11px] font-bold text-sky-300 hover:underline"
+                                        >
+                                          <ExternalLink className="w-3 h-3" />
+                                          <span>{item.attachmentLabel || item.attachmentUrl}</span>
+                                        </a>
+                                      )}
+                                    </div>
+                                  </div>
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    <button
+                                      type="button"
+                                      onClick={() => void handleToggleScrollPublished(item)}
+                                      className="inline-flex items-center gap-1 border border-emerald-700 bg-[#05100b] px-2.5 py-1.5 text-[10px] font-bold uppercase text-emerald-200 hover:border-amber-400 hover:text-amber-200"
+                                    >
+                                      {item.isPublished ? (
+                                        <>
+                                          <EyeOff className="w-3 h-3" />
+                                          <span>Hold</span>
+                                        </>
+                                      ) : (
+                                        <>
+                                          <Eye className="w-3 h-3" />
+                                          <span>{isFutureWeek ? 'Release Early' : 'Publish'}</span>
+                                        </>
+                                      )}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => void handleDeleteStudyScroll(item)}
+                                      className="inline-flex items-center gap-1 border border-rose-800 bg-rose-950/60 px-2.5 py-1.5 text-[10px] font-bold uppercase text-rose-200 hover:bg-rose-600 hover:text-white"
+                                    >
+                                      <Trash2 className="w-3 h-3" />
+                                      <span>Delete</span>
+                                    </button>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          /* AI Blueprint Preview when this week hasn't been published yet */
+                          blueprintsForWeek.map((bp) => (
+                            <div
+                              key={`${bp.topicId}-${bp.releaseWeek}`}
+                              className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 border border-dashed border-slate-700/80 bg-black/25 p-3"
+                            >
+                              <div className="min-w-0 space-y-0.5">
+                                <p className="text-xs font-bold text-slate-200">{bp.title}</p>
+                                <p className="text-[11px] text-slate-400 line-clamp-1">
+                                  {isFutureWeek
+                                    ? `Hidden from students until ${releaseDateLabel} (prevents overwhelm).`
+                                    : bp.content}
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                disabled={savingScroll}
+                                onClick={() => void handleAiPublishSingleWeek(bp, isFutureWeek)}
+                                className={`inline-flex items-center gap-1.5 border px-3 py-1.5 text-[10px] font-black uppercase shrink-0 transition disabled:opacity-50 ${
+                                  isFutureWeek
+                                    ? 'border-amber-500/70 bg-amber-950/60 text-amber-200 hover:bg-amber-400 hover:text-amber-950'
+                                    : 'border-emerald-400 bg-emerald-500 text-emerald-950 hover:bg-emerald-400'
+                                }`}
+                              >
+                                <Sparkles className="w-3 h-3" />
+                                <span>
+                                  {isFutureWeek
+                                    ? 'Release Early (Advance Study)'
+                                    : `AI Publish Week ${week}`}
+                                </span>
+                              </button>
+                            </div>
+                          ))
+                        )}
                       </div>
                     );
-                  })
-              )}
-            </div>
+                  })}
+                </div>
+              );
+            })()}
           </div>
         ) : showEntrancePassPanel ? (
           <div className="space-y-4">

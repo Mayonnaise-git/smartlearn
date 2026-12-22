@@ -72,7 +72,10 @@ import { RealmCard } from '@/components/game/RealmCard';
 import { StudyScrollModal } from '@/components/game/StudyScrollModal';
 import {
   StudyScrollMaterial,
+  isScrollVisibleToStudent,
+  loadStudentReadScrollIds,
   loadStudyScrollMaterials,
+  setStudentScrollRead,
 } from '@/lib/study-scrolls';
 import {
   PixelCharacter,
@@ -173,6 +176,7 @@ export default function GameRealmPage() {
 
   // Study Scroll (Professor-posted modules & built-in CP1 reference per realm)
   const [studyMaterials, setStudyMaterials] = useState<StudyScrollMaterial[]>([]);
+  const [readScrollIds, setReadScrollIds] = useState<Set<string>>(new Set());
   const [activeStudyScroll, setActiveStudyScroll] = useState<{
     topicId: string;
     realmName: string;
@@ -191,6 +195,32 @@ export default function GameRealmPage() {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    if (!profile?.id) return;
+    loadStudentReadScrollIds(profile.id).then((ids) => {
+      if (active) setReadScrollIds(ids);
+    });
+    return () => {
+      active = false;
+    };
+  }, [profile?.id]);
+
+  const handleToggleScrollRead = useCallback(
+    async (scrollId: string, nextRead: boolean) => {
+      setReadScrollIds((prev) => {
+        const next = new Set(prev);
+        if (nextRead) next.add(scrollId);
+        else next.delete(scrollId);
+        return next;
+      });
+      if (profile?.id) {
+        await setStudentScrollRead(profile.id, scrollId, nextRead);
+      }
+    },
+    [profile?.id]
+  );
 
   // The player must physically reach and interact with the scene gate before the learning encounter appears.
   const [hasReachedGate, setHasReachedGate] = useState(false);
@@ -989,6 +1019,37 @@ export default function GameRealmPage() {
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
+                {(() => {
+                  const activeWeek = learningNeedsReport.syllabusWindow.activeWeek;
+                  const unlockedScrolls = studyMaterials.filter((m) =>
+                    isScrollVisibleToStudent(m, activeWeek)
+                  );
+                  const unreadTotal = unlockedScrolls.filter((m) => !readScrollIds.has(m.id)).length;
+                  return (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setActiveStudyScroll({
+                          topicId: 'all',
+                          realmName: 'Study Scrolls Library',
+                          topicName: 'Prelims · Midterms · Finals (Week-by-Week)',
+                          scenarioId: '',
+                          canEnter: false,
+                          aiFocusNote: null,
+                        })
+                      }
+                      className="inline-flex items-center gap-1.5 border border-amber-400/80 bg-amber-950/70 px-3 py-2 text-[10px] font-black uppercase tracking-wider text-amber-200 transition hover:bg-amber-400 hover:text-amber-950"
+                    >
+                      <BookOpen size={12} />
+                      <span>Study Scrolls · Prelims / Midterms / Finals</span>
+                      {unreadTotal > 0 && (
+                        <span className="border border-emerald-400/80 bg-emerald-950 px-1.5 py-0.5 text-[9px] text-emerald-200">
+                          {unreadTotal} New
+                        </span>
+                      )}
+                    </button>
+                  );
+                })()}
                 <button
                   type="button"
                   onClick={() => setOnlyCurrentNeeds((prev) => !prev)}
@@ -1076,6 +1137,41 @@ export default function GameRealmPage() {
                           lockReason={evaluation.lockReason}
                           opensWeek={evaluation.alignment.weekStart}
                           scheduleTag={`${evaluation.alignment.termPeriod.toUpperCase()} W${evaluation.alignment.weekStart}–W${evaluation.alignment.weekEnd}`}
+                          studyMaterialCount={
+                            studyMaterials.filter(
+                              (m) =>
+                                m.topicId === scenario.topicId &&
+                                isScrollVisibleToStudent(m, learningNeedsReport.syllabusWindow.activeWeek)
+                            ).length
+                          }
+                          unreadStudyCount={
+                            studyMaterials.filter(
+                              (m) =>
+                                m.topicId === scenario.topicId &&
+                                isScrollVisibleToStudent(m, learningNeedsReport.syllabusWindow.activeWeek) &&
+                                !readScrollIds.has(m.id)
+                            ).length
+                          }
+                          onOpenStudyScroll={
+                            studyMaterials.some(
+                              (m) =>
+                                m.topicId === scenario.topicId &&
+                                isScrollVisibleToStudent(m, learningNeedsReport.syllabusWindow.activeWeek)
+                            )
+                              ? () => {
+                                  const topicMeta = CANONICAL_TOPICS.find((t) => t.id === scenario.topicId);
+                                  setActiveStudyScroll({
+                                    topicId: scenario.topicId,
+                                    realmName: scenario.realmName,
+                                    topicName: topicMeta?.name || scenario.title,
+                                    scenarioId: scenario.id,
+                                    canEnter: false,
+                                    aiFocusNote:
+                                      'Advance Study released early by your professor — optional reading ahead of this Realm.',
+                                  });
+                                }
+                              : undefined
+                          }
                         />
                       </div>
                     );
@@ -1268,7 +1364,19 @@ export default function GameRealmPage() {
                         allTiersCompleted={allTiersCompleted}
                         scheduleTag={`${evaluation.alignment.termPeriod.toUpperCase()} W${evaluation.alignment.weekStart}–W${evaluation.alignment.weekEnd}`}
                         studyMaterialCount={
-                          studyMaterials.filter((m) => m.topicId === scenario.topicId).length
+                          studyMaterials.filter(
+                            (m) =>
+                              m.topicId === scenario.topicId &&
+                              isScrollVisibleToStudent(m, learningNeedsReport.syllabusWindow.activeWeek)
+                          ).length
+                        }
+                        unreadStudyCount={
+                          studyMaterials.filter(
+                            (m) =>
+                              m.topicId === scenario.topicId &&
+                              isScrollVisibleToStudent(m, learningNeedsReport.syllabusWindow.activeWeek) &&
+                              !readScrollIds.has(m.id)
+                          ).length
                         }
                         onOpenStudyScroll={() => {
                           const topicMeta = CANONICAL_TOPICS.find((t) => t.id === scenario.topicId);
@@ -1335,7 +1443,14 @@ export default function GameRealmPage() {
               topicId={activeStudyScroll.topicId}
               realmName={activeStudyScroll.realmName}
               topicName={activeStudyScroll.topicName}
-              materials={studyMaterials.filter((m) => m.topicId === activeStudyScroll.topicId)}
+              materials={
+                activeStudyScroll.topicId === 'all'
+                  ? studyMaterials
+                  : studyMaterials.filter((m) => m.topicId === activeStudyScroll.topicId)
+              }
+              activeWeek={learningNeedsReport.syllabusWindow.activeWeek}
+              readScrollIds={readScrollIds}
+              onToggleRead={(scrollId, nextRead) => void handleToggleScrollRead(scrollId, nextRead)}
               aiFocusNote={activeStudyScroll.aiFocusNote}
               canEnterRealm={activeStudyScroll.canEnter}
               onEnterRealm={() => startRealm(activeStudyScroll.scenarioId)}

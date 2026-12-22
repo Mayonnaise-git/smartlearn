@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   BookOpen,
   X,
@@ -11,21 +11,36 @@ import {
   FileText,
   Gamepad2,
   CheckCircle2,
+  Circle,
   Calendar,
   Printer,
+  Clock,
 } from 'lucide-react';
 import {
   CORE_STUDY_SCROLLS,
   STUDY_MATERIAL_TYPE_META,
+  STUDY_TERM_META,
   StudyScrollMaterial,
+  StudyTermPeriod,
+  getStudentScrollTimeStatus,
+  inferStudyTermFromWeek,
+  isScrollVisibleToStudent,
+  resolveScrollWeek,
 } from '@/lib/study-scrolls';
+import { CANONICAL_TOPICS } from '@/lib/constants';
 import { Cp1TopicId, REALM_PROFESSORS } from '@/lib/game-engine/entrance-pass-bank';
 
+type StatusFilter = 'all' | 'this-week' | 'past' | 'unread' | 'completed';
+
 interface StudyScrollModalProps {
+  /** Specific CP1 topicId (e.g. 'cp1_variables') OR 'all' for the full Prelims/Midterms/Finals Study Library */
   topicId: string;
   realmName: string;
   topicName: string;
   materials: StudyScrollMaterial[];
+  activeWeek: number;
+  readScrollIds?: Set<string>;
+  onToggleRead?: (scrollId: string, nextRead: boolean) => void;
   aiFocusNote?: string | null;
   canEnterRealm?: boolean;
   onEnterRealm?: () => void;
@@ -37,31 +52,93 @@ export function StudyScrollModal({
   realmName,
   topicName,
   materials,
+  activeWeek,
+  readScrollIds = new Set(),
+  onToggleRead,
   aiFocusNote,
   canEnterRealm = false,
   onEnterRealm,
   onClose,
 }: StudyScrollModalProps) {
-  const coreRef = CORE_STUDY_SCROLLS[topicId];
-  const prof = REALM_PROFESSORS[topicId as Cp1TopicId];
-  const publishedMaterials = materials.filter((m) => m.isPublished);
+  const isAllMode = topicId === 'all';
+  const coreRef = !isAllMode ? CORE_STUDY_SCROLLS[topicId] : undefined;
+  const prof = !isAllMode ? REALM_PROFESSORS[topicId as Cp1TopicId] : undefined;
+
+  const [termFilter, setTermFilter] = useState<'all' | StudyTermPeriod>('all');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+
+  // Only show materials unlocked for the student's current syllabus week (or explicit Advance Study)
+  const visibleMaterials = useMemo(
+    () =>
+      materials
+        .filter((m) => isScrollVisibleToStudent(m, activeWeek))
+        .filter((m) => isAllMode || m.topicId === topicId),
+    [materials, activeWeek, isAllMode, topicId]
+  );
+
+  const filteredMaterials = useMemo(() => {
+    return visibleMaterials.filter((item) => {
+      const week = resolveScrollWeek(item);
+      const term = inferStudyTermFromWeek(week);
+      const timeStatus = getStudentScrollTimeStatus(item, activeWeek);
+      const isRead = readScrollIds.has(item.id);
+
+      if (isAllMode && termFilter !== 'all' && term !== termFilter) return false;
+      if (statusFilter === 'this-week' && timeStatus !== 'this-week') return false;
+      if (statusFilter === 'past' && timeStatus !== 'past') return false;
+      if (statusFilter === 'unread' && isRead) return false;
+      if (statusFilter === 'completed' && !isRead) return false;
+      return true;
+    });
+  }, [visibleMaterials, activeWeek, readScrollIds, isAllMode, termFilter, statusFilter]);
+
+  // Group cleanly by Week (This Week pinned first, then Advance Study, then Past Weeks newest -> oldest)
+  const groupedByWeek = useMemo(() => {
+    const map = new Map<number, StudyScrollMaterial[]>();
+    for (const item of filteredMaterials) {
+      const w = resolveScrollWeek(item);
+      const list = map.get(w) || [];
+      list.push(item);
+      map.set(w, list);
+    }
+    return Array.from(map.entries()).sort(([wA], [wB]) => {
+      const rank = (w: number) => (w === activeWeek ? 0 : w > activeWeek ? 1 : 2);
+      const rA = rank(wA);
+      const rB = rank(wB);
+      if (rA !== rB) return rA - rB;
+      // Past weeks in ascending chronological order (Week 1, Week 2, Week 3...)
+      return wA - wB;
+    });
+  }, [filteredMaterials, activeWeek]);
+
+  const unreadCount = useMemo(
+    () => visibleMaterials.filter((m) => !readScrollIds.has(m.id)).length,
+    [visibleMaterials, readScrollIds]
+  );
+  const completedCount = visibleMaterials.length - unreadCount;
+  const thisWeekCount = useMemo(
+    () => visibleMaterials.filter((m) => resolveScrollWeek(m) === activeWeek).length,
+    [visibleMaterials, activeWeek]
+  );
 
   const handlePrintPdf = () => {
     const win = window.open('', '_blank', 'width=880,height=720');
     if (!win) return;
     const esc = (s: string) =>
       s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const materialsHtml = publishedMaterials
-      .map(
-        (m) => `
+    const materialsHtml = filteredMaterials
+      .map((m) => {
+        const week = resolveScrollWeek(m);
+        const termLabel = STUDY_TERM_META[inferStudyTermFromWeek(week)].label;
+        return `
         <div class="card">
-          <div class="meta">${esc(STUDY_MATERIAL_TYPE_META[m.materialType]?.label || m.materialType)} · Posted by ${esc(m.authorName)}</div>
+          <div class="meta">Week ${week} · ${esc(termLabel)} · ${esc(STUDY_MATERIAL_TYPE_META[m.materialType]?.label || m.materialType)} · Posted by ${esc(m.authorName)}</div>
           <h3>${esc(m.title)}</h3>
           ${m.content ? `<p>${esc(m.content).replace(/\n/g, '<br/>')}</p>` : ''}
           ${m.codeSnippet ? `<pre><code>${esc(m.codeSnippet)}</code></pre>` : ''}
           ${m.attachmentUrl ? `<p class="link">Reference Link: ${esc(m.attachmentUrl)}</p>` : ''}
-        </div>`
-      )
+        </div>`;
+      })
       .join('');
     const coreHtml = coreRef
       ? `
@@ -93,7 +170,7 @@ export function StudyScrollModal({
         </head>
         <body>
           <h1>SmartLearn Study Scroll: ${esc(realmName)}</h1>
-          <div class="sub">${esc(topicName)}${prof ? ` · Examiner: ${esc(prof.name)}` : ''}</div>
+          <div class="sub">${esc(topicName)} · Active Syllabus Week ${activeWeek}${prof ? ` · Examiner: ${esc(prof.name)}` : ''}</div>
           ${materialsHtml}
           ${coreHtml}
           <script>window.onload = () => { window.print(); };</script>
@@ -108,7 +185,7 @@ export function StudyScrollModal({
       onClick={onClose}
     >
       <div
-        className="relative flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden border-2 border-amber-400/80 bg-[#0c1411] shadow-[0_0_40px_rgba(251,191,36,0.2)]"
+        className="relative flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden border-2 border-amber-400/80 bg-[#0c1411] shadow-[0_0_40px_rgba(251,191,36,0.2)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* ── HEADER ── */}
@@ -129,22 +206,23 @@ export function StudyScrollModal({
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="border border-amber-400/60 bg-amber-950/80 px-2 py-0.5 text-[9px] font-black uppercase tracking-widest text-amber-200">
-                  STUDY SCROLL · {coreRef?.cloCode || 'MODULE'}
+                  STUDY SCROLL · {coreRef?.cloCode || `WEEK ${activeWeek} LIBRARY`}
                 </span>
-                {publishedMaterials.length > 0 && (
-                  <span className="border border-emerald-400/60 bg-emerald-950/80 px-2 py-0.5 text-[9px] font-black uppercase text-emerald-200">
-                    {publishedMaterials.length} Professor Material{publishedMaterials.length > 1 ? 's' : ''}
-                  </span>
-                )}
+                <span className="border border-sky-400/60 bg-sky-950/80 px-2 py-0.5 text-[9px] font-black uppercase text-sky-200">
+                  {STUDY_TERM_META[inferStudyTermFromWeek(activeWeek)].label} · Week {activeWeek}
+                </span>
+                <span className="border border-emerald-400/60 bg-emerald-950/80 px-2 py-0.5 text-[9px] font-black uppercase text-emerald-200">
+                  {completedCount}/{visibleMaterials.length} Read
+                </span>
               </div>
               <h2 className="mt-1 truncate text-base font-black text-amber-100 sm:text-lg">
                 {realmName} — {topicName}
               </h2>
-              {prof && (
-                <p className="text-[11px] text-emerald-200/70">
-                  Curated under {prof.name} ({prof.title})
-                </p>
-              )}
+              <p className="text-[11px] text-emerald-200/70">
+                {prof
+                  ? `Curated under ${prof.name} (${prof.title})`
+                  : 'New weekly materials auto-publish every Sunday at 5:00 PM · Future weeks stay hidden until due.'}
+              </p>
             </div>
           </div>
           <button
@@ -155,6 +233,75 @@ export function StudyScrollModal({
           >
             <X size={16} />
           </button>
+        </div>
+
+        {/* ── FILTER BAR (Prelims / Midterms / Finals + This Week / Past / Unread / Completed) ── */}
+        <div className="border-b border-emerald-900/80 bg-[#08120e] px-5 py-3 space-y-2">
+          {isAllMode && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[10px] font-black uppercase tracking-wider text-sky-300 mr-1">
+                Term:
+              </span>
+              <button
+                type="button"
+                onClick={() => setTermFilter('all')}
+                className={`border px-2.5 py-1 text-[10px] font-black uppercase transition ${
+                  termFilter === 'all'
+                    ? 'border-sky-400 bg-sky-400 text-slate-950'
+                    : 'border-sky-900 bg-[#06131c] text-sky-200 hover:border-sky-500'
+                }`}
+              >
+                All Terms
+              </button>
+              {(['prelim', 'midterm', 'finals'] as StudyTermPeriod[]).map((term) => (
+                <button
+                  key={term}
+                  type="button"
+                  onClick={() => setTermFilter(term)}
+                  className={`border px-2.5 py-1 text-[10px] font-black uppercase transition ${
+                    termFilter === term
+                      ? 'border-sky-400 bg-sky-400 text-slate-950'
+                      : 'border-sky-900 bg-[#06131c] text-sky-200 hover:border-sky-500'
+                  }`}
+                >
+                  {STUDY_TERM_META[term].shortLabel}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[10px] font-black uppercase tracking-wider text-amber-300 mr-1">
+                View:
+              </span>
+              {(
+                [
+                  { id: 'all', label: `All (${visibleMaterials.length})` },
+                  { id: 'this-week', label: `This Week · W${activeWeek} (${thisWeekCount})` },
+                  { id: 'past', label: 'Past Materials' },
+                  { id: 'unread', label: `Unread (${unreadCount})` },
+                  { id: 'completed', label: `Read ✓ (${completedCount})` },
+                ] as { id: StatusFilter; label: string }[]
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setStatusFilter(tab.id)}
+                  className={`border px-2.5 py-1 text-[10px] font-bold uppercase transition ${
+                    statusFilter === tab.id
+                      ? 'border-amber-400 bg-amber-400 text-amber-950'
+                      : 'border-emerald-900 bg-[#0a1a14] text-emerald-200 hover:border-amber-400/70'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+            <span className="inline-flex items-center gap-1 text-[10px] text-emerald-300/75">
+              <Clock size={11} /> Next auto-drop: Sunday · 5:00 PM
+            </span>
+          </div>
         </div>
 
         {/* ── SCROLLABLE BODY ── */}
@@ -172,77 +319,187 @@ export function StudyScrollModal({
             </div>
           )}
 
-          {/* Section 1: Professor-Posted Modules & Study Materials */}
+          {/* Section 1: Week-by-Week Segregated Study Materials */}
           <section className="space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-emerald-300">
                 <FileText size={14} />
-                <span>Professor Modules &amp; Materials ({publishedMaterials.length})</span>
+                <span>Weekly Modules &amp; Materials ({filteredMaterials.length})</span>
               </h3>
             </div>
 
-            {publishedMaterials.length === 0 ? (
-              <div className="border border-emerald-900/70 bg-[#08120e] p-3.5 text-xs text-emerald-200/65">
-                Your professor hasn&apos;t posted extra slides or handouts for this Realm yet. Use the built-in{' '}
-                <strong className="text-amber-200">Core CP1 Reference Scroll</strong> below to prepare!
+            {groupedByWeek.length === 0 ? (
+              <div className="border border-emerald-900/70 bg-[#08120e] p-4 text-xs text-emerald-200/70">
+                {visibleMaterials.length === 0 ? (
+                  <>
+                    No weekly scrolls have been published for this view yet. Future weeks stay hidden until their{' '}
+                    <strong className="text-amber-200">Sunday 5:00 PM</strong> release so you can focus on one week at a time.
+                    {coreRef && (
+                      <>
+                        {' '}Use the built-in <strong className="text-amber-200">Core {coreRef.cloCode} Reference Scroll</strong> below to prepare!
+                      </>
+                    )}
+                  </>
+                ) : (
+                  <>No materials match this filter right now. Try switching to <strong>All</strong> above.</>
+                )}
               </div>
             ) : (
-              <div className="space-y-3">
-                {publishedMaterials.map((item) => {
-                  const meta = STUDY_MATERIAL_TYPE_META[item.materialType] || STUDY_MATERIAL_TYPE_META.notes;
+              <div className="space-y-4">
+                {groupedByWeek.map(([week, items]) => {
+                  const term = inferStudyTermFromWeek(week);
+                  const isCurrentWeek = week === activeWeek;
+                  const isAdvanceWeek = week > activeWeek;
+                  const weekReadCount = items.filter((i) => readScrollIds.has(i.id)).length;
+                  const allWeekRead = weekReadCount === items.length;
+
                   return (
-                    <article
-                      key={item.id}
-                      className="border border-emerald-800/80 bg-[#091711] p-4 space-y-2.5"
+                    <div
+                      key={week}
+                      className={`border p-3.5 space-y-3 ${
+                        isCurrentWeek
+                          ? 'border-amber-400/80 bg-[#14170c]'
+                          : isAdvanceWeek
+                            ? 'border-purple-500/70 bg-[#130d1d]'
+                            : 'border-emerald-800/80 bg-[#081510]'
+                      }`}
                     >
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className={`border px-2 py-0.5 text-[9px] font-black uppercase ${meta.badgeClass}`}>
-                              {meta.label}
-                            </span>
-                            <span className="inline-flex items-center gap-1 text-[10px] text-emerald-200/60">
-                              <Calendar size={11} />
-                              {new Date(item.createdAt).toLocaleDateString()}
-                            </span>
-                            <span className="text-[10px] font-semibold text-amber-200/80">
-                              by {item.authorName}
-                            </span>
-                          </div>
-                          <h4 className="mt-1.5 text-sm font-black text-emerald-50">{item.title}</h4>
-                        </div>
-                        {item.attachmentUrl && (
-                          <a
-                            href={item.attachmentUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 border border-sky-400/70 bg-sky-950/80 px-3 py-1.5 text-[10px] font-black uppercase text-sky-200 transition hover:bg-sky-400 hover:text-slate-950"
+                      {/* Week Banner Header */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className={`border px-2 py-0.5 text-[10px] font-black uppercase ${
+                              isCurrentWeek
+                                ? 'border-amber-300 bg-amber-400 text-amber-950'
+                                : isAdvanceWeek
+                                  ? 'border-purple-400 bg-purple-950 text-purple-200'
+                                  : 'border-emerald-600/70 bg-emerald-950 text-emerald-200'
+                            }`}
                           >
-                            <ExternalLink size={12} />
-                            <span>{item.attachmentLabel || 'Open Attachment'}</span>
-                          </a>
-                        )}
+                            WEEK {week}
+                          </span>
+                          <span className="border border-sky-700/60 bg-sky-950/60 px-1.5 py-0.5 text-[9px] font-bold uppercase text-sky-200">
+                            {STUDY_TERM_META[term].label}
+                          </span>
+                          {isCurrentWeek ? (
+                            <span className="text-[10px] font-black uppercase tracking-wider text-amber-300">
+                              ★ Dedicated to This Week
+                            </span>
+                          ) : isAdvanceWeek ? (
+                            <span className="text-[10px] font-black uppercase tracking-wider text-purple-300">
+                              Advance Study (Released Early by Professor)
+                            </span>
+                          ) : (
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-300/75">
+                              Past Material · Review Archive
+                            </span>
+                          )}
+                        </div>
+                        <span
+                          className={`text-[10px] font-bold uppercase ${
+                            allWeekRead ? 'text-emerald-300' : 'text-amber-200/80'
+                          }`}
+                        >
+                          {allWeekRead ? 'Completed ✓' : `${weekReadCount}/${items.length} Read`}
+                        </span>
                       </div>
 
-                      {item.content && (
-                        <p className="whitespace-pre-line text-xs leading-5 text-emerald-100/85">
-                          {item.content}
-                        </p>
-                      )}
+                      {/* Materials Inside This Week */}
+                      <div className="space-y-3">
+                        {items.map((item) => {
+                          const meta =
+                            STUDY_MATERIAL_TYPE_META[item.materialType] ||
+                            STUDY_MATERIAL_TYPE_META.notes;
+                          const isRead = readScrollIds.has(item.id);
+                          const topicMeta = CANONICAL_TOPICS.find((t) => t.id === item.topicId);
 
-                      {item.codeSnippet && (
-                        <pre className="overflow-x-auto border border-emerald-900 bg-[#050c09] p-3 font-mono text-[11px] leading-5 text-emerald-200">
-                          <code>{item.codeSnippet}</code>
-                        </pre>
-                      )}
-                    </article>
+                          return (
+                            <article
+                              key={item.id}
+                              className={`border p-4 space-y-2.5 transition ${
+                                isRead
+                                  ? 'border-emerald-900/70 bg-[#07110d] opacity-90'
+                                  : 'border-emerald-700/80 bg-[#091812]'
+                              }`}
+                            >
+                              <div className="flex flex-wrap items-start justify-between gap-2">
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <span
+                                      className={`border px-2 py-0.5 text-[9px] font-black uppercase ${meta.badgeClass}`}
+                                    >
+                                      {meta.label}
+                                    </span>
+                                    {isAllMode && topicMeta && (
+                                      <span className="border border-amber-700/60 bg-amber-950/60 px-1.5 py-0.5 text-[9px] font-bold text-amber-200">
+                                        {topicMeta.realm_title}
+                                      </span>
+                                    )}
+                                    <span className="inline-flex items-center gap-1 text-[10px] text-emerald-200/60">
+                                      <Calendar size={11} />
+                                      {new Date(item.createdAt).toLocaleDateString()}
+                                    </span>
+                                    <span className="text-[10px] font-semibold text-amber-200/80">
+                                      by {item.authorName}
+                                    </span>
+                                  </div>
+                                  <h4 className="mt-1.5 text-sm font-black text-emerald-50">
+                                    {item.title}
+                                  </h4>
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                  {onToggleRead && (
+                                    <button
+                                      type="button"
+                                      onClick={() => onToggleRead(item.id, !isRead)}
+                                      className={`inline-flex items-center gap-1.5 border px-2.5 py-1.5 text-[10px] font-black uppercase transition ${
+                                        isRead
+                                          ? 'border-emerald-400 bg-emerald-950/90 text-emerald-200 hover:bg-emerald-900'
+                                          : 'border-amber-400/70 bg-amber-950/60 text-amber-200 hover:bg-amber-400 hover:text-amber-950'
+                                      }`}
+                                    >
+                                      {isRead ? <CheckCircle2 size={12} /> : <Circle size={12} />}
+                                      <span>{isRead ? 'Read ✓' : 'Mark as Read'}</span>
+                                    </button>
+                                  )}
+                                  {item.attachmentUrl && (
+                                    <a
+                                      href={item.attachmentUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1.5 border border-sky-400/70 bg-sky-950/80 px-3 py-1.5 text-[10px] font-black uppercase text-sky-200 transition hover:bg-sky-400 hover:text-slate-950"
+                                    >
+                                      <ExternalLink size={12} />
+                                      <span>{item.attachmentLabel || 'Open Attachment'}</span>
+                                    </a>
+                                  )}
+                                </div>
+                              </div>
+
+                              {item.content && (
+                                <p className="whitespace-pre-line text-xs leading-5 text-emerald-100/85">
+                                  {item.content}
+                                </p>
+                              )}
+
+                              {item.codeSnippet && (
+                                <pre className="overflow-x-auto border border-emerald-900 bg-[#050c09] p-3 font-mono text-[11px] leading-5 text-emerald-200">
+                                  <code>{item.codeSnippet}</code>
+                                </pre>
+                              )}
+                            </article>
+                          );
+                        })}
+                      </div>
+                    </div>
                   );
                 })}
               </div>
             )}
           </section>
 
-          {/* Section 2: Built-In Core CP1 Reference Scroll */}
+          {/* Section 2: Built-In Core CP1 Reference Scroll (when viewing a specific Realm) */}
           {coreRef && (
             <section className="space-y-3 border-t border-emerald-900/70 pt-4">
               <h3 className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-amber-300">
