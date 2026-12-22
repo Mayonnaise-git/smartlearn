@@ -354,15 +354,26 @@ export function formatTime12h(time24: string): string {
 
 /**
  * Computes the exact scheduled auto-release Date for a given syllabus week.
- * When releaseDayOfWeek === 0 (Sunday), it fires on the Sunday EVENING right before
- * that week's Monday (e.g., Sunday 5:00 PM so students can review before Monday class).
+ * Anchored to the active syllabus week so `activeWeek + 1` always lands on the
+ * upcoming release day (default: next Sunday at 5:00 PM before Monday class).
  */
 export function getScheduledReleaseDate(
   week: number,
-  schedule: StudyScrollScheduleConfig
+  schedule: StudyScrollScheduleConfig,
+  activeWeek?: number
 ): Date {
-  const start = new Date(`${schedule.semesterStartDate}T00:00:00`);
-  const baseMonday = Number.isNaN(start.getTime()) ? getMondayOfWeek(new Date()) : getMondayOfWeek(start);
+  const baseMonday =
+    typeof activeWeek === 'number'
+      ? (() => {
+          const m = getMondayOfWeek(new Date());
+          m.setDate(m.getDate() - Math.max(0, activeWeek - 1) * 7);
+          return m;
+        })()
+      : (() => {
+          const start = new Date(`${schedule.semesterStartDate}T00:00:00`);
+          return Number.isNaN(start.getTime()) ? getMondayOfWeek(new Date()) : getMondayOfWeek(start);
+        })();
+
   const weekMonday = new Date(baseMonday);
   weekMonday.setDate(baseMonday.getDate() + (Math.max(1, week) - 1) * 7);
 
@@ -378,9 +389,10 @@ export function getScheduledReleaseDate(
 
 export function formatScheduledReleaseLabel(
   week: number,
-  schedule: StudyScrollScheduleConfig
+  schedule: StudyScrollScheduleConfig,
+  activeWeek?: number
 ): string {
-  const d = getScheduledReleaseDate(week, schedule);
+  const d = getScheduledReleaseDate(week, schedule, activeWeek);
   const dayShort = DAY_OF_WEEK_LABELS[schedule.releaseDayOfWeek]?.slice(0, 3) || 'Sun';
   const datePart = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   return `${dayShort}, ${datePart} · ${formatTime12h(schedule.releaseTime)}`;
@@ -761,7 +773,7 @@ export async function setStudentScrollRead(
   return current;
 }
 
-// ── AI-AUTOMATED WEEKLY STUDY SCROLL CATALOG (Weeks 1–18 · Prelims / Midterms / Finals) ──
+// ── AI-AUTOMATED WEEKLY STUDY SCROLL CATALOG (3-Part Pack Per Week: Lecture Notes + Video Guide + Lab Handout) ──
 
 export interface VerifiedResourceTemplate {
   topicId: string;
@@ -775,17 +787,35 @@ export interface VerifiedResourceTemplate {
   attachmentLabel?: string;
 }
 
-export const VERIFIED_CP1_RESOURCE_PACKS: Record<string, VerifiedResourceTemplate[]> = {
-  cp1_variables: [
-    {
-      topicId: 'cp1_variables',
-      releaseWeek: 1,
-      termPeriod: 'prelim',
-      title: 'Week 1 · Variables, Identifiers & Constants in C++',
-      materialType: 'notes',
-      content:
-        'Week 1 Lesson (CLO1): Learn how C++ reserves named memory containers using variables and const values, plus valid identifier naming rules and basic cout output.',
-      codeSnippet: `#include <iostream>
+interface WeeklyLessonSeed {
+  topicId: string;
+  releaseWeek: number;
+  termPeriod: StudyTermPeriod;
+  cloCode: string;
+  lessonTitle: string;
+  notesSummary: string;
+  codeSnippet: string;
+  videoTitle: string;
+  videoSummary: string;
+  videoUrl: string;
+  videoLabel: string;
+  handoutTitle: string;
+  handoutSummary: string;
+  handoutUrl: string;
+  handoutLabel: string;
+}
+
+const CP1_WEEKLY_LESSON_SEEDS: WeeklyLessonSeed[] = [
+  // ── REALM 01: SYNTAX VALLEY (PRELIMS · WEEKS 1–3) ──
+  {
+    topicId: 'cp1_variables',
+    releaseWeek: 1,
+    termPeriod: 'prelim',
+    cloCode: 'CLO1',
+    lessonTitle: 'Week 1 · Variables, Identifiers & Constants in C++',
+    notesSummary:
+      'Week 1 Lecture Notes (CLO1): Learn how C++ reserves named memory containers using variables and const values, valid identifier naming rules, and basic cout output.',
+    codeSnippet: `#include <iostream>
 #include <string>
 using namespace std;
 
@@ -795,49 +825,73 @@ int main() {
     cout << hero << " starts with " << MAX_HP << " HP." << endl;
     return 0;
 }`,
-      attachmentUrl: 'https://www.w3schools.com/cpp/cpp_variables.asp',
-      attachmentLabel: 'Open W3Schools Variables Guide',
-    },
-    {
-      topicId: 'cp1_variables',
-      releaseWeek: 2,
-      termPeriod: 'prelim',
-      title: 'Week 2 · Primitive Data Types, Precision & Type Casting',
-      materialType: 'link',
-      content:
-        'Week 2 Lesson (CLO1): Deep dive into int, double, char, bool, and string memory behavior—and how to prevent integer division truncation (5 / 2 vs 5.0 / 2) using static_cast<double>.',
-      codeSnippet: `int total = 5, count = 2;
+    videoTitle: 'Week 1 Video & Reference · C++ Variables & Constants Walkthrough',
+    videoSummary:
+      'Step-by-step visual walkthrough on declaring variables, choosing valid identifiers, and locking constants with const before Monday class.',
+    videoUrl: 'https://www.learncpp.com/cpp-tutorial/introduction-to-objects-and-variables/',
+    videoLabel: 'Open LearnCpp Variables Guide',
+    handoutTitle: 'Week 1 Lab Handout · Variable Declaration & Output Drills',
+    handoutSummary:
+      'Hands-on C++ exercises: declare typed hero stats (int, double, string, const), spot invalid identifier names, and trace cout output.',
+    handoutUrl: 'https://www.w3schools.com/cpp/cpp_variables.asp',
+    handoutLabel: 'Open W3Schools Variables Lab',
+  },
+  {
+    topicId: 'cp1_variables',
+    releaseWeek: 2,
+    termPeriod: 'prelim',
+    cloCode: 'CLO1',
+    lessonTitle: 'Week 2 · Primitive Data Types, Precision & Type Casting',
+    notesSummary:
+      'Week 2 Lecture Notes (CLO1): Deep dive into int, double, char, bool, and string memory behavior—and how to prevent integer division truncation (5 / 2 vs 5.0 / 2) using static_cast<double>.',
+    codeSnippet: `int total = 5, count = 2;
 double exactAvg = static_cast<double>(total) / count; // 2.5
 cout << "Exact Average: " << exactAvg << endl;`,
-      attachmentUrl: 'https://www.learncpp.com/cpp-tutorial/introduction-to-fundamental-data-types/',
-      attachmentLabel: 'Open LearnCpp Data Types',
-    },
-    {
-      topicId: 'cp1_variables',
-      releaseWeek: 3,
-      termPeriod: 'prelim',
-      title: 'Week 3 · Standard Input (cin), Expressions & Arithmetic Operators',
-      materialType: 'handout',
-      content:
-        'Week 3 Lab Handout (CLO1): Practice reading user input with cin and getline(), applying operator precedence (*, /, %, +, -), and verifying syntax before the Syntax Valley trial.',
-      codeSnippet: `int score;
+    videoTitle: 'Week 2 Video & Reference · Fundamental Data Types & Casting',
+    videoSummary:
+      'Visual reference covering numeric precision, char vs string quotes, and explicit type conversion in C++.',
+    videoUrl: 'https://www.learncpp.com/cpp-tutorial/introduction-to-fundamental-data-types/',
+    videoLabel: 'Open LearnCpp Data Types Guide',
+    handoutTitle: 'Week 2 Lab Handout · Data Type & Division Precision Practice',
+    handoutSummary:
+      'Practice converting integers to doubles safely, predicting expression types, and fixing common truncation bugs.',
+    handoutUrl: 'https://www.w3schools.com/cpp/cpp_data_types.asp',
+    handoutLabel: 'Open Data Types Practice Lab',
+  },
+  {
+    topicId: 'cp1_variables',
+    releaseWeek: 3,
+    termPeriod: 'prelim',
+    cloCode: 'CLO1',
+    lessonTitle: 'Week 3 · Standard Input (cin), Expressions & Arithmetic Operators',
+    notesSummary:
+      'Week 3 Lecture Notes (CLO1): Read user input cleanly with cin and getline(), apply arithmetic operator precedence (*, /, %, +, -), and prepare for Syntax Valley.',
+    codeSnippet: `int score;
 cout << "Enter score: ";
 cin >> score;
 int remainder = score % 10;`,
-      attachmentUrl: 'https://www.w3schools.com/cpp/cpp_user_input.asp',
-      attachmentLabel: 'Open C++ Input & Operators Lab',
-    },
-  ],
-  cp1_conditionals: [
-    {
-      topicId: 'cp1_conditionals',
-      releaseWeek: 4,
-      termPeriod: 'prelim',
-      title: 'Week 4 · Boolean Expressions & If-Else Branching',
-      materialType: 'notes',
-      content:
-        'Week 4 Lesson (CLO2): Direct program execution down true/false branches using relational operators (==, !=, <, <=, >, >=) and clean if / else if / else ladders.',
-      codeSnippet: `int score = 86;
+    videoTitle: 'Week 3 Video & Reference · Console I/O (cin / cout) & Modulo',
+    videoSummary:
+      'Guided walkthrough on interactive console input/output, operator precedence, and modulo (%) calculations.',
+    videoUrl: 'https://www.learncpp.com/cpp-tutorial/introduction-to-iostream-cout-cin-and-endl/',
+    videoLabel: 'Open LearnCpp I/O Guide',
+    handoutTitle: 'Week 3 Lab Handout · Interactive Input & Operators Worksheet',
+    handoutSummary:
+      'Build a mini grade calculator using cin, arithmetic expressions, and formatted cout output.',
+    handoutUrl: 'https://www.w3schools.com/cpp/cpp_user_input.asp',
+    handoutLabel: 'Open C++ Input & Operators Lab',
+  },
+
+  // ── REALM 02: LOGIC GATE KEEP (PRELIMS · WEEKS 4–6) ──
+  {
+    topicId: 'cp1_conditionals',
+    releaseWeek: 4,
+    termPeriod: 'prelim',
+    cloCode: 'CLO2',
+    lessonTitle: 'Week 4 · Boolean Expressions & If-Else Branching',
+    notesSummary:
+      'Week 4 Lecture Notes (CLO2): Direct program execution down true/false branches using relational operators (==, !=, <, <=, >, >=) and clean if / else if / else ladders.',
+    codeSnippet: `int score = 86;
 if (score >= 90) {
     cout << "High Mastery" << endl;
 } else if (score >= 75) {
@@ -845,177 +899,321 @@ if (score >= 90) {
 } else {
     cout << "Needs Review" << endl;
 }`,
-      attachmentUrl: 'https://www.learncpp.com/cpp-tutorial/if-statements-and-blocks/',
-      attachmentLabel: 'Open LearnCpp If-Else Guide',
-    },
-    {
-      topicId: 'cp1_conditionals',
-      releaseWeek: 5,
-      termPeriod: 'prelim',
-      title: 'Week 5 · Compound Logic (&&, ||, !) & Nested Conditionals',
-      materialType: 'link',
-      content:
-        'Week 5 Lesson (CLO2): Combine multiple boolean rules with Logical AND (&&), OR (||), and NOT (!), understand short-circuit evaluation, and avoid the = vs == trap.',
-      codeSnippet: `bool hasPass = true;
+    videoTitle: 'Week 4 Video & Reference · If-Else Control Flow Walkthrough',
+    videoSummary:
+      'Visual guide on tracing if / else if / else branches and ordering conditions from narrowest to broadest.',
+    videoUrl: 'https://www.learncpp.com/cpp-tutorial/if-statements-and-blocks/',
+    videoLabel: 'Open LearnCpp If-Else Guide',
+    handoutTitle: 'Week 4 Lab Handout · Branching & Decision Tree Exercises',
+    handoutSummary:
+      'Write multi-branch grading and threshold programs while avoiding the semicolon-after-if trap.',
+    handoutUrl: 'https://www.w3schools.com/cpp/cpp_conditions.asp',
+    handoutLabel: 'Open W3Schools Conditions Lab',
+  },
+  {
+    topicId: 'cp1_conditionals',
+    releaseWeek: 5,
+    termPeriod: 'prelim',
+    cloCode: 'CLO2',
+    lessonTitle: 'Week 5 · Compound Logic (&&, ||, !) & Nested Conditionals',
+    notesSummary:
+      'Week 5 Lecture Notes (CLO2): Combine multiple boolean rules with Logical AND (&&), OR (||), and NOT (!), understand short-circuit evaluation, and avoid the = vs == trap.',
+    codeSnippet: `bool hasPass = true;
 int week = 5;
 if (hasPass && week >= 4) {
     cout << "Logic Gate Keep Unlocked!" << endl;
 }`,
-      attachmentUrl: 'https://www.w3schools.com/cpp/cpp_conditions.asp',
-      attachmentLabel: 'Open W3Schools Conditions Lab',
-    },
-    {
-      topicId: 'cp1_conditionals',
-      releaseWeek: 6,
-      termPeriod: 'prelim',
-      title: 'Week 6 · Multi-Way Switch Statements & Prelim Review Lab',
-      materialType: 'handout',
-      content:
-        'Week 6 Lab Handout (CLO2): Build clean menu routers with switch, case, break;, and default—and practice spotting fall-through bugs before Prelims.',
-      codeSnippet: `char grade = 'B';
+    videoTitle: 'Week 5 Video & Reference · Logical Operators & Truth Tables',
+    videoSummary:
+      'Walkthrough on evaluating compound boolean expressions, truth tables, and nested if blocks.',
+    videoUrl: 'https://www.learncpp.com/cpp-tutorial/logical-operators/',
+    videoLabel: 'Open LearnCpp Logical Ops Guide',
+    handoutTitle: 'Week 5 Lab Handout · Compound Boolean Gate Drills',
+    handoutSummary:
+      'Evaluate truth tables and debug compound && / || access-control conditions.',
+    handoutUrl: 'https://www.w3schools.com/cpp/cpp_operators_logical.asp',
+    handoutLabel: 'Open Logical Operators Lab',
+  },
+  {
+    topicId: 'cp1_conditionals',
+    releaseWeek: 6,
+    termPeriod: 'prelim',
+    cloCode: 'CLO2',
+    lessonTitle: 'Week 6 · Multi-Way Switch Statements & Prelim Review',
+    notesSummary:
+      'Week 6 Lecture Notes (CLO2): Build clean menu routers with switch, case, break;, and default—and practice spotting fall-through bugs before Prelims.',
+    codeSnippet: `char grade = 'B';
 switch (grade) {
     case 'A': cout << "Excellent"; break;
     case 'B': cout << "Good"; break;
     default:  cout << "Review"; break;
 }`,
-      attachmentUrl: 'https://www.w3schools.com/cpp/cpp_switch.asp',
-      attachmentLabel: 'Open C++ Switch Lab',
-    },
-  ],
-  cp1_loops: [
-    {
-      topicId: 'cp1_loops',
-      releaseWeek: 7,
-      termPeriod: 'midterm',
-      title: 'Week 7 · While & Do-While Loops (Condition-Controlled Iteration)',
-      materialType: 'notes',
-      content:
-        'Week 7 Lesson (CLO3): Compare entry-controlled while loops (0 or more runs) vs. exit-controlled do-while loops (at least 1 run), and guarantee counter updates to prevent infinite loops.',
-      codeSnippet: `int lives = 3;
+    videoTitle: 'Week 6 Video & Reference · Switch Statements & Fall-Through',
+    videoSummary:
+      'Step-by-step guide to switch-case branching, break guarding, and Prelim review patterns.',
+    videoUrl: 'https://www.learncpp.com/cpp-tutorial/switch-statement-basics/',
+    videoLabel: 'Open LearnCpp Switch Guide',
+    handoutTitle: 'Week 6 Lab Handout · Switch Menu & Prelim Prep Worksheet',
+    handoutSummary:
+      'Complete a command-menu router using switch/case and fix intentional fall-through bugs.',
+    handoutUrl: 'https://www.w3schools.com/cpp/cpp_switch.asp',
+    handoutLabel: 'Open C++ Switch Lab',
+  },
+
+  // ── REALM 03: LOOPING LABYRINTH (MIDTERMS · WEEKS 7–9) ──
+  {
+    topicId: 'cp1_loops',
+    releaseWeek: 7,
+    termPeriod: 'midterm',
+    cloCode: 'CLO3',
+    lessonTitle: 'Week 7 · While & Do-While Loops (Condition-Controlled Iteration)',
+    notesSummary:
+      'Week 7 Lecture Notes (CLO3): Compare entry-controlled while loops (0 or more runs) vs. exit-controlled do-while loops (at least 1 run), and guarantee counter updates to prevent infinite loops.',
+    codeSnippet: `int lives = 3;
 while (lives > 0) {
     cout << "Lives left: " << lives << endl;
     lives--;
 }`,
-      attachmentUrl: 'https://www.w3schools.com/cpp/cpp_while_loop.asp',
-      attachmentLabel: 'Open W3Schools While Loops',
-    },
-    {
-      topicId: 'cp1_loops',
-      releaseWeek: 8,
-      termPeriod: 'midterm',
-      title: 'Week 8 · For Loops, Accumulators & Off-By-One Prevention',
-      materialType: 'link',
-      content:
-        'Week 8 Lesson (CLO3): Master the 3 pillars of a for loop (init; condition; update), trace exact iteration counts, and distinguish < n from <= n.',
-      codeSnippet: `int total = 0;
+    videoTitle: 'Week 7 Video & Reference · While vs Do-While Walkthrough',
+    videoSummary:
+      'Visual trace of entry-controlled vs exit-controlled loops and input-validation loops.',
+    videoUrl: 'https://www.learncpp.com/cpp-tutorial/introduction-to-loops-and-while-statements/',
+    videoLabel: 'Open LearnCpp While Guide',
+    handoutTitle: 'Week 7 Lab Handout · Loop Counter & Sentinel Drills',
+    handoutSummary:
+      'Trace while/do-while outputs and fix infinite loop bugs caused by missing counter updates.',
+    handoutUrl: 'https://www.w3schools.com/cpp/cpp_while_loop.asp',
+    handoutLabel: 'Open W3Schools While Lab',
+  },
+  {
+    topicId: 'cp1_loops',
+    releaseWeek: 8,
+    termPeriod: 'midterm',
+    cloCode: 'CLO3',
+    lessonTitle: 'Week 8 · For Loops, Accumulators & Off-By-One Prevention',
+    notesSummary:
+      'Week 8 Lecture Notes (CLO3): Master the 3 pillars of a for loop (init; condition; update), trace exact iteration counts, and distinguish < n from <= n.',
+    codeSnippet: `int total = 0;
 for (int step = 1; step <= 5; step++) {
     total += step; // 1 + 2 + 3 + 4 + 5 = 15
 }
 cout << "Sum: " << total << endl;`,
-      attachmentUrl: 'https://www.learncpp.com/cpp-tutorial/for-statements/',
-      attachmentLabel: 'Open LearnCpp For Loops',
-    },
-    {
-      topicId: 'cp1_loops',
-      releaseWeek: 9,
-      termPeriod: 'midterm',
-      title: 'Week 9 · Nested Loops, Break & Continue Trace Drills',
-      materialType: 'handout',
-      content:
-        'Week 9 Lab Handout (CLO3): Trace 2D grid/pattern nested loops and predict exact outputs when break (exit loop) or continue (skip iteration) triggers.',
-      codeSnippet: `for (int i = 1; i <= 5; i++) {
+    videoTitle: 'Week 8 Video & Reference · For Loop Mechanics & Tracing',
+    videoSummary:
+      'Guided walkthrough on for-loop execution order, step increments, and accumulator patterns.',
+    videoUrl: 'https://www.learncpp.com/cpp-tutorial/for-statements/',
+    videoLabel: 'Open LearnCpp For Loops Guide',
+    handoutTitle: 'Week 8 Lab Handout · Accumulator & Iteration Trace Lab',
+    handoutSummary:
+      'Compute sums, averages, and step sequences while eliminating off-by-one boundary errors.',
+    handoutUrl: 'https://www.w3schools.com/cpp/cpp_for_loop.asp',
+    handoutLabel: 'Open W3Schools For Loop Lab',
+  },
+  {
+    topicId: 'cp1_loops',
+    releaseWeek: 9,
+    termPeriod: 'midterm',
+    cloCode: 'CLO3',
+    lessonTitle: 'Week 9 · Nested Loops, Break & Continue Trace Drills',
+    notesSummary:
+      'Week 9 Lecture Notes (CLO3): Trace 2D grid/pattern nested loops and predict exact outputs when break (exit loop) or continue (skip iteration) triggers.',
+    codeSnippet: `for (int i = 1; i <= 5; i++) {
     if (i == 3) continue; // skips 3
     cout << i << " ";
 }`,
-      attachmentUrl: 'https://www.w3schools.com/cpp/cpp_break.asp',
-      attachmentLabel: 'Open Break & Continue Lab',
-    },
-  ],
-  cp1_functions: [
-    {
-      topicId: 'cp1_functions',
-      releaseWeek: 10,
-      termPeriod: 'midterm',
-      title: 'Week 10 · Function Declarations, Prototypes & Void vs Return',
-      materialType: 'notes',
-      content:
-        'Week 10 Lesson (CLO4): Decompose large programs into modular functions with typed return values, clean signatures, and prototypes declared above main().',
-      codeSnippet: `int clampScore(int raw, int maxVal) {
+    videoTitle: 'Week 9 Video & Reference · Break, Continue & Nested Loops',
+    videoSummary:
+      'Step-by-step guide to controlling inner vs outer loop iterations cleanly.',
+    videoUrl: 'https://www.learncpp.com/cpp-tutorial/break-and-continue/',
+    videoLabel: 'Open LearnCpp Break/Continue',
+    handoutTitle: 'Week 9 Lab Handout · Pattern Printing & Break/Continue Lab',
+    handoutSummary:
+      'Build multiplication tables and star grids using nested loops, break, and continue.',
+    handoutUrl: 'https://www.w3schools.com/cpp/cpp_break.asp',
+    handoutLabel: 'Open Break & Continue Lab',
+  },
+
+  // ── REALM 04: FUNCTION FORGE (MIDTERMS · WEEKS 10–12) ──
+  {
+    topicId: 'cp1_functions',
+    releaseWeek: 10,
+    termPeriod: 'midterm',
+    cloCode: 'CLO4',
+    lessonTitle: 'Week 10 · Function Declarations, Prototypes & Void vs Return',
+    notesSummary:
+      'Week 10 Lecture Notes (CLO4): Decompose large programs into modular functions with typed return values, clean signatures, and prototypes declared above main().',
+    codeSnippet: `int clampScore(int raw, int maxVal) {
     if (raw > maxVal) return maxVal;
     return raw < 0 ? 0 : raw;
 }`,
-      attachmentUrl: 'https://www.learncpp.com/cpp-tutorial/introduction-to-functions/',
-      attachmentLabel: 'Open LearnCpp Functions Guide',
-    },
-    {
-      topicId: 'cp1_functions',
-      releaseWeek: 11,
-      termPeriod: 'midterm',
-      title: 'Week 11 · Parameters: Pass-by-Value vs Pass-by-Reference (&)',
-      materialType: 'link',
-      content:
-        'Week 11 Lesson (CLO4): Understand why pass-by-value protects caller data via copies while pass-by-reference (&) allows functions to update the original variable directly.',
-      codeSnippet: `void addBonus(int& xp, int bonus) {
+    videoTitle: 'Week 10 Video & Reference · C++ Functions & Return Values',
+    videoSummary:
+      'Visual guide on writing reusable functions, forward declarations, and void vs typed returns.',
+    videoUrl: 'https://www.learncpp.com/cpp-tutorial/introduction-to-functions/',
+    videoLabel: 'Open LearnCpp Functions Guide',
+    handoutTitle: 'Week 10 Lab Handout · Modular Helper Functions Lab',
+    handoutSummary:
+      'Practice extracting repeated logic into clean functions with proper prototypes and return values.',
+    handoutUrl: 'https://www.w3schools.com/cpp/cpp_functions.asp',
+    handoutLabel: 'Open W3Schools Functions Lab',
+  },
+  {
+    topicId: 'cp1_functions',
+    releaseWeek: 11,
+    termPeriod: 'midterm',
+    cloCode: 'CLO4',
+    lessonTitle: 'Week 11 · Parameters: Pass-by-Value vs Pass-by-Reference (&)',
+    notesSummary:
+      'Week 11 Lecture Notes (CLO4): Understand why pass-by-value protects caller data via copies while pass-by-reference (&) allows functions to update the original variable directly.',
+    codeSnippet: `void addBonus(int& xp, int bonus) {
     xp += bonus; // modifies caller's xp
 }`,
-      attachmentUrl: 'https://www.w3schools.com/cpp/cpp_function_reference.asp',
-      attachmentLabel: 'Open Pass-by-Reference Guide',
-    },
-    {
-      topicId: 'cp1_functions',
-      releaseWeek: 12,
-      termPeriod: 'midterm',
-      title: 'Week 12 · Local Scope, Lifetime & Midterm Refactoring Lab',
-      materialType: 'handout',
-      content:
-        'Week 12 Lab Handout (CLO4): Trace variable visibility inside {} blocks, avoid shadowing bugs, and refactor repeated code into reusable helper functions before Midterms.',
-      attachmentUrl: 'https://www.w3schools.com/cpp/cpp_scope.asp',
-      attachmentLabel: 'Open C++ Variable Scope Lab',
-    },
-  ],
-  cp1_arrays: [
-    {
-      topicId: 'cp1_arrays',
-      releaseWeek: 14,
-      termPeriod: 'finals',
-      title: 'Week 14 · Zero-Based Arrays & Contiguous Memory Indexing',
-      materialType: 'notes',
-      content:
-        'Week 14 Lesson (CLO5): Declare fixed-size typed arrays, access elements via zero-based indices [0] through [size - 1], and avoid out-of-bounds memory access.',
-      codeSnippet: `int vaults[3] = {14, 29, 42};
+    videoTitle: 'Week 11 Video & Reference · Pass-by-Value vs Reference (&)',
+    videoSummary:
+      'Walkthrough illustrating memory copies vs reference aliases when passing arguments.',
+    videoUrl: 'https://www.learncpp.com/cpp-tutorial/pass-by-lvalue-reference/',
+    videoLabel: 'Open LearnCpp References Guide',
+    handoutTitle: 'Week 11 Lab Handout · Parameter Passing & Swap Drills',
+    handoutSummary:
+      'Implement swap() and stat-update helpers comparing value parameters against reference (&) parameters.',
+    handoutUrl: 'https://www.w3schools.com/cpp/cpp_function_reference.asp',
+    handoutLabel: 'Open Pass-by-Reference Lab',
+  },
+  {
+    topicId: 'cp1_functions',
+    releaseWeek: 12,
+    termPeriod: 'midterm',
+    cloCode: 'CLO4',
+    lessonTitle: 'Week 12 · Local Scope, Lifetime & Midterm Refactoring',
+    notesSummary:
+      'Week 12 Lecture Notes (CLO4): Trace variable visibility inside {} blocks, avoid shadowing bugs, and refactor repeated code into reusable helper functions before Midterms.',
+    codeSnippet: `int computeTotal(int a, int b) {
+    int localSum = a + b; // exists only inside computeTotal
+    return localSum;
+}`,
+    videoTitle: 'Week 12 Video & Reference · Local Scope & Variable Lifetime',
+    videoSummary:
+      'Step-by-step guide to block scope, avoiding global state, and clean Midterm refactoring.',
+    videoUrl: 'https://www.learncpp.com/cpp-tutorial/local-variables/',
+    videoLabel: 'Open LearnCpp Scope Guide',
+    handoutTitle: 'Week 12 Lab Handout · Scope Tracing & Midterm Prep Lab',
+    handoutSummary:
+      'Trace variable lifetime across nested blocks and refactor a monolithic main() into modular functions.',
+    handoutUrl: 'https://www.w3schools.com/cpp/cpp_scope.asp',
+    handoutLabel: 'Open Variable Scope Lab',
+  },
+
+  // ── REALM 05: ARRAY CATACOMBS (FINALS · WEEKS 14–16) ──
+  {
+    topicId: 'cp1_arrays',
+    releaseWeek: 14,
+    termPeriod: 'finals',
+    cloCode: 'CLO5',
+    lessonTitle: 'Week 14 · Zero-Based Arrays & Contiguous Memory Indexing',
+    notesSummary:
+      'Week 14 Lecture Notes (CLO5): Declare fixed-size typed arrays, access elements via zero-based indices [0] through [size - 1], and avoid out-of-bounds memory access.',
+    codeSnippet: `int vaults[3] = {14, 29, 42};
 cout << "First: " << vaults[0] << ", Last: " << vaults[2] << endl;`,
-      attachmentUrl: 'https://www.learncpp.com/cpp-tutorial/introduction-to-c-style-arrays/',
-      attachmentLabel: 'Open LearnCpp Arrays Guide',
-    },
-    {
-      topicId: 'cp1_arrays',
-      releaseWeek: 15,
-      termPeriod: 'finals',
-      title: 'Week 15 · Array Traversal, Linear Search & Min/Max Algorithms',
-      materialType: 'link',
-      content:
-        'Week 15 Lesson (CLO5): Pair for loops (i = 0; i < size; i++) with arrays to sum elements, compute averages, find min/max values safely from arr[0], and search for targets.',
-      codeSnippet: `int scores[4] = {78, 92, 85, 89};
+    videoTitle: 'Week 14 Video & Reference · C++ Arrays & Zero-Based Indexing',
+    videoSummary:
+      'Visual guide on how arrays lay out elements in contiguous memory from [0] to [size - 1].',
+    videoUrl: 'https://www.learncpp.com/cpp-tutorial/introduction-to-c-style-arrays/',
+    videoLabel: 'Open LearnCpp Arrays Guide',
+    handoutTitle: 'Week 14 Lab Handout · Array Declaration & Index Safety Lab',
+    handoutSummary:
+      'Initialize fixed-size arrays, read/update indexed slots, and diagnose out-of-bounds bugs.',
+    handoutUrl: 'https://www.w3schools.com/cpp/cpp_arrays.asp',
+    handoutLabel: 'Open W3Schools Arrays Lab',
+  },
+  {
+    topicId: 'cp1_arrays',
+    releaseWeek: 15,
+    termPeriod: 'finals',
+    cloCode: 'CLO5',
+    lessonTitle: 'Week 15 · Array Traversal, Linear Search & Min/Max Algorithms',
+    notesSummary:
+      'Week 15 Lecture Notes (CLO5): Pair for loops (i = 0; i < size; i++) with arrays to sum elements, compute averages, find min/max values safely from arr[0], and search for targets.',
+    codeSnippet: `int scores[4] = {78, 92, 85, 89};
 int highest = scores[0];
 for (int i = 1; i < 4; i++) {
     if (scores[i] > highest) highest = scores[i];
 }`,
-      attachmentUrl: 'https://www.w3schools.com/cpp/cpp_arrays_loop.asp',
-      attachmentLabel: 'Open Array Loops Guide',
+    videoTitle: 'Week 15 Video & Reference · Loops & Arrays Traversal Guide',
+    videoSummary:
+      'Walkthrough on traversing arrays with for loops, computing averages, and linear search.',
+    videoUrl: 'https://www.learncpp.com/cpp-tutorial/arrays-and-loops/',
+    videoLabel: 'Open LearnCpp Array Loops',
+    handoutTitle: 'Week 15 Lab Handout · Min/Max & Linear Search Practice',
+    handoutSummary:
+      'Write traversal loops that find the highest/lowest scores and locate target values in an array.',
+    handoutUrl: 'https://www.w3schools.com/cpp/cpp_arrays_loop.asp',
+    handoutLabel: 'Open Array Loops Lab',
+  },
+  {
+    topicId: 'cp1_arrays',
+    releaseWeek: 16,
+    termPeriod: 'finals',
+    cloCode: 'CLO5',
+    lessonTitle: 'Week 16 · Multi-Dimensional (2D) Arrays & Finals Synthesis',
+    notesSummary:
+      'Week 16 Lecture Notes (CLO5): Model tables and grids using 2D arrays (grid[row][col]) with nested for loops and complete the Array Catacombs readiness checklist.',
+    codeSnippet: `int grid[2][3] = {{1, 2, 3}, {4, 5, 6}};
+for (int r = 0; r < 2; r++) {
+    for (int c = 0; c < 3; c++) cout << grid[r][c] << " ";
+}`,
+    videoTitle: 'Week 16 Video & Reference · 2D Arrays & Nested Grid Loops',
+    videoSummary:
+      'Step-by-step guide to row/column indexing in 2D arrays and Finals synthesis review.',
+    videoUrl: 'https://www.learncpp.com/cpp-tutorial/multidimensional-c-style-arrays/',
+    videoLabel: 'Open LearnCpp 2D Arrays',
+    handoutTitle: 'Week 16 Lab Handout · 2D Grid Matrix & Finals Prep Lab',
+    handoutSummary:
+      'Traverse a 2D score matrix to compute row totals and prepare for the Finals assessment.',
+    handoutUrl: 'https://www.w3schools.com/cpp/cpp_arrays_multi.asp',
+    handoutLabel: 'Open 2D Arrays Lab',
+  },
+];
+
+function expandWeeklySeedToPack(seed: WeeklyLessonSeed): VerifiedResourceTemplate[] {
+  return [
+    {
+      topicId: seed.topicId,
+      releaseWeek: seed.releaseWeek,
+      termPeriod: seed.termPeriod,
+      title: seed.lessonTitle,
+      materialType: 'notes',
+      content: seed.notesSummary,
+      codeSnippet: seed.codeSnippet,
     },
     {
-      topicId: 'cp1_arrays',
-      releaseWeek: 16,
-      termPeriod: 'finals',
-      title: 'Week 16 · Multi-Dimensional (2D) Arrays & Finals Synthesis Lab',
-      materialType: 'handout',
-      content:
-        'Week 16 Finals Prep Lab (CLO5): Model tables and grids using 2D arrays (grid[row][col]) with nested for loops and complete the Array Catacombs readiness checklist.',
-      attachmentUrl: 'https://www.w3schools.com/cpp/cpp_arrays_multi.asp',
-      attachmentLabel: 'Open 2D Arrays Lab',
+      topicId: seed.topicId,
+      releaseWeek: seed.releaseWeek,
+      termPeriod: seed.termPeriod,
+      title: seed.videoTitle,
+      materialType: 'video',
+      content: seed.videoSummary,
+      attachmentUrl: seed.videoUrl,
+      attachmentLabel: seed.videoLabel,
     },
-  ],
-};
+    {
+      topicId: seed.topicId,
+      releaseWeek: seed.releaseWeek,
+      termPeriod: seed.termPeriod,
+      title: seed.handoutTitle,
+      materialType: 'handout',
+      content: seed.handoutSummary,
+      attachmentUrl: seed.handoutUrl,
+      attachmentLabel: seed.handoutLabel,
+    },
+  ];
+}
+
+export const VERIFIED_CP1_RESOURCE_PACKS: Record<string, VerifiedResourceTemplate[]> =
+  CP1_WEEKLY_LESSON_SEEDS.reduce<Record<string, VerifiedResourceTemplate[]>>((acc, seed) => {
+    if (!acc[seed.topicId]) acc[seed.topicId] = [];
+    acc[seed.topicId].push(...expandWeeklySeedToPack(seed));
+    return acc;
+  }, {});
 
 export function getAllWeeklyBlueprints(): VerifiedResourceTemplate[] {
   return Object.values(VERIFIED_CP1_RESOURCE_PACKS)
@@ -1070,63 +1268,84 @@ export function buildAiDraftForTopic(
 }
 
 /**
- * Publishes or creates ONE specific weekly lesson blueprint (either on-time for
- * Week <= activeWeek, or explicitly as Advance Study for Week > activeWeek).
+ * Publishes or creates the complete 3-part weekly Study Pack (Lecture Notes + Video Guide + Lab Handout)
+ * for ONE specific week (either on-time for Week <= activeWeek, or explicitly as Advance Study for Week > activeWeek).
  */
-export async function aiPublishSingleWeekBlueprint(options: {
-  template: VerifiedResourceTemplate;
+export async function aiPublishWeekPack(options: {
+  week: number;
+  topicId?: string;
   existingMaterials: StudyScrollMaterial[];
   activeWeek: number;
   asAdvanceStudy?: boolean;
   classContext?: AiScrollClassContext;
   authorId?: string;
   authorName?: string;
-}): Promise<{ created?: StudyScrollMaterial; updatedId?: string }> {
-  const { template, existingMaterials, activeWeek, asAdvanceStudy = false } = options;
-  const existing = existingMaterials.find(
-    (m) =>
-      m.topicId === template.topicId &&
-      (m.releaseWeek === template.releaseWeek ||
-        m.title.trim().toLowerCase() === template.title.trim().toLowerCase())
+}): Promise<{ created: StudyScrollMaterial[]; updatedIds: string[]; updatedMaterials: StudyScrollMaterial[] }> {
+  const { week, topicId, existingMaterials, activeWeek, asAdvanceStudy = false } = options;
+  const templates = getAllWeeklyBlueprints().filter(
+    (bp) => bp.releaseWeek === week && (!topicId || bp.topicId === topicId)
   );
-
-  const isFuture = template.releaseWeek > activeWeek;
+  const isFuture = week > activeWeek;
   const advanceFlag = isFuture && asAdvanceStudy;
 
-  if (existing) {
-    await updateStudyScrollStatus(existing.id, {
+  let working = [...existingMaterials];
+  const created: StudyScrollMaterial[] = [];
+  const updatedIds: string[] = [];
+
+  for (const template of templates) {
+    const existing = working.find(
+      (m) =>
+        m.topicId === template.topicId &&
+        ((resolveScrollWeek(m) === template.releaseWeek && m.materialType === template.materialType) ||
+          m.title.trim().toLowerCase() === template.title.trim().toLowerCase())
+    );
+
+    if (existing) {
+      if (!existing.isPublished || existing.isHeld) {
+        await updateStudyScrollStatus(existing.id, {
+          isPublished: true,
+          isHeld: false,
+          isAdvanceStudy: advanceFlag,
+        });
+        updatedIds.push(existing.id);
+        working = working.map((m) =>
+          m.id === existing.id
+            ? { ...m, isPublished: true, isHeld: false, isAdvanceStudy: advanceFlag }
+            : m
+        );
+      }
+      continue;
+    }
+
+    const item = await createStudyScrollMaterial({
+      subjectCode: 'CP1',
+      topicId: template.topicId,
+      title: template.title,
+      materialType: template.materialType,
+      content: buildAiContentForTemplate(template, options.classContext, advanceFlag),
+      codeSnippet: template.codeSnippet,
+      attachmentUrl: template.attachmentUrl,
+      attachmentLabel: template.attachmentLabel,
       isPublished: true,
-      isHeld: false,
+      releaseWeek: template.releaseWeek,
       isAdvanceStudy: advanceFlag,
+      isHeld: false,
+      authorId: options.authorId,
+      authorName: advanceFlag
+        ? `${options.authorName || 'Professor'} (Advance Study)`
+        : `${options.authorName || 'Professor'} (AI Auto-Release)`,
     });
-    return { updatedId: existing.id };
+    created.push(item);
+    working = [item, ...working];
   }
 
-  const created = await createStudyScrollMaterial({
-    subjectCode: 'CP1',
-    topicId: template.topicId,
-    title: template.title,
-    materialType: template.materialType,
-    content: buildAiContentForTemplate(template, options.classContext, advanceFlag),
-    codeSnippet: template.codeSnippet,
-    attachmentUrl: template.attachmentUrl,
-    attachmentLabel: template.attachmentLabel,
-    isPublished: true,
-    releaseWeek: template.releaseWeek,
-    isAdvanceStudy: advanceFlag,
-    isHeld: false,
-    authorId: options.authorId,
-    authorName: advanceFlag
-      ? `${options.authorName || 'Professor'} (Advance Study)`
-      : `${options.authorName || 'Professor'} (AI Auto-Release)`,
-  });
-  return { created };
+  return { created, updatedIds, updatedMaterials: working };
 }
 
 /**
  * Anti-Overload AI Sync:
- * Automatically publishes ONLY weekly scrolls where `releaseWeek <= activeWeek`
- * (never dumps future Realms/weeks onto students!).
+ * Automatically publishes the full 3-part pack (Lecture Notes + Video Guide + Lab Handout)
+ * ONLY for weeks where `releaseWeek <= activeWeek` (never dumps future Realms/weeks onto students!).
  * Respects any scroll explicitly marked `isHeld` by the professor.
  */
 export async function aiSyncActiveWeekScrolls(options: {
@@ -1154,7 +1373,7 @@ export async function aiSyncActiveWeekScrolls(options: {
     const existing = working.find(
       (m) =>
         m.topicId === bp.topicId &&
-        (m.releaseWeek === bp.releaseWeek ||
+        ((resolveScrollWeek(m) === bp.releaseWeek && m.materialType === bp.materialType) ||
           m.title.trim().toLowerCase() === bp.title.trim().toLowerCase())
     );
 

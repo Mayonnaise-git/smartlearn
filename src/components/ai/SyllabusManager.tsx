@@ -35,8 +35,7 @@ import {
   StudyScrollMaterial,
   StudyScrollScheduleConfig,
   StudyTermPeriod,
-  VerifiedResourceTemplate,
-  aiPublishSingleWeekBlueprint,
+  aiPublishWeekPack,
   aiSyncActiveWeekScrolls,
   buildAiDraftForTopic,
   createStudyScrollMaterial,
@@ -333,36 +332,28 @@ export function SyllabusManager() {
     setSavingScroll(false);
   };
 
-  const handleAiPublishSingleWeek = async (
-    template: VerifiedResourceTemplate,
+  const handleAiPublishWeekPack = async (
+    week: number,
+    topicId: Cp1TopicId,
     asAdvanceStudy = false
   ) => {
     setSavingScroll(true);
-    const { created, updatedId } = await aiPublishSingleWeekBlueprint({
-      template,
+    const { created, updatedIds, updatedMaterials } = await aiPublishWeekPack({
+      week,
+      topicId,
       existingMaterials: studyMaterials,
       activeWeek: windowConfig.activeWeek,
       asAdvanceStudy,
-      classContext: getTopicClassContext(template.topicId as Cp1TopicId),
+      classContext: getTopicClassContext(topicId),
       authorId: profile?.id,
       authorName: profile?.display_name || profile?.email?.split('@')[0] || 'Professor',
     });
-    if (created) {
-      setStudyMaterials((prev) => [created, ...prev]);
-    } else if (updatedId) {
-      const isFuture = template.releaseWeek > windowConfig.activeWeek;
-      setStudyMaterials((prev) =>
-        prev.map((m) =>
-          m.id === updatedId
-            ? { ...m, isPublished: true, isHeld: false, isAdvanceStudy: isFuture && asAdvanceStudy }
-            : m
-        )
-      );
-    }
+    setStudyMaterials(updatedMaterials);
+    const total = created.length + updatedIds.length;
     setStatusMessage(
-      asAdvanceStudy && template.releaseWeek > windowConfig.activeWeek
-        ? `Released Week ${template.releaseWeek} ("${template.title}") early as Advance Study.`
-        : `Published Week ${template.releaseWeek} ("${template.title}") to students.`
+      asAdvanceStudy && week > windowConfig.activeWeek
+        ? `Released Week ${week} 3-part pack (${total} materials: Lecture Notes, Video Guide & Lab Handout) early as Advance Study.`
+        : `Published Week ${week} 3-part pack (${total} materials: Lecture Notes, Video Guide & Lab Handout) to students.`
     );
     setSavingScroll(false);
   };
@@ -1090,7 +1081,11 @@ export function SyllabusManager() {
                     const hasPublished = materialsForWeek.some((m) => m.isPublished && !m.isHeld);
                     const hasAdvance = materialsForWeek.some((m) => m.isPublished && m.isAdvanceStudy);
                     const hasHeld = materialsForWeek.length > 0 && materialsForWeek.every((m) => m.isHeld || !m.isPublished);
-                    const releaseDateLabel = formatScheduledReleaseLabel(week, scrollSchedule);
+                    const releaseDateLabel = formatScheduledReleaseLabel(
+                      week,
+                      scrollSchedule,
+                      windowConfig.activeWeek
+                    );
 
                     return (
                       <div
@@ -1254,24 +1249,36 @@ export function SyllabusManager() {
                             })}
                           </div>
                         ) : (
-                          /* AI Blueprint Preview when this week hasn't been published yet */
-                          blueprintsForWeek.map((bp) => (
-                            <div
-                              key={`${bp.topicId}-${bp.releaseWeek}`}
-                              className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 border border-dashed border-slate-700/80 bg-black/25 p-3"
-                            >
-                              <div className="min-w-0 space-y-0.5">
-                                <p className="text-xs font-bold text-slate-200">{bp.title}</p>
-                                <p className="text-[11px] text-slate-400 line-clamp-1">
+                          /* AI 3-Part Pack Preview when this week hasn't been published yet */
+                          blueprintsForWeek.length > 0 && (
+                            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 border border-dashed border-slate-700/80 bg-black/25 p-3">
+                              <div className="min-w-0 space-y-1">
+                                <p className="text-xs font-bold text-slate-200">
+                                  {blueprintsForWeek[0].title}
+                                </p>
+                                <div className="flex flex-wrap items-center gap-1.5 text-[9px] font-black uppercase">
+                                  <span className="border border-amber-500/50 bg-amber-950/60 px-1.5 py-0.5 text-amber-200">
+                                    Lecture Notes
+                                  </span>
+                                  <span className="border border-rose-500/50 bg-rose-950/60 px-1.5 py-0.5 text-rose-200">
+                                    Video / Reference Guide
+                                  </span>
+                                  <span className="border border-emerald-500/50 bg-emerald-950/60 px-1.5 py-0.5 text-emerald-200">
+                                    Lab Handout
+                                  </span>
+                                </div>
+                                <p className="text-[11px] text-slate-400">
                                   {isFutureWeek
-                                    ? `Hidden from students until ${releaseDateLabel} (prevents overwhelm).`
-                                    : bp.content}
+                                    ? `3-part weekly pack hidden from students until ${releaseDateLabel} (prevents overwhelm).`
+                                    : '3-part weekly Study Pack ready to publish for students.'}
                                 </p>
                               </div>
                               <button
                                 type="button"
                                 disabled={savingScroll}
-                                onClick={() => void handleAiPublishSingleWeek(bp, isFutureWeek)}
+                                onClick={() =>
+                                  void handleAiPublishWeekPack(week, primaryTopicId, isFutureWeek)
+                                }
                                 className={`inline-flex items-center gap-1.5 border px-3 py-1.5 text-[10px] font-black uppercase shrink-0 transition disabled:opacity-50 ${
                                   isFutureWeek
                                     ? 'border-amber-500/70 bg-amber-950/60 text-amber-200 hover:bg-amber-400 hover:text-amber-950'
@@ -1282,11 +1289,11 @@ export function SyllabusManager() {
                                 <span>
                                   {isFutureWeek
                                     ? 'Release Early (Advance Study)'
-                                    : `AI Publish Week ${week}`}
+                                    : `AI Publish Week ${week} (3 Pack)`}
                                 </span>
                               </button>
                             </div>
-                          ))
+                          )
                         )}
                       </div>
                     );
