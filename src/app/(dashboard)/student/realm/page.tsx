@@ -52,6 +52,7 @@ import { evaluateAndEmitRealTimePerformanceAlerts } from '@/lib/ai/monitoring-en
 import { TERM_PERIOD_LABELS, resolveRealmTimerSeconds } from '@/lib/ai/syllabus';
 import { fetchQuestsForSubject, fetchSubmissions } from '@/lib/data-service';
 import { SyntaxValleyGame } from '@/components/game/SyntaxValleyGame';
+import { LogicGateKeepGame } from '@/components/game/LogicGateKeepGame';
 import { EntrancePassGame } from '@/components/game/EntrancePassGame';
 import {
   Cp1TopicId,
@@ -1361,6 +1362,31 @@ export default function GameRealmPage() {
           )}
           timerSeconds={resolveRealmTimerSeconds(
             topicEvaluationMap.get('cp1_variables')?.alignment,
+            activeScenario.difficultyTier
+          )}
+          onComplete={handleCustomRealmComplete}
+          onFailed={handleCustomRealmFailed}
+          onExit={handleExitToHub}
+        />
+      ) : activeScenario.topicId === 'cp1_conditionals' ? (
+        /* ─────────────────────────────────────────────────────────────────── */
+        /* VIEW B-2: REALM 02 — LOGIC GATE KEEP ROYAL GATEHOUSE EXPERIENCE     */
+        /* ─────────────────────────────────────────────────────────────────── */
+        <LogicGateKeepGame
+          key={activeScenario.id}
+          tier={activeScenario.difficultyTier}
+          characterConfig={characterConfig}
+          characterReady={characterReady}
+          isAlreadyPurified={Boolean(
+            realmProgress[
+              getDifficultyProgressKey(
+                activeScenario.id,
+                ratingForDifficultyTier(activeScenario.difficultyTier)
+              )
+            ]?.completed
+          )}
+          timerSeconds={resolveRealmTimerSeconds(
+            topicEvaluationMap.get('cp1_conditionals')?.alignment,
             activeScenario.difficultyTier
           )}
           onComplete={handleCustomRealmComplete}
