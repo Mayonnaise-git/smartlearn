@@ -352,6 +352,11 @@ export function DefeatGrabEatCinematic({
 }) {
   const [t, setT] = useState(0);
   const [particles, setParticles] = useState<CutsceneParticle[]>([]);
+  const onPhaseChangeRef = useRef(onPhaseChange);
+  const onCompleteRef = useRef(onComplete);
+  onPhaseChangeRef.current = onPhaseChange;
+  onCompleteRef.current = onComplete;
+
   const firedRef = useRef<{
     phase: GrabEatPhase | null;
     grabSfx: boolean;
@@ -412,7 +417,7 @@ export function DefeatGrabEatCinematic({
 
       if (firedRef.current.phase !== phase) {
         firedRef.current.phase = phase;
-        onPhaseChange?.(phase);
+        onPhaseChangeRef.current?.(phase);
       }
 
       // Synchronized dust puffs during Pursuit
@@ -466,7 +471,7 @@ export function DefeatGrabEatCinematic({
       if (elapsed >= 7.4) {
         if (!firedRef.current.done) {
           firedRef.current.done = true;
-          onComplete();
+          onCompleteRef.current();
         }
         return;
       }
@@ -475,7 +480,7 @@ export function DefeatGrabEatCinematic({
 
     raf = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(raf);
-  }, [onComplete, onPhaseChange]);
+  }, []);
 
   // ── COMPUTE EXACT COORDINATES & STATES ACROSS ALL 6 PHASES ──
   const phase: GrabEatPhase =
