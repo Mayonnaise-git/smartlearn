@@ -303,12 +303,12 @@ export function StudyHallView({
           </span>
         </div>
 
-        {/* Center Alcove Info (Between the Two Reading Students — Students Stay 100% Visible!) */}
+        {/* Center Alcove Info — Positioned Above the Reading Students (Zero Overlap on Students!) */}
         <div
-          className="absolute z-20 flex flex-col items-center justify-center rounded-sm bg-[#160d06]/78 px-2.5 py-1.5 text-center backdrop-blur-[1px]"
-          style={{ left: '21.5%', top: '50.5%', width: '27.5%', height: '21%' }}
+          className="absolute z-20 flex flex-col items-center justify-center px-2 text-center"
+          style={{ left: '20.5%', top: '45.2%', width: '29.5%', height: '16%' }}
         >
-          <div className="flex flex-wrap items-center justify-center gap-1.5 text-[9px] font-black uppercase tracking-wider text-amber-200 lg:text-[10px]">
+          <div className="flex flex-wrap items-center justify-center gap-1.5 text-[9.5px] font-black uppercase tracking-wider text-amber-200 drop-shadow-[0_2px_3px_rgba(0,0,0,0.98)] lg:text-[10.5px]">
             <span>TERM ARCHIVE - WEEK-BY-WEEK</span>
             <button
               type="button"
@@ -319,10 +319,10 @@ export function StudyHallView({
               [ {totalUnlocked} UNLOCKED ]
             </button>
           </div>
-          <p className="mt-0.5 text-[11px] font-black text-white lg:text-xs">
+          <p className="mt-0.5 text-xs font-black text-white drop-shadow-[0_2px_3px_rgba(0,0,0,0.98)] lg:text-[13px]">
             Prelims &bull; Midterms &bull; Finals
           </p>
-          <p className="mt-0.5 text-[9px] leading-tight text-amber-100/85 lg:text-[10px]">
+          <p className="mt-0.5 max-w-[235px] text-[9px] leading-tight text-amber-100/90 drop-shadow-[0_1px_3px_rgba(0,0,0,0.98)] lg:text-[9.5px]">
             Review past weeks anytime without spoilers from future locked Realms.
           </p>
         </div>
@@ -397,64 +397,64 @@ export function StudyHallView({
 
         {/* 2x2 Category Buttons Seated Cleanly Inside the Kiosk Counter */}
         <div
-          className="absolute z-20 flex flex-col items-center gap-1"
-          style={{ left: '64.3%', top: '61.2%', width: '16.5%' }}
+          className="absolute z-20 flex flex-col items-center gap-1.5"
+          style={{ left: '63.8%', top: '60.2%', width: '17.4%' }}
         >
-          <div className="grid w-full grid-cols-2 gap-1">
+          <div className="grid w-full grid-cols-2 gap-1.5">
             <button
               type="button"
               onClick={() => setTypeFilter('all')}
-              className={`flex items-center justify-center gap-1 border px-1.5 py-1 text-[9px] font-black uppercase tracking-wide shadow transition lg:text-[9.5px] ${
+              className={`flex items-center justify-center gap-1 rounded-[3px] border-2 px-1.5 py-1 text-[9px] font-black uppercase tracking-wide shadow-[0_2px_0_#1a0f06] transition lg:text-[9.5px] ${
                 typeFilter === 'all'
-                  ? 'border-amber-300 bg-gradient-to-b from-[#8f6024] to-[#5e3c11] text-amber-100 ring-1 ring-amber-300/70'
-                  : 'border-[#8a6537] bg-[#312010]/95 text-amber-200 hover:border-amber-300'
+                  ? 'border-amber-300 bg-gradient-to-b from-[#9c6925] to-[#633f11] text-amber-50 ring-1 ring-amber-300/80'
+                  : 'border-[#8f6938] bg-[#362311]/95 text-amber-200 hover:border-amber-300'
               }`}
             >
-              <ScrollText size={10} className="shrink-0 text-amber-300" />
+              <ScrollText size={11} className="shrink-0 text-amber-300" />
               <span className="truncate">ALL ({countsByType.all})</span>
             </button>
 
             <button
               type="button"
               onClick={() => setTypeFilter('notes')}
-              className={`flex items-center justify-center gap-1 border px-1.5 py-1 text-[9px] font-black uppercase tracking-wide shadow transition lg:text-[9.5px] ${
+              className={`flex items-center justify-center gap-1 rounded-[3px] border-2 px-1.5 py-1 text-[9px] font-black uppercase tracking-wide shadow-[0_2px_0_#0b1a2e] transition lg:text-[9.5px] ${
                 typeFilter === 'notes'
-                  ? 'border-sky-300 bg-gradient-to-b from-[#2968ad] to-[#1a467a] text-white ring-1 ring-sky-300/70'
-                  : 'border-[#386ca6] bg-[#17365a]/95 text-sky-100 hover:border-sky-300'
+                  ? 'border-sky-300 bg-gradient-to-b from-[#2c70ba] to-[#1a477c] text-white ring-1 ring-sky-300/80'
+                  : 'border-[#386da8] bg-[#18395e]/95 text-sky-100 hover:border-sky-300'
               }`}
             >
-              <BookOpen size={10} className="shrink-0" />
+              <BookOpen size={11} className="shrink-0" />
               <span className="truncate">NOTES</span>
             </button>
 
             <button
               type="button"
               onClick={() => setTypeFilter('videos')}
-              className={`flex items-center justify-center gap-1 border px-1.5 py-1 text-[9px] font-black uppercase tracking-wide shadow transition lg:text-[9.5px] ${
+              className={`flex items-center justify-center gap-1 rounded-[3px] border-2 px-1.5 py-1 text-[9px] font-black uppercase tracking-wide shadow-[0_2px_0_#08241b] transition lg:text-[9.5px] ${
                 typeFilter === 'videos'
-                  ? 'border-emerald-300 bg-gradient-to-b from-[#1e7c61] to-[#125442] text-white ring-1 ring-emerald-300/70'
+                  ? 'border-emerald-300 bg-gradient-to-b from-[#218568] to-[#125744] text-white ring-1 ring-emerald-300/80'
                   : 'border-[#27705b] bg-[#124536]/95 text-emerald-100 hover:border-emerald-300'
               }`}
             >
-              <PlaySquare size={10} className="shrink-0" />
+              <PlaySquare size={11} className="shrink-0" />
               <span className="truncate">VIDEOS</span>
             </button>
 
             <button
               type="button"
               onClick={() => setTypeFilter('labs')}
-              className={`flex items-center justify-center gap-1 border px-1.5 py-1 text-[9px] font-black uppercase tracking-wide shadow transition lg:text-[9.5px] ${
+              className={`flex items-center justify-center gap-1 rounded-[3px] border-2 px-1.5 py-1 text-[9px] font-black uppercase tracking-wide shadow-[0_2px_0_#2b0a19] transition lg:text-[9.5px] ${
                 typeFilter === 'labs'
-                  ? 'border-rose-300 bg-gradient-to-b from-[#962a5b] to-[#66193c] text-white ring-1 ring-rose-300/70'
+                  ? 'border-rose-300 bg-gradient-to-b from-[#9e2c5f] to-[#68193d] text-white ring-1 ring-rose-300/80'
                   : 'border-[#842e56] bg-[#521833]/95 text-rose-100 hover:border-rose-300'
               }`}
             >
-              <FlaskConical size={10} className="shrink-0" />
+              <FlaskConical size={11} className="shrink-0" />
               <span className="truncate">LABS</span>
             </button>
           </div>
 
-          <div className="w-full border border-[#b58c4d] bg-[#efe0be] px-2 py-0.5 text-center text-[8.5px] font-bold text-[#3b250e] shadow-inner lg:text-[9px]">
+          <div className="w-full rounded-[2px] border border-[#b58c4d] bg-[#f2e2be] px-2 py-0.5 text-center text-[9px] font-bold text-[#3b250e] shadow-inner">
             {typeFilter === 'all' && archiveFilter === 'all'
               ? 'Filter study materials'
               : `Showing ${displayedMaterials.length} scroll${displayedMaterials.length === 1 ? '' : 's'}`}
@@ -562,27 +562,40 @@ export function StudyHallView({
                   key={item.id}
                   type="button"
                   onClick={() => setSelectedScroll(item)}
-                  className="group relative flex flex-col text-left transition duration-200 hover:-translate-y-1 focus:outline-none"
+                  className="group relative flex flex-col px-2.5 text-left transition duration-200 hover:-translate-y-1 focus:outline-none"
                 >
-                  {/* Top Wooden Scroll Roller */}
-                  <div className="relative z-10 mx-[-5px] flex h-4 items-center justify-between rounded-full border-2 border-[#4e3013] bg-gradient-to-b from-[#e0bc7e] via-[#be8d49] to-[#6c451b] px-1 shadow-md">
-                    <span className="h-2.5 w-2.5 rounded-full border border-[#3e220a] bg-[#8b5924]" />
-                    <span className="h-2.5 w-2.5 rounded-full border border-[#3e220a] bg-[#8b5924]" />
+                  {/* Top Rolled Parchment Cylinder + Protruding Carved Wooden Scroll Handles */}
+                  <div className="relative z-20 -mx-2.5 flex items-center">
+                    <span className="h-3.5 w-2 shrink-0 rounded-l-full border-2 border-r-0 border-[#3d210b] bg-gradient-to-b from-[#9c632e] via-[#704017] to-[#42230a]" />
+                    <span className="h-5 w-2.5 shrink-0 rounded-sm border-2 border-[#3d210b] bg-gradient-to-b from-[#b97b3b] via-[#854e1d] to-[#4e2a0c] shadow" />
+                    <div className="relative h-6 flex-1 rounded-[4px] border-2 border-[#4d2f14] bg-gradient-to-b from-[#faf0d7] via-[#ebd7ab] to-[#bf9a60] shadow-[inset_0_2px_0_rgba(255,255,255,0.65),0_4px_6px_rgba(0,0,0,0.45)]">
+                      <div className="absolute inset-x-1 bottom-0.5 h-[3px] rounded-full bg-[#8c6433]/55" />
+                    </div>
+                    <span className="h-5 w-2.5 shrink-0 rounded-sm border-2 border-[#3d210b] bg-gradient-to-b from-[#b97b3b] via-[#854e1d] to-[#4e2a0c] shadow" />
+                    <span className="h-3.5 w-2 shrink-0 rounded-r-full border-2 border-l-0 border-[#3d210b] bg-gradient-to-b from-[#9c632e] via-[#704017] to-[#42230a]" />
                   </div>
 
-                  {/* Aged Parchment Document Body */}
-                  <div className="relative flex flex-1 flex-col justify-between border-x-2 border-[#9f7a42] bg-gradient-to-b from-[#f7ead0] via-[#efe0bc] to-[#e1c895] px-4 py-3 text-[#2a1c0e] shadow-[inset_0_0_24px_rgba(124,84,30,0.24),0_10px_22px_rgba(0,0,0,0.55)]">
-                    {/* Golden Decorative Ribbon */}
-                    <span
+                  {/* Aged Parchment Sheet Body (Inset Slightly Under the Wider Rolled Ends) */}
+                  <div className="relative -my-1 flex flex-1 flex-col justify-between border-x-[3px] border-[#593818] bg-gradient-to-b from-[#f3e2bc] via-[#f7ebd0] to-[#e4ca96] px-4 py-4 text-[#2a1c0e] shadow-[inset_0_10px_12px_-8px_rgba(74,44,14,0.45),inset_0_-10px_12px_-8px_rgba(74,44,14,0.45),0_12px_24px_rgba(0,0,0,0.58)]">
+                    {/* Fluttering Golden Bookmark Ribbon on Upper-Right Edge */}
+                    <svg
                       aria-hidden="true"
-                      className="pointer-events-none absolute -right-[2px] top-6 h-10 w-2.5 rounded-b-sm bg-gradient-to-b from-amber-400 via-amber-500 to-amber-700 shadow"
-                    />
+                      viewBox="0 0 18 42"
+                      className="pointer-events-none absolute -right-[13px] top-5 h-11 w-4 drop-shadow-[0_2px_2px_rgba(0,0,0,0.5)]"
+                    >
+                      <path
+                        d="M0 2 C8 6, 14 14, 15 38 L8 31 L2 39 C3 22, 1 12, 0 2 Z"
+                        fill="#d99a26"
+                        stroke="#5c360b"
+                        strokeWidth="1.5"
+                      />
+                    </svg>
 
                     <div>
                       {/* Top Row: Category Badge + Status + Duration */}
                       <div className="flex flex-wrap items-start justify-between gap-1.5">
                         <span
-                          className={`inline-flex items-center gap-1 rounded-[2px] border px-2 py-0.5 text-[9px] font-black uppercase tracking-wider shadow-sm ${cat.pillClass}`}
+                          className={`inline-flex items-center gap-1 rounded-[3px] border px-2.5 py-0.5 text-[9.5px] font-black uppercase tracking-wider shadow-sm ${cat.pillClass}`}
                         >
                           <CatIcon size={11} />
                           <span>{cat.label}</span>
@@ -590,10 +603,10 @@ export function StudyHallView({
 
                         <div className="flex flex-col items-end gap-0.5 text-[9px] font-extrabold">
                           <span
-                            className={`rounded-[2px] border px-1.5 py-0.5 uppercase ${
+                            className={`rounded-[3px] border px-1.5 py-0.5 uppercase ${
                               isRead
                                 ? 'border-emerald-700/60 bg-emerald-100 text-emerald-900'
-                                : 'border-amber-700/50 bg-[#fbf2dc] text-[#7c4209]'
+                                : 'border-[#b4833e] bg-[#fbf1d6] text-[#7c4209]'
                             }`}
                           >
                             {isRead ? 'READ ✓' : `W${week} · UNREAD`}
@@ -606,7 +619,7 @@ export function StudyHallView({
                       </div>
 
                       {/* Title */}
-                      <h4 className="mt-2 text-sm font-black leading-snug text-[#221509] group-hover:text-[#7c3a04]">
+                      <h4 className="mt-2.5 text-[14.5px] font-black leading-snug text-[#221509] group-hover:text-[#7c3a04]">
                         {numPrefix}. {item.title}
                       </h4>
 
@@ -616,18 +629,23 @@ export function StudyHallView({
                       </p>
                     </div>
 
-                    {/* Footer Prompt */}
-                    <div className="mt-3 border-t border-[#bfa06a]/55 pt-1.5 text-center text-[10px]">
+                    {/* Centered Click Prompt */}
+                    <div className="mt-3 pt-1 text-center text-[10.5px]">
                       <span className="italic text-[#6b5030] group-hover:text-[#231407]">
                         ( Click scroll to open )
                       </span>
                     </div>
                   </div>
 
-                  {/* Bottom Wooden Scroll Roller */}
-                  <div className="relative z-10 mx-[-5px] flex h-4 items-center justify-between rounded-full border-2 border-[#4e3013] bg-gradient-to-b from-[#e0bc7e] via-[#be8d49] to-[#6c451b] px-1 shadow-md">
-                    <span className="h-2.5 w-2.5 rounded-full border border-[#3e220a] bg-[#8b5924]" />
-                    <span className="h-2.5 w-2.5 rounded-full border border-[#3e220a] bg-[#8b5924]" />
+                  {/* Bottom Rolled Parchment Cylinder + Protruding Carved Wooden Scroll Handles */}
+                  <div className="relative z-20 -mx-2.5 flex items-center">
+                    <span className="h-3.5 w-2 shrink-0 rounded-l-full border-2 border-r-0 border-[#3d210b] bg-gradient-to-b from-[#9c632e] via-[#704017] to-[#42230a]" />
+                    <span className="h-5 w-2.5 shrink-0 rounded-sm border-2 border-[#3d210b] bg-gradient-to-b from-[#b97b3b] via-[#854e1d] to-[#4e2a0c] shadow" />
+                    <div className="relative h-6 flex-1 rounded-[4px] border-2 border-[#4d2f14] bg-gradient-to-b from-[#f5e6c5] via-[#dfc490] to-[#a98147] shadow-[inset_0_2px_0_rgba(255,255,255,0.5),0_5px_10px_rgba(0,0,0,0.55)]">
+                      <div className="absolute inset-x-1 top-0.5 h-[3px] rounded-full bg-[#8c6433]/45" />
+                    </div>
+                    <span className="h-5 w-2.5 shrink-0 rounded-sm border-2 border-[#3d210b] bg-gradient-to-b from-[#b97b3b] via-[#854e1d] to-[#4e2a0c] shadow" />
+                    <span className="h-3.5 w-2 shrink-0 rounded-r-full border-2 border-l-0 border-[#3d210b] bg-gradient-to-b from-[#9c632e] via-[#704017] to-[#42230a]" />
                   </div>
                 </button>
               );
