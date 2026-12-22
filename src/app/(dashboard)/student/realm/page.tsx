@@ -1310,7 +1310,7 @@ export default function GameRealmPage() {
                           onKeyDown={(e) => {
                             if (e.key === 'Enter' || e.key === ' ') openRealmEntrancePass();
                           }}
-                          className="group relative flex h-[504px] cursor-pointer overflow-hidden border border-amber-400/80 bg-[#130a1e] p-3.5 shadow-[0_6px_0_#090412] transition hover:border-amber-300 hover:-translate-y-0.5"
+                          className="group relative flex h-[608px] cursor-pointer overflow-hidden border border-amber-400/80 bg-[#130a1e] p-3.5 shadow-[0_6px_0_#090412] transition hover:border-amber-300 hover:-translate-y-0.5"
                         >
                           <div className="flex w-full gap-3.5">
                             {/* Left: Full Clean Arched Pixel-Art Professor Portrait (Zero Name Label) */}
