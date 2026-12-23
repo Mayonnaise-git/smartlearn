@@ -1920,36 +1920,144 @@ export function LoopingLabyrinthVictoryBackdrop({
   );
 }
 
-// ── 3. DEFEAT CUTSCENE: LIVE SWARM MARCHING & MASSIVE BOSS SMASHING SANCTUARY ──
+// ── 3. DEFEAT CUTSCENE: SURROUNDED -> FINAL ACT WHITE WIPE -> DESTROYED SANCTUARY OUTRO ──
+
+const DEFEAT_BARRIER_SHARDS = Array.from({ length: 14 }, (_, i) => ({
+  id: i,
+  angle: (i / 14) * Math.PI * 2 + 0.15,
+  dist: 75 + (i % 3) * 38,
+  size: 7 + (i % 4) * 3,
+  rot: (i * 47) % 360,
+}));
+
+const DEFEAT_ASH_MOTES = Array.from({ length: 28 }, (_, i) => ({
+  id: i,
+  xPct: 4 + ((i * 37) % 92),
+  yOffset: (i * 0.13) % 1,
+  speed: 0.055 + ((i * 11) % 7) * 0.01,
+  swayAmp: 8 + ((i * 9) % 12),
+  size: i % 4 === 0 ? 3.2 : i % 2 === 0 ? 2.4 : 1.8,
+  phase: i * 0.87,
+  isEmber: i % 7 === 0,
+}));
 
 export function LoopingLabyrinthDefeatCutscene({
   tier,
+  characterConfig,
   reason,
   outOfAmmo = false,
+  sfxEnabled = true,
   onRetry,
   onExit,
 }: {
   tier: GameDifficultyTier;
+  characterConfig: CharacterConfig;
   reason: 'hearts' | 'timeout' | 'anticheat';
   outOfAmmo?: boolean;
+  sfxEnabled?: boolean;
   onRetry: () => void;
   onExit: () => void;
 }) {
   const t = useCutsceneClock();
   const tierCfg = LABYRINTH_TIERS[tier];
+  const audioFiredRef = useRef({ shatter: false, blast: false });
 
-  // Boss smash cycle (windup 0..0.48 -> smash impact 0.48..1.0)
-  const bossCycle = (t * 0.85) % 1;
-  const bossSmashHit = bossCycle >= 0.48 && bossCycle < 0.72;
-  const smashAge = bossSmashHit ? (bossCycle - 0.48) / 0.24 : -1;
+  // ── 4-Phase Cinematic Defeat + Destroyed Sanctuary Outro ──
+  // Phase 0 (0.0s .. 4.6s): SURROUNDED — Professor Chrono in CENTER holding her cracking barrier;
+  //                         4 monsters surround her (2 Left, 2 Right) + Final Boss BEHIND her hammering the shield!
+  // Phase 1 (4.6s .. 6.4s): FINAL ACT — Barrier shatters into cyan shards; Professor Chrono unleashes
+  //                         her final Chrono Wiping Spell to purge the entire Sanctuary!
+  // Phase 2 (6.4s .. 8.8s): WHITE BLAST — Blinding white nova engulfs the entire screen (peaks 6.9s..7.45s),
+  //                         wiping out the horde & switching seamlessly to the Destroyed Sanctuary as white fades!
+  // Phase 3 (7.2s+):        AFTERMATH OUTRO — Silent destroyed Sanctuary; Professor Chrono's shattered hourglass
+  //                         lies broken on the cracked floor; Player Avatar pops out from the ruins & weeps for her!
+  const isAftermathBackdrop = t >= 7.15;
+  const phase: 'surrounded' | 'final_act' | 'white_blast' | 'aftermath' =
+    t < 4.6 ? 'surrounded' : t < 6.4 ? 'final_act' : t < 8.6 ? 'white_blast' : 'aftermath';
 
-  // Lightning + boss slam camera shake
-  const lightningOn = (t * 1.15) % 2.3 < 0.18;
-  const shakeAmt = bossSmashHit ? 5.5 * (1 - smashAge) : lightningOn ? 3.0 : 0;
+  useEffect(() => {
+    if (!sfxEnabled) return;
+    if (t >= 4.6 && !audioFiredRef.current.shatter) {
+      audioFiredRef.current.shatter = true;
+      pixelSfx.playShieldBreak();
+    }
+    if (t >= 6.4 && !audioFiredRef.current.blast) {
+      audioFiredRef.current.blast = true;
+      pixelSfx.playCriticalSlash();
+    }
+  }, [t, sfxEnabled]);
+
+  // Front-facing Final Boss attack animation behind Professor Chrono (6-frame cycle for Aion!)
+  const bossAtkCycle = (t * 0.72) % 1;
+  const aionAtkIdx = Math.min(5, Math.floor(bossAtkCycle * 6));
+  const bossImpactHit = !isAftermathBackdrop && phase === 'surrounded' && (aionAtkIdx === 3 || aionAtkIdx === 4);
+  const bossBehindSprite =
+    tierCfg.boss.id === 'aion_timekeeper'
+      ? phase === 'surrounded'
+        ? LABYRINTH_ASSETS.aionFrontAttack[aionAtkIdx]
+        : LABYRINTH_ASSETS.aionFrontIdle[Math.floor(t * 4) % 4]
+      : getAnimatedSprite(tierCfg.boss.id, tierCfg.boss.sprite, t, 'attack');
+
+  // Barrier damage progression (0 -> 1 across Phase 0) & shatter burst at 4.6s
+  const barrierStress = Math.min(1, t / 4.5);
+  const shatterAge = t >= 4.6 ? Math.min(1, (t - 4.6) / 0.85) : -1;
+
+  // Final Act charge (4.6s .. 6.4s) & full-screen blinding WHITE WIPE (6.4s .. 8.8s)
+  const finalCharge = phase === 'final_act' ? Math.min(1, (t - 4.6) / 1.8) : t >= 6.4 ? 1 : 0;
+  let whiteBlastOpacity = 0;
+  if (t >= 6.35 && t < 6.95) {
+    whiteBlastOpacity = easeOutCubic((t - 6.35) / 0.6);
+  } else if (t >= 6.95 && t < 7.45) {
+    whiteBlastOpacity = 1;
+  } else if (t >= 7.45 && t < 8.95) {
+    whiteBlastOpacity = 1 - easeOutCubic((t - 7.45) / 1.5);
+  }
+
+  // Camera tremor (intense during barrier impacts & wiping spell charge, completely still in silent aftermath)
+  const lightningOn = !isAftermathBackdrop && (t * 1.15) % 2.4 < 0.16;
+  const shakeAmt = isAftermathBackdrop
+    ? 0
+    : phase === 'final_act'
+      ? 2.2 + finalCharge * 4.5
+      : bossImpactHit
+        ? 4.6
+        : lightningOn
+          ? 2.2
+          : 0;
   const shakeX = shakeAmt ? Math.sin(t * 105) * shakeAmt : 0;
   const shakeY = shakeAmt ? Math.cos(t * 120) * (shakeAmt * 0.65) : 0;
 
-  const blightScale = 0.88 + Math.min(0.35, t * 0.06) + Math.sin(t * 2) * 0.04;
+  // Aftermath Avatar emergence (pops out from left ruins at 8.3s -> walks to Chrono's shattered hourglass -> shocked -> weeps!)
+  const avatarVisible = t >= 8.25;
+  const avatarWalkT = Math.max(0, Math.min(1, (t - 8.25) / 2.25));
+  const avatarLeftPct = 7 + (40 - 7) * easeOutCubic(avatarWalkT);
+  const avatarArrived = avatarWalkT >= 1;
+  const avatarShocked = avatarArrived && t < 11.35;
+  const avatarWeeping = avatarArrived && t >= 11.35;
+  const weepSobY = avatarWeeping ? Math.sin(t * 6.5) * 1.6 : 0;
+
+  const phaseDialogue =
+    phase === 'surrounded'
+      ? {
+          speaker: 'PROFESSOR CHRONO · BARRIER CRITICAL',
+          line: outOfAmmo
+            ? `With the Chrono-Cannon dry, ${tierCfg.boss.name} and the ${tier} swarm have surrounded my shield from every side! My barrier... it can't hold much longer!`
+            : `They've breached the Sanctuary! ${tierCfg.boss.name} is striking from behind while the swarm tears at my shield—hold on!`,
+        }
+      : phase === 'final_act' || phase === 'white_blast'
+        ? {
+            speaker: 'PROFESSOR CHRONO · FINAL ACT — CHRONO WIPE',
+            line: 'My barrier is gone... Forgive me, Champion. break; // CHRONO NOVA — I will expend my last temporal core to wipe this horde from the Sanctuary!!',
+          }
+        : avatarWeeping
+          ? {
+              speaker: 'CHAMPION · SANCTUARY AFTERMATH',
+              line: 'Professor Chrono... no... Only her shattered hourglass remains on the stones. I have to rewind this timeline and save the Sanctuary!',
+            }
+          : {
+              speaker: 'CHRONO SANCTUARY · SILENT RUINS',
+              line: 'As the blinding white blast fades, the monsters and the Final Boss are gone—leaving only the ruined Sanctuary and Professor Chrono’s broken hourglass on the floor...',
+            };
 
   return (
     <div className="overflow-hidden rounded-sm border-2 border-rose-600/90 bg-[#14070c] shadow-[0_8px_0_#090205]">
@@ -1957,187 +2065,432 @@ export function LoopingLabyrinthDefeatCutscene({
         className="relative aspect-[1820/640] w-full overflow-hidden bg-[#12060a]"
         style={{ transform: `translate(${shakeX}px, ${shakeY}px)` }}
       >
-        {/* Attacked Sanctuary darkened under Rift Breach */}
+        {/* Backdrop: Attacked Sanctuary (Phases 0-2) -> Seamlessly Replaced by Destroyed Sanctuary Aftermath once White Blast peaks! */}
         <img
-          src={LABYRINTH_ASSETS.sanctuaryAttacked}
-          alt="Chrono Sanctuary Overrun"
+          src={
+            isAftermathBackdrop
+              ? LABYRINTH_ASSETS.sanctuaryDestroyed
+              : LABYRINTH_ASSETS.sanctuaryAttacked
+          }
+          alt={isAftermathBackdrop ? 'Destroyed Chrono Sanctuary Aftermath' : 'Chrono Sanctuary Overrun'}
           className="h-full w-full object-cover"
           style={{
-            filter: lightningOn
-              ? 'brightness(1.12) contrast(1.22) saturate(1.3)'
-              : 'brightness(0.72) contrast(1.18) saturate(1.22)',
+            filter: isAftermathBackdrop
+              ? 'brightness(0.9) contrast(1.06) saturate(0.88)'
+              : lightningOn
+                ? 'brightness(1.12) contrast(1.18) saturate(1.22)'
+                : 'brightness(0.72) contrast(1.15) saturate(1.16)',
           }}
         />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#16050b] via-purple-950/25 to-rose-950/45" />
-
-        {/* Spreading Blight creeping across the Sanctuary ground (feathered & screen-blended) */}
-        <img
-          src={LABYRINTH_ASSETS.defeatSpreadingBlight}
-          alt=""
-          className="pointer-events-none absolute bottom-[2%] left-[48%] z-10 h-[36%] w-auto opacity-85 mix-blend-screen"
-          style={{
-            transform: `translateX(-50%) scale(${blightScale})`,
-            ...FEATHER_ALL_MASK,
-          }}
+        <div
+          className={`pointer-events-none absolute inset-0 ${
+            isAftermathBackdrop
+              ? 'bg-gradient-to-t from-[#0d0c10]/85 via-transparent to-[#0d0c10]/35'
+              : 'bg-gradient-to-t from-[#16050b] via-purple-950/20 to-rose-950/45'
+          }`}
         />
 
-        {/* Pulsing Rift Explosion + Flickering Storm Lightning (screen-blended) */}
-        <img
-          src={LABYRINTH_ASSETS.defeatRiftExplosion}
-          alt=""
-          className="pointer-events-none absolute left-1/2 top-[12%] z-10 h-[48%] w-auto mix-blend-screen"
-          style={{
-            transform: `translateX(-50%) scale(${0.92 + Math.sin(t * 5.5) * 0.09})`,
-            opacity: 0.85,
-          }}
-        />
-        {lightningOn && (
-          <img
-            src={LABYRINTH_ASSETS.vfxLightning}
-            alt=""
-            className="pointer-events-none absolute left-[18%] top-0 z-10 h-[66%] w-auto mix-blend-screen"
-            style={FEATHER_TOP_MASK}
+        {/* ── PRE-BLAST SCENE: PROFESSOR CHRONO IN CENTER SURROUNDED BY 4 MONSTERS + BOSS BEHIND HER ── */}
+        {!isAftermathBackdrop && (
+          <>
+            {/* Clean screen-blended storm lightning & falling fireball (ZERO boxy blight/explosion overlays!) */}
+            {lightningOn && (
+              <img
+                src={LABYRINTH_ASSETS.vfxLightning}
+                alt=""
+                className="pointer-events-none absolute left-[18%] top-0 z-10 h-[66%] w-auto mix-blend-screen"
+                style={FEATHER_TOP_MASK}
+              />
+            )}
+            {(() => {
+              const fp = (t * 0.68) % 1;
+              return (
+                <img
+                  src={LABYRINTH_ASSETS.vfxFireball}
+                  alt=""
+                  className="pointer-events-none absolute z-10 h-14 w-auto mix-blend-screen"
+                  style={{
+                    left: `${86 - fp * 48}%`,
+                    top: `${-6 + fp * 72}%`,
+                    transform: 'translate(-50%, -50%) rotate(-30deg)',
+                    opacity: fp < 0.85 ? 0.9 : (1 - fp) / 0.15,
+                  }}
+                />
+              );
+            })()}
+
+            {/* FINAL BOSS DIRECTLY BEHIND PROFESSOR CHRONO (Center-Back, towering & hammering her barrier!) */}
+            <div
+              className="pointer-events-none absolute bottom-[15%] left-1/2 z-15 flex h-[66%] -translate-x-1/2 flex-col items-center justify-end"
+              style={{
+                transform: `translateX(-50%) scale(${phase === 'final_act' ? 0.96 : 1})`,
+                opacity: phase === 'final_act' ? Math.max(0.25, 1 - finalCharge * 0.6) : 1,
+              }}
+            >
+              {/* Crimson-Cyan Boss Aura Halo behind the Boss */}
+              <div
+                className="pointer-events-none absolute bottom-[16%] left-1/2 h-44 w-44 -translate-x-1/2 rounded-full mix-blend-screen blur-2xl"
+                style={{
+                  background:
+                    'radial-gradient(circle, rgba(56,189,248,0.45) 0%, rgba(244,63,94,0.48) 52%, transparent 76%)',
+                }}
+              />
+              <img
+                src={bossBehindSprite}
+                alt={tierCfg.boss.name}
+                className="relative z-10 h-[92%] w-auto origin-bottom object-contain"
+                style={{
+                  transform: `translateY(${bossImpactHit ? 5 : 0}px) scale(${bossImpactHit ? 1.04 : 1})`,
+                  filter: bossImpactHit
+                    ? 'drop-shadow(0 0 22px rgba(56,189,248,0.95)) drop-shadow(0 10px 14px rgba(0,0,0,0.9)) brightness(1.12)'
+                    : 'drop-shadow(0 0 18px rgba(244,63,94,0.75)) drop-shadow(0 10px 14px rgba(0,0,0,0.9))',
+                }}
+              />
+              <div className="-mt-2 h-3.5 w-36 rounded-full bg-black/75 blur-[3px]" />
+            </div>
+
+            {/* 4 TIER MONSTERS SURROUNDING PROFESSOR CHRONO'S SHIELD (2 Left facing Right, 2 Right facing Left!) */}
+            {tierCfg.enemies.slice(0, 4).map((enemy, idx) => {
+              const combat = getEnemyCombatConfig(enemy.id);
+              const isLeftSide = idx < 2;
+              const baseLefts = [23, 35, 65, 77];
+              const baseBottoms = [8, 12, 12, 8];
+              const surge = (t * (0.55 + idx * 0.06) + idx * 0.28) % 1;
+              const isAttacking = phase === 'surrounded' && surge > 0.45;
+              const sprite = getAnimatedSprite(
+                enemy.id,
+                enemy.sprite,
+                t + idx * 0.3,
+                isAttacking ? 'attack' : 'move'
+              );
+              const lungeInward = isAttacking ? (isLeftSide ? 10 : -10) : 0;
+              const pushBack = phase === 'final_act' ? (isLeftSide ? -18 * finalCharge : 18 * finalCharge) : 0;
+              const isFlying = combat.locomotion === 'fly';
+              const isFloating = combat.locomotion === 'float';
+              const yBob = isFlying
+                ? -12 - Math.sin(t * 9 + idx) * 4.5
+                : isFloating
+                  ? -7 - Math.sin(t * 5 + idx) * 3
+                  : 0;
+              const strideScaleY = !isFlying && !isFloating ? 1 + Math.abs(Math.sin(t * 7 + idx)) * 0.03 : 1;
+              // Regular enemy sprites natively face LEFT -> flip Left-side monsters horizontally to face RIGHT toward Chrono!
+              const flipX = isLeftSide ? -1 : 1;
+
+              return (
+                <div
+                  key={enemy.id}
+                  className="pointer-events-none absolute z-20 flex flex-col items-center"
+                  style={{
+                    left: `${baseLefts[idx]}%`,
+                    bottom: `${baseBottoms[idx]}%`,
+                    transform: `translateX(calc(-50% + ${lungeInward + pushBack}px))`,
+                    opacity: phase === 'final_act' ? Math.max(0.2, 1 - finalCharge * 0.7) : 1,
+                  }}
+                >
+                  <div className="absolute -bottom-0.5 left-1/2 h-2.5 w-14 -translate-x-1/2 rounded-full bg-black/70 blur-[2px]" />
+                  <img
+                    src={sprite}
+                    alt={enemy.name}
+                    className="relative z-10 h-18 sm:h-22 md:h-24 w-auto origin-bottom drop-shadow-[0_6px_12px_rgba(0,0,0,0.92)]"
+                    style={{
+                      transform: `translateY(${yBob}px) scaleX(${flipX}) scaleY(${strideScaleY})`,
+                    }}
+                  />
+                </div>
+              );
+            })}
+
+            {/* PROFESSOR CHRONO IN THE MIDDLE: Holding Cracking Shield -> Shatters -> Casts Blinding Chrono Wipe! */}
+            <div
+              className="pointer-events-none absolute bottom-[6%] left-1/2 z-25 flex -translate-x-1/2 flex-col items-center"
+              style={{
+                transform: `translateX(calc(-50% + ${bossImpactHit ? Math.sin(t * 80) * 3 : 0}px))`,
+              }}
+            >
+              {/* Grounded contact shadow */}
+              <div className="absolute -bottom-0.5 left-1/2 h-3 w-28 -translate-x-1/2 rounded-full bg-black/80 blur-[3px]" />
+
+              {/* Animated SVG Barrier Crack Overlay intensifying over her shield during Phase 0 */}
+              {phase === 'surrounded' && (
+                <svg
+                  viewBox="0 0 180 180"
+                  className="pointer-events-none absolute -top-2 left-1/2 z-30 h-36 w-36 sm:h-44 sm:w-44 -translate-x-1/2 mix-blend-screen"
+                  style={{ opacity: 0.35 + barrierStress * 0.65 }}
+                >
+                  <circle
+                    cx="90"
+                    cy="95"
+                    r="72"
+                    fill="none"
+                    stroke={bossImpactHit ? '#f43f5e' : '#67e8f9'}
+                    strokeWidth={bossImpactHit ? '2.8' : '1.6'}
+                    strokeDasharray="14 6 5 6"
+                  />
+                  {/* Spreading glass fracture cracks across the barrier dome */}
+                  <path
+                    d="M90 25 L82 54 L96 72 L78 96"
+                    fill="none"
+                    stroke="#e0f2fe"
+                    strokeWidth="2"
+                    opacity={barrierStress > 0.15 ? 0.95 : 0}
+                  />
+                  <path
+                    d="M36 74 L60 84 L54 110 L72 126"
+                    fill="none"
+                    stroke="#7dd3fc"
+                    strokeWidth="1.8"
+                    opacity={barrierStress > 0.4 ? 0.95 : 0}
+                  />
+                  <path
+                    d="M144 68 L120 82 L130 108 L108 122"
+                    fill="none"
+                    stroke="#f472b6"
+                    strokeWidth="1.9"
+                    opacity={barrierStress > 0.65 ? 0.95 : 0}
+                  />
+                </svg>
+              )}
+
+              {/* Shattering Barrier Shards bursting outward at t = 4.6s */}
+              {shatterAge >= 0 && shatterAge < 1 && (
+                <div className="pointer-events-none absolute left-1/2 top-1/2 z-30">
+                  {DEFEAT_BARRIER_SHARDS.map((sh) => {
+                    const sx = Math.cos(sh.angle) * sh.dist * easeOutCubic(shatterAge);
+                    const sy = Math.sin(sh.angle) * sh.dist * easeOutCubic(shatterAge) + shatterAge * 26;
+                    return (
+                      <span
+                        key={`shard-${sh.id}`}
+                        className="absolute block bg-cyan-200 mix-blend-screen"
+                        style={{
+                          width: `${sh.size}px`,
+                          height: `${sh.size * 0.55}px`,
+                          clipPath: 'polygon(50% 0%, 100% 55%, 35% 100%, 0% 45%)',
+                          transform: `translate(${sx}px, ${sy}px) rotate(${sh.rot + shatterAge * 240}deg)`,
+                          opacity: Math.max(0, 1 - shatterAge),
+                          boxShadow: '0 0 8px #67e8f9',
+                        }}
+                      />
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Final Act: Expanding White-Cyan Chrono Wipe Spell Sphere around Professor Chrono! */}
+              {phase !== 'surrounded' && (
+                <>
+                  <div
+                    className="pointer-events-none absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 rounded-full mix-blend-screen blur-xl"
+                    style={{
+                      width: `${110 + finalCharge * 260}px`,
+                      height: `${110 + finalCharge * 260}px`,
+                      background:
+                        'radial-gradient(circle, rgba(255,255,255,0.98) 0%, rgba(186,230,253,0.85) 42%, rgba(56,189,248,0.4) 70%, transparent 100%)',
+                      opacity: 0.75 + finalCharge * 0.25,
+                    }}
+                  />
+                  <div
+                    className="pointer-events-none absolute left-1/2 top-1/2 z-30 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white/90 mix-blend-screen"
+                    style={{
+                      width: `${80 + finalCharge * 340}px`,
+                      height: `${80 + finalCharge * 340}px`,
+                      opacity: Math.max(0.2, 1 - finalCharge * 0.4),
+                      boxShadow: '0 0 28px rgba(255,255,255,0.95)',
+                    }}
+                  />
+                </>
+              )}
+
+              <img
+                src={
+                  phase === 'surrounded'
+                    ? LABYRINTH_ASSETS.defeatMasterOverwhelmed
+                    : LABYRINTH_ASSETS.victoryChronoCast
+                }
+                alt="Professor Chrono"
+                className="relative z-25 h-32 sm:h-40 md:h-44 w-auto origin-bottom"
+                style={{
+                  transform: `scaleY(${1 + Math.sin(t * 3) * 0.012})`,
+                  filter:
+                    phase === 'surrounded'
+                      ? 'drop-shadow(0 6px 14px rgba(0,0,0,0.9))'
+                      : 'drop-shadow(0 0 22px rgba(255,255,255,0.95)) brightness(1.22)',
+                }}
+              />
+            </div>
+
+            {/* Final Act Spell Incantation Pill */}
+            {phase === 'final_act' && (
+              <div className="pointer-events-none absolute left-1/2 top-[15%] z-35 -translate-x-1/2 rounded-sm border border-white/85 bg-[#071824]/90 px-4 py-1.5 text-center shadow-[0_0_28px_rgba(255,255,255,0.75)]">
+                <div className="text-[9px] font-black uppercase tracking-[0.24em] text-cyan-200">
+                  FINAL ACT · CHRONO WIPING SPELL
+                </div>
+                <div className="mt-0.5 font-mono text-xs font-black text-white">
+                  break; // CHRONO_NOVA_PURGE_ALL()
+                </div>
+              </div>
+            )}
+          </>
+        )}
+
+        {/* ── POST-BLAST OUTRO: DESTROYED SANCTUARY, SHATTERED HOURGLASS ON FLOOR & WEEPING AVATAR ── */}
+        {isAftermathBackdrop && (
+          <>
+            {/* Quiet drifting ash & dying embers across the ruined Sanctuary */}
+            <div className="pointer-events-none absolute inset-0 z-15 overflow-hidden">
+              {DEFEAT_ASH_MOTES.map((m) => {
+                const cyc = (t * m.speed + m.yOffset) % 1;
+                const topPct = cyc * 95;
+                const sway = Math.sin(t * 1.4 + m.phase) * m.swayAmp;
+                return (
+                  <span
+                    key={`ash-${m.id}`}
+                    className="absolute rounded-full"
+                    style={{
+                      left: `${m.xPct}%`,
+                      top: `${topPct}%`,
+                      width: `${m.size}px`,
+                      height: `${m.size}px`,
+                      backgroundColor: m.isEmber ? '#fb923c' : '#cbd5e1',
+                      opacity: Math.sin(cyc * Math.PI) * (m.isEmber ? 0.7 : 0.45),
+                      transform: `translateX(${sway}px)`,
+                      boxShadow: m.isEmber ? '0 0 6px #fb923c' : undefined,
+                    }}
+                  />
+                );
+              })}
+            </div>
+
+            {/* Professor Chrono's BROKEN / SHATTERED Chrono-Hourglass lying tilted on the cracked courtyard floor */}
+            <div className="pointer-events-none absolute bottom-[6.5%] left-[53%] z-20 flex -translate-x-1/2 flex-col items-center">
+              <div className="absolute -bottom-1 left-1/2 h-3.5 w-24 -translate-x-1/2 rounded-full bg-black/80 blur-[3px]" />
+              {/* Faint dying temporal spark flickering weakly from the shattered glass */}
+              <div
+                className="pointer-events-none absolute left-1/2 top-1/2 h-14 w-14 -translate-x-1/2 -translate-y-1/2 rounded-full mix-blend-screen blur-md"
+                style={{
+                  background:
+                    'radial-gradient(circle, rgba(103,232,249,0.5) 0%, transparent 72%)',
+                  opacity: 0.25 + Math.abs(Math.sin(t * 3.8)) * 0.4,
+                }}
+              />
+              <div className="relative">
+                <img
+                  src={LABYRINTH_ASSETS.relic}
+                  alt="Professor Chrono's Shattered Hourglass"
+                  className="h-14 sm:h-16 md:h-18 w-auto"
+                  style={{
+                    transform: 'rotate(66deg)',
+                    filter: 'brightness(0.62) saturate(0.45) contrast(1.15) drop-shadow(0 4px 6px rgba(0,0,0,0.9))',
+                  }}
+                />
+                {/* Crisp dark fracture cracks & scattered glass shards around the broken hourglass */}
+                <svg
+                  viewBox="0 0 80 60"
+                  className="pointer-events-none absolute inset-0 h-full w-full"
+                >
+                  <path
+                    d="M28 18 L40 30 L34 42 M40 30 L56 26 M44 33 L52 46"
+                    fill="none"
+                    stroke="#0f172a"
+                    strokeWidth="2.2"
+                  />
+                  <polygon points="14,48 20,45 18,52" fill="#94a3b8" opacity="0.85" />
+                  <polygon points="62,44 69,48 63,51" fill="#67e8f9" opacity="0.7" />
+                  <polygon points="50,52 55,55 48,56" fill="#cbd5e1" opacity="0.8" />
+                </svg>
+              </div>
+            </div>
+
+            {/* PLAYER AVATAR pops out from the ruined left archway, runs to Chrono's shattered hourglass, & WEEPS for her */}
+            {avatarVisible && (
+              <div
+                className="pointer-events-none absolute bottom-[5.5%] z-25 flex flex-col items-center"
+                style={{
+                  left: `${avatarLeftPct}%`,
+                  transform: 'translateX(-50%)',
+                }}
+              >
+                {/* Heartfelt Sorrow Callout above the weeping Avatar */}
+                {avatarShocked && (
+                  <div className="-mb-11 z-30 whitespace-nowrap rounded-sm border border-slate-400/80 bg-[#0d111a]/92 px-2.5 py-0.5 text-[10px] font-black text-slate-100 shadow-lg">
+                    Professor Chrono...?!
+                  </div>
+                )}
+                {avatarWeeping && (
+                  <div className="-mb-11 z-30 whitespace-nowrap rounded-sm border border-sky-400/70 bg-[#0b1322]/92 px-2.5 py-0.5 text-[10px] font-bold italic text-sky-200 shadow-lg">
+                    *sobbing* ...I&apos;m so sorry, Professor Chrono...
+                  </div>
+                )}
+
+                <div
+                  className="relative flex flex-col items-center"
+                  style={{ transform: `translateY(${weepSobY}px)` }}
+                >
+                  <div className="absolute bottom-0.5 left-1/2 h-3 w-24 -translate-x-1/2 rounded-full bg-black/75 blur-[2.5px]" />
+
+                  <BattlePixelHero
+                    config={characterConfig}
+                    pose={!avatarArrived ? 'walk' : avatarShocked ? 'shocked' : 'hurt'}
+                    facing={1}
+                    hasSword={false}
+                    scale={3.15}
+                    className="relative z-10"
+                  />
+
+                  {/* Animated glistening teardrops falling from the weeping Avatar's eyes */}
+                  {avatarWeeping && (
+                    <div className="pointer-events-none absolute left-[54%] top-[44%] z-20">
+                      {[0, 1, 2].map((dropIdx) => {
+                        const d = (t * 1.35 + dropIdx * 0.34) % 1;
+                        return (
+                          <span
+                            key={`tear-${dropIdx}`}
+                            className="absolute block rounded-full bg-sky-200"
+                            style={{
+                              left: `${(dropIdx % 2) * 5 - 2}px`,
+                              top: `${d * 34}px`,
+                              width: '3.5px',
+                              height: '5px',
+                              opacity: Math.sin(d * Math.PI) * 0.95,
+                              boxShadow: '0 0 6px rgba(125,211,252,0.9)',
+                            }}
+                          />
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+
+        {/* FULL-SCREEN BLINDING WHITE WIPING-SPELL BLAST OVERLAY */}
+        {whiteBlastOpacity > 0.005 && (
+          <div
+            className="pointer-events-none absolute inset-0 z-50 bg-white"
+            style={{ opacity: whiteBlastOpacity }}
           />
         )}
 
-        {/* Falling Screen-Blended Fireball streaking into the courtyard */}
-        {(() => {
-          const fp = (t * 0.72) % 1;
-          return (
-            <img
-              src={LABYRINTH_ASSETS.vfxFireball}
-              alt=""
-              className="pointer-events-none absolute z-10 h-14 w-auto mix-blend-screen"
-              style={{
-                left: `${86 - fp * 48}%`,
-                top: `${-6 + fp * 76}%`,
-                transform: 'translate(-50%, -50%) rotate(-30deg)',
-                opacity: fp < 0.85 ? 0.95 : (1 - fp) / 0.15,
-              }}
-            />
-          );
-        })()}
-
-        {/* Master Chrono Overwhelmed inside cracking barrier (grounded on stones) */}
-        <div
-          className="absolute bottom-[6%] left-[6%] z-20 flex flex-col items-center"
-          style={{ transform: `translateX(${bossSmashHit ? -4 : 0}px)` }}
-        >
-          <div className="absolute -bottom-0.5 left-1/2 h-3 w-24 -translate-x-1/2 rounded-full bg-black/80 blur-[3px]" />
-          <img
-            src={LABYRINTH_ASSETS.defeatMasterOverwhelmed}
-            alt="Master Chrono Overwhelmed"
-            className="relative z-10 h-32 sm:h-40 md:h-44 w-auto origin-bottom drop-shadow-[0_6px_16px_rgba(0,0,0,0.95)]"
-            style={{ transform: `scaleY(${1 + Math.sin(t * 2.6) * 0.01})` }}
-          />
-        </div>
-
-        {/* DIFFICULTY-SYNCED ANIMATED SWARM */}
-        {tierCfg.enemies.map((enemy, idx) => {
-          const combat = getEnemyCombatConfig(enemy.id);
-          const surge = (t * (0.35 + idx * 0.05) + idx * 0.25) % 1;
-          const isAttacking = surge > 0.72;
-          const sprite = getAnimatedSprite(
-            enemy.id,
-            enemy.sprite,
-            t + idx * 0.3,
-            isAttacking ? 'attack' : 'move'
-          );
-          const baseLefts = [26, 38, 76, 88];
-          const baseBottoms = [9, 13, 12, 8];
-          const xShift = isAttacking ? -3 : Math.sin(t * 1.8 + idx) * 3;
-          const isFlying = combat.locomotion === 'fly';
-          const isFloating = combat.locomotion === 'float';
-          const yBob = isFlying
-            ? -12 - Math.sin(t * 9 + idx) * 5
-            : isFloating
-              ? -7 - Math.sin(t * 5 + idx) * 3.5
-              : 0;
-          const strideScaleY = !isFlying && !isFloating ? 1 + Math.abs(Math.sin(t * 7 + idx)) * 0.03 : 1;
-
-          return (
-            <div
-              key={enemy.id}
-              className="absolute z-20 flex flex-col items-center"
-              style={{
-                left: `${baseLefts[idx % 4] + xShift}%`,
-                bottom: `${baseBottoms[idx % 4]}%`,
-                transform: 'translateX(-50%)',
-              }}
-            >
-              <div className="absolute -bottom-0.5 left-1/2 h-2.5 w-14 -translate-x-1/2 rounded-full bg-black/70 blur-[2px]" />
-              <img
-                src={sprite}
-                alt={enemy.name}
-                className="relative z-10 h-18 sm:h-24 w-auto origin-bottom drop-shadow-[0_6px_14px_rgba(0,0,0,0.95)]"
-                style={{ transform: `translateY(${yBob}px) scaleY(${strideScaleY})` }}
-              />
-            </div>
-          );
-        })}
-
-        {/* MASSIVE DIFFICULTY-SYNCED FINAL BOSS + BOSS AURA slamming the Sanctuary! */}
-        <div className="absolute bottom-[5%] left-[56%] z-30 flex h-[72%] -translate-x-1/2 flex-col items-center justify-end">
-          {/* Crimson-Cyan Boss Aura Halo */}
-          <div
-            className="pointer-events-none absolute bottom-[12%] left-1/2 h-48 w-48 -translate-x-1/2 rounded-full mix-blend-screen blur-2xl"
-            style={{
-              background:
-                'radial-gradient(circle, rgba(244,63,94,0.62) 0%, rgba(56,189,248,0.35) 50%, transparent 75%)',
-            }}
-          />
-          {/* Ground Arcane Boss Ring */}
-          <div className="pointer-events-none absolute bottom-[6%] left-1/2 h-8 w-44 -translate-x-1/2 rounded-full border-2 border-rose-500/80 shadow-[0_0_22px_rgba(244,63,94,0.85)]" />
-
-          {/* Shockwave & Impact VFX erupting under Boss weapon on smash frame */}
-          {bossSmashHit && (
-            <>
-              <img
-                src={LABYRINTH_ASSETS.vfxShockwave}
-                alt=""
-                className="pointer-events-none absolute bottom-[6%] left-[12%] z-20 h-24 w-auto mix-blend-screen"
-                style={{
-                  opacity: Math.max(0, 1 - smashAge),
-                  transform: `translate(-50%, 0) scale(${0.8 + smashAge * 1.4}, 0.45)`,
-                }}
-              />
-              <img
-                src={LABYRINTH_ASSETS.vfxImpact}
-                alt=""
-                className="pointer-events-none absolute bottom-[10%] left-[16%] z-30 h-24 w-auto mix-blend-screen"
-                style={{
-                  opacity: Math.max(0, 1 - smashAge * 1.1),
-                  transform: `translate(-50%, 0) scale(${0.8 + smashAge * 0.65})`,
-                }}
-              />
-            </>
-          )}
-
-          <img
-            src={getAnimatedSprite(tierCfg.boss.id, tierCfg.boss.sprite, t, 'attack')}
-            alt={tierCfg.boss.name}
-            className="relative z-20 h-[86%] w-auto object-contain"
-            style={{
-              transform: `translateX(${bossSmashHit ? -8 : 0}px)`,
-              filter:
-                'drop-shadow(0 0 24px rgba(244,63,94,0.9)) drop-shadow(0 10px 14px rgba(0,0,0,0.95))',
-            }}
-          />
-          <div className="-mt-2 h-4 w-36 rounded-full bg-black/80 blur-[3px]" />
-          <span className="mt-1 rounded-sm border border-rose-500 bg-rose-950/95 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-rose-100">
-            {tierCfg.boss.name} · SANCTUARY OVERRUN
-          </span>
-        </div>
-
         {/* Top Alert Pill */}
         <div className="absolute inset-x-3 top-3 z-40 flex items-center justify-between">
-          <span className="inline-flex items-center gap-1.5 rounded-sm border border-rose-500 bg-rose-950/90 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-rose-200">
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-sm border px-3 py-1 text-[10px] font-black uppercase tracking-widest ${
+              isAftermathBackdrop
+                ? 'border-slate-500/80 bg-[#0d1017]/90 text-slate-200'
+                : 'border-rose-500 bg-rose-950/90 text-rose-200'
+            }`}
+          >
             <ShieldAlert size={12} />{' '}
-            {outOfAmmo
-              ? 'AMMO DEPLETED · FORCED TO FLEE'
-              : reason === 'timeout'
-                ? 'TIME EXPIRED · INFINITE LOOP BREACH'
-                : `SANCTUARY BREACHED · ${tier.toUpperCase()} SWARM`}
+            {isAftermathBackdrop
+              ? 'CHRONO SANCTUARY · DESTROYED AFTERMATH'
+              : phase === 'final_act' || phase === 'white_blast'
+                ? 'PROFESSOR CHRONO · FINAL WIPING SPELL'
+                : outOfAmmo
+                  ? 'AMMO DEPLETED · BARRIER SURROUNDED'
+                  : reason === 'timeout'
+                    ? 'TIME EXPIRED · BARRIER SURROUNDED'
+                    : `SANCTUARY BREACHED · ${tier.toUpperCase()} SWARM`}
           </span>
         </div>
       </div>
@@ -2145,20 +2498,10 @@ export function LoopingLabyrinthDefeatCutscene({
       <div className="flex flex-wrap items-center justify-between gap-4 border-t-2 border-rose-800/80 bg-[#18070e] px-4 py-3.5">
         <div className="max-w-2xl">
           <div className="text-[10px] font-black uppercase tracking-widest text-rose-400">
-            {tierCfg.boss.name.toUpperCase()} · {tier.toUpperCase()} TIER BREACH
+            {phaseDialogue.speaker}
           </div>
           <p className="mt-1 text-xs sm:text-sm text-rose-100">
-            {outOfAmmo ? (
-              <>
-                Even after loading the <strong>5 emergency reserve shells</strong>, your Chrono-Cannon ran dry and you were forced to flee the Watchtower—leaving{' '}
-                <strong>{tierCfg.boss.name}</strong> and the {tier} swarm to trample the Chrono Sanctuary!
-              </>
-            ) : (
-              <>
-                The {tier} horde ({tierCfg.enemies.map((e) => e.name).join(', ')}) and{' '}
-                <strong>{tierCfg.boss.name}</strong> trampled the Chrono Sanctuary! Rewind and reinforce your C++ loop logic to hold the line.
-              </>
-            )}
+            &ldquo;{phaseDialogue.line}&rdquo;
           </p>
         </div>
 

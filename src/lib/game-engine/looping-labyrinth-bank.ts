@@ -80,11 +80,27 @@ const IMG = '/images/looping-labyrinth';
 export const LABYRINTH_ASSETS = {
   sanctuaryAttacked: `${IMG}/bg-sanctuary-attacked.png`,
   sanctuaryRestored: `${IMG}/bg-sanctuary-restored.png`,
+  sanctuaryDestroyed: `${IMG}/bg-sanctuary-destroyed.png`,
   cannonIdle: `${IMG}/prop-chrono-cannon.png`,
   cannonFire: `${IMG}/prop-chrono-cannon-fire.png`,
   portal: `${IMG}/prop-chrono-portal.png`,
   relic: `${IMG}/prop-chrono-relic.png`,
   masterChrono: `${IMG}/npc-master-chrono.png`,
+  // Front-facing Aion sprites (for Defeat Cutscene behind Professor Chrono)
+  aionFrontIdle: [
+    `${IMG}/anim/aion-front-idle-1.png`,
+    `${IMG}/anim/aion-front-idle-2.png`,
+    `${IMG}/anim/aion-front-idle-3.png`,
+    `${IMG}/anim/aion-front-idle-4.png`,
+  ] as const,
+  aionFrontAttack: [
+    `${IMG}/anim/aion-front-atk-1.png`,
+    `${IMG}/anim/aion-front-atk-2.png`,
+    `${IMG}/anim/aion-front-atk-3.png`,
+    `${IMG}/anim/aion-front-atk-4.png`,
+    `${IMG}/anim/aion-front-atk-5.png`,
+    `${IMG}/anim/aion-front-atk-6.png`,
+  ] as const,
   // Combat VFX
   vfxBolt: `${IMG}/vfx-chrono-bolt.png`,
   vfxImpact: `${IMG}/vfx-impact-burst.png`,

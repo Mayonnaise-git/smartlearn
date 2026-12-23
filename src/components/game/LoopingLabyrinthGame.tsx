@@ -564,13 +564,15 @@ export function LoopingLabyrinthGame({
     );
   }
 
-  // ── PHASE 4: DEFEAT CUTSCENE (DIFFICULTY-SYNCED SWARM & BOSS TRAMPLING) ────
+  // ── PHASE 4: DEFEAT CUTSCENE (SURROUNDED -> FINAL ACT WIPE -> DESTROYED SANCTUARY OUTRO) ──
   if (phase === 'defeat_cutscene') {
     return (
       <LoopingLabyrinthDefeatCutscene
         tier={tier}
+        characterConfig={characterConfig}
         reason={failReason}
         outOfAmmo={defeatOutOfAmmo}
+        sfxEnabled={sfxEnabled}
         onRetry={handleRestart}
         onExit={onExit}
       />
