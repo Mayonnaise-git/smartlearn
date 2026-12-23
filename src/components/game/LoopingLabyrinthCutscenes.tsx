@@ -247,8 +247,8 @@ export function LoopingLabyrinthIntroCutscene({
   const demoCannonRecoil = beat === 1 && demoCycle >= 0.52 && demoCycle < 0.68;
   const demoBoltActive = beat === 1 && demoCycle >= 0.52 && demoCycle < 0.88;
   const demoBoltT = demoBoltActive ? (demoCycle - 0.52) / 0.36 : 0;
-  const demoBoltX = 48 + demoBoltT * 36;
-  const demoBoltY = 67 - Math.sin(Math.PI * demoBoltT) * 10;
+  const demoBoltX = 51 + demoBoltT * 33;
+  const demoBoltY = 63 - Math.sin(Math.PI * demoBoltT) * 10;
   const demoImpactT = beat === 1 && demoCycle >= 0.84 ? (demoCycle - 0.84) / 0.16 : -1;
 
   return (
@@ -469,33 +469,33 @@ export function LoopingLabyrinthIntroCutscene({
               />
             </div>
 
-            {/* Unified Cannon Crew Station: Hero hands literally ON the cannon's rear crank! */}
-            <div className="absolute bottom-[9%] left-[33%] z-30 flex items-end">
+            {/* Unified Cannon Crew Station: Hero same height as Professor Chrono, hands ON the cannon's rear crank! */}
+            <div className="absolute bottom-[6%] left-[30%] z-30 flex items-end">
               {/* Shared floor shadow spanning both Hero boots & Cannon wheels */}
               <div
-                className="pointer-events-none absolute -bottom-1.5 left-2 right-1 h-4 rounded-full bg-black/75 blur-[3px]"
+                className="pointer-events-none absolute -bottom-1.5 left-3 right-2 h-4 rounded-full bg-black/75 blur-[3px]"
                 aria-hidden="true"
               />
 
-              {/* Hero Operator tucked directly behind the cannon breech, actively winding! */}
+              {/* Hero Operator tucked directly behind the cannon breech, same height as Master Chrono! */}
               <div
-                className="relative z-30 -mr-5 sm:-mr-6 mb-0.5 origin-bottom transition-transform duration-100"
+                className="relative z-30 -mr-7 sm:-mr-9 mb-0.5 origin-bottom transition-transform duration-100"
                 style={{
-                  transform: `translateX(${demoCannonRecoil ? -5 : isWinding ? 2 : 0}px)`,
+                  transform: `translateX(${demoCannonRecoil ? -6 : isWinding ? 2 : 0}px)`,
                 }}
               >
                 <CannonOperatorAvatar
                   config={characterConfig}
                   state={demoCannonRecoil ? 'firing' : 'operating'}
-                  className="h-24 sm:h-28 md:h-32 w-auto"
+                  className="h-32 sm:h-40 md:h-44 w-auto"
                 />
               </div>
 
-              {/* Chrono-Cannon with live winding charge glow + recoil */}
+              {/* Chrono-Cannon scaled proportionally to match the full-height Hero Operator */}
               <div
                 className="relative z-20 flex items-end"
                 style={{
-                  transform: `translateX(${demoCannonRecoil ? -7 : 0}px) rotate(${
+                  transform: `translateX(${demoCannonRecoil ? -8 : 0}px) rotate(${
                     demoCannonRecoil ? -5 : isWinding ? Math.sin(t * 24) * 0.8 : 0
                   }deg)`,
                   transformOrigin: 'bottom center',
@@ -504,7 +504,7 @@ export function LoopingLabyrinthIntroCutscene({
                 {/* Glowing cyan temporal charge pulsing at the breech while Hero winds the crank */}
                 {chargePct > 0.08 && (
                   <div
-                    className="pointer-events-none absolute bottom-[38%] left-[12%] h-10 w-10 rounded-full bg-cyan-400/70 blur-md mix-blend-screen"
+                    className="pointer-events-none absolute bottom-[38%] left-[12%] h-12 w-12 rounded-full bg-cyan-400/70 blur-md mix-blend-screen"
                     style={{
                       opacity: chargePct * 0.9,
                       transform: `scale(${0.6 + chargePct * 0.8})`,
@@ -514,7 +514,7 @@ export function LoopingLabyrinthIntroCutscene({
                 <img
                   src={demoCannonRecoil ? LABYRINTH_ASSETS.cannonFire : LABYRINTH_ASSETS.cannonIdle}
                   alt="Chrono-Cannon"
-                  className="h-24 sm:h-32 md:h-36 w-auto"
+                  className="h-28 sm:h-36 md:h-[168px] w-auto"
                   style={{
                     filter: `drop-shadow(0 0 ${12 + chargePct * 16}px rgba(56,189,248,${
                       0.45 + chargePct * 0.5
@@ -986,42 +986,42 @@ interface SanctuaryBystander {
 const SANCTUARY_BYSTANDERS: SanctuaryBystander[] = [
   {
     id: 'civ-1',
-    leftPct: 37,
-    bottomPct: 7.5,
+    leftPct: 33,
+    bottomPct: 5.5,
     facing: -1,
     cheerText: 'HUZZAH! ♪',
     celebratePose: 'dance',
-    scale: 1.55,
+    scale: 3.15,
     config: { gender: 'female', skinTone: 'light', hairColor: 'blonde', hairStyle: 'long', eyeColor: 'blue' },
   },
   {
     id: 'civ-2',
-    leftPct: 68,
-    bottomPct: 8.5,
+    leftPct: 66,
+    bottomPct: 6.5,
     facing: -1,
     cheerText: 'SAVED!',
     celebratePose: 'cheer',
-    scale: 1.5,
+    scale: 3.1,
     config: { gender: 'male', skinTone: 'medium', hairColor: 'black', hairStyle: 'short', eyeColor: 'dark' },
   },
   {
     id: 'civ-3',
     leftPct: 78,
-    bottomPct: 6.5,
+    bottomPct: 5.0,
     facing: -1,
     cheerText: 'THANK YOU! ♪',
     celebratePose: 'dance',
-    scale: 1.62,
+    scale: 3.2,
     config: { gender: 'female', skinTone: 'tan', hairColor: 'auburn', hairStyle: 'ponytail', eyeColor: 'emerald' },
   },
   {
     id: 'civ-4',
-    leftPct: 88,
-    bottomPct: 7.5,
+    leftPct: 90,
+    bottomPct: 6.0,
     facing: -1,
     cheerText: 'BRAVO! ♪',
     celebratePose: 'cheer',
-    scale: 1.55,
+    scale: 3.12,
     config: { gender: 'male', skinTone: 'medium_light', hairColor: 'brown', hairStyle: 'swept', eyeColor: 'amber' },
   },
 ];
@@ -1335,33 +1335,33 @@ export function LoopingLabyrinthVictoryCutscene({
           </div>
         )}
 
-        {/* PLAYER AVATAR: Stands behavedly ('casual') during Examine/Chant/Rewind -> DANCES ('dance') once restored! */}
+        {/* PLAYER AVATAR: Same height as Professor Chrono! Stands behavedly ('casual') -> DANCES ('dance') once restored! */}
         <div
-          className="pointer-events-none absolute bottom-[6%] left-[52%] z-30 flex flex-col items-center"
+          className="pointer-events-none absolute bottom-[5.5%] left-[50%] z-30 flex flex-col items-center"
           style={{ transform: 'translateX(-50%)' }}
         >
           {phase === 'celebrate' && (
             <div
-              className="mb-1 whitespace-nowrap rounded-sm border border-amber-300/90 bg-amber-950/92 px-2 py-0.5 text-[9px] font-black tracking-wide text-amber-200 shadow-md"
+              className="-mb-11 z-20 whitespace-nowrap rounded-sm border border-amber-300/90 bg-amber-950/92 px-2 py-0.5 text-[9px] font-black tracking-wide text-amber-200 shadow-md"
               style={{ transform: `translateY(${Math.sin(t * 5.2) * -3}px)` }}
             >
               WE DID IT! ♪
             </div>
           )}
           <div className="relative flex flex-col items-center">
-            <div className="absolute -bottom-0.5 left-1/2 h-2.5 w-16 -translate-x-1/2 rounded-full bg-black/70 blur-[2px]" />
+            <div className="absolute bottom-0.5 left-1/2 h-3 w-24 -translate-x-1/2 rounded-full bg-black/70 blur-[2.5px]" />
             <BattlePixelHero
               config={characterConfig}
               pose={phase === 'celebrate' ? 'dance' : 'casual'}
               facing={phase === 'celebrate' ? 1 : -1}
               hasSword={false}
-              scale={1.85}
+              scale={3.25}
               className="relative z-10"
             />
           </div>
         </div>
 
-        {/* SANCTUARY CIVILIAN BYSTANDERS: Stand behavedly watching Professor Chrono -> Dance & Cheer after restoration! */}
+        {/* SANCTUARY CIVILIAN BYSTANDERS: Same height as Professor Chrono! Stand behavedly -> Dance & Cheer after restoration! */}
         {SANCTUARY_BYSTANDERS.map((civ, idx) => (
           <div
             key={civ.id}
@@ -1374,14 +1374,14 @@ export function LoopingLabyrinthVictoryCutscene({
           >
             {phase === 'celebrate' && (
               <div
-                className="mb-1 whitespace-nowrap rounded-sm border border-amber-300/85 bg-[#0b192c]/90 px-1.5 py-0.5 text-[8px] font-black tracking-wide text-amber-200 shadow"
+                className="-mb-11 z-20 whitespace-nowrap rounded-sm border border-amber-300/85 bg-[#0b192c]/90 px-1.5 py-0.5 text-[8px] font-black tracking-wide text-amber-200 shadow"
                 style={{ transform: `translateY(${Math.sin(t * 5 + idx * 1.1) * -3}px)` }}
               >
                 {civ.cheerText}
               </div>
             )}
             <div className="relative flex flex-col items-center">
-              <div className="absolute -bottom-0.5 left-1/2 h-2 w-12 -translate-x-1/2 rounded-full bg-black/65 blur-[2px]" />
+              <div className="absolute bottom-0.5 left-1/2 h-2.5 w-20 -translate-x-1/2 rounded-full bg-black/65 blur-[2.5px]" />
               <BattlePixelHero
                 config={civ.config}
                 pose={phase === 'celebrate' ? civ.celebratePose : 'casual'}
@@ -1676,6 +1676,245 @@ export function LoopingLabyrinthVictoryCutscene({
         >
           <Trophy size={14} /> Claim Victory Rewards
         </button>
+      </div>
+    </div>
+  );
+}
+
+// ── 2B. LIVE VICTORY SUMMARY BACKDROP (Professor Chrono, Swaying Relic, Full-Height Avatar & Civilians) ──
+
+export function LoopingLabyrinthVictoryBackdrop({
+  tier,
+  characterConfig,
+}: {
+  tier: GameDifficultyTier;
+  characterConfig: CharacterConfig;
+}) {
+  const t = useCutsceneClock();
+  const relicSwayDeg = Math.sin(t * 1.75) * 6.5;
+  const relicSwayX = Math.sin(t * 1.35) * 6;
+  const relicSwayY = Math.cos(t * 1.75) * 3.5;
+  const pulseCycle = (t * 0.34) % 1;
+  const castBreathY = 1 + Math.sin(t * 2.4) * 0.012;
+
+  return (
+    <div className="relative aspect-[1820/560] w-full overflow-hidden bg-[#0a1518]">
+      {/* Sunlit Restored Chrono Sanctuary */}
+      <img
+        src={LABYRINTH_ASSETS.sanctuaryRestored}
+        alt="Restored Chrono Sanctuary"
+        className="absolute inset-0 h-full w-full object-cover"
+      />
+
+      {/* Gentle bottom & top readability vignette (keeps characters & Relic bright and clear!) */}
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#071512]/80 via-transparent to-[#071512]/40" />
+
+      {/* Rising Fine Purification Motes */}
+      <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
+        {VICTORY_AMBIENT_MOTES.map((m) => {
+          const cycle = (t * m.speed + m.yOffset) % 1;
+          const bottomPct = 4 + cycle * 88;
+          const swayPx = Math.sin(t * m.swayFreq + m.phase) * m.swayAmp;
+          const twinkle = 0.45 + 0.55 * Math.sin(t * 4.5 + m.phase);
+          const edgeFade = Math.sin(cycle * Math.PI);
+          const opacity = Math.min(1, edgeFade * twinkle * 0.9);
+          return (
+            <span
+              key={`summary-mote-${m.id}`}
+              className="absolute rounded-full mix-blend-screen"
+              style={{
+                left: `${m.xPct}%`,
+                bottom: `${bottomPct}%`,
+                width: `${m.size}px`,
+                height: `${m.size}px`,
+                backgroundColor: m.color,
+                boxShadow: `0 0 ${m.size * 2.4}px ${m.color}`,
+                transform: `translateX(${swayPx}px)`,
+                opacity,
+              }}
+            />
+          );
+        })}
+      </div>
+
+      {/* Swaying Purified Chrono Relic in the Sanctuary Archway */}
+      <div
+        className="pointer-events-none absolute left-1/2 top-[22%] z-20 flex items-center justify-center"
+        style={{ transform: `translate(calc(-50% + ${relicSwayX}px), ${relicSwayY}px)` }}
+      >
+        <div
+          className="absolute h-40 w-40 sm:h-48 sm:w-48 rounded-full mix-blend-screen blur-2xl"
+          style={{
+            background:
+              'radial-gradient(circle, rgba(254,240,138,0.72) 0%, rgba(103,232,249,0.36) 44%, transparent 74%)',
+            transform: `scale(${0.88 + Math.sin(t * 2.4) * 0.08})`,
+          }}
+        />
+        <svg
+          viewBox="0 0 240 240"
+          className="absolute h-48 w-48 sm:h-56 sm:w-56 mix-blend-screen"
+          style={{ transform: `rotate(${t * 8}deg)`, opacity: 0.56 }}
+        >
+          <defs>
+            <radialGradient id="summaryRelicRayGrad" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#fef9c3" stopOpacity="0.9" />
+              <stop offset="55%" stopColor="#fde047" stopOpacity="0.28" />
+              <stop offset="100%" stopColor="#67e8f9" stopOpacity="0" />
+            </radialGradient>
+          </defs>
+          {[0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map((deg, idx) => (
+            <polygon
+              key={`sray-${deg}`}
+              points="120,120 113,10 127,10"
+              fill="url(#summaryRelicRayGrad)"
+              opacity={idx % 2 === 0 ? 0.65 : 0.35}
+              transform={`rotate(${deg} 120 120)`}
+            />
+          ))}
+        </svg>
+        <svg
+          viewBox="0 0 220 220"
+          className="absolute h-36 w-36 sm:h-44 sm:w-44 mix-blend-screen"
+          style={{ opacity: 0.8 }}
+        >
+          <g transform={`rotate(${t * 14} 110 110)`}>
+            <circle
+              cx="110"
+              cy="110"
+              r="86"
+              fill="none"
+              stroke="#fde68a"
+              strokeWidth="1.2"
+              strokeDasharray="10 6 2 6"
+              opacity="0.85"
+            />
+          </g>
+          <g transform={`rotate(${-t * 22} 110 110)`}>
+            <circle
+              cx="110"
+              cy="110"
+              r="64"
+              fill="none"
+              stroke="#67e8f9"
+              strokeWidth="1"
+              strokeDasharray="4 5"
+              opacity="0.75"
+            />
+          </g>
+        </svg>
+        <div
+          className="absolute h-24 w-24 rounded-full border border-amber-200/75 mix-blend-screen"
+          style={{
+            transform: `scale(${0.75 + pulseCycle * 1.6})`,
+            opacity: Math.max(0, (1 - pulseCycle) * 0.6),
+            boxShadow: '0 0 12px rgba(103,232,249,0.5)',
+          }}
+        />
+        {RELIC_ORBIT_SPARKS.map((sp) => {
+          const angle = sp.angleOffset + t * sp.speed;
+          const x = Math.cos(angle) * sp.radiusX;
+          const y = Math.sin(angle) * sp.radiusY;
+          const twinkle = 0.4 + 0.6 * Math.sin(t * 5.2 + sp.phase);
+          return (
+            <span
+              key={`sorb-${sp.id}`}
+              className="absolute rounded-full mix-blend-screen"
+              style={{
+                width: `${sp.size}px`,
+                height: `${sp.size}px`,
+                backgroundColor: sp.color,
+                boxShadow: `0 0 ${sp.size * 2.5}px ${sp.color}`,
+                transform: `translate(${x}px, ${y}px)`,
+                opacity: twinkle,
+              }}
+            />
+          );
+        })}
+        <img
+          src={LABYRINTH_ASSETS.relic}
+          alt="Purified Chrono Relic"
+          className="relative z-10 h-18 sm:h-22 md:h-24 w-auto origin-top"
+          style={{
+            transform: `rotate(${relicSwayDeg}deg)`,
+            filter:
+              'drop-shadow(0 0 18px rgba(253,224,71,0.92)) drop-shadow(0 0 32px rgba(103,232,249,0.55))',
+          }}
+        />
+      </div>
+
+      {/* Grounded Professor Chrono celebrating on the left courtyard stones */}
+      <div className="pointer-events-none absolute bottom-[5%] left-[12%] z-25 flex flex-col items-center">
+        <div
+          className="absolute -bottom-1.5 left-1/2 h-5 w-28 -translate-x-1/2 rounded-full border border-cyan-300/50 mix-blend-screen"
+          style={{
+            opacity: 0.5 + Math.sin(t * 2.5) * 0.15,
+            boxShadow: '0 0 12px rgba(103,232,249,0.4)',
+          }}
+        />
+        <div className="absolute -bottom-0.5 left-1/2 h-2.5 w-20 -translate-x-1/2 rounded-full bg-black/75 blur-[3px]" />
+        <img
+          src={LABYRINTH_ASSETS.victoryChronoCast}
+          alt="Professor Chrono"
+          className="relative z-10 h-32 sm:h-40 md:h-44 w-auto origin-bottom"
+          style={{
+            transform: `scaleY(${castBreathY})`,
+            filter:
+              'drop-shadow(0 4px 8px rgba(0,0,0,0.75)) drop-shadow(0 0 10px rgba(56,189,248,0.4))',
+          }}
+        />
+      </div>
+
+      {/* Full-Height Player Avatar dancing joyfully in the courtyard */}
+      <div
+        className="pointer-events-none absolute bottom-[5%] left-[50%] z-25 flex flex-col items-center"
+        style={{ transform: 'translateX(-50%)' }}
+      >
+        <div className="relative flex flex-col items-center">
+          <div className="absolute bottom-0.5 left-1/2 h-3 w-24 -translate-x-1/2 rounded-full bg-black/70 blur-[2.5px]" />
+          <BattlePixelHero
+            config={characterConfig}
+            pose="dance"
+            facing={1}
+            hasSword={false}
+            scale={3.25}
+            className="relative z-10"
+          />
+        </div>
+      </div>
+
+      {/* Full-Height Sanctuary Civilian Students dancing & cheering */}
+      {SANCTUARY_BYSTANDERS.map((civ) => (
+        <div
+          key={`summary-${civ.id}`}
+          className="pointer-events-none absolute z-20 flex flex-col items-center"
+          style={{
+            left: `${civ.leftPct}%`,
+            bottom: `${civ.bottomPct}%`,
+            transform: 'translateX(-50%)',
+          }}
+        >
+          <div className="relative flex flex-col items-center">
+            <div className="absolute bottom-0.5 left-1/2 h-2.5 w-20 -translate-x-1/2 rounded-full bg-black/65 blur-[2.5px]" />
+            <BattlePixelHero
+              config={civ.config}
+              pose={civ.celebratePose}
+              facing={civ.facing}
+              hasSword={false}
+              scale={civ.scale}
+              className="relative z-10"
+            />
+          </div>
+        </div>
+      ))}
+
+      {/* Clean Top-Center Victory Title Overlay (leaves Professor Chrono, Relic, Avatar & Civilians clearly visible!) */}
+      <div className="pointer-events-none absolute inset-x-0 top-3 z-35 flex flex-col items-center px-4 text-center">
+        <span className="rounded-sm border border-emerald-400/85 bg-emerald-950/90 px-3 py-0.5 text-[10px] font-black uppercase tracking-widest text-emerald-200 shadow-lg">
+          REALM 03 PURIFIED · {tier.toUpperCase()} TIER COMPLETE
+        </span>
+        <h2 className="mt-1 text-xl sm:text-2xl md:text-3xl font-black text-amber-200 drop-shadow-[0_3px_10px_rgba(0,0,0,0.95)]">
+          Chrono Sanctuary Restored!
+        </h2>
       </div>
     </div>
   );

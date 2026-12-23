@@ -41,6 +41,7 @@ import { LoopingLabyrinthStage } from '@/components/game/LoopingLabyrinthStage';
 import {
   LoopingLabyrinthDefeatCutscene,
   LoopingLabyrinthIntroCutscene,
+  LoopingLabyrinthVictoryBackdrop,
   LoopingLabyrinthVictoryCutscene,
 } from '@/components/game/LoopingLabyrinthCutscenes';
 
@@ -505,27 +506,10 @@ export function LoopingLabyrinthGame({
     const accuracy = Math.round((creditedCorrect / creditedTotal) * 100);
     return (
       <div className="overflow-hidden rounded-sm border-2 border-emerald-400/90 bg-[#071512] shadow-[0_8px_0_#030b09]">
-        <div className="relative aspect-[1820/520] w-full overflow-hidden">
-          <img
-            src={LABYRINTH_ASSETS.sanctuaryRestored}
-            alt="Restored Chrono Sanctuary"
-            className="h-full w-full object-cover"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#071512] via-[#071512]/35 to-transparent" />
-          <div className="absolute inset-0 flex flex-col items-center justify-center p-4 text-center">
-            <img
-              src={LABYRINTH_ASSETS.relic}
-              alt="Chrono Relic"
-              className="h-20 w-auto drop-shadow-[0_0_24px_rgba(250,204,21,0.95)]"
-            />
-            <span className="mt-2 rounded-sm border border-emerald-400/80 bg-emerald-950/90 px-3 py-0.5 text-[10px] font-black uppercase tracking-widest text-emerald-200">
-              REALM 03 PURIFIED · {tier.toUpperCase()} TIER COMPLETE
-            </span>
-            <h2 className="mt-2 text-2xl sm:text-3xl font-black text-amber-200 drop-shadow">
-              Chrono Sanctuary Restored!
-            </h2>
-          </div>
-        </div>
+        <LoopingLabyrinthVictoryBackdrop
+          tier={tier}
+          characterConfig={characterConfig}
+        />
 
         <div className="space-y-4 p-5">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

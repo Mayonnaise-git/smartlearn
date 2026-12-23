@@ -237,7 +237,7 @@ export function LoopingLabyrinthStage({
           config={characterConfig}
           state={reserveReloadActive ? 'reloading' : sim.operatorState}
           cannonMode={sim.cannonMode}
-          className="h-14 sm:h-16 w-auto"
+          className="h-20 sm:h-24 w-auto"
         />
       </div>
 
@@ -287,7 +287,7 @@ export function LoopingLabyrinthStage({
       {!reserveReloadActive && !isFleeing && reserveShellsLeft > 0 && (
         <div
           className="pointer-events-none absolute z-[955] -translate-x-1/2"
-          style={{ left: `${anchors.cannonPos.x}%`, top: `${anchors.cannonPos.y - 24}%` }}
+          style={{ left: `${anchors.cannonPos.x}%`, top: `${anchors.cannonPos.y - 29}%` }}
         >
           <div className="flex items-center gap-1 rounded-sm border border-amber-400/90 bg-amber-950/92 px-2 py-0.5 text-[9px] font-black uppercase text-amber-200 shadow">
             <span>RESERVE</span>
@@ -321,10 +321,10 @@ export function LoopingLabyrinthStage({
                 : LABYRINTH_ASSETS.cannonIdle
             }
             alt="Chrono-Cannon"
-            className="h-14 sm:h-[72px] w-auto drop-shadow-[0_4px_6px_rgba(0,0,0,0.85)]"
+            className="h-20 sm:h-[92px] w-auto drop-shadow-[0_4px_6px_rgba(0,0,0,0.85)]"
           />
           <div
-            className="-mt-1.5 h-2 w-14 rounded-full bg-black/55 blur-[1.5px]"
+            className="-mt-2 h-2.5 w-20 rounded-full bg-black/55 blur-[1.5px]"
             aria-hidden="true"
           />
         </div>
