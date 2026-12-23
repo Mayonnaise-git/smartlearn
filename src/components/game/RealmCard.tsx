@@ -22,7 +22,10 @@ import type { RealmAccessMode } from '@/lib/ai/syllabus';
 import {
   AnimatedRealmThumbnail,
   hasCustomRealmThumbnail,
+  REALM_INCANTATION_SYMBOLS,
 } from '@/components/game/AnimatedRealmThumbnail';
+
+export type RealmWorldMode = 'auto' | 'cursed' | 'purified' | 'mystery';
 
 interface RealmCardProps {
   scenario: GameScenario;
@@ -41,9 +44,10 @@ interface RealmCardProps {
   studyMaterialCount?: number;
   unreadStudyCount?: number;
   footerRule?: string | null;
+  worldModeOverride?: RealmWorldMode;
 }
 
-type VisualRealmState = 'cursed' | 'purified' | 'sanctuary' | 'destroyed' | 'locked';
+type VisualRealmState = 'cursed' | 'purified' | 'sanctuary' | 'destroyed' | 'locked' | 'mystery';
 
 /**
  * Computes progressive menace/atmosphere based on BOTH:
@@ -517,28 +521,48 @@ export function RealmCard({
   studyMaterialCount = 0,
   unreadStudyCount = 0,
   footerRule = null,
+  worldModeOverride = 'auto',
 }: RealmCardProps) {
-  const isCompleted = !isLocked && Boolean(savedProgress?.completed);
-  const isDestroyed = isLocked && accessMode === 'closed';
-  const visualState: VisualRealmState = isDestroyed
-    ? 'destroyed'
-    : isLocked
-      ? 'locked'
-      : allTiersCompleted
-        ? 'sanctuary'
-        : isCompleted
-          ? 'purified'
-          : 'cursed';
+  const isMysteryMode = worldModeOverride === 'mystery';
+  const isCursedReplayMode = worldModeOverride === 'cursed' && !isLocked;
+  const isPurifiedMode = worldModeOverride === 'purified' && !isLocked;
+  const effectiveLocked = isMysteryMode || isLocked;
+
+  const isCompleted = !effectiveLocked && Boolean(savedProgress?.completed);
+  const isDestroyed = !isMysteryMode && isLocked && accessMode === 'closed';
+  const visualState: VisualRealmState = isMysteryMode
+    ? 'mystery'
+    : isDestroyed
+      ? 'destroyed'
+      : isLocked
+        ? 'locked'
+        : isCursedReplayMode
+          ? 'cursed'
+          : isPurifiedMode
+            ? allTiersCompleted
+              ? 'sanctuary'
+              : 'purified'
+            : allTiersCompleted
+              ? 'sanctuary'
+              : isCompleted
+                ? 'purified'
+                : 'cursed';
+
+  const incantation =
+    REALM_INCANTATION_SYMBOLS[scenario.topicId] || REALM_INCANTATION_SYMBOLS.cp1_variables;
 
   const bestScore = savedProgress?.bestScore;
   const xp = savedProgress?.xp;
   const stars = savedProgress?.stars || 0;
-  const relicUnlocked = !isLocked && savedProgress?.relicUnlocked;
+  const relicUnlocked = !effectiveLocked && savedProgress?.relicUnlocked;
   const isMenacingOpen =
-    visualState === 'cursed' && (scenario.difficultyTier === 'advanced' || scenario.topicId === 'cp1_arrays');
+    visualState === 'cursed' &&
+    (isCursedReplayMode || scenario.difficultyTier === 'advanced' || scenario.topicId === 'cp1_arrays');
 
   const cardBorder =
-    visualState === 'sanctuary'
+    visualState === 'mystery'
+      ? 'border-purple-500/80 bg-gradient-to-b from-[#160a24] via-[#0c0615] to-[#06030a] shadow-[0_6px_0_#040108,0_0_24px_-6px_rgba(168,85,247,0.48)]'
+      : visualState === 'sanctuary'
       ? 'border-amber-400 bg-gradient-to-b from-[#133326] via-[#0c2419] to-[#08170f] hover:border-yellow-300 shadow-[0_6px_0_#04100a,0_0_24px_-4px_rgba(250,204,21,0.38)]'
       : visualState === 'purified'
         ? 'border-emerald-500/80 bg-gradient-to-b from-[#0d2419] to-[#07130d] hover:border-emerald-300 shadow-[0_6px_0_#050806]'
@@ -555,17 +579,17 @@ export function RealmCard({
   return (
     <div
       className={`group relative flex h-[540px] flex-col overflow-hidden border-2 text-left transition-all duration-200 ${cardBorder} ${
-        !isLocked ? 'hover:-translate-y-0.5' : ''
+        !effectiveLocked ? 'hover:-translate-y-0.5' : ''
       }`}
     >
       {/* ── REALM ILLUSTRATION STAGE ── */}
       <div className="relative h-36 w-full shrink-0 overflow-hidden border-b-2 border-black/60">
-        {hasCustomRealmThumbnail(scenario.topicId) ? (
+        {visualState === 'mystery' || hasCustomRealmThumbnail(scenario.topicId) ? (
           <AnimatedRealmThumbnail
             topicId={scenario.topicId}
             tier={scenario.difficultyTier}
             visualState={visualState}
-            alt={`${scenario.realmName} (${scenario.difficultyTier})`}
+            alt={`${scenario.realmName} (${visualState === 'mystery' ? '??? Sealed' : scenario.difficultyTier})`}
           />
         ) : (
           <RealmLandmarkSvg
@@ -599,6 +623,11 @@ export function RealmCard({
               <Sprout size={11} /> PURIFIED ({completedTiersCount}/3)
             </span>
           )}
+          {visualState === 'mystery' && (
+            <span className="inline-flex items-center gap-1 border border-purple-400/85 bg-purple-950/95 px-2 py-0.5 text-[8px] font-black uppercase tracking-wider text-purple-200 shadow-[0_0_10px_rgba(168,85,247,0.45)]">
+              <Lock size={10} className="text-fuchsia-300" /> ??? · SEALED
+            </span>
+          )}
           {visualState === 'cursed' && (
             <span
               className={`inline-flex items-center gap-1 border px-2 py-0.5 text-[8px] font-black uppercase tracking-wider ${
@@ -610,10 +639,35 @@ export function RealmCard({
               }`}
             >
               {isMenacingOpen ? <Skull size={11} /> : scenario.difficultyTier === 'intermediate' ? <Zap size={11} /> : <Flame size={11} />}
-              {isMenacingOpen ? 'MENACING' : scenario.difficultyTier === 'intermediate' ? 'CURSED · MID' : 'OPEN · ENTRY'}
+              {isCursedReplayMode
+                ? 'CURSED REPLAY'
+                : isMenacingOpen
+                  ? 'MENACING'
+                  : scenario.difficultyTier === 'intermediate'
+                    ? 'CURSED · MID'
+                    : 'OPEN · ENTRY'}
             </span>
           )}
-          {visualState === 'destroyed' && (
+          {visualState === 'mystery' && (
+          <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-purple-950/20">
+            <div className="border-y border-purple-400/80 bg-[#0d0518]/90 px-4 py-1.5 text-center shadow-[0_0_20px_rgba(168,85,247,0.5)]">
+              <div className="flex items-center justify-center gap-1.5 text-purple-200">
+                <Lock size={11} className="text-fuchsia-300" />
+                <span
+                  className="text-[9.5px] font-black uppercase tracking-[0.22em]"
+                  style={{ fontFamily: "'Press Start 2P', monospace" }}
+                >
+                  ??? · SEALED
+                </span>
+              </div>
+              <p className="mt-0.5 font-mono text-[8px] font-bold uppercase tracking-widest text-purple-300/85">
+                {incantation.sealTitle} · INCANTATION ACTIVE
+              </p>
+            </div>
+          </div>
+        )}
+
+        {visualState === 'destroyed' && (
             <span className="inline-flex items-center gap-1 border border-emerald-700/80 bg-stone-950/90 px-2 py-0.5 text-[8px] font-black uppercase tracking-wider text-emerald-300/90">
               <Skull size={10} /> RUINED · CLOSED
             </span>
@@ -649,6 +703,25 @@ export function RealmCard({
           </div>
         )}
 
+        {visualState === 'mystery' && (
+          <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-purple-950/20">
+            <div className="border-y border-purple-400/80 bg-[#0d0518]/90 px-4 py-1.5 text-center shadow-[0_0_20px_rgba(168,85,247,0.5)]">
+              <div className="flex items-center justify-center gap-1.5 text-purple-200">
+                <Lock size={11} className="text-fuchsia-300" />
+                <span
+                  className="text-[9.5px] font-black uppercase tracking-[0.22em]"
+                  style={{ fontFamily: "'Press Start 2P', monospace" }}
+                >
+                  ??? · SEALED
+                </span>
+              </div>
+              <p className="mt-0.5 font-mono text-[8px] font-bold uppercase tracking-widest text-purple-300/85">
+                {incantation.sealTitle} · INCANTATION ACTIVE
+              </p>
+            </div>
+          </div>
+        )}
+
         {visualState === 'destroyed' && (
           <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-black/30">
             <div className="border-y-2 border-emerald-500/70 bg-[#101511]/95 px-5 py-1.5 text-center shadow-xl">
@@ -676,7 +749,9 @@ export function RealmCard({
             <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">
               <span
                 className={`shrink-0 border px-1.5 py-0.5 text-[7.5px] font-bold uppercase whitespace-nowrap ${
-                  visualState === 'sanctuary'
+                  visualState === 'mystery'
+                    ? 'border-purple-500/80 bg-purple-950/80 text-purple-200'
+                    : visualState === 'sanctuary'
                     ? 'border-amber-400/80 bg-amber-950/70 text-amber-200'
                     : visualState === 'purified'
                       ? 'border-emerald-600/70 bg-emerald-950/70 text-emerald-300'
@@ -687,15 +762,15 @@ export function RealmCard({
                           : 'border-stone-700 bg-stone-900 text-stone-400'
                 }`}
               >
-                {scenario.conceptBadge}
+                {visualState === 'mystery' ? incantation.sealTitle : scenario.conceptBadge}
               </span>
               <span className="truncate text-[9.5px] font-mono text-stone-400">
-                {scenario.mechanicLabel}
+                {visualState === 'mystery' ? '??? · Sealed Beyond' : scenario.mechanicLabel}
               </span>
             </div>
 
             {/* 3-Tier Completion Pips */}
-            {!isLocked && (
+            {!effectiveLocked && (
               <div className="flex shrink-0 items-center gap-1" title={`${completedTiersCount} of 3 difficulty tiers completed`}>
                 {[1, 2, 3].map((step) => (
                   <span
@@ -716,7 +791,9 @@ export function RealmCard({
           <h3
             title={scenario.realmName}
             className={`mt-1.5 truncate text-[15px] font-black leading-5 transition ${
-              isLocked
+              visualState === 'mystery'
+                ? 'text-purple-200'
+                : isLocked
                 ? 'text-stone-300'
                 : visualState === 'sanctuary'
                   ? 'text-amber-200 group-hover:text-yellow-100'
@@ -729,20 +806,38 @@ export function RealmCard({
           >
             {scenario.realmName}
           </h3>
-          <p title={scenario.title} className="mt-0.5 truncate text-[11px] font-semibold leading-4 text-amber-300/85">
-            {scenario.title}
+          <p
+            title={scenario.title}
+            className={`mt-0.5 truncate text-[11px] font-semibold leading-4 ${
+              visualState === 'mystery' ? 'text-purple-300/75 font-mono' : 'text-amber-300/85'
+            }`}
+          >
+            {visualState === 'mystery' ? '??? · Something Stirs Behind the Seal' : scenario.title}
           </p>
 
           <p
             title={scenario.introStory}
             className={`mt-2 h-[74px] overflow-hidden text-[11px] leading-[18px] ${
-              isLocked ? 'text-stone-400' : 'text-stone-300/90'
+              visualState === 'mystery'
+                ? 'text-purple-200/70 italic'
+                : isLocked
+                  ? 'text-stone-400'
+                  : 'text-stone-300/90'
             }`}
           >
-            {scenario.introStory}
+            {visualState === 'mystery'
+              ? `Bound in hollow stillness by ancient ${scenario.conceptBadge.toLowerCase()} chains (${incantation.glyphs.join(' · ')}). Complete every realm to awaken what waits beyond the blank expanse.`
+              : scenario.introStory}
           </p>
 
-          {isLocked ? (
+          {visualState === 'mystery' ? (
+            <div className="mt-2.5 flex h-9 items-center gap-2 overflow-hidden border border-purple-500/70 bg-purple-950/55 px-2.5 font-mono text-[9.5px] font-bold leading-tight text-purple-200">
+              <Lock size={13} className="shrink-0 text-fuchsia-300" />
+              <span className="truncate">
+                RUNES: {incantation.glyphs.join('  ·  ')}
+              </span>
+            </div>
+          ) : isLocked ? (
             <div
               className={`mt-2.5 flex h-9 items-center gap-2 overflow-hidden border px-2.5 text-[10px] leading-tight ${
                 visualState === 'destroyed'
@@ -801,7 +896,7 @@ export function RealmCard({
 
         {/* ── FOOTER: STATS + RELIC SLOT + ACTION + RULE (FIXED HEIGHT, CLEAN SPACING) ── */}
         <div className="mt-2.5 shrink-0 border-t border-stone-800/80 pt-2.5">
-          {!isLocked && savedProgress && typeof bestScore === 'number' ? (
+          {!effectiveLocked && savedProgress && typeof bestScore === 'number' ? (
             <div className="mb-2 flex h-4 items-center justify-between text-[10px] font-mono">
               <div className="flex items-center gap-1.5 text-lime-300 font-black">
                 <Trophy size={12} />
@@ -821,18 +916,25 @@ export function RealmCard({
             </div>
           ) : (
             <div className="mb-2 flex h-4 items-center truncate text-[10px] font-mono text-stone-500">
-              {visualState === 'destroyed'
-                ? 'CLOSED BY PROFESSOR · NATURE RECLAIMED'
-                : visualState === 'locked'
-                  ? `LOCKED UNTIL SYLLABUS WEEK ${opensWeek ?? '—'}`
-                  : isMenacingOpen
-                    ? 'DREAD TRIAL · CONQUER TO PURIFY'
-                    : 'UNCONQUERED REALM · BREAK THE CURSE'}
+              {visualState === 'mystery'
+                ? 'SEALED BY INCANTATION · AWAITING ALL REALMS'
+                : visualState === 'destroyed'
+                  ? 'CLOSED BY PROFESSOR · NATURE RECLAIMED'
+                  : visualState === 'locked'
+                    ? `LOCKED UNTIL SYLLABUS WEEK ${opensWeek ?? '—'}`
+                    : isMenacingOpen
+                      ? 'DREAD TRIAL · CONQUER TO PURIFY'
+                      : 'UNCONQUERED REALM · BREAK THE CURSE'}
             </div>
           )}
 
           {/* Fixed-height Relic Slot (always present so cards never stretch or shrink) */}
-          {relicUnlocked && scenario.relicReward ? (
+          {visualState === 'mystery' ? (
+            <div className="mb-2.5 flex h-7 items-center gap-2 overflow-hidden rounded border border-purple-700/60 bg-purple-950/35 px-2 text-[9px] text-purple-300/85 font-mono">
+              <Lock size={10} className="shrink-0 text-fuchsia-300" />
+              <span className="truncate font-bold">??? · Sealed Beyond the Abyss</span>
+            </div>
+          ) : relicUnlocked && scenario.relicReward ? (
             <div className="mb-2.5 flex h-7 items-center gap-2 overflow-hidden rounded border border-amber-800/50 bg-amber-950/35 px-2 text-[9px] text-amber-200">
               <span className="shrink-0">{scenario.relicReward.icon}</span>
               <span className="truncate font-bold">{scenario.relicReward.name}</span>
@@ -848,7 +950,16 @@ export function RealmCard({
             </div>
           )}
 
-          {isLocked ? (
+          {visualState === 'mystery' ? (
+            <button
+              type="button"
+              disabled
+              className="flex h-10 w-full cursor-not-allowed items-center justify-center gap-2 border-2 border-purple-700/80 bg-purple-950/70 text-xs font-black uppercase tracking-wider text-purple-300/90"
+            >
+              <Lock size={14} className="text-fuchsia-300" />
+              <span>??? · INCANTATION LOCKED</span>
+            </button>
+          ) : isLocked ? (
             <button
               type="button"
               disabled
@@ -862,24 +973,28 @@ export function RealmCard({
               type="button"
               onClick={() => onSelect(scenario.id)}
               className={`flex h-10 w-full items-center justify-center gap-2 border-2 text-xs font-black uppercase transition ${
-                visualState === 'sanctuary'
-                  ? 'border-yellow-300 bg-gradient-to-r from-amber-400 to-yellow-300 text-amber-950 hover:brightness-110 shadow-[0_3px_0_#92400e]'
-                  : visualState === 'purified'
-                    ? 'border-emerald-400 bg-emerald-500 text-emerald-950 hover:bg-emerald-400 shadow-[0_3px_0_#065f46]'
-                    : isMenacingOpen
-                      ? 'border-rose-400 bg-rose-600 text-white hover:bg-rose-500 shadow-[0_3px_0_#881337]'
-                      : 'border-amber-400 bg-amber-500 text-amber-950 hover:bg-amber-400 shadow-[0_3px_0_#92400e]'
+                isCursedReplayMode
+                  ? 'border-rose-400 bg-rose-600 text-white hover:bg-rose-500 shadow-[0_3px_0_#881337]'
+                  : visualState === 'sanctuary'
+                    ? 'border-yellow-300 bg-gradient-to-r from-amber-400 to-yellow-300 text-amber-950 hover:brightness-110 shadow-[0_3px_0_#92400e]'
+                    : visualState === 'purified'
+                      ? 'border-emerald-400 bg-emerald-500 text-emerald-950 hover:bg-emerald-400 shadow-[0_3px_0_#065f46]'
+                      : isMenacingOpen
+                        ? 'border-rose-400 bg-rose-600 text-white hover:bg-rose-500 shadow-[0_3px_0_#881337]'
+                        : 'border-amber-400 bg-amber-500 text-amber-950 hover:bg-amber-400 shadow-[0_3px_0_#92400e]'
               }`}
             >
               <Gamepad2 size={15} />
               <span>
-                {visualState === 'sanctuary'
-                  ? 'REVISIT SANCTUARY'
-                  : visualState === 'purified'
-                    ? 'REVISIT REALM'
-                    : isMenacingOpen
-                      ? 'CHALLENGE BOSS REALM'
-                      : 'ENTER & PURIFY'}
+                {isCursedReplayMode
+                  ? 'REPLAY CURSED REALM'
+                  : visualState === 'sanctuary'
+                    ? 'REVISIT SANCTUARY'
+                    : visualState === 'purified'
+                      ? 'REVISIT REALM'
+                      : isMenacingOpen
+                        ? 'CHALLENGE BOSS REALM'
+                        : 'ENTER & PURIFY'}
               </span>
               <ArrowRight size={14} />
             </button>

@@ -1953,6 +1953,60 @@ svg.w-5, svg.h-5 { width: 1.375rem; height: 1.375rem; }
   animation: realm-portal-swirl-ccw 3.8s linear infinite;
 }
 
+@keyframes realm-void-ash-drift {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.85);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.72;
+  }
+  75% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translate3d(8px, -22px, 0) scale(1.1);
+    opacity: 0;
+  }
+}
+
+@keyframes realm-vertigo-ring {
+  0% {
+    transform: translate(-50%, -50%) scale(0.45);
+    opacity: 0;
+  }
+  22% {
+    opacity: 0.42;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1.65);
+    opacity: 0;
+  }
+}
+
+@keyframes realm-incantation-pulse {
+  0%, 100% {
+    opacity: 0.78;
+    filter: drop-shadow(0 0 4px rgba(192, 132, 252, 0.55));
+  }
+  50% {
+    opacity: 1;
+    filter: drop-shadow(0 0 9px rgba(232, 121, 249, 0.9));
+  }
+}
+
+.realm-void-ash {
+  animation: realm-void-ash-drift 9.5s ease-in-out infinite;
+}
+
+.realm-vertigo-ring {
+  animation: realm-vertigo-ring 7.2s ease-out infinite;
+}
+
+.realm-incantation-glow {
+  animation: realm-incantation-pulse 4.6s ease-in-out infinite;
+}
+
 [data-realm-paused="true"] * {
   animation-play-state: paused !important;
 }
@@ -2033,7 +2087,10 @@ svg.w-5, svg.h-5 { width: 1.375rem; height: 1.375rem; }
   .realm-torch-flicker,
   .realm-vortex-spin,
   .realm-portal-swirl-cw,
-  .realm-portal-swirl-ccw {
+  .realm-portal-swirl-ccw,
+  .realm-void-ash,
+  .realm-vertigo-ring,
+  .realm-incantation-glow {
     animation: none !important;
   }
 
@@ -2041,7 +2098,9 @@ svg.w-5, svg.h-5 { width: 1.375rem; height: 1.375rem; }
   .realm-mote-rise,
   .realm-ember-rise,
   .realm-smoke-rise,
-  .realm-petal-drift {
+  .realm-petal-drift,
+  .realm-void-ash,
+  .realm-vertigo-ring {
     opacity: 0 !important;
   }
 }

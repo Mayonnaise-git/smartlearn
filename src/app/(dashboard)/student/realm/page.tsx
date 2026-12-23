@@ -15,6 +15,8 @@ import {
   Lock,
   Calendar,
   Brain,
+  Flame,
+  Sprout,
 } from 'lucide-react';
 import { useProfile } from '@/hooks/useProfile';
 import { createClient } from '@/lib/supabase/client';
@@ -74,7 +76,7 @@ import { PlayableRPGRoom } from '@/components/game/PlayableRPGRoom';
 import { CodeTerminal } from '@/components/game/CodeTerminal';
 import { FeedbackDialog } from '@/components/game/FeedbackDialog';
 import { RealmCompletionScreen } from '@/components/game/RealmCompletionScreen';
-import { RealmCard } from '@/components/game/RealmCard';
+import { RealmCard, type RealmWorldMode } from '@/components/game/RealmCard';
 import { StudyScrollModal } from '@/components/game/StudyScrollModal';
 import { StudyHallView } from '@/components/game/StudyHallView';
 import {
@@ -161,6 +163,37 @@ export default function GameRealmPage() {
   const [academicScores, setAcademicScores] = useState<TopicAcademicScore[]>([]);
   const [selectedTierByTopic, setSelectedTierByTopic] = useState<Record<string, GameDifficultyTier>>({});
   const [onlyCurrentNeeds, setOnlyCurrentNeeds] = useState(false);
+
+  // Global Realm World Mode: Auto -> Cursed (Red) -> Purified (Emerald Green) -> ??? (Purple Sealed)
+  const [realmWorldMode, setRealmWorldMode] = useState<RealmWorldMode>('auto');
+  useEffect(() => {
+    try {
+      const savedMode = window.localStorage.getItem('smartlearn_realm_world_mode');
+      if (
+        savedMode === 'auto' ||
+        savedMode === 'cursed' ||
+        savedMode === 'purified' ||
+        savedMode === 'mystery'
+      ) {
+        setRealmWorldMode(savedMode);
+      }
+    } catch {
+      // Ignore storage errors in restricted contexts
+    }
+  }, []);
+
+  const cycleRealmWorldMode = useCallback(() => {
+    setRealmWorldMode((prev) => {
+      const order: RealmWorldMode[] = ['auto', 'cursed', 'purified', 'mystery'];
+      const next = order[(order.indexOf(prev) + 1) % order.length];
+      try {
+        window.localStorage.setItem('smartlearn_realm_world_mode', next);
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  }, []);
 
   // Adventure Mode is organized by the three predefined learning subjects.
   const [selectedSubjectCode, setSelectedSubjectCode] = useState<string>('CP1');
@@ -449,23 +482,46 @@ export default function GameRealmPage() {
   const subjectTopicCards = useMemo(() => {
     const evaluations = learningNeedsReport.topicEvaluations
       .filter((item) => item.subjectCode === selectedSubjectCode)
-      .filter((item) => !onlyCurrentNeeds || item.isCurrentLearningNeed)
+      .filter((item) => {
+        if (realmWorldMode === 'mystery') return true;
+        if (onlyCurrentNeeds && !item.isCurrentLearningNeed) return false;
+        if (realmWorldMode === 'cursed' || realmWorldMode === 'purified') {
+          const hasClearedAnyTier = (['easy', 'intermediate', 'advanced'] as GameDifficultyTier[]).some(
+            (t) => item.tierCompleted[t]
+          );
+          return item.isRealmOpen && hasClearedAnyTier;
+        }
+        return true;
+      })
       .sort((a, b) => a.alignment.weekStart - b.alignment.weekStart);
 
     return evaluations
       .map((evaluation) => {
         const chosenTier = selectedTierByTopic[evaluation.topicId];
-        const activeTier: GameDifficultyTier =
+        let activeTier: GameDifficultyTier =
           chosenTier && evaluation.unlockedTiers.includes(chosenTier)
             ? chosenTier
             : evaluation.recommendedTier;
+
+        // In Cursed / Purified mode, if the default tier isn't completed yet, prefer the highest completed tier
+        if (
+          (realmWorldMode === 'cursed' || realmWorldMode === 'purified') &&
+          !evaluation.tierCompleted[activeTier]
+        ) {
+          const completedOrder: GameDifficultyTier[] = ['advanced', 'intermediate', 'easy'];
+          const highestCompleted = completedOrder.find((t) => evaluation.tierCompleted[t]);
+          if (highestCompleted) {
+            activeTier = highestCompleted;
+          }
+        }
+
         const scenario = GAME_SCENARIOS.find(
           (item) => item.topicId === evaluation.topicId && item.difficultyTier === activeTier
         );
         return scenario ? { evaluation, activeTier, scenario } : null;
       })
       .filter((item): item is NonNullable<typeof item> => Boolean(item));
-  }, [learningNeedsReport, selectedSubjectCode, onlyCurrentNeeds, selectedTierByTopic]);
+  }, [learningNeedsReport, selectedSubjectCode, onlyCurrentNeeds, selectedTierByTopic, realmWorldMode]);
 
   const displayedScenarios = useMemo(
     () => subjectTopicCards.map((card) => card.scenario),
@@ -1016,6 +1072,39 @@ export default function GameRealmPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
+                  onClick={cycleRealmWorldMode}
+                  title="Global Realm World Mode: Auto -> Cursed (replay cleared realms in cursed form) -> Purified (Eden realms) -> ??? (sealed mystery)"
+                  className={`inline-flex items-center gap-1.5 border px-3 py-2 text-[10px] font-black uppercase tracking-wider transition ${
+                    realmWorldMode === 'cursed'
+                      ? 'border-rose-500 bg-rose-950/90 text-rose-200 shadow-[0_0_12px_-2px_rgba(244,63,94,0.5)] hover:border-rose-300'
+                      : realmWorldMode === 'purified'
+                        ? 'border-emerald-400 bg-[#0e241b] text-emerald-200 shadow-[0_0_12px_-2px_rgba(52,211,153,0.4)] hover:border-emerald-300'
+                        : realmWorldMode === 'mystery'
+                          ? 'border-purple-400 bg-purple-950/90 text-purple-200 shadow-[0_0_16px_-2px_rgba(168,85,247,0.65)] hover:border-fuchsia-300'
+                          : 'border-emerald-700 bg-[#0d2018] text-emerald-200 hover:border-amber-400'
+                  }`}
+                >
+                  {realmWorldMode === 'cursed' ? (
+                    <Flame size={12} className="text-rose-400" />
+                  ) : realmWorldMode === 'purified' ? (
+                    <Sprout size={12} className="text-emerald-300" />
+                  ) : realmWorldMode === 'mystery' ? (
+                    <Lock size={12} className="text-fuchsia-300" />
+                  ) : (
+                    <Sparkles size={12} className="text-amber-300" />
+                  )}
+                  <span>
+                    {realmWorldMode === 'auto'
+                      ? 'REALM: AUTO'
+                      : realmWorldMode === 'cursed'
+                        ? 'REALM: CURSED'
+                        : realmWorldMode === 'purified'
+                          ? 'REALM: PURIFIED'
+                          : 'REALM: ???'}
+                  </span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => setOnlyCurrentNeeds((prev) => !prev)}
                   className={`inline-flex items-center gap-1.5 border px-3 py-2 text-[10px] font-bold uppercase tracking-wider transition ${
                     onlyCurrentNeeds
@@ -1025,8 +1114,16 @@ export default function GameRealmPage() {
                 >
                   <Filter size={12} /> {onlyCurrentNeeds ? 'Showing Current Period Needs' : 'Filter: Current Needs Only'}
                 </button>
-                <span className="border border-emerald-800 bg-[#0d2018] px-3 py-2 text-[10px] font-mono text-emerald-200/75">
-                  {subjectTopicCards.filter((c) => c.evaluation.isRealmOpen).length} OPEN · {subjectTopicCards.filter((c) => !c.evaluation.isRealmOpen).length} LOCKED
+                <span
+                  className={`border px-3 py-2 text-[10px] font-mono ${
+                    realmWorldMode === 'mystery'
+                      ? 'border-purple-700/80 bg-purple-950/60 text-purple-200'
+                      : 'border-emerald-800 bg-[#0d2018] text-emerald-200/75'
+                  }`}
+                >
+                  {realmWorldMode === 'mystery'
+                    ? `0 OPEN · ${subjectTopicCards.length} SEALED`
+                    : `${subjectTopicCards.filter((c) => c.evaluation.isRealmOpen).length} OPEN · ${subjectTopicCards.filter((c) => !c.evaluation.isRealmOpen).length} LOCKED`}
                 </span>
               </div>
             </div>
@@ -1046,6 +1143,56 @@ export default function GameRealmPage() {
                     ['easy', 'intermediate', 'advanced'] as GameDifficultyTier[]
                   ).filter((t) => evaluation.tierCompleted[t]).length;
                   const allTiersCompleted = completedTiersCount === 3;
+
+                  if (realmWorldMode === 'mystery') {
+                    return (
+                      <div
+                        id={`realm-${scenario.id}`}
+                        key={evaluation.topicId}
+                        className="scroll-mt-24 flex flex-col gap-1.5"
+                      >
+                        <div className="flex h-[22px] items-center justify-between gap-1.5 overflow-hidden text-[9px] whitespace-nowrap">
+                          <div className="flex min-w-0 items-center gap-1 overflow-hidden">
+                            <span className="shrink-0 font-black uppercase tracking-wider text-purple-200 border border-purple-700/80 bg-purple-950/80 px-1.5 py-0.5">
+                              {evaluation.alignment.cloCode} · W{evaluation.alignment.weekStart}–W{evaluation.alignment.weekEnd}
+                            </span>
+                            <span className="shrink-0 font-mono font-bold text-fuchsia-200/90 border border-purple-800/80 bg-[#140822] px-1.5 py-0.5">
+                              ??? · INCANTATION
+                            </span>
+                          </div>
+                          <span className="inline-flex shrink-0 items-center gap-1 font-black uppercase text-purple-200 border border-purple-500/80 bg-purple-950/90 px-1.5 py-0.5">
+                            <Lock size={10} className="text-fuchsia-300" /> Sealed
+                          </span>
+                        </div>
+
+                        <div className="grid h-[26px] grid-cols-3 gap-1 opacity-75">
+                          {(['easy', 'intermediate', 'advanced'] as GameDifficultyTier[]).map((tier) => (
+                            <div
+                              key={tier}
+                              className="flex h-full items-center justify-center gap-1 border border-purple-800/70 bg-[#12071f] px-2 text-[9px] font-black uppercase tracking-wider text-purple-300/70"
+                            >
+                              <Lock size={9} className="text-fuchsia-400/80" />
+                              <span>???</span>
+                            </div>
+                          ))}
+                        </div>
+
+                        <RealmCard
+                          scenario={scenario}
+                          index={index}
+                          savedProgress={saved}
+                          studentDifficulty={tierRating}
+                          onSelect={startRealm}
+                          isLocked={true}
+                          worldModeOverride="mystery"
+                          accessMode={evaluation.accessMode}
+                          opensWeek={evaluation.alignment.weekStart}
+                          scheduleTag={`??? · SEALED`}
+                          footerRule="Sealed behind an arcane code incantation. Complete all realms to uncover."
+                        />
+                      </div>
+                    );
+                  }
 
                   if (!evaluation.isRealmOpen) {
                     return (
@@ -1291,17 +1438,22 @@ export default function GameRealmPage() {
                         savedProgress={saved}
                         studentDifficulty={tierRating}
                         onSelect={startRealm}
+                        worldModeOverride={realmWorldMode}
                         accessMode={evaluation.accessMode}
                         opensWeek={evaluation.alignment.weekStart}
                         completedTiersCount={completedTiersCount}
                         allTiersCompleted={allTiersCompleted}
                         scheduleTag={`${evaluation.alignment.termPeriod.toUpperCase()} W${evaluation.alignment.weekStart}–W${evaluation.alignment.weekEnd}`}
                         footerRule={
-                          evaluation.nextUnlockRule
-                            ? `Rule: ${evaluation.nextUnlockRule
-                                .replace(' (or reach 85% composite mastery) to master this competency.', ' to master competency.')
-                                .replace('Foundational (Easy)', 'Foundational')}`
-                            : 'All difficulty tiers unlocked for this realm.'
+                          realmWorldMode === 'cursed'
+                            ? 'Global Cursed Mode active — replaying the original cursed realm.'
+                            : realmWorldMode === 'purified'
+                              ? 'Global Purified Mode active — exploring the purified Eden realm.'
+                              : evaluation.nextUnlockRule
+                                ? `Rule: ${evaluation.nextUnlockRule
+                                    .replace(' (or reach 85% composite mastery) to master this competency.', ' to master competency.')
+                                    .replace('Foundational (Easy)', 'Foundational')}`
+                                : 'All difficulty tiers unlocked for this realm.'
                         }
                       />
                     </div>
@@ -1309,22 +1461,76 @@ export default function GameRealmPage() {
                 })}
               </div>
             ) : (
-              <div className="border-2 border-dashed border-emerald-800 bg-[#0d2018] p-8 text-center">
-                <CheckCircle2 className="mx-auto text-emerald-300" size={28} />
-                <h3 className="mt-3 text-sm font-black uppercase text-emerald-200">
-                  All current-period learning needs mastered!
-                </h3>
-                <p className="mx-auto mt-2 max-w-xl text-xs leading-5 text-emerald-100/70">
-                  You have met the target mastery for all active-period syllabus topics in {selectedSubject?.name || selectedSubjectCode}.
-                  Turn off the filter to practice upcoming topics or replay realms.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setOnlyCurrentNeeds(false)}
-                  className="mt-4 inline-flex border border-amber-500 bg-amber-500 px-4 py-2 text-[10px] font-black uppercase text-amber-950"
-                >
-                  Show All Syllabus Realms
-                </button>
+              <div
+                className={`border-2 border-dashed p-8 text-center ${
+                  realmWorldMode === 'cursed'
+                    ? 'border-rose-700/80 bg-[#1a0a10]'
+                    : 'border-emerald-800 bg-[#0d2018]'
+                }`}
+              >
+                {realmWorldMode === 'cursed' ? (
+                  <>
+                    <Flame className="mx-auto text-rose-400" size={28} />
+                    <h3 className="mt-3 text-sm font-black uppercase text-rose-200">
+                      No cleared realms available for Cursed Replay yet
+                    </h3>
+                    <p className="mx-auto mt-2 max-w-xl text-xs leading-5 text-rose-100/75">
+                      Complete a realm first in Auto mode, then toggle back to Cursed mode anytime to revisit its original cursed battlefield.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRealmWorldMode('auto');
+                        try {
+                          window.localStorage.setItem('smartlearn_realm_world_mode', 'auto');
+                        } catch {}
+                      }}
+                      className="mt-4 inline-flex border border-amber-500 bg-amber-500 px-4 py-2 text-[10px] font-black uppercase text-amber-950"
+                    >
+                      Switch to Realm: Auto
+                    </button>
+                  </>
+                ) : realmWorldMode === 'purified' ? (
+                  <>
+                    <Sprout className="mx-auto text-emerald-300" size={28} />
+                    <h3 className="mt-3 text-sm font-black uppercase text-emerald-200">
+                      No purified realms unlocked yet
+                    </h3>
+                    <p className="mx-auto mt-2 max-w-xl text-xs leading-5 text-emerald-100/75">
+                      Purify a realm by defeating its challenge in Auto mode to see its Eden sanctuary here.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRealmWorldMode('auto');
+                        try {
+                          window.localStorage.setItem('smartlearn_realm_world_mode', 'auto');
+                        } catch {}
+                      }}
+                      className="mt-4 inline-flex border border-amber-500 bg-amber-500 px-4 py-2 text-[10px] font-black uppercase text-amber-950"
+                    >
+                      Switch to Realm: Auto
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 className="mx-auto text-emerald-300" size={28} />
+                    <h3 className="mt-3 text-sm font-black uppercase text-emerald-200">
+                      All current-period learning needs mastered!
+                    </h3>
+                    <p className="mx-auto mt-2 max-w-xl text-xs leading-5 text-emerald-100/70">
+                      You have met the target mastery for all active-period syllabus topics in {selectedSubject?.name || selectedSubjectCode}.
+                      Turn off the filter to practice upcoming topics or replay realms.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setOnlyCurrentNeeds(false)}
+                      className="mt-4 inline-flex border border-amber-500 bg-amber-500 px-4 py-2 text-[10px] font-black uppercase text-amber-950"
+                    >
+                      Show All Syllabus Realms
+                    </button>
+                  </>
+                )}
               </div>
             )}
           </section>
@@ -1368,18 +1574,24 @@ export default function GameRealmPage() {
         /* VIEW B-1: REALM 01 — SYNTAX VALLEY CUSTOM FOREST RPG EXPERIENCE     */
         /* ─────────────────────────────────────────────────────────────────── */
         <SyntaxValleyGame
-          key={activeScenario.id}
+          key={`${activeScenario.id}-${realmWorldMode}`}
           tier={activeScenario.difficultyTier}
           characterConfig={characterConfig}
           characterReady={characterReady}
-          isAlreadyPurified={Boolean(
-            realmProgress[
-              getDifficultyProgressKey(
-                activeScenario.id,
-                ratingForDifficultyTier(activeScenario.difficultyTier)
-              )
-            ]?.completed
-          )}
+          isAlreadyPurified={
+            realmWorldMode === 'cursed'
+              ? false
+              : realmWorldMode === 'purified'
+                ? true
+                : Boolean(
+                    realmProgress[
+                      getDifficultyProgressKey(
+                        activeScenario.id,
+                        ratingForDifficultyTier(activeScenario.difficultyTier)
+                      )
+                    ]?.completed
+                  )
+          }
           timerSeconds={resolveRealmTimerSeconds(
             topicEvaluationMap.get('cp1_variables')?.alignment,
             activeScenario.difficultyTier
@@ -1393,18 +1605,24 @@ export default function GameRealmPage() {
         /* VIEW B-2: REALM 02 — LOGIC GATE KEEP ROYAL GATEHOUSE EXPERIENCE     */
         /* ─────────────────────────────────────────────────────────────────── */
         <LogicGateKeepGame
-          key={activeScenario.id}
+          key={`${activeScenario.id}-${realmWorldMode}`}
           tier={activeScenario.difficultyTier}
           characterConfig={characterConfig}
           characterReady={characterReady}
-          isAlreadyPurified={Boolean(
-            realmProgress[
-              getDifficultyProgressKey(
-                activeScenario.id,
-                ratingForDifficultyTier(activeScenario.difficultyTier)
-              )
-            ]?.completed
-          )}
+          isAlreadyPurified={
+            realmWorldMode === 'cursed'
+              ? false
+              : realmWorldMode === 'purified'
+                ? true
+                : Boolean(
+                    realmProgress[
+                      getDifficultyProgressKey(
+                        activeScenario.id,
+                        ratingForDifficultyTier(activeScenario.difficultyTier)
+                      )
+                    ]?.completed
+                  )
+          }
           timerSeconds={resolveRealmTimerSeconds(
             topicEvaluationMap.get('cp1_conditionals')?.alignment,
             activeScenario.difficultyTier
@@ -1418,18 +1636,24 @@ export default function GameRealmPage() {
         /* VIEW B-3: REALM 03 — LOOPING LABYRINTH CHRONO-CANNON EXPERIENCE     */
         /* ─────────────────────────────────────────────────────────────────── */
         <LoopingLabyrinthGame
-          key={activeScenario.id}
+          key={`${activeScenario.id}-${realmWorldMode}`}
           tier={activeScenario.difficultyTier}
           characterConfig={characterConfig}
           characterReady={characterReady}
-          isAlreadyPurified={Boolean(
-            realmProgress[
-              getDifficultyProgressKey(
-                activeScenario.id,
-                ratingForDifficultyTier(activeScenario.difficultyTier)
-              )
-            ]?.completed
-          )}
+          isAlreadyPurified={
+            realmWorldMode === 'cursed'
+              ? false
+              : realmWorldMode === 'purified'
+                ? true
+                : Boolean(
+                    realmProgress[
+                      getDifficultyProgressKey(
+                        activeScenario.id,
+                        ratingForDifficultyTier(activeScenario.difficultyTier)
+                      )
+                    ]?.completed
+                  )
+          }
           timerSeconds={resolveRealmTimerSeconds(
             topicEvaluationMap.get('cp1_loops')?.alignment,
             activeScenario.difficultyTier

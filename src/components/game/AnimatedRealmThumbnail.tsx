@@ -8,7 +8,36 @@ export type RealmThumbnailVisualState =
   | 'purified'
   | 'sanctuary'
   | 'destroyed'
-  | 'locked';
+  | 'locked'
+  | 'mystery';
+
+export const REALM_MYSTERY_THUMBNAIL = '/images/realms/realm-mystery-void.png';
+
+export const REALM_INCANTATION_SYMBOLS: Record<
+  string,
+  { sealTitle: string; glyphs: [string, string, string, string, string, string] }
+> = {
+  cp1_variables: {
+    sealTitle: 'VAR · BINDING',
+    glyphs: ['int', 'const', '=', ';', 'double', 'str'],
+  },
+  cp1_conditionals: {
+    sealTitle: 'LOGIC · SEAL',
+    glyphs: ['if', 'else', '&&', '||', '!=', '?:'],
+  },
+  cp1_loops: {
+    sealTitle: 'LOOP · ETERNITY',
+    glyphs: ['for', 'while', '++', 'break', 'do', '∞'],
+  },
+  cp1_functions: {
+    sealTitle: 'FN · INVOCATION',
+    glyphs: ['void', 'return', '()', 'fn', '{}', 'arg'],
+  },
+  cp1_arrays: {
+    sealTitle: 'ARRAY · VAULT',
+    glyphs: ['[0]', 'arr[]', '[i]', '*ptr', 'size', 'len'],
+  },
+};
 
 interface RealmThumbnailSet {
   cursed: Record<GameDifficultyTier, string>;
@@ -123,22 +152,32 @@ export function AnimatedRealmThumbnail({
   }, []);
 
   const assetSet = REALM_THUMBNAIL_ASSETS[topicId];
-  if (!assetSet) return null;
+  const isMystery = visualState === 'mystery';
+  if (!assetSet && !isMystery) return null;
 
   const isPurified = visualState === 'purified' || visualState === 'sanctuary';
   const isSanctuary = visualState === 'sanctuary';
   const isLocked = visualState === 'locked';
   const isDestroyed = visualState === 'destroyed';
-  const isActive = !isLocked && !isDestroyed;
+  const isActive = !isLocked && !isDestroyed && !isMystery;
 
-  const src = isPurified ? assetSet.purified[tier] : assetSet.cursed[tier];
+  const src = isMystery
+    ? REALM_MYSTERY_THUMBNAIL
+    : isPurified
+      ? assetSet!.purified[tier]
+      : assetSet!.cursed[tier];
 
-  // Image tone treatment for locked / closed states
-  const imgFilterClass = isLocked
-    ? 'grayscale-[68%] brightness-[0.42] contrast-[1.08]'
-    : isDestroyed
-      ? 'sepia-[25%] hue-rotate-[58deg] brightness-[0.42] contrast-[1.06]'
-      : 'brightness-[1.02]';
+  // Image tone treatment for locked / closed / mystery states
+  const imgFilterClass = isMystery
+    ? 'brightness-[0.94] contrast-[1.14] saturate-[1.08]'
+    : isLocked
+      ? 'grayscale-[68%] brightness-[0.42] contrast-[1.08]'
+      : isDestroyed
+        ? 'sepia-[25%] hue-rotate-[58deg] brightness-[0.42] contrast-[1.06]'
+        : 'brightness-[1.02]';
+
+  const incantation =
+    REALM_INCANTATION_SYMBOLS[topicId] || REALM_INCANTATION_SYMBOLS.cp1_variables;
 
   const isSyntaxValley = topicId === 'cp1_variables';
   const isLogicGate = topicId === 'cp1_conditionals';
@@ -2167,6 +2206,200 @@ export function AnimatedRealmThumbnail({
               'linear-gradient(120deg, transparent 25%, rgba(253,224,71,0.18) 50%, transparent 75%)',
           }}
         />
+      )}
+
+      {/* ── MYSTERY (???) HOLLOW VOID PARTICLES + ARCANE CODE INCANTATION CHAINS ── */}
+      {isMystery && (
+        <div className="pointer-events-none absolute inset-0">
+          {/* Deep Peripheral Existential Vignette */}
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                'radial-gradient(ellipse 68% 66% at 47% 36%, transparent 28%, rgba(10, 4, 20, 0.58) 78%, rgba(4, 1, 10, 0.85) 100%)',
+            }}
+          />
+
+          {/* Quiet Hollow Stillness — Concentric Vertigo Ripples from the Abyssal Eye */}
+          <div
+            className="realm-vertigo-ring absolute h-16 w-16 rounded-full border border-purple-300/35"
+            style={{ left: '47%', top: '34%', animationDelay: '0s' }}
+          />
+          <div
+            className="realm-vertigo-ring absolute h-16 w-16 rounded-full border border-fuchsia-300/25"
+            style={{ left: '47%', top: '34%', animationDelay: '2.4s' }}
+          />
+          <div
+            className="realm-vertigo-ring absolute h-16 w-16 rounded-full border border-violet-200/20"
+            style={{ left: '47%', top: '34%', animationDelay: '4.8s' }}
+          />
+
+          {/* Quiet Breathing Void Core Glow */}
+          <div
+            className="realm-crystal-pulse absolute h-20 w-24 -translate-x-1/2 -translate-y-1/2 rounded-full bg-purple-400/25 blur-[6px] mix-blend-screen"
+            style={{ left: '47%', top: '34%', animationDuration: '6.4s' }}
+          />
+
+          {/* Slow Suspended Hollow Grief Ash & Quiet Stillness Motes */}
+          {[
+            { left: '14%', top: '74%', delay: '0s', dur: '10.2s', size: 2, tone: 'bg-purple-200/80 shadow-[0_0_5px_rgba(216,180,254,0.85)]' },
+            { left: '24%', top: '52%', delay: '2.1s', dur: '11.4s', size: 1.5, tone: 'bg-white/75 shadow-[0_0_4px_rgba(233,213,255,0.8)]' },
+            { left: '34%', top: '82%', delay: '4.0s', dur: '9.8s', size: 2, tone: 'bg-violet-300/75 shadow-[0_0_5px_rgba(167,139,250,0.8)]' },
+            { left: '45%', top: '62%', delay: '1.3s', dur: '12.0s', size: 1.5, tone: 'bg-fuchsia-200/80 shadow-[0_0_5px_rgba(240,171,252,0.85)]' },
+            { left: '53%', top: '26%', delay: '3.2s', dur: '10.6s', size: 2, tone: 'bg-white/80 shadow-[0_0_6px_rgba(216,180,254,0.9)]' },
+            { left: '63%', top: '76%', delay: '0.7s', dur: '11.0s', size: 2, tone: 'bg-purple-300/75 shadow-[0_0_5px_rgba(192,132,252,0.85)]' },
+            { left: '74%', top: '44%', delay: '5.1s', dur: '9.4s', size: 1.5, tone: 'bg-indigo-200/80 shadow-[0_0_5px_rgba(199,210,254,0.85)]' },
+            { left: '84%', top: '68%', delay: '2.8s', dur: '10.8s', size: 2, tone: 'bg-purple-200/75 shadow-[0_0_5px_rgba(216,180,254,0.8)]' },
+            { left: '39%', top: '22%', delay: '6.2s', dur: '11.8s', size: 1.5, tone: 'bg-white/70 shadow-[0_0_4px_rgba(255,255,255,0.75)]' },
+          ].map((p, i) => (
+            <span
+              key={i}
+              className={`realm-void-ash absolute rounded-none ${p.tone}`}
+              style={{
+                left: p.left,
+                top: p.top,
+                width: `${p.size}px`,
+                height: `${p.size}px`,
+                animationDelay: p.delay,
+                animationDuration: p.dur,
+              }}
+            />
+          ))}
+
+          {/* Distant Still Stars Inside the Cavern Opening */}
+          {[
+            { left: '41%', top: '12%', delay: '0.4s' },
+            { left: '56%', top: '14%', delay: '2.2s' },
+            { left: '49%', top: '8%', delay: '1.5s' },
+          ].map((s, i) => (
+            <span
+              key={i}
+              className="realm-star-twinkle absolute h-[2px] w-[2px] bg-purple-100 shadow-[0_0_4px_1px_rgba(233,213,255,0.9)]"
+              style={{ left: s.left, top: s.top, animationDelay: s.delay, animationDuration: '5.4s' }}
+            />
+          ))}
+
+          {/* Arcane Sealed Chains + Realm-Specific C++ Code Incantation Glyphs */}
+          <svg
+            viewBox="0 0 320 176"
+            preserveAspectRatio="xMidYMid slice"
+            aria-hidden="true"
+            className="absolute inset-0 h-full w-full"
+          >
+            <defs>
+              <filter id={`rune-glow-${topicId}`} x="-40%" y="-40%" width="180%" height="180%">
+                <feGaussianBlur stdDeviation="1.6" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+            </defs>
+
+            {/* Crossed Heavy Obsidian-Violet Chains Binding the Realm */}
+            <g opacity="0.88">
+              {Array.from({ length: 12 }, (_, i) => {
+                const x1 = -8 + i * 30;
+                const y1 = -6 + i * 16.5;
+                const y2 = 178 - i * 16.5;
+                return (
+                  <g key={i}>
+                    {/* Diagonal Chain A (Top-Left -> Bottom-Right) */}
+                    <rect
+                      x={x1}
+                      y={y1}
+                      width="24"
+                      height="10"
+                      rx="5"
+                      fill="none"
+                      stroke="#1e1030"
+                      strokeWidth="5.5"
+                      transform={`rotate(29 ${x1 + 12} ${y1 + 5})`}
+                    />
+                    <rect
+                      x={x1}
+                      y={y1}
+                      width="24"
+                      height="10"
+                      rx="5"
+                      fill="none"
+                      stroke="#a855f7"
+                      strokeWidth="2.2"
+                      strokeOpacity="0.85"
+                      transform={`rotate(29 ${x1 + 12} ${y1 + 5})`}
+                    />
+                    {/* Diagonal Chain B (Bottom-Left -> Top-Right) */}
+                    <rect
+                      x={x1}
+                      y={y2}
+                      width="24"
+                      height="10"
+                      rx="5"
+                      fill="none"
+                      stroke="#160a24"
+                      strokeWidth="5.5"
+                      transform={`rotate(-29 ${x1 + 12} ${y2 + 5})`}
+                    />
+                    <rect
+                      x={x1}
+                      y={y2}
+                      width="24"
+                      height="10"
+                      rx="5"
+                      fill="none"
+                      stroke="#c084fc"
+                      strokeWidth="2"
+                      strokeOpacity="0.72"
+                      transform={`rotate(-29 ${x1 + 12} ${y2 + 5})`}
+                    />
+                  </g>
+                );
+              })}
+            </g>
+
+            {/* Arcane Code Incantation Glyphs Woven Onto the Chains */}
+            {[
+              { x: 46, y: 38, rot: 26, glyph: incantation.glyphs[0] },
+              { x: 274, y: 38, rot: -26, glyph: incantation.glyphs[1] },
+              { x: 96, y: 66, rot: 26, glyph: incantation.glyphs[2] },
+              { x: 224, y: 66, rot: -26, glyph: incantation.glyphs[3] },
+              { x: 64, y: 138, rot: -26, glyph: incantation.glyphs[4] },
+              { x: 256, y: 138, rot: 26, glyph: incantation.glyphs[5] },
+            ].map((node, idx) => (
+              <g
+                key={idx}
+                transform={`translate(${node.x}, ${node.y}) rotate(${node.rot})`}
+                className="realm-incantation-glow"
+                style={{ animationDelay: `${idx * 0.65}s` }}
+                filter={`url(#rune-glow-${topicId})`}
+              >
+                <rect
+                  x="-22"
+                  y="-9"
+                  width="44"
+                  height="17"
+                  rx="2"
+                  fill="#120620"
+                  fillOpacity="0.88"
+                  stroke="#c084fc"
+                  strokeWidth="1.1"
+                />
+                <text
+                  x="0"
+                  y="3"
+                  textAnchor="middle"
+                  fill="#f3e8ff"
+                  fontSize="9"
+                  fontFamily="monospace"
+                  fontWeight="bold"
+                  letterSpacing="0.5"
+                >
+                  {node.glyph}
+                </text>
+              </g>
+            ))}
+          </svg>
+        </div>
       )}
 
       {/* Iron Chains Overlay when Locked */}
