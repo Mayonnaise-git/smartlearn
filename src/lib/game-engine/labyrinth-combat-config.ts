@@ -41,7 +41,7 @@ export interface LabyrinthSceneAnchors {
 export const LABYRINTH_SCENE_ANCHORS: Record<GameDifficultyTier, LabyrinthSceneAnchors> = {
   easy: {
     cannonPos: { x: 20.8, y: 34.5 },
-    operatorPos: { x: 16.0, y: 34.0 },
+    operatorPos: { x: 17.8, y: 34.4 },
     muzzlePos: { x: 24.0, y: 31.5 },
     aerialMuzzlePos: { x: 22.4, y: 27.0 },
     bastionPos: { x: 18.0, y: 50.0 },
@@ -77,7 +77,7 @@ export const LABYRINTH_SCENE_ANCHORS: Record<GameDifficultyTier, LabyrinthSceneA
 
   intermediate: {
     cannonPos: { x: 20.8, y: 34.5 },
-    operatorPos: { x: 16.0, y: 34.0 },
+    operatorPos: { x: 17.8, y: 34.4 },
     muzzlePos: { x: 24.0, y: 31.5 },
     aerialMuzzlePos: { x: 22.4, y: 27.0 },
     bastionPos: { x: 18.0, y: 50.0 },
@@ -117,7 +117,7 @@ export const LABYRINTH_SCENE_ANCHORS: Record<GameDifficultyTier, LabyrinthSceneA
 
   advanced: {
     cannonPos: { x: 20.8, y: 34.5 },
-    operatorPos: { x: 16.0, y: 34.0 },
+    operatorPos: { x: 17.8, y: 34.4 },
     muzzlePos: { x: 24.0, y: 31.5 },
     aerialMuzzlePos: { x: 22.4, y: 27.0 },
     bastionPos: { x: 18.0, y: 50.0 },
@@ -269,15 +269,15 @@ export const LABYRINTH_ENEMY_STATS: Record<string, EnemyCombatConfig> = {
       attack: [`${ANIM}/sentinel-attack.png`],
     },
   },
-  // Easy Tier Final Boss (Large & Intimidating)
+  // Easy Tier Final Boss (Colossal & Intimidating)
   aion_timekeeper: {
     id: 'aion_timekeeper',
     maxHp: 112,
     moveSpeed: 0.012,
     bastionDamage: 12,
     attackCooldownSec: 2.2,
-    heightPct: 28.5,
-    shadowWidthPx: 76,
+    heightPct: 38.5,
+    shadowWidthPx: 106,
     knockbackResistance: 0.90,
     sizeClass: 'boss',
     locomotion: 'titan',
@@ -337,15 +337,15 @@ export const LABYRINTH_ENEMY_STATS: Record<string, EnemyCombatConfig> = {
     sizeClass: 'elite',
     locomotion: 'titan',
   },
-  // Intermediate Tier Final Boss (Large & Intimidating)
+  // Intermediate Tier Final Boss (Colossal & Intimidating)
   veydrak_sovereign: {
     id: 'veydrak_sovereign',
     maxHp: 169,
     moveSpeed: 0.010,
     bastionDamage: 16,
     attackCooldownSec: 2.2,
-    heightPct: 29.5,
-    shadowWidthPx: 80,
+    heightPct: 40.0,
+    shadowWidthPx: 112,
     knockbackResistance: 0.90,
     sizeClass: 'boss',
     locomotion: 'titan',
@@ -400,15 +400,15 @@ export const LABYRINTH_ENEMY_STATS: Record<string, EnemyCombatConfig> = {
     sizeClass: 'elite',
     locomotion: 'titan',
   },
-  // Advanced Tier Final Boss (Massive & Intimidating)
+  // Advanced Tier Final Boss (Massive Colossus)
   aeon_paradox: {
     id: 'aeon_paradox',
     maxHp: 236,
     moveSpeed: 0.009,
     bastionDamage: 22,
     attackCooldownSec: 2.2,
-    heightPct: 31.0,
-    shadowWidthPx: 86,
+    heightPct: 42.0,
+    shadowWidthPx: 118,
     knockbackResistance: 0.95,
     sizeClass: 'boss',
     locomotion: 'titan',

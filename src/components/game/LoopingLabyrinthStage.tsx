@@ -454,13 +454,35 @@ export function LoopingLabyrinthStage({
               </div>
             )}
 
-            {/* Ground-contact shadow stays pinned to path surface even when moth flies / wisp floats */}
+            {/* Ground-contact shadow & Final Boss Arcane Aura pinned to path surface */}
             <div className="relative flex h-full items-end justify-center">
+              {isBoss && !isDying && (
+                <>
+                  {/* Radiating Crimson-Cyan Final Boss Energy Halo */}
+                  <div
+                    className="pointer-events-none absolute bottom-[12%] left-1/2 h-[88%] w-[150%] -translate-x-1/2 rounded-full mix-blend-screen blur-xl"
+                    style={{
+                      background:
+                        'radial-gradient(circle, rgba(244,63,94,0.58) 0%, rgba(56,189,248,0.34) 48%, transparent 74%)',
+                      transform: `translateX(-50%) scale(${0.92 + Math.sin(sim.elapsedSec * 4.2) * 0.12})`,
+                    }}
+                  />
+                  {/* Ground-Projected Isometric Pulsing Boss Ring */}
+                  <div
+                    className="pointer-events-none absolute bottom-[-6px] left-1/2 -translate-x-1/2 rounded-full border-2 border-rose-400/85 shadow-[0_0_20px_rgba(244,63,94,0.9),inset_0_0_12px_rgba(56,189,248,0.65)]"
+                    style={{
+                      width: `${enemy.combat.shadowWidthPx + 24}px`,
+                      height: '20px',
+                      transform: `translateX(-50%) scale(${0.94 + Math.sin(sim.elapsedSec * 4.8) * 0.08})`,
+                    }}
+                  />
+                </>
+              )}
               <div
-                className="absolute bottom-[-2px] left-1/2 rounded-full bg-black/55 blur-[1.5px]"
+                className="absolute bottom-[-2px] left-1/2 rounded-full bg-black/60 blur-[1.5px]"
                 style={{
                   width: `${enemy.combat.shadowWidthPx}px`,
-                  height: isBoss ? '11px' : '6px',
+                  height: isBoss ? '14px' : '6px',
                   transform: `translateX(-50%) scale(${shadowScale})`,
                 }}
               />
@@ -482,7 +504,7 @@ export function LoopingLabyrinthStage({
                       enemy.hitFlashTimerSec > 0
                         ? 'brightness(2.2) saturate(0.4) drop-shadow(0 0 8px rgba(255,255,255,0.95))'
                         : isBoss
-                          ? 'drop-shadow(0 0 14px rgba(244,63,94,0.65))'
+                          ? 'drop-shadow(0 0 18px rgba(244,63,94,0.85)) drop-shadow(0 6px 8px rgba(0,0,0,0.85))'
                           : 'drop-shadow(0 2px 3px rgba(0,0,0,0.75))',
                   }}
                 />
@@ -510,8 +532,8 @@ export function LoopingLabyrinthStage({
               alt=""
               className={
                 proj.mode === 'aerial'
-                  ? 'h-9 sm:h-11 w-auto drop-shadow-[0_0_14px_rgba(34,211,238,0.95)]'
-                  : 'h-7 sm:h-9 w-auto drop-shadow-[0_0_12px_rgba(250,204,21,0.9)]'
+                  ? 'h-9 sm:h-11 w-auto mix-blend-screen drop-shadow-[0_0_14px_rgba(34,211,238,0.95)]'
+                  : 'h-7 sm:h-9 w-auto mix-blend-screen drop-shadow-[0_0_12px_rgba(250,204,21,0.9)]'
               }
             />
           </div>
@@ -545,7 +567,7 @@ export function LoopingLabyrinthStage({
               <img
                 src={LABYRINTH_ASSETS.vfxImpact}
                 alt=""
-                className="h-16 sm:h-20 w-auto drop-shadow-[0_0_16px_rgba(250,204,21,0.9)]"
+                className="h-16 sm:h-20 w-auto mix-blend-screen drop-shadow-[0_0_16px_rgba(250,204,21,0.9)]"
               />
             )}
             {vfx.kind === 'aerial_impact' && (
@@ -553,12 +575,12 @@ export function LoopingLabyrinthStage({
                 <img
                   src={LABYRINTH_ASSETS.vfxShockwave}
                   alt=""
-                  className="h-24 w-auto"
+                  className="h-24 w-auto mix-blend-screen"
                 />
                 <img
                   src={LABYRINTH_ASSETS.vfxImpact}
                   alt=""
-                  className="absolute h-20 w-auto drop-shadow-[0_0_20px_rgba(34,211,238,0.95)]"
+                  className="absolute h-20 w-auto mix-blend-screen drop-shadow-[0_0_20px_rgba(34,211,238,0.95)]"
                 />
               </div>
             )}
@@ -566,7 +588,7 @@ export function LoopingLabyrinthStage({
               <img
                 src={LABYRINTH_ASSETS.vfxRiftStrike}
                 alt=""
-                className="h-24 sm:h-28 w-auto drop-shadow-[0_0_18px_rgba(244,63,94,0.95)]"
+                className="h-24 sm:h-28 w-auto mix-blend-screen drop-shadow-[0_0_18px_rgba(244,63,94,0.95)]"
               />
             )}
           </div>

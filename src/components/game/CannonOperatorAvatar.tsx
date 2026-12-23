@@ -82,19 +82,21 @@ export function CannonOperatorAvatar({
       };
 
       // State-specific body posture offsets (strictly grounded at feet y=45)
+      const crankCycle = t * (cannonMode === 'aerial' ? 12 : 8.5);
+      const isWinding = state === 'operating' || state === 'preparing';
       const breathY = state === 'idle' ? (Math.sin(t * 3.2) > 0.4 ? 1 : 0) : 0;
-      const leanX =
-        state === 'preparing' || state === 'operating'
-          ? 2
-          : state === 'firing'
-            ? -2
-            : state === 'hit'
-              ? -3
-              : 0;
-      const crouchY = state === 'firing' || state === 'hit' ? 1 : 0;
+      const windBobY = isWinding ? Math.round(Math.sin(crankCycle) * 1.4) : 0;
+      const leanX = isWinding
+        ? 3 + Math.round(Math.cos(crankCycle) * 1.2)
+        : state === 'firing'
+          ? -3
+          : state === 'hit'
+            ? -3
+            : 1;
+      const crouchY = state === 'firing' || state === 'hit' ? 2 : isWinding ? 1 : 0;
 
-      const bx = 13 + leanX;
-      const by = 10 + breathY + crouchY;
+      const bx = 12 + leanX;
+      const by = 10 + breathY + crouchY + windBobY;
 
       // 1. Grounded Contact Shadow directly beneath boots
       px(10, 44, 22, 3, 'rgba(0,0,0,0.42)');
@@ -138,43 +140,47 @@ export function CannonOperatorAvatar({
         px(bx + 8, by + 6, 3, 1, '#1A1208');
       }
 
-      // 5. Cannon-Operating Arms & Interactive Props (per 6 required states)
+      // 5. Cannon-Operating Arms & Interactive Props (reaching right onto the cannon breech/crank)
       if (state === 'idle') {
-        // Hands resting ready on cannon brass control crank
-        px(bx + 11, by + 15, 7, 3, '#F2F0EE');
-        px(bx + 17, by + 15, 3, 3, skin.base);
+        // Both hands resting ready on the cannon's brass crank handle
+        px(bx + 11, by + 15, 9, 3, '#F2F0EE');
+        px(bx + 19, by + 15, 3, 3, skin.base);
         // Brass control lever grip
-        px(bx + 19, by + 13, 2, 7, '#D4A820');
+        px(bx + 21, by + 13, 2, 7, '#D4A820');
       } else if (state === 'preparing') {
-        // Reaching forward to align brass sights & prime firing pin
-        px(bx + 11, by + 14, 9, 3, '#F2F0EE');
-        px(bx + 19, by + 14, 3, 3, skin.base);
-        px(bx + 21, by + 11, 2, 6, '#38BDF8'); // priming spark
+        // Reaching forward to prime the breech & turn the elevation crank
+        const primeDy = Math.round(Math.sin(crankCycle) * 2);
+        px(bx + 11, by + 14, 10, 3, '#F2F0EE');
+        px(bx + 20, by + 14 + primeDy, 3, 3, skin.base);
+        px(bx + 22, by + 11 + primeDy, 3, 6, '#38BDF8'); // priming temporal spark
       } else if (state === 'operating') {
-        // Actively cranking the elevation gear wheel (faster upward crank for aerial mode)
-        const crankAngle = t * (cannonMode === 'aerial' ? 14 : 10);
-        const handDy = Math.round(Math.sin(crankAngle) * 2.5);
-        const handDx = Math.round(Math.cos(crankAngle) * 2);
-        px(bx + 11, by + 15, 7 + handDx, 3, '#F2F0EE');
-        px(bx + 17 + handDx, by + 15 + handDy, 3, 3, skin.base);
-        // Spinning brass gear crank
-        px(bx + 19, by + 13, 4, 6, '#D4A820');
-        px(bx + 20, by + 15, 2, 2, '#FEF08A');
+        // Actively WINDING the brass crank wheel in a full circular motion!
+        const handDy = Math.round(Math.sin(crankCycle) * 3.5);
+        const handDx = Math.round(Math.cos(crankCycle) * 3.0);
+        // Back arm reaching for the crank
+        px(bx + 10, by + 14, 9 + Math.round(handDx * 0.5), 2, '#D8D6D2');
+        // Front arm pumping in circular crank motion
+        px(bx + 11, by + 15 + Math.round(handDy * 0.4), 9 + handDx, 3, '#F2F0EE');
+        px(bx + 19 + handDx, by + 15 + handDy, 3, 3, skin.base);
+        // Spinning brass gear wheel + glowing cyan charge hub
+        px(bx + 21, by + 13, 5, 7, '#9B7214');
+        px(bx + 22, by + 14, 3, 5, '#D4A820');
+        px(bx + 22 + Math.round(handDx * 0.4), by + 15 + Math.round(handDy * 0.4), 2, 2, '#7DD3FC');
       } else if (state === 'firing') {
-        // Bracing against recoil while pulling the glowing firing lanyard!
-        px(bx + 10, by + 14, 7, 3, '#F2F0EE');
-        px(bx + 16, by + 13, 3, 3, skin.base);
-        // Glowing trigger lanyard pulled taut
-        px(bx + 18, by + 14, 7, 1, '#FACC15');
-        px(bx + 22, by + 12, 3, 4, '#38BDF8');
+        // Bracing against recoil while yanking the glowing firing lanyard!
+        px(bx + 10, by + 14, 8, 3, '#F2F0EE');
+        px(bx + 17, by + 13, 3, 3, skin.base);
+        // Glowing trigger lanyard pulled taut into cannon breech
+        px(bx + 19, by + 14, 8, 1, '#FACC15');
+        px(bx + 24, by + 12, 3, 4, '#38BDF8');
       } else if (state === 'reloading') {
-        // Loading a glowing cyan Chrono-Shell into the breech!
-        const lift = Math.round(Math.sin(t * 10) * 2);
-        px(bx + 11, by + 16 + lift, 7, 3, '#F2F0EE');
-        px(bx + 17, by + 15 + lift, 3, 3, skin.base);
+        // Ramming a glowing cyan Chrono-Shell straight into the breech!
+        const pushX = Math.round(Math.sin(t * 11) * 2.5);
+        px(bx + 11, by + 15, 8 + pushX, 3, '#F2F0EE');
+        px(bx + 18 + pushX, by + 15, 3, 3, skin.base);
         // Glowing Chrono-Shell held in hands
-        px(bx + 19, by + 13 + lift, 5, 4, '#0284C7');
-        px(bx + 20, by + 14 + lift, 3, 2, '#7DD3FC');
+        px(bx + 20 + pushX, by + 14, 6, 4, '#0284C7');
+        px(bx + 21 + pushX, by + 15, 4, 2, '#7DD3FC');
       } else if (state === 'hit') {
         // Bracing defensively with arm raised against shockwave
         px(bx + 10, by + 11, 5, 3, '#F2F0EE');

@@ -7,6 +7,7 @@ import {
   RotateCcw,
   ShieldAlert,
   SkipForward,
+  Skull,
   Sparkles,
   Swords,
   Trophy,
@@ -21,9 +22,7 @@ import {
 import { getEnemyCombatConfig } from '@/lib/game-engine/labyrinth-combat-config';
 
 /**
- * Shared 60 FPS animation clock hook for real choreographed cutscene motion
- * (flying fireballs, falling debris, lightning strikes, camera shake,
- *  marching/flapping/stomping sprites, and boss slams).
+ * Shared 60 FPS animation clock hook for real choreographed cutscene motion.
  */
 function useCutsceneClock(): number {
   const [elapsedSec, setElapsedSec] = useState(0);
@@ -55,7 +54,6 @@ function getAnimatedSprite(
 
   if (mode === 'attack' && frames.attack.length > 0) {
     if (frames.attack.length >= 2) {
-      // 2-stage boss attack cycle (windup -> smash)
       const phase = (t * 0.85) % 1;
       return phase < 0.48 ? frames.attack[0] : frames.attack[1];
     }
@@ -79,7 +77,35 @@ function getAnimatedSprite(
   return fallbackSprite;
 }
 
-// ── 1. INTRO CUTSCENE: LIVE ANIMATED SIEGE, CANNON DEMO & WAVE ENTRANCE ──────
+function getEnemyRoleBadge(enemyId: string): { label: string; color: string } {
+  const combat = getEnemyCombatConfig(enemyId);
+  if (combat.locomotion === 'crawl') {
+    return { label: 'FAST RUSHER', color: 'border-amber-400/70 bg-amber-950/90 text-amber-200' };
+  }
+  if (combat.locomotion === 'fly') {
+    return { label: 'FAST FLYER', color: 'border-cyan-400/70 bg-cyan-950/90 text-cyan-200' };
+  }
+  if (combat.locomotion === 'float') {
+    return { label: 'SPIRIT FLOATER', color: 'border-sky-400/70 bg-sky-950/90 text-sky-200' };
+  }
+  if (combat.knockbackResistance >= 0.6) {
+    return { label: 'ARMORED TANK', color: 'border-purple-400/70 bg-purple-950/90 text-purple-200' };
+  }
+  return { label: 'VANGUARD', color: 'border-slate-400/70 bg-slate-900/90 text-slate-200' };
+}
+
+/** Soft top-and-bottom feather mask so tall vertical VFX never show hard rectangular crop edges. */
+const FEATHER_TOP_MASK: React.CSSProperties = {
+  WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, black 24%, black 92%, transparent 100%)',
+  maskImage: 'linear-gradient(to bottom, transparent 0%, black 24%, black 92%, transparent 100%)',
+};
+
+const FEATHER_ALL_MASK: React.CSSProperties = {
+  WebkitMaskImage: 'radial-gradient(ellipse 68% 68% at 50% 54%, black 42%, transparent 100%)',
+  maskImage: 'radial-gradient(ellipse 68% 68% at 50% 54%, black 42%, transparent 100%)',
+};
+
+// ── 1. INTRO CUTSCENE: 4 CINEMATIC BEATS (SIEGE · CANNON · VANGUARD · EPIC BOSS) ──
 
 export function LoopingLabyrinthIntroCutscene({
   tier,
@@ -90,9 +116,10 @@ export function LoopingLabyrinthIntroCutscene({
   characterConfig: CharacterConfig;
   onStartBattle: () => void;
 }) {
-  const [beat, setBeat] = useState<0 | 1 | 2>(0);
+  const [beat, setBeat] = useState<0 | 1 | 2 | 3>(0);
   const t = useCutsceneClock();
   const tierCfg = LABYRINTH_TIERS[tier];
+  const bossCombat = getEnemyCombatConfig(tierCfg.boss.id);
 
   const beats = [
     {
@@ -103,10 +130,15 @@ export function LoopingLabyrinthIntroCutscene({
     {
       tag: 'ROYAL AUTHORIZATION · CHRONO-CANNON',
       speaker: 'MASTER CHRONO',
-      line: 'Hero, I grant you full permission to command the Watchtower Chrono-Cannon! Trace every C++ loop, break every infinite trap, and blast the horde before they breach our gates!',
+      line: 'Hero, take the Watchtower Chrono-Cannon! Wind the temporal crank, trace every C++ loop, and blast the horde before they breach our gates!',
     },
     {
-      tag: `${tierCfg.atmosphereName.toUpperCase()} · ${tier.toUpperCase()} TIER`,
+      tag: `${tierCfg.atmosphereName.toUpperCase()} · ENEMY VANGUARD`,
+      speaker: 'MASTER CHRONO · TACTICAL BRIEFING',
+      line: `Scout report: ${tierCfg.enemies.map((e) => e.name).join(', ')} are pouring through the Rift! Watch their speed and armor—every correct loop answer unleashes a barrage!`,
+    },
+    {
+      tag: `FINAL BOSS REVEAL · ${tier.toUpperCase()} TIER`,
       speaker: `${tierCfg.boss.name.toUpperCase()}`,
       line: tierCfg.boss.taunt,
     },
@@ -115,51 +147,57 @@ export function LoopingLabyrinthIntroCutscene({
   const current = beats[beat];
 
   // ── Real-time Destruction Physics (Beat 0 & 1) ──
-  // 3 staggered meteor fireballs arcing from top-right to plaza ground with real impacts
+  // 3 staggered meteor fireballs arcing cleanly onto the stone courtyard with grounded debris splash
   const fireballs = [0, 1, 2].map((i) => {
-    const cycle = (t * 0.72 + i * 0.34) % 1;
-    const inFlight = cycle < 0.68;
-    const f = Math.min(1, cycle / 0.68);
-    const startX = 68 + i * 11;
-    const endX = 24 + i * 21;
+    const cycle = (t * 0.56 + i * 0.34) % 1;
+    const inFlight = cycle < 0.62;
+    const f = Math.min(1, cycle / 0.62);
+    const startX = 62 + i * 11;
+    const endX = 32 + i * 18;
+    const endY = 74 + (i % 2) * 5;
     const x = startX + (endX - startX) * f;
-    const y = -8 + (78 + (i % 2) * 6) * f;
-    const impactAge = !inFlight ? (cycle - 0.68) / 0.32 : -1;
-    return { i, inFlight, x, y, endX, endY: 72 + (i % 2) * 6, impactAge };
+    const y = -8 + (endY + 8) * f;
+    const impactAge = !inFlight ? (cycle - 0.62) / 0.38 : -1;
+    return { i, inFlight, x, y, endX, endY, impactAge };
   });
 
-  // 4 falling stone debris chunks tumbling down with gravity
-  const debrisList = [0, 1, 2, 3].map((i) => {
-    const p = (t * (0.48 + i * 0.07) + i * 0.27) % 1;
-    return {
-      i,
-      x: 18 + i * 19 + Math.sin(p * 4 + i) * 2.5,
-      y: -10 + p * p * 105,
-      rot: p * (i % 2 === 0 ? 320 : -280),
-      opacity: p < 0.85 ? 0.92 : (1 - p) / 0.15,
-    };
-  });
+  // Irregular lightning strikes + sky flash + subtle camera shake
+  const bolt1Active = (t * 1.05) % 2.9 < 0.18;
+  const bolt2Active = ((t + 1.35) * 1.05) % 3.2 < 0.17;
+  const anyFireballImpact = fireballs.some((fb) => fb.impactAge >= 0 && fb.impactAge < 0.35);
 
-  // Irregular lightning strikes + sky flash + camera shake on lightning/fireball impact
-  const bolt1Active = (t * 1.1) % 2.4 < 0.22;
-  const bolt2Active = ((t + 1.05) * 1.1) % 2.7 < 0.20;
-  const anyFireballImpact = fireballs.some((fb) => fb.impactAge >= 0 && fb.impactAge < 0.45);
-  const shakeIntensity = bolt1Active || bolt2Active ? 4.5 : anyFireballImpact ? 3.2 : 0;
+  // Beat 3 (Epic Boss Reveal): Heavy rhythmic stomp shockwave + lightning flash
+  const bossStompPhase = (t * 0.95) % 1;
+  const bossStompHit = beat === 3 && bossStompPhase > 0.78;
+  const bossLightning = beat === 3 && ((t * 1.1) % 2.8 < 0.16);
+
+  const shakeIntensity =
+    beat < 2
+      ? bolt1Active || bolt2Active
+        ? 3.8
+        : anyFireballImpact
+          ? 2.6
+          : 0
+      : beat === 3 && (bossStompHit || bossLightning)
+        ? 4.0
+        : 0;
   const shakeX = shakeIntensity ? Math.sin(t * 95) * shakeIntensity : 0;
   const shakeY = shakeIntensity ? Math.cos(t * 110) * (shakeIntensity * 0.6) : 0;
 
-  // Beat 1: Live repeating Chrono-Cannon shot flying into the Rift Portal every 1.7s
-  const demoCycle = (t * 0.62) % 1;
-  const demoBoltActive = beat === 1 && demoCycle < 0.62;
-  const demoBoltT = Math.min(1, demoCycle / 0.62);
-  const demoBoltX = 44 + demoBoltT * 42;
-  const demoBoltY = 67 - Math.sin(Math.PI * demoBoltT) * 12;
-  const demoCannonRecoil = beat === 1 && demoCycle < 0.16;
-  const demoImpactT = beat === 1 && demoCycle >= 0.62 ? (demoCycle - 0.62) / 0.38 : -1;
-
-  // Beat 2: Boss stomp tremor
-  const bossStompShake =
-    beat === 2 && Math.abs(Math.sin(t * 3.8)) > 0.94 ? Math.sin(t * 80) * 2.2 : 0;
+  // Beat 1: Live repeating Chrono-Cannon cycle:
+  // 0.00..0.52 = Hero actively WINDING/CRANKING the cannon (blue coil charge builds)
+  // 0.52..0.68 = FIRING + recoil + muzzle flash
+  // 0.52..0.92 = Chrono-Bolt streaks across Sanctuary into the Rift Portal
+  // 0.85..1.00 = Impact burst on the Rift Portal
+  const demoCycle = (t * 0.52) % 1;
+  const isWinding = beat === 1 && demoCycle < 0.52;
+  const chargePct = isWinding ? demoCycle / 0.52 : demoCycle < 0.68 ? 1 : 0;
+  const demoCannonRecoil = beat === 1 && demoCycle >= 0.52 && demoCycle < 0.68;
+  const demoBoltActive = beat === 1 && demoCycle >= 0.52 && demoCycle < 0.88;
+  const demoBoltT = demoBoltActive ? (demoCycle - 0.52) / 0.36 : 0;
+  const demoBoltX = 48 + demoBoltT * 36;
+  const demoBoltY = 67 - Math.sin(Math.PI * demoBoltT) * 10;
+  const demoImpactT = beat === 1 && demoCycle >= 0.84 ? (demoCycle - 0.84) / 0.16 : -1;
 
   return (
     <div className="overflow-hidden rounded-sm border-2 border-amber-500/80 bg-[#090d18] shadow-[0_8px_0_#04070e]">
@@ -167,115 +205,136 @@ export function LoopingLabyrinthIntroCutscene({
       <div
         className="relative aspect-[1820/640] w-full overflow-hidden bg-[#0b101d]"
         style={{
-          transform: `translate(${shakeX + bossStompShake}px, ${shakeY}px)`,
+          transform: `translate(${shakeX}px, ${shakeY}px)`,
         }}
       >
-        {/* Backdrop switches to Tier Labyrinth preview on Beat 2 */}
+        {/* Backdrop: Sanctuary Attacked (Beat 0-1) -> Tier Map (Beat 2-3) */}
         <img
-          src={beat === 2 ? tierCfg.bgActive : LABYRINTH_ASSETS.sanctuaryAttacked}
-          alt="Chrono Sanctuary Under Attack"
+          src={beat >= 2 ? tierCfg.bgActive : LABYRINTH_ASSETS.sanctuaryAttacked}
+          alt="Chrono Sanctuary Stage"
           className="h-full w-full object-cover transition-all duration-500"
           style={{
             filter:
               beat < 2 && (bolt1Active || bolt2Active)
-                ? 'brightness(1.38) contrast(1.18) saturate(1.2)'
-                : beat === 0
-                  ? 'contrast(1.1) saturate(1.15)'
-                  : 'brightness(0.95)',
+                ? 'brightness(1.32) contrast(1.14) saturate(1.18)'
+                : beat === 3
+                  ? bossLightning
+                    ? 'brightness(0.82) contrast(1.3) saturate(1.25)'
+                    : 'brightness(0.46) contrast(1.25) saturate(1.18)'
+                  : beat === 2
+                    ? 'brightness(0.84) contrast(1.06)'
+                    : 'contrast(1.06) saturate(1.1)',
           }}
         />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#070b14] via-transparent to-[#070b14]/55" />
+        <div
+          className={`pointer-events-none absolute inset-0 ${
+            beat === 3
+              ? 'bg-[radial-gradient(ellipse_at_68%_55%,rgba(244,63,94,0.16)_0%,rgba(7,11,20,0.68)_58%,rgba(3,5,12,0.92)_100%)]'
+              : 'bg-gradient-to-t from-[#070b14] via-transparent to-[#070b14]/50'
+          }`}
+        />
 
-        {/* Beat 0 & 1: REAL MOVING DESTRUCTION EFFECTS */}
+        {/* Beat 0 & 1: SEAMLESSLY EMBEDDED SANCTUARY SIEGE VFX (Screen-blended & Ground-anchored) */}
         {beat < 2 && (
           <>
-            {/* Flickering Rift Lightning Bolts */}
+            {/* Flickering Rift Lightning Bolts (screen-blended into storm sky) */}
             {bolt1Active && (
               <img
                 src={LABYRINTH_ASSETS.vfxLightning}
                 alt=""
-                className="pointer-events-none absolute left-[22%] top-0 z-10 h-[70%] w-auto drop-shadow-[0_0_24px_rgba(168,85,247,0.95)]"
+                className="pointer-events-none absolute left-[24%] top-0 z-10 h-[68%] w-auto mix-blend-screen"
+                style={{
+                  ...FEATHER_TOP_MASK,
+                  filter: 'drop-shadow(0 0 16px rgba(168,85,247,0.9))',
+                }}
               />
             )}
             {bolt2Active && (
               <img
                 src={LABYRINTH_ASSETS.vfxLightning}
                 alt=""
-                className="pointer-events-none absolute right-[24%] top-0 z-10 h-[62%] w-auto drop-shadow-[0_0_24px_rgba(56,189,248,0.95)]"
+                className="pointer-events-none absolute right-[22%] top-0 z-10 h-[62%] w-auto mix-blend-screen"
+                style={{
+                  ...FEATHER_TOP_MASK,
+                  filter: 'drop-shadow(0 0 16px rgba(56,189,248,0.9))',
+                }}
               />
             )}
 
-            {/* Rising Smoke Plumes drifting upward */}
-            {[0, 1, 2].map((i) => {
-              const sp = (t * 0.22 + i * 0.33) % 1;
-              return (
-                <img
-                  key={`smoke-${i}`}
-                  src={LABYRINTH_ASSETS.vfxSmoke}
-                  alt=""
-                  className="pointer-events-none absolute z-10 h-32 w-auto"
-                  style={{
-                    left: `${12 + i * 28 + Math.sin(t + i) * 3}%`,
-                    bottom: `${4 + sp * 36}%`,
-                    opacity: Math.sin(sp * Math.PI) * 0.72,
-                    transform: `scale(${0.8 + sp * 0.55})`,
-                  }}
-                />
-              );
-            })}
-
-            {/* Falling Debris tumbling down from crumbling arches */}
-            {debrisList.map((d) => (
+            {/* Grounded Billowing Smoke Plumes (anchored to burning ruins, feathered edges — NO floating boxes!) */}
+            {[
+              { left: 5, bottom: 8, h: 'h-[42%]', phase: 0 },
+              { left: 60, bottom: 14, h: 'h-[36%]', phase: 1.7 },
+            ].map((s, idx) => (
               <img
-                key={`debris-${d.i}`}
-                src={LABYRINTH_ASSETS.vfxDebris}
+                key={`smoke-${idx}`}
+                src={LABYRINTH_ASSETS.vfxSmoke}
                 alt=""
-                className="pointer-events-none absolute z-20 h-16 sm:h-20 w-auto"
+                className={`pointer-events-none absolute z-10 ${s.h} w-auto`}
                 style={{
-                  left: `${d.x}%`,
-                  top: `${d.y}%`,
-                  opacity: d.opacity,
-                  transform: `translate(-50%, -50%) rotate(${d.rot}deg)`,
+                  left: `${s.left}%`,
+                  bottom: `${s.bottom}%`,
+                  opacity: 0.42 + Math.sin(t * 1.4 + s.phase) * 0.1,
+                  transform: `scale(${0.95 + Math.sin(t * 1.1 + s.phase) * 0.06}) skewX(${
+                    Math.sin(t * 0.9 + s.phase) * 3
+                  }deg)`,
+                  transformOrigin: 'bottom center',
+                  ...FEATHER_ALL_MASK,
                 }}
               />
             ))}
 
-            {/* Arcing Chaos Fireballs + Real Impact Explosions & Shockwaves */}
+            {/* Arcing Chaos Fireballs + Grounded Upright Debris Splash + Screen-Blended Explosions */}
             {fireballs.map((fb) => (
               <React.Fragment key={`fb-${fb.i}`}>
                 {fb.inFlight ? (
                   <img
                     src={LABYRINTH_ASSETS.vfxFireball}
                     alt=""
-                    className="pointer-events-none absolute z-20 h-16 sm:h-20 w-auto drop-shadow-[0_0_18px_rgba(249,115,22,0.95)]"
+                    className="pointer-events-none absolute z-20 h-14 sm:h-16 w-auto mix-blend-screen"
                     style={{
                       left: `${fb.x}%`,
                       top: `${fb.y}%`,
                       transform: 'translate(-50%, -50%) rotate(-32deg)',
+                      filter: 'drop-shadow(0 0 14px rgba(249,115,22,0.95))',
                     }}
                   />
                 ) : (
                   <>
+                    {/* Ground-contact upright crumbling debris splash (never rotated sideways!) */}
+                    <img
+                      src={LABYRINTH_ASSETS.vfxDebris}
+                      alt=""
+                      className="pointer-events-none absolute z-20 h-16 sm:h-20 w-auto"
+                      style={{
+                        left: `${fb.endX}%`,
+                        top: `${fb.endY}%`,
+                        opacity: Math.max(0, 0.85 * (1 - fb.impactAge)),
+                        transform: `translate(-50%, -85%) scale(${0.75 + fb.impactAge * 0.35})`,
+                      }}
+                    />
                     <img
                       src={LABYRINTH_ASSETS.vfxShockwave}
                       alt=""
-                      className="pointer-events-none absolute z-20 h-20 w-auto"
+                      className="pointer-events-none absolute z-20 h-16 w-auto mix-blend-screen"
                       style={{
                         left: `${fb.endX}%`,
                         top: `${fb.endY}%`,
                         opacity: Math.max(0, 1 - fb.impactAge),
-                        transform: `translate(-50%, -50%) scale(${0.6 + fb.impactAge * 1.4})`,
+                        transform: `translate(-50%, -50%) scale(${0.6 + fb.impactAge * 1.35}, ${
+                          0.3 + fb.impactAge * 0.55
+                        })`,
                       }}
                     />
                     <img
                       src={LABYRINTH_ASSETS.vfxImpact}
                       alt=""
-                      className="pointer-events-none absolute z-20 h-24 w-auto drop-shadow-[0_0_20px_rgba(251,146,60,0.95)]"
+                      className="pointer-events-none absolute z-20 h-20 w-auto mix-blend-screen"
                       style={{
                         left: `${fb.endX}%`,
                         top: `${fb.endY - 4}%`,
-                        opacity: Math.max(0, 1 - fb.impactAge * 1.15),
-                        transform: `translate(-50%, -50%) scale(${0.8 + fb.impactAge * 0.7})`,
+                        opacity: Math.max(0, 1 - fb.impactAge * 1.2),
+                        transform: `translate(-50%, -50%) scale(${0.8 + fb.impactAge * 0.65})`,
                       }}
                     />
                   </>
@@ -283,95 +342,149 @@ export function LoopingLabyrinthIntroCutscene({
               </React.Fragment>
             ))}
 
-            {/* Rising Floating Embers */}
+            {/* Rising Glowing Embers — mix-blend-screen erases all dark blobs! */}
             {[0, 1].map((i) => {
-              const ep = (t * 0.3 + i * 0.5) % 1;
+              const ep = (t * 0.24 + i * 0.5) % 1;
               return (
                 <img
                   key={`embers-${i}`}
                   src={LABYRINTH_ASSETS.vfxEmbers}
                   alt=""
-                  className="pointer-events-none absolute z-20 h-36 w-auto"
+                  className="pointer-events-none absolute z-20 h-32 w-auto mix-blend-screen"
                   style={{
-                    left: `${24 + i * 38}%`,
-                    bottom: `${-5 + ep * 42}%`,
-                    opacity: Math.sin(ep * Math.PI) * 0.9,
+                    left: `${22 + i * 44}%`,
+                    bottom: `${4 + ep * 38}%`,
+                    opacity: Math.sin(ep * Math.PI) * 0.85,
                   }}
                 />
               );
             })}
-
-            {/* Shattering Time Crack in Center Sky */}
-            <img
-              src={LABYRINTH_ASSETS.vfxTimeCrack}
-              alt=""
-              className="pointer-events-none absolute left-1/2 top-[30%] z-10 h-28 w-auto"
-              style={{
-                transform: `translate(-50%, -50%) scale(${0.92 + Math.sin(t * 4.5) * 0.12})`,
-                opacity: 0.65 + Math.sin(t * 6) * 0.25,
-              }}
-            />
           </>
         )}
 
-        {/* Beat 0: Master Chrono Bracing + Surging Chrono-Rift Portal */}
+        {/* Beat 0: Grounded Master Chrono + Seamless Towering Chrono-Rift Vortex */}
         {beat === 0 && (
           <>
-            <img
-              src={LABYRINTH_ASSETS.masterChrono}
-              alt="Master Chrono"
-              className="absolute bottom-[9%] left-[11%] z-30 h-[48%] w-auto drop-shadow-[0_6px_14px_rgba(0,0,0,0.85)]"
-              style={{
-                transform: `translateY(${Math.sin(t * 3.2) * -3}px)`,
-              }}
-            />
-            <img
-              src={LABYRINTH_ASSETS.vfxPortalSurge}
-              alt="Chrono-Rift Surge"
-              className="absolute bottom-[10%] right-[12%] z-30 h-[58%] w-auto drop-shadow-[0_0_28px_rgba(168,85,247,0.95)]"
-              style={{
-                transform: `scale(${0.95 + Math.sin(t * 5) * 0.08})`,
-              }}
-            />
+            {/* Master Chrono with grounded floor shadow & warm firelight rim */}
+            <div
+              className="absolute bottom-[9%] left-[12%] z-30 flex flex-col items-center"
+              style={{ transform: `translateY(${Math.sin(t * 3.0) * -2}px)` }}
+            >
+              <img
+                src={LABYRINTH_ASSETS.masterChrono}
+                alt="Master Chrono"
+                className="h-32 sm:h-40 md:h-48 w-auto"
+                style={{
+                  filter: 'drop-shadow(0 8px 10px rgba(0,0,0,0.85)) brightness(0.96) contrast(1.06)',
+                }}
+              />
+              <div className="-mt-2.5 h-3.5 w-24 rounded-full bg-black/70 blur-[3px]" />
+            </div>
+
+            {/* Towering Rift Vortex — feathered top so it merges into storm sky with ZERO cut edge! */}
+            <div className="pointer-events-none absolute bottom-[8%] right-[10%] z-20 flex flex-col items-center">
+              <div
+                className="absolute bottom-0 h-10 w-44 rounded-full bg-purple-600/45 blur-md"
+                style={{ transform: `scale(${0.92 + Math.sin(t * 5) * 0.1})` }}
+              />
+              <img
+                src={LABYRINTH_ASSETS.vfxPortalSurge}
+                alt="Chrono-Rift Surge"
+                className="h-44 sm:h-56 md:h-68 w-auto mix-blend-screen"
+                style={{
+                  ...FEATHER_TOP_MASK,
+                  transform: `scale(${0.96 + Math.sin(t * 4.8) * 0.05})`,
+                  transformOrigin: 'bottom center',
+                  filter: 'drop-shadow(0 0 24px rgba(168,85,247,0.9))',
+                }}
+              />
+            </div>
           </>
         )}
 
-        {/* Beat 1: Master Chrono Grants Command + LIVE Firing Chrono-Cannon Demo */}
+        {/* Beat 1: Master Chrono + HERO DIRECTLY BEHIND & WINDING THE CHRONO-CANNON */}
         {beat === 1 && (
           <>
-            <img
-              src={LABYRINTH_ASSETS.masterChrono}
-              alt="Master Chrono"
-              className="absolute bottom-[9%] left-[8%] z-30 h-[46%] w-auto drop-shadow-[0_6px_14px_rgba(0,0,0,0.85)]"
-              style={{ transform: `translateY(${Math.sin(t * 3) * -2.5}px)` }}
-            />
-            <div className="absolute bottom-[11%] left-[24%] z-30 origin-bottom">
-              <CannonOperatorAvatar
-                config={characterConfig}
-                state={demoCannonRecoil ? 'firing' : 'operating'}
-                className="h-24 w-auto"
+            {/* Master Chrono standing left */}
+            <div
+              className="absolute bottom-[9%] left-[7%] z-30 flex flex-col items-center"
+              style={{ transform: `translateY(${Math.sin(t * 3) * -2}px)` }}
+            >
+              <img
+                src={LABYRINTH_ASSETS.masterChrono}
+                alt="Master Chrono"
+                className="h-32 sm:h-40 md:h-44 w-auto"
+                style={{ filter: 'drop-shadow(0 8px 10px rgba(0,0,0,0.85))' }}
               />
+              <div className="-mt-2 h-3 w-22 rounded-full bg-black/70 blur-[3px]" />
             </div>
-            <img
-              src={demoCannonRecoil ? LABYRINTH_ASSETS.cannonFire : LABYRINTH_ASSETS.cannonIdle}
-              alt="Chrono-Cannon"
-              className="absolute bottom-[11%] left-[36%] z-30 h-[36%] w-auto drop-shadow-[0_0_22px_rgba(56,189,248,0.85)]"
-              style={{
-                transform: `translateX(${demoCannonRecoil ? -8 : 0}px) rotate(${
-                  demoCannonRecoil ? -5 : 0
-                }deg)`,
-              }}
-            />
-            {/* Real Flying Chrono-Bolt streaking into the Rift Portal */}
+
+            {/* Unified Cannon Crew Station: Hero hands literally ON the cannon's rear crank! */}
+            <div className="absolute bottom-[9%] left-[33%] z-30 flex items-end">
+              {/* Shared floor shadow spanning both Hero boots & Cannon wheels */}
+              <div
+                className="pointer-events-none absolute -bottom-1.5 left-2 right-1 h-4 rounded-full bg-black/75 blur-[3px]"
+                aria-hidden="true"
+              />
+
+              {/* Hero Operator tucked directly behind the cannon breech, actively winding! */}
+              <div
+                className="relative z-30 -mr-5 sm:-mr-6 mb-0.5 origin-bottom transition-transform duration-100"
+                style={{
+                  transform: `translateX(${demoCannonRecoil ? -5 : isWinding ? 2 : 0}px)`,
+                }}
+              >
+                <CannonOperatorAvatar
+                  config={characterConfig}
+                  state={demoCannonRecoil ? 'firing' : 'operating'}
+                  className="h-24 sm:h-28 md:h-32 w-auto"
+                />
+              </div>
+
+              {/* Chrono-Cannon with live winding charge glow + recoil */}
+              <div
+                className="relative z-20 flex items-end"
+                style={{
+                  transform: `translateX(${demoCannonRecoil ? -7 : 0}px) rotate(${
+                    demoCannonRecoil ? -5 : isWinding ? Math.sin(t * 24) * 0.8 : 0
+                  }deg)`,
+                  transformOrigin: 'bottom center',
+                }}
+              >
+                {/* Glowing cyan temporal charge pulsing at the breech while Hero winds the crank */}
+                {chargePct > 0.08 && (
+                  <div
+                    className="pointer-events-none absolute bottom-[38%] left-[12%] h-10 w-10 rounded-full bg-cyan-400/70 blur-md mix-blend-screen"
+                    style={{
+                      opacity: chargePct * 0.9,
+                      transform: `scale(${0.6 + chargePct * 0.8})`,
+                    }}
+                  />
+                )}
+                <img
+                  src={demoCannonRecoil ? LABYRINTH_ASSETS.cannonFire : LABYRINTH_ASSETS.cannonIdle}
+                  alt="Chrono-Cannon"
+                  className="h-24 sm:h-32 md:h-36 w-auto"
+                  style={{
+                    filter: `drop-shadow(0 0 ${12 + chargePct * 16}px rgba(56,189,248,${
+                      0.45 + chargePct * 0.5
+                    }))`,
+                  }}
+                />
+              </div>
+            </div>
+
+            {/* Real Flying Screen-Blended Chrono-Bolt streaking from muzzle into the Rift Portal */}
             {demoBoltActive && (
               <img
                 src={LABYRINTH_ASSETS.vfxBolt}
                 alt=""
-                className="pointer-events-none absolute z-30 h-11 sm:h-14 w-auto drop-shadow-[0_0_18px_rgba(250,204,21,0.95)]"
+                className="pointer-events-none absolute z-30 h-10 sm:h-12 w-auto mix-blend-screen"
                 style={{
                   left: `${demoBoltX}%`,
                   top: `${demoBoltY}%`,
                   transform: 'translate(-50%, -50%)',
+                  filter: 'drop-shadow(0 0 16px rgba(56,189,248,0.95))',
                 }}
               />
             )}
@@ -379,27 +492,44 @@ export function LoopingLabyrinthIntroCutscene({
               <img
                 src={LABYRINTH_ASSETS.vfxImpact}
                 alt=""
-                className="pointer-events-none absolute right-[13%] top-[56%] z-30 h-24 w-auto drop-shadow-[0_0_22px_rgba(56,189,248,0.95)]"
+                className="pointer-events-none absolute right-[13%] top-[56%] z-30 h-24 w-auto mix-blend-screen"
                 style={{
                   opacity: Math.max(0, 1 - demoImpactT),
-                  transform: `scale(${0.8 + demoImpactT * 0.75})`,
+                  transform: `scale(${0.8 + demoImpactT * 0.8})`,
                 }}
               />
             )}
-            <img
-              src={LABYRINTH_ASSETS.portal}
-              alt="Chrono-Rift Portal"
-              className="absolute bottom-[10%] right-[9%] z-20 h-[52%] w-auto drop-shadow-[0_0_26px_rgba(192,132,252,0.9)]"
-              style={{ transform: `scale(${0.96 + Math.sin(t * 4.5) * 0.05})` }}
-            />
+
+            {/* Grounded Rift Portal on the Right */}
+            <div className="absolute bottom-[9%] right-[9%] z-20 flex flex-col items-center">
+              <img
+                src={LABYRINTH_ASSETS.portal}
+                alt="Chrono-Rift Portal"
+                className="h-36 sm:h-44 md:h-48 w-auto"
+                style={{
+                  transform: `scale(${0.96 + Math.sin(t * 4.5) * 0.04})`,
+                  filter: 'drop-shadow(0 0 22px rgba(192,132,252,0.85))',
+                }}
+              />
+              <div className="-mt-2 h-3.5 w-28 rounded-full bg-purple-950/80 blur-[3px]" />
+            </div>
           </>
         )}
 
-        {/* Beat 2: Difficulty-Synced Animated Wave Roster Marching In + Boss Stomp */}
+        {/* Beat 2: DEDICATED ENEMY VANGUARD INTRODUCTION (All 4 Wave Monsters) */}
         {beat === 2 && (
           <>
+            <div className="pointer-events-none absolute inset-x-0 top-[14%] z-20 flex justify-center">
+              <div className="rounded-sm border border-amber-400/60 bg-[#080d19]/85 px-4 py-1 text-center backdrop-blur-[2px]">
+                <span className="text-[10px] font-black uppercase tracking-[0.22em] text-amber-300">
+                  INCOMING WAVE HORDE · {tierCfg.enemies.length} ENEMY CLASSES
+                </span>
+              </div>
+            </div>
+
             {tierCfg.enemies.map((enemy, idx) => {
               const combat = getEnemyCombatConfig(enemy.id);
+              const role = getEnemyRoleBadge(enemy.id);
               const sprite = getAnimatedSprite(enemy.id, enemy.sprite, t + idx * 0.4, 'move');
               const isFlying = combat.locomotion === 'fly';
               const isFloating = combat.locomotion === 'float';
@@ -408,7 +538,7 @@ export function LoopingLabyrinthIntroCutscene({
                 : isFloating
                   ? -8 - Math.sin(t * 4.5 + idx) * 4
                   : Math.abs(Math.sin(t * 7 + idx)) * -2.5;
-              const leftPct = 10 + idx * 14 + Math.sin(t * 0.9 + idx) * 1.8;
+              const leftPct = 17 + idx * 22;
 
               return (
                 <div
@@ -420,42 +550,144 @@ export function LoopingLabyrinthIntroCutscene({
                     <img
                       src={sprite}
                       alt={enemy.name}
-                      className="h-16 sm:h-22 w-auto drop-shadow-[0_6px_12px_rgba(0,0,0,0.9)]"
+                      className="h-20 sm:h-24 md:h-28 w-auto drop-shadow-[0_6px_12px_rgba(0,0,0,0.9)]"
                       style={{ transform: `translateY(${bobY}px)` }}
                     />
-                    <div className="mt-0.5 h-2 w-12 rounded-full bg-black/55 blur-[1.5px]" />
+                    <div
+                      className="mt-0.5 h-2.5 w-16 rounded-full bg-black/65 blur-[2px]"
+                      style={{
+                        transform: `scale(${isFlying ? 0.72 : isFloating ? 0.85 : 1})`,
+                      }}
+                    />
                   </div>
-                  <span className="mt-1 rounded-sm bg-black/80 px-1.5 py-0.5 text-[9px] font-bold text-slate-200">
+                  <span className="mt-1.5 rounded-sm bg-[#070b14]/90 px-2 py-0.5 text-[10px] font-black text-slate-100 border border-slate-700">
                     {enemy.name}
+                  </span>
+                  <span
+                    className={`mt-1 rounded-sm border px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider ${role.color}`}
+                  >
+                    {role.label}
                   </span>
                 </div>
               );
             })}
+          </>
+        )}
 
-            {/* Final Boss Stomping Forward */}
-            <div
-              className="absolute bottom-[9%] right-[9%] z-30 flex flex-col items-center"
-              style={{
-                transform: `translateY(${Math.abs(Math.sin(t * 3.8)) * -3}px)`,
-              }}
-            >
+        {/* Beat 3: EPIC FINAL BOSS REVEAL (Massive Towering Colossus + Pulsing Boss Aura!) */}
+        {beat === 3 && (
+          <>
+            {/* Dramatic Crimson/Cyan Storm Lightning */}
+            {bossLightning && (
               <img
-                src={getAnimatedSprite(tierCfg.boss.id, tierCfg.boss.sprite, t, 'move')}
-                alt={tierCfg.boss.name}
-                className="h-32 sm:h-42 w-auto drop-shadow-[0_0_28px_rgba(244,63,94,0.85)]"
+                src={LABYRINTH_ASSETS.vfxLightning}
+                alt=""
+                className="pointer-events-none absolute right-[20%] top-0 z-10 h-[72%] w-auto mix-blend-screen"
+                style={FEATHER_TOP_MASK}
               />
-              <div className="-mt-1 h-3 w-24 rounded-full bg-black/65 blur-[2px]" />
-              <span className="mt-1 rounded-sm border border-rose-500/80 bg-rose-950/90 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-rose-200">
-                FINAL BOSS · {tierCfg.boss.name}
-              </span>
+            )}
+
+            {/* Rising Temporal Embers behind the Boss */}
+            <img
+              src={LABYRINTH_ASSETS.vfxEmbers}
+              alt=""
+              className="pointer-events-none absolute right-[12%] z-10 h-44 w-auto mix-blend-screen"
+              style={{
+                bottom: `${((t * 18) % 36)}%`,
+                opacity: 0.75,
+              }}
+            />
+
+            {/* Left Theatrical Boss Title Card */}
+            <div className="pointer-events-none absolute left-[5%] top-1/2 z-30 max-w-[46%] -translate-y-1/2">
+              <div className="inline-flex items-center gap-1.5 rounded-sm border border-rose-500/80 bg-rose-950/90 px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.24em] text-rose-200 shadow-[0_0_20px_rgba(244,63,94,0.5)]">
+                <Skull size={12} className="text-rose-400" />
+                <span>FINAL BOSS · {tier.toUpperCase()} REALM</span>
+              </div>
+
+              <h2 className="mt-2.5 font-mono text-xl sm:text-3xl md:text-4xl font-black uppercase leading-none tracking-tight text-amber-100 drop-shadow-[0_4px_18px_rgba(244,63,94,0.85)]">
+                {tierCfg.boss.name}
+              </h2>
+
+              <div className="mt-2 h-0.5 w-36 bg-gradient-to-r from-rose-500 via-amber-400 to-transparent" />
+
+              <div className="mt-3 flex flex-wrap items-center gap-2 text-[10px] font-mono font-black uppercase">
+                <span className="rounded-sm border border-rose-500/70 bg-[#1a070e]/90 px-2 py-1 text-rose-200">
+                  HP · {bossCombat.maxHp}
+                </span>
+                <span className="rounded-sm border border-amber-500/70 bg-[#1a1204]/90 px-2 py-1 text-amber-200">
+                  GATE DMG · {bossCombat.bastionDamage}
+                </span>
+                <span className="rounded-sm border border-cyan-500/70 bg-[#061822]/90 px-2 py-1 text-cyan-200">
+                  TITAN CLASS
+                </span>
+              </div>
+            </div>
+
+            {/* Right-Center MASSIVE TOWERING FINAL BOSS + MULTI-LAYERED BOSS AURA */}
+            <div className="pointer-events-none absolute bottom-[6%] right-[8%] z-30 flex h-[80%] flex-col items-center justify-end">
+              {/* Pulsing Crimson-Cyan Energy Aura Halo directly behind Boss */}
+              <div
+                className="absolute bottom-[14%] left-1/2 h-56 w-56 sm:h-64 sm:w-64 -translate-x-1/2 rounded-full mix-blend-screen blur-2xl"
+                style={{
+                  background:
+                    'radial-gradient(circle, rgba(244,63,94,0.65) 0%, rgba(56,189,248,0.42) 48%, transparent 74%)',
+                  transform: `translateX(-50%) scale(${0.92 + Math.sin(t * 4) * 0.14})`,
+                }}
+              />
+
+              {/* Ground-Projected Isometric Pulsing Boss Magic Ring */}
+              <div
+                className="absolute bottom-[1%] left-1/2 h-10 w-52 sm:w-64 -translate-x-1/2 rounded-full border-2 border-rose-400/80 shadow-[0_0_26px_rgba(244,63,94,0.85),inset_0_0_16px_rgba(56,189,248,0.65)]"
+                style={{
+                  transform: `translateX(-50%) scale(${0.94 + Math.sin(t * 4.5) * 0.08})`,
+                }}
+              />
+
+              {/* Stomp Shockwave expanding on Boss footfall */}
+              {bossStompHit && (
+                <img
+                  src={LABYRINTH_ASSETS.vfxShockwave}
+                  alt=""
+                  className="absolute bottom-[0%] left-1/2 z-10 h-20 w-auto -translate-x-1/2 mix-blend-screen"
+                  style={{
+                    opacity: Math.max(0, 1 - (bossStompPhase - 0.78) / 0.22),
+                    transform: `translateX(-50%) scale(${1.1 + (bossStompPhase - 0.78) * 4}, 0.45)`,
+                  }}
+                />
+              )}
+
+              {/* Massive Final Boss Sprite (72% of entire stage height!) */}
+              <img
+                src={getAnimatedSprite(
+                  tierCfg.boss.id,
+                  tierCfg.boss.sprite,
+                  t,
+                  bossStompHit ? 'attack' : 'move'
+                )}
+                alt={tierCfg.boss.name}
+                className="relative z-20 h-[92%] w-auto object-contain"
+                style={{
+                  transform: `translateY(${Math.abs(Math.sin(t * 3.8)) * -4}px)`,
+                  filter:
+                    'drop-shadow(0 0 24px rgba(244,63,94,0.85)) drop-shadow(0 12px 14px rgba(0,0,0,0.92))',
+                }}
+              />
+              <div className="-mt-2 h-4 w-44 rounded-full bg-black/80 blur-[3px]" />
             </div>
           </>
         )}
 
         {/* Top Bar: Beat Tag + Skip */}
         <div className="absolute inset-x-3 top-3 z-40 flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-sm border border-amber-400/70 bg-[#0b1220]/90 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-amber-300">
-            <Flame size={12} /> {current.tag}
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-sm border px-2.5 py-1 text-[10px] font-black uppercase tracking-widest ${
+              beat === 3
+                ? 'border-rose-500/80 bg-rose-950/90 text-rose-200'
+                : 'border-amber-400/70 bg-[#0b1220]/90 text-amber-300'
+            }`}
+          >
+            {beat === 3 ? <Skull size={12} /> : <Flame size={12} />} {current.tag}
           </span>
           <button
             type="button"
@@ -470,7 +702,11 @@ export function LoopingLabyrinthIntroCutscene({
       {/* Story Dialogue & Navigation Footer */}
       <div className="flex flex-wrap items-center justify-between gap-4 border-t-2 border-slate-700 bg-[#0d1424] px-4 py-3.5">
         <div className="max-w-3xl">
-          <div className="text-[10px] font-black uppercase tracking-widest text-amber-300">
+          <div
+            className={`text-[10px] font-black uppercase tracking-widest ${
+              beat === 3 ? 'text-rose-400' : 'text-amber-300'
+            }`}
+          >
             {current.speaker}
           </div>
           <p className="mt-1 text-xs sm:text-sm leading-relaxed text-slate-100">
@@ -480,20 +716,24 @@ export function LoopingLabyrinthIntroCutscene({
 
         <div className="flex items-center gap-2">
           <div className="mr-2 flex items-center gap-1.5">
-            {[0, 1, 2].map((idx) => (
+            {[0, 1, 2, 3].map((idx) => (
               <span
                 key={idx}
                 className={`h-2 w-5 rounded-sm transition ${
-                  idx === beat ? 'bg-amber-400' : 'bg-slate-700'
+                  idx === beat
+                    ? beat === 3
+                      ? 'bg-rose-500'
+                      : 'bg-amber-400'
+                    : 'bg-slate-700'
                 }`}
               />
             ))}
           </div>
 
-          {beat < 2 ? (
+          {beat < 3 ? (
             <button
               type="button"
-              onClick={() => setBeat((b) => (b + 1) as 0 | 1 | 2)}
+              onClick={() => setBeat((b) => (b + 1) as 0 | 1 | 2 | 3)}
               className="inline-flex items-center gap-1.5 rounded-sm border border-amber-400 bg-amber-400 px-4 py-2 text-xs font-black uppercase tracking-wider text-amber-950 hover:bg-amber-300 transition"
             >
               Next <ArrowRight size={14} />
@@ -528,32 +768,32 @@ export function LoopingLabyrinthVictoryCutscene({
   // 0.45s cast windup -> 3.6s smooth time-reversal sweep across the Sanctuary
   const rewindPct = Math.max(0, Math.min(100, ((t - 0.45) / 3.6) * 100));
   const isRestored = rewindPct >= 99;
-  const relicDropY = isRestored ? Math.min(22, -15 + (t - 4.05) * 45) : -30;
+  const relicDropY = isRestored ? Math.min(20, -15 + (t - 4.05) * 45) : -30;
 
   return (
     <div className="overflow-hidden rounded-sm border-2 border-emerald-400/90 bg-[#071512] shadow-[0_8px_0_#030b09]">
       <div className="relative aspect-[1820/640] w-full overflow-hidden bg-[#0a1518]">
-        {/* Base Layer: Attacked Chrono Sanctuary (still smoking until wave passes!) */}
+        {/* Base Layer: Attacked Chrono Sanctuary */}
         <img
           src={LABYRINTH_ASSETS.sanctuaryAttacked}
           alt="Chrono Sanctuary Under Attack"
           className="absolute inset-0 h-full w-full object-cover"
         />
 
-        {/* Residual fire embers on the UN-REVERSED right side disappear as the wave sweeps past */}
+        {/* Residual fire embers (screen-blended) vanish as the reversal wave passes */}
         {!isRestored && (
           <img
             src={LABYRINTH_ASSETS.vfxEmbers}
             alt=""
-            className="pointer-events-none absolute right-[12%] z-10 h-36 w-auto"
+            className="pointer-events-none absolute right-[12%] z-10 h-36 w-auto mix-blend-screen"
             style={{
-              bottom: `${((t * 25) % 35)}%`,
+              bottom: `${((t * 24) % 35)}%`,
               opacity: Math.max(0, 1 - rewindPct / 95),
             }}
           />
         )}
 
-        {/* Rewind Reveal Layer: Pixel-Locked Restored Chrono Sanctuary sweeping left -> right! */}
+        {/* Rewind Reveal Layer: Pixel-Locked Restored Chrono Sanctuary sweeping left -> right */}
         <div
           className="absolute inset-0 overflow-hidden"
           style={{
@@ -567,7 +807,7 @@ export function LoopingLabyrinthVictoryCutscene({
           />
         </div>
 
-        {/* Glowing Reversal Wave Front + Restoration Beam riding the exact wipe edge */}
+        {/* Glowing Screen-Blended Reversal Wave Front riding the wipe edge */}
         {rewindPct > 1 && rewindPct < 99.5 && (
           <div
             className="pointer-events-none absolute inset-y-0 z-20 flex items-center"
@@ -577,13 +817,13 @@ export function LoopingLabyrinthVictoryCutscene({
             <img
               src={LABYRINTH_ASSETS.victoryReversalWave}
               alt=""
-              className="absolute -left-24 h-52 w-auto max-w-none drop-shadow-[0_0_26px_rgba(250,204,21,0.95)]"
+              className="absolute -left-24 h-52 w-auto max-w-none mix-blend-screen"
               style={{ transform: `scale(${0.95 + Math.sin(t * 10) * 0.08})` }}
             />
             <img
               src={LABYRINTH_ASSETS.victoryRestoration}
               alt=""
-              className="absolute -left-16 bottom-[12%] h-36 w-auto max-w-none opacity-85"
+              className="absolute -left-16 bottom-[12%] h-36 w-auto max-w-none mix-blend-screen opacity-90"
             />
           </div>
         )}
@@ -598,20 +838,20 @@ export function LoopingLabyrinthVictoryCutscene({
             alt="Master Chrono Casting Time Reversal"
             className="h-36 sm:h-44 w-auto drop-shadow-[0_0_24px_rgba(56,189,248,0.95)]"
           />
-          <div className="mt-1 h-2.5 w-20 rounded-full bg-cyan-400/40 blur-[3px]" />
+          <div className="mt-1 h-2.5 w-20 rounded-full bg-cyan-400/45 blur-[3px]" />
         </div>
 
-        {/* Radiant Chrono Relic descending gently + drifting Purify Sparkles once restored */}
+        {/* Radiant Chrono Relic descending gently + screen-blended Purify Sparkles */}
         {isRestored && (
           <>
             {[0, 1, 2].map((i) => {
-              const sp = (t * 0.45 + i * 0.33) % 1;
+              const sp = (t * 0.42 + i * 0.33) % 1;
               return (
                 <img
                   key={`sparkle-${i}`}
                   src={LABYRINTH_ASSETS.vfxPurify}
                   alt=""
-                  className="pointer-events-none absolute z-20 h-32 w-auto"
+                  className="pointer-events-none absolute z-20 h-32 w-auto mix-blend-screen"
                   style={{
                     left: `${28 + i * 22}%`,
                     bottom: `${10 + sp * 45}%`,
@@ -668,7 +908,7 @@ export function LoopingLabyrinthVictoryCutscene({
   );
 }
 
-// ── 3. DEFEAT CUTSCENE: LIVE SWARM MARCHING & BOSS SMASHING THE SANCTUARY ────
+// ── 3. DEFEAT CUTSCENE: LIVE SWARM MARCHING & MASSIVE BOSS SMASHING SANCTUARY ──
 
 export function LoopingLabyrinthDefeatCutscene({
   tier,
@@ -692,13 +932,12 @@ export function LoopingLabyrinthDefeatCutscene({
   const smashAge = bossSmashHit ? (bossCycle - 0.48) / 0.24 : -1;
 
   // Lightning + boss slam camera shake
-  const lightningOn = (t * 1.2) % 2.1 < 0.2;
+  const lightningOn = (t * 1.15) % 2.3 < 0.18;
   const shakeAmt = bossSmashHit ? 5.5 * (1 - smashAge) : lightningOn ? 3.0 : 0;
   const shakeX = shakeAmt ? Math.sin(t * 105) * shakeAmt : 0;
   const shakeY = shakeAmt ? Math.cos(t * 120) * (shakeAmt * 0.65) : 0;
 
-  // Spreading blight creeping across the plaza floor
-  const blightScale = 0.85 + Math.min(0.45, t * 0.08) + Math.sin(t * 2) * 0.04;
+  const blightScale = 0.88 + Math.min(0.35, t * 0.06) + Math.sin(t * 2) * 0.04;
 
   return (
     <div className="overflow-hidden rounded-sm border-2 border-rose-600/90 bg-[#14070c] shadow-[0_8px_0_#090205]">
@@ -713,27 +952,30 @@ export function LoopingLabyrinthDefeatCutscene({
           className="h-full w-full object-cover"
           style={{
             filter: lightningOn
-              ? 'brightness(1.15) contrast(1.25) saturate(1.35)'
-              : 'brightness(0.74) contrast(1.18) saturate(1.25)',
+              ? 'brightness(1.12) contrast(1.22) saturate(1.3)'
+              : 'brightness(0.72) contrast(1.18) saturate(1.22)',
           }}
         />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#16050b] via-purple-950/25 to-rose-950/45" />
 
-        {/* Spreading Blight creeping across the Sanctuary ground */}
+        {/* Spreading Blight creeping across the Sanctuary ground (feathered & screen-blended) */}
         <img
           src={LABYRINTH_ASSETS.defeatSpreadingBlight}
           alt=""
-          className="pointer-events-none absolute bottom-[2%] left-[44%] z-10 h-[38%] w-auto opacity-80"
-          style={{ transform: `translateX(-50%) scale(${blightScale})` }}
+          className="pointer-events-none absolute bottom-[2%] left-[48%] z-10 h-[36%] w-auto opacity-85 mix-blend-screen"
+          style={{
+            transform: `translateX(-50%) scale(${blightScale})`,
+            ...FEATHER_ALL_MASK,
+          }}
         />
 
-        {/* Pulsing Rift Explosion + Flickering Storm Lightning */}
+        {/* Pulsing Rift Explosion + Flickering Storm Lightning (screen-blended) */}
         <img
           src={LABYRINTH_ASSETS.defeatRiftExplosion}
           alt=""
-          className="pointer-events-none absolute left-1/2 top-[14%] z-10 h-[52%] w-auto"
+          className="pointer-events-none absolute left-1/2 top-[12%] z-10 h-[48%] w-auto mix-blend-screen"
           style={{
-            transform: `translateX(-50%) scale(${0.92 + Math.sin(t * 6) * 0.1})`,
+            transform: `translateX(-50%) scale(${0.92 + Math.sin(t * 5.5) * 0.09})`,
             opacity: 0.85,
           }}
         />
@@ -741,18 +983,19 @@ export function LoopingLabyrinthDefeatCutscene({
           <img
             src={LABYRINTH_ASSETS.vfxLightning}
             alt=""
-            className="pointer-events-none absolute left-[18%] top-0 z-10 h-[66%] w-auto drop-shadow-[0_0_24px_rgba(244,63,94,0.95)]"
+            className="pointer-events-none absolute left-[18%] top-0 z-10 h-[66%] w-auto mix-blend-screen"
+            style={FEATHER_TOP_MASK}
           />
         )}
 
-        {/* Falling Fireball streaking into the courtyard */}
+        {/* Falling Screen-Blended Fireball streaking into the courtyard */}
         {(() => {
-          const fp = (t * 0.8) % 1;
+          const fp = (t * 0.72) % 1;
           return (
             <img
               src={LABYRINTH_ASSETS.vfxFireball}
               alt=""
-              className="pointer-events-none absolute z-10 h-16 w-auto drop-shadow-[0_0_16px_rgba(249,115,22,0.9)]"
+              className="pointer-events-none absolute z-10 h-14 w-auto mix-blend-screen"
               style={{
                 left: `${86 - fp * 48}%`,
                 top: `${-6 + fp * 76}%`,
@@ -763,20 +1006,22 @@ export function LoopingLabyrinthDefeatCutscene({
           );
         })()}
 
-        {/* Master Chrono Overwhelmed inside cracking barrier (shuddering on boss slam!) */}
-        <img
-          src={LABYRINTH_ASSETS.defeatMasterOverwhelmed}
-          alt="Master Chrono Overwhelmed"
-          className="absolute bottom-[8%] left-[5%] z-20 h-[44%] w-auto drop-shadow-[0_6px_16px_rgba(0,0,0,0.95)]"
-          style={{
-            transform: `translateX(${bossSmashHit ? -4 : 0}px)`,
-          }}
-        />
+        {/* Master Chrono Overwhelmed inside cracking barrier */}
+        <div
+          className="absolute bottom-[8%] left-[6%] z-20 flex flex-col items-center"
+          style={{ transform: `translateX(${bossSmashHit ? -4 : 0}px)` }}
+        >
+          <img
+            src={LABYRINTH_ASSETS.defeatMasterOverwhelmed}
+            alt="Master Chrono Overwhelmed"
+            className="h-32 sm:h-40 md:h-44 w-auto drop-shadow-[0_6px_16px_rgba(0,0,0,0.95)]"
+          />
+          <div className="-mt-2 h-3 w-24 rounded-full bg-black/75 blur-[3px]" />
+        </div>
 
-        {/* DIFFICULTY-SYNCED ANIMATED SWARM: All 4 tier monsters actively trampling & attacking! */}
+        {/* DIFFICULTY-SYNCED ANIMATED SWARM */}
         {tierCfg.enemies.map((enemy, idx) => {
           const combat = getEnemyCombatConfig(enemy.id);
-          // Monsters patrol/surge forward toward Master Chrono & attack periodically
           const surge = (t * (0.35 + idx * 0.05) + idx * 0.25) % 1;
           const isAttacking = surge > 0.72;
           const sprite = getAnimatedSprite(
@@ -785,9 +1030,9 @@ export function LoopingLabyrinthDefeatCutscene({
             t + idx * 0.3,
             isAttacking ? 'attack' : 'move'
           );
-          const baseLefts = [27, 40, 72, 85];
-          const baseBottoms = [11, 17, 15, 10];
-          const xShift = isAttacking ? -3.5 : Math.sin(t * 1.8 + idx) * 3.5;
+          const baseLefts = [26, 38, 76, 88];
+          const baseBottoms = [11, 16, 15, 10];
+          const xShift = isAttacking ? -3 : Math.sin(t * 1.8 + idx) * 3;
           const yBob =
             combat.locomotion === 'fly'
               ? -12 - Math.sin(t * 9 + idx) * 5
@@ -808,35 +1053,46 @@ export function LoopingLabyrinthDefeatCutscene({
               <img
                 src={sprite}
                 alt={enemy.name}
-                className="h-20 sm:h-24 w-auto drop-shadow-[0_6px_14px_rgba(0,0,0,0.95)]"
+                className="h-18 sm:h-24 w-auto drop-shadow-[0_6px_14px_rgba(0,0,0,0.95)]"
                 style={{ transform: `translateY(${yBob}px)` }}
               />
-              <div className="-mt-1 h-2 w-12 rounded-full bg-black/60 blur-[1.5px]" />
+              <div className="-mt-1 h-2.5 w-14 rounded-full bg-black/65 blur-[2px]" />
             </div>
           );
         })}
 
-        {/* DIFFICULTY-SYNCED FINAL BOSS continuously slamming the Sanctuary plaza! */}
-        <div className="absolute bottom-[6%] left-[55%] z-30 -translate-x-1/2 flex flex-col items-center">
+        {/* MASSIVE DIFFICULTY-SYNCED FINAL BOSS + BOSS AURA slamming the Sanctuary! */}
+        <div className="absolute bottom-[5%] left-[56%] z-30 flex h-[72%] -translate-x-1/2 flex-col items-center justify-end">
+          {/* Crimson-Cyan Boss Aura Halo */}
+          <div
+            className="pointer-events-none absolute bottom-[12%] left-1/2 h-48 w-48 -translate-x-1/2 rounded-full mix-blend-screen blur-2xl"
+            style={{
+              background:
+                'radial-gradient(circle, rgba(244,63,94,0.62) 0%, rgba(56,189,248,0.35) 50%, transparent 75%)',
+            }}
+          />
+          {/* Ground Arcane Boss Ring */}
+          <div className="pointer-events-none absolute bottom-[6%] left-1/2 h-8 w-44 -translate-x-1/2 rounded-full border-2 border-rose-500/80 shadow-[0_0_22px_rgba(244,63,94,0.85)]" />
+
           {/* Shockwave & Impact VFX erupting under Boss weapon on smash frame */}
           {bossSmashHit && (
             <>
               <img
                 src={LABYRINTH_ASSETS.vfxShockwave}
                 alt=""
-                className="pointer-events-none absolute bottom-[8%] left-[12%] z-20 h-28 w-auto"
+                className="pointer-events-none absolute bottom-[6%] left-[12%] z-20 h-24 w-auto mix-blend-screen"
                 style={{
                   opacity: Math.max(0, 1 - smashAge),
-                  transform: `translate(-50%, 0) scale(${0.7 + smashAge * 1.4})`,
+                  transform: `translate(-50%, 0) scale(${0.8 + smashAge * 1.4}, 0.45)`,
                 }}
               />
               <img
                 src={LABYRINTH_ASSETS.vfxImpact}
                 alt=""
-                className="pointer-events-none absolute bottom-[12%] left-[16%] z-30 h-24 w-auto drop-shadow-[0_0_24px_rgba(56,189,248,0.95)]"
+                className="pointer-events-none absolute bottom-[10%] left-[16%] z-30 h-24 w-auto mix-blend-screen"
                 style={{
                   opacity: Math.max(0, 1 - smashAge * 1.1),
-                  transform: `translate(-50%, 0) scale(${0.8 + smashAge * 0.6})`,
+                  transform: `translate(-50%, 0) scale(${0.8 + smashAge * 0.65})`,
                 }}
               />
             </>
@@ -845,12 +1101,14 @@ export function LoopingLabyrinthDefeatCutscene({
           <img
             src={getAnimatedSprite(tierCfg.boss.id, tierCfg.boss.sprite, t, 'attack')}
             alt={tierCfg.boss.name}
-            className="relative z-20 h-38 sm:h-46 w-auto drop-shadow-[0_0_28px_rgba(244,63,94,0.95)]"
+            className="relative z-20 h-[86%] w-auto object-contain"
             style={{
               transform: `translateX(${bossSmashHit ? -8 : 0}px)`,
+              filter:
+                'drop-shadow(0 0 24px rgba(244,63,94,0.9)) drop-shadow(0 10px 14px rgba(0,0,0,0.95))',
             }}
           />
-          <div className="-mt-1 h-3.5 w-28 rounded-full bg-black/70 blur-[2px]" />
+          <div className="-mt-2 h-4 w-36 rounded-full bg-black/80 blur-[3px]" />
           <span className="mt-1 rounded-sm border border-rose-500 bg-rose-950/95 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-rose-100">
             {tierCfg.boss.name} · SANCTUARY OVERRUN
           </span>
