@@ -888,8 +888,8 @@ export function LoopingLabyrinthIntroCutscene({
       </div>
 
       {/* Story Dialogue & Navigation Footer */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-t-2 border-slate-700 bg-[#0d1424] px-4 py-3.5">
-        <div className="max-w-3xl">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-t-2 border-slate-700 bg-[#0d1424] px-4 py-3.5">
+        <div className="min-w-0 flex-1">
           <div
             className={`text-[10px] font-black uppercase tracking-widest ${
               beat === 3 ? 'text-rose-400' : 'text-amber-300'
@@ -902,7 +902,7 @@ export function LoopingLabyrinthIntroCutscene({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center justify-end gap-2">
           <div className="mr-2 flex items-center gap-1.5">
             {(maxBeat === 2 ? [0, 1, 2] : [0, 1, 2, 3]).map((idx) => (
               <span
@@ -1662,8 +1662,8 @@ export function LoopingLabyrinthVictoryCutscene({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-4 border-t-2 border-emerald-700/70 bg-[#071a16] px-4 py-3.5">
-        <div className="max-w-3xl">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-t-2 border-emerald-700/70 bg-[#071a16] px-4 py-3.5">
+        <div className="min-w-0 flex-1">
           <div className="text-[10px] font-black uppercase tracking-widest text-emerald-300">
             {phaseDialogue.speaker}
           </div>
@@ -1678,7 +1678,7 @@ export function LoopingLabyrinthVictoryCutscene({
             pixelSfx.stopBgm();
             onContinue();
           }}
-          className="inline-flex items-center gap-1.5 rounded-sm border border-amber-400 bg-amber-400 px-4 py-2 text-xs font-black uppercase tracking-wider text-amber-950 hover:bg-amber-300 transition shadow-[0_3px_0_#78350f]"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-sm border border-amber-400 bg-amber-400 px-4 py-2 text-xs font-black uppercase tracking-wider text-amber-950 hover:bg-amber-300 transition shadow-[0_3px_0_#78350f]"
         >
           <Trophy size={14} /> Claim Victory Rewards
         </button>
@@ -2587,8 +2587,8 @@ export function LoopingLabyrinthDefeatCutscene({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-4 border-t-2 border-rose-800/80 bg-[#18070e] px-4 py-3.5">
-        <div className="max-w-2xl">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-t-2 border-rose-800/80 bg-[#18070e] px-4 py-3.5">
+        <div className="min-w-0 flex-1">
           <div className="text-[10px] font-black uppercase tracking-widest text-rose-400">
             {phaseDialogue.speaker}
           </div>
@@ -2597,7 +2597,7 @@ export function LoopingLabyrinthDefeatCutscene({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center justify-end gap-2">
           <button
             type="button"
             onClick={onExit}
