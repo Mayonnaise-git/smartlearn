@@ -654,6 +654,12 @@ export function stepLabyrinthSimulation(
         enemy.attackTimerSec = 0.35;
       }
     } else if (enemy.state === 'attacking_bastion') {
+      // Keep flyers & floaters flapping/hovering smoothly while besieging the Bastion!
+      if (enemy.combat.locomotion === 'fly') {
+        enemy.walkPhase += dt * 10.5;
+      } else if (enemy.combat.locomotion === 'float') {
+        enemy.walkPhase += dt * 5.5;
+      }
       enemy.attackTimerSec -= dt;
       if (enemy.attackTimerSec <= 0) {
         enemy.attackTimerSec = enemy.combat.attackCooldownSec;

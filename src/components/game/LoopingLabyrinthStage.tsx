@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Shield, Skull, Sparkles } from 'lucide-react';
 import type { CharacterConfig } from '@/components/character/PixelCharacter';
 import { CannonOperatorAvatar } from '@/components/game/CannonOperatorAvatar';
@@ -10,6 +10,7 @@ import {
 } from '@/lib/game-engine/looping-labyrinth-bank';
 import {
   LABYRINTH_SCENE_ANCHORS,
+  getEnemyCombatConfig,
 } from '@/lib/game-engine/labyrinth-combat-config';
 import {
   sampleProjectilePosition,
@@ -47,6 +48,23 @@ export function LoopingLabyrinthStage({
   const anchors = LABYRINTH_SCENE_ANCHORS[sim.tier];
   const bastionHpPct = Math.max(0, Math.min(100, (sim.bastionHp / sim.bastionMaxHp) * 100));
   const activeBoss = sim.enemies.find((e) => e.spec.isBoss && e.state !== 'dead');
+
+  // Preload all multi-frame animation PNGs for this tier so sprites animate cleanly on frame 1
+  useEffect(() => {
+    const urls = new Set<string>();
+    for (const spec of [...tierCfg.enemies, tierCfg.boss]) {
+      const cfg = getEnemyCombatConfig(spec.id);
+      if (cfg.animFrames) {
+        cfg.animFrames.move.forEach((u) => urls.add(u));
+        cfg.animFrames.attack.forEach((u) => urls.add(u));
+        if (cfg.animFrames.hit) urls.add(cfg.animFrames.hit);
+      }
+    }
+    urls.forEach((src) => {
+      const img = new window.Image();
+      img.src = src;
+    });
+  }, [tierCfg]);
 
   // Depth-sort all enemies by ground Y coordinate (smaller Y = further back, larger Y = in front)
   const depthSortedEnemies = [...sim.enemies].sort((a, b) => a.pos.y - b.pos.y);
@@ -368,21 +386,21 @@ export function LoopingLabyrinthStage({
 
         if (enemy.state === 'marching') {
           if (loco === 'crawl') {
-            // Low ground-hugging scuttle aligned with path slope
-            offsetY = Math.abs(Math.sin(enemy.walkPhase * 1.4)) * -1.2;
-            tiltDeg = enemy.slopeDeg + Math.sin(enemy.walkPhase * 1.4) * 1.8;
+            // Low ground-hugging slither/scuttle aligned with path slope
+            offsetY = Math.abs(Math.sin(enemy.walkPhase * 1.4)) * -1.4;
+            tiltDeg = enemy.slopeDeg + Math.sin(enemy.walkPhase * 1.4) * 2.8;
           } else if (loco === 'float') {
             // Smooth levitation hover above ground shadow
             const hover = Math.sin(enemy.walkPhase * 0.9);
-            offsetY = -5 - hover * 3.5;
+            offsetY = -6 - hover * 3.8;
             tiltDeg = enemy.slopeDeg * 0.5 + Math.cos(enemy.walkPhase * 0.9) * 2.5;
             shadowScale = 0.82 - hover * 0.1;
           } else if (loco === 'fly') {
-            // Wing-flap lift synced to upstroke/downstroke with dynamic ground shadow below
+            // Distinct airborne wing-flap lift synced to upstroke/downstroke with dynamic ground shadow below
             const flap = Math.sin(enemy.walkPhase * 1.15);
-            offsetY = -10 - flap * 4.5;
-            tiltDeg = enemy.slopeDeg * 0.6 - flap * 3.0;
-            shadowScale = 0.72 - flap * 0.12;
+            offsetY = (isBoss ? -18 : -13) - flap * (isBoss ? 6.5 : 5.0);
+            tiltDeg = enemy.slopeDeg * 0.6 - flap * 3.4;
+            shadowScale = 0.7 - flap * 0.14;
           } else if (loco === 'titan') {
             // Heavy colossus ground-planted stomp (minimal lift, weight-shift sway)
             offsetY = Math.abs(Math.sin(enemy.walkPhase)) * -1.6;
@@ -394,14 +412,15 @@ export function LoopingLabyrinthStage({
           }
         } else if (isAttacking) {
           tiltDeg = isBoss ? -3 : -6;
-          if (loco === 'fly') offsetY = -7;
-          else if (loco === 'float') offsetY = -4;
+          if (loco === 'fly') offsetY = (isBoss ? -14 : -10) - Math.sin(enemy.walkPhase * 1.15) * 3.5;
+          else if (loco === 'float') offsetY = -5;
         } else {
           if (loco === 'fly') {
-            offsetY = -8 - Math.sin(sim.elapsedSec * 5) * 2.5;
-            shadowScale = 0.75;
+            const flap = Math.sin(enemy.walkPhase * 1.15);
+            offsetY = (isBoss ? -16 : -11) - flap * (isBoss ? 5.5 : 4.0);
+            shadowScale = 0.72 - flap * 0.12;
           } else if (loco === 'float') {
-            offsetY = -4 - Math.sin(sim.elapsedSec * 3.5) * 2.0;
+            offsetY = -5 - Math.sin(sim.elapsedSec * 3.5) * 2.5;
             shadowScale = 0.84;
           }
         }

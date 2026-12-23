@@ -1972,6 +1972,29 @@ export function LoopingLabyrinthDefeatCutscene({
   const tierCfg = LABYRINTH_TIERS[tier];
   const audioFiredRef = useRef({ shatter: false, blast: false });
 
+  // Preload all defeat animation frames (front-facing boss + tier monsters + aftermath backdrop)
+  useEffect(() => {
+    const urls = new Set<string>([
+      LABYRINTH_ASSETS.sanctuaryDestroyed,
+      LABYRINTH_ASSETS.victoryChronoCast,
+      ...LABYRINTH_ASSETS.aionFrontIdle,
+      ...LABYRINTH_ASSETS.aionFrontAttack,
+      ...LABYRINTH_ASSETS.veydrakFrontIdle,
+      ...LABYRINTH_ASSETS.veydrakFrontAttack,
+    ]);
+    for (const spec of [...tierCfg.enemies, tierCfg.boss]) {
+      const cfg = getEnemyCombatConfig(spec.id);
+      if (cfg.animFrames) {
+        cfg.animFrames.move.forEach((u) => urls.add(u));
+        cfg.animFrames.attack.forEach((u) => urls.add(u));
+      }
+    }
+    urls.forEach((src) => {
+      const img = new window.Image();
+      img.src = src;
+    });
+  }, [tierCfg]);
+
   // ── 4-Phase Cinematic Defeat + Destroyed Sanctuary Outro ──
   // Phase 0 (0.0s .. 4.6s): SURROUNDED — Professor Chrono in CENTER holding her cracking barrier;
   //                         4 monsters surround her (2 Left, 2 Right) + Final Boss BEHIND her hammering the shield!
@@ -1997,8 +2020,8 @@ export function LoopingLabyrinthDefeatCutscene({
     }
   }, [t, sfxEnabled]);
 
-  // Front-facing Final Boss attack animation behind Professor Chrono (6-frame front-facing cycle for Aion & Veydrak!)
-  const bossAtkCycle = (t * 0.72) % 1;
+  // Front-facing Final Boss attack animation behind Professor Chrono (punchy 6-frame cycle for Aion & Veydrak!)
+  const bossAtkCycle = (t * 0.98) % 1;
   const frontAtkIdx = Math.min(5, Math.floor(bossAtkCycle * 6));
   const bossImpactHit = !isAftermathBackdrop && phase === 'surrounded' && (frontAtkIdx === 3 || frontAtkIdx === 4);
   const isVeydrak = tierCfg.boss.id === 'veydrak_sovereign';
@@ -2006,13 +2029,13 @@ export function LoopingLabyrinthDefeatCutscene({
     tierCfg.boss.id === 'aion_timekeeper'
       ? phase === 'surrounded'
         ? LABYRINTH_ASSETS.aionFrontAttack[frontAtkIdx]
-        : LABYRINTH_ASSETS.aionFrontIdle[Math.floor(t * 4) % 4]
+        : LABYRINTH_ASSETS.aionFrontIdle[Math.floor(t * 4.5) % 4]
       : isVeydrak
         ? phase === 'surrounded'
           ? LABYRINTH_ASSETS.veydrakFrontAttack[frontAtkIdx]
-          : LABYRINTH_ASSETS.veydrakFrontIdle[Math.floor(t * 4.5) % 4]
+          : LABYRINTH_ASSETS.veydrakFrontIdle[Math.floor(t * 5) % 4]
         : getAnimatedSprite(tierCfg.boss.id, tierCfg.boss.sprite, t, 'attack');
-  const veydrakHoverY = isVeydrak ? -8 - Math.sin(t * 4.6) * 6 : 0;
+  const veydrakHoverY = isVeydrak ? -10 - Math.sin(t * 5.2) * 7 : 0;
 
   // Barrier damage progression (0 -> 1 across Phase 0) & shatter burst at 4.6s
   const barrierStress = Math.min(1, t / 4.5);
@@ -2176,37 +2199,40 @@ export function LoopingLabyrinthDefeatCutscene({
               />
             </div>
 
-            {/* 4 TIER MONSTERS SURROUNDING PROFESSOR CHRONO'S SHIELD (2 Left facing Right, 2 Right facing Left!) */}
+            {/* 4 TIER MONSTERS CROWDED RIGHT AGAINST PROFESSOR CHRONO'S SHIELD (2 Left facing Right, 2 Right facing Left!) */}
             {tierCfg.enemies.slice(0, 4).map((enemy, idx) => {
               const combat = getEnemyCombatConfig(enemy.id);
               const isLeftSide = idx < 2;
-              const baseLefts = [23, 35, 65, 77];
-              const baseBottoms = [8, 12, 12, 8];
-              const surge = (t * (0.55 + idx * 0.06) + idx * 0.28) % 1;
-              const isAttacking = phase === 'surrounded' && surge > 0.45;
+              // Tightly surrounding Professor Chrono's center barrier (50%) so every monster actively strikes her dome!
+              const baseLefts = [33.5, 40.5, 59.5, 66.5];
+              const baseBottoms = [7.5, 11.5, 11.5, 7.5];
+              const surge = (t * (0.82 + idx * 0.08) + idx * 0.24) % 1;
+              const isAttacking = phase === 'surrounded' && surge > 0.28;
               const sprite = getAnimatedSprite(
                 enemy.id,
                 enemy.sprite,
                 t + idx * 0.3,
                 isAttacking ? 'attack' : 'move'
               );
-              const lungeInward = isAttacking ? (isLeftSide ? 10 : -10) : 0;
-              const pushBack = phase === 'final_act' ? (isLeftSide ? -18 * finalCharge : 18 * finalCharge) : 0;
+              const lungeInward = isAttacking ? (isLeftSide ? 14 : -14) : 0;
+              const pushBack = phase === 'final_act' ? (isLeftSide ? -22 * finalCharge : 22 * finalCharge) : 0;
               const isFlying = combat.locomotion === 'fly';
               const isFloating = combat.locomotion === 'float';
               const yBob = isFlying
-                ? -12 - Math.sin(t * 9 + idx) * 4.5
+                ? -14 - Math.sin(t * 9.5 + idx) * 5
                 : isFloating
-                  ? -7 - Math.sin(t * 5 + idx) * 3
+                  ? -8 - Math.sin(t * 5.2 + idx) * 3.5
                   : 0;
-              const strideScaleY = !isFlying && !isFloating ? 1 + Math.abs(Math.sin(t * 7 + idx)) * 0.03 : 1;
+              const strideScaleY = !isFlying && !isFloating ? 1 + Math.abs(Math.sin(t * 7.5 + idx)) * 0.035 : 1;
               // Regular enemy sprites natively face LEFT -> flip Left-side monsters horizontally to face RIGHT toward Chrono!
               const flipX = isLeftSide ? -1 : 1;
 
               return (
                 <div
                   key={enemy.id}
-                  className="pointer-events-none absolute z-20 flex flex-col items-center"
+                  className={`pointer-events-none absolute flex flex-col items-center ${
+                    idx === 1 || idx === 2 ? 'z-28' : 'z-22'
+                  }`}
                   style={{
                     left: `${baseLefts[idx]}%`,
                     bottom: `${baseBottoms[idx]}%`,
@@ -2226,6 +2252,30 @@ export function LoopingLabyrinthDefeatCutscene({
                 </div>
               );
             })}
+
+            {/* Screen-blended Barrier Strike Sparks flashing right on the left & right rim of Professor Chrono's shield */}
+            {phase === 'surrounded' && (
+              <>
+                <img
+                  src={LABYRINTH_ASSETS.vfxImpact}
+                  alt=""
+                  className="pointer-events-none absolute bottom-[14%] left-[44.5%] z-32 h-14 w-auto -translate-x-1/2 mix-blend-screen"
+                  style={{
+                    opacity: (t * 2.1) % 1 < 0.35 ? 0.88 : 0,
+                    transform: `translateX(-50%) scale(${0.75 + ((t * 2.1) % 0.35)})`,
+                  }}
+                />
+                <img
+                  src={LABYRINTH_ASSETS.vfxImpact}
+                  alt=""
+                  className="pointer-events-none absolute bottom-[15%] left-[55.5%] z-32 h-14 w-auto -translate-x-1/2 mix-blend-screen"
+                  style={{
+                    opacity: ((t + 0.45) * 2.1) % 1 < 0.35 ? 0.88 : 0,
+                    transform: `translateX(-50%) scale(${0.75 + (((t + 0.45) * 2.1) % 0.35)})`,
+                  }}
+                />
+              </>
+            )}
 
             {/* PROFESSOR CHRONO IN THE MIDDLE: Holding Cracking Shield -> Shatters -> Casts Blinding Chrono Wipe! */}
             <div
