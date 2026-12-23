@@ -2,16 +2,14 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowRight,
   CheckCircle2,
   Clock,
   Code2,
   Flame,
-  Heart,
   Lightbulb,
   LogOut,
   RotateCcw,
-  Sparkles,
+  Shield,
   Trophy,
   Volume2,
   VolumeX,
@@ -29,12 +27,15 @@ import {
   LABYRINTH_TIERS,
   evaluateLoopCodeAnswer,
   generateLabyrinthRun,
-  samplePathPosition,
+  type LoopEncounterQuestion,
 } from '@/lib/game-engine/looping-labyrinth-bank';
 import {
-  LoopingLabyrinthStage,
-  type CannonCombatVisual,
-} from '@/components/game/LoopingLabyrinthStage';
+  createLabyrinthSimState,
+  stepLabyrinthSimulation,
+  triggerAnswerCannonAttack,
+  type LabyrinthSimState,
+} from '@/lib/game-engine/labyrinth-engine';
+import { LoopingLabyrinthStage } from '@/components/game/LoopingLabyrinthStage';
 import {
   LoopingLabyrinthDefeatCutscene,
   LoopingLabyrinthIntroCutscene,
@@ -95,105 +96,69 @@ export function LoopingLabyrinthGame({
 }: LoopingLabyrinthGameProps) {
   const tierCfg = LABYRINTH_TIERS[tier];
 
-  const [waves, setWaves] = useState(() => generateLabyrinthRun(tier));
+  // Continuous question queue drawn from CP1-CLO3 bank
+  const [questionPool, setQuestionPool] = useState<LoopEncounterQuestion[]>(() =>
+    generateLabyrinthRun(tier).map((w) => w.question)
+  );
+  const [questionIdx, setQuestionIdx] = useState(0);
+
+  // Centralized Real-Time Tower Defense Simulation State
+  const simRef = useRef<LabyrinthSimState>(createLabyrinthSimState(tier));
+  const [renderTick, setRenderTick] = useState(0);
+
   const [phase, setPhase] = useState<GamePhase>('intro');
-  const [waveIdx, setWaveIdx] = useState(0);
-  const [hearts, setHearts] = useState(3);
+  const [answeredCount, setAnsweredCount] = useState(0);
   const [correctCount, setCorrectCount] = useState(0);
   const [streak, setStreak] = useState(0);
   const [bestStreak, setBestStreak] = useState(0);
   const [missedConcepts, setMissedConcepts] = useState<string[]>([]);
   const [failReason, setFailReason] = useState<'hearts' | 'timeout' | 'anticheat'>('hearts');
   const [sfxEnabled, setSfxEnabled] = useState(true);
-
-  // Countdown timer
   const [remainingSec, setRemainingSec] = useState<number | null>(timerSeconds);
 
-  // Wave encounter interaction state
+  // Answer UI state (no Submit button — MCQ click or Enter key fires immediately!)
   const [selectedOpt, setSelectedOpt] = useState<number | null>(null);
   const [codeDraft, setCodeDraft] = useState('');
   const [showHint, setShowHint] = useState(false);
-  const [resolved, setResolved] = useState<{
+  const [answerLocked, setAnswerLocked] = useState(false);
+  const [lastFeedback, setLastFeedback] = useState<{
     isCorrect: boolean;
     message: string;
     trace: string;
+    attackLabel: string;
   } | null>(null);
-  const [isAnimating, setIsAnimating] = useState(false);
 
-  // Live Arena animation state
-  const [pathProgress, setPathProgress] = useState(0.06); // 0 = portal, 1 = gate
-  const [enemyAlive, setEnemyAlive] = useState(true);
-  const [enemyHpPct, setEnemyHpPct] = useState(100);
-  const [visualState, setVisualState] = useState<CannonCombatVisual>('marching');
-  const [boltProgress, setBoltProgress] = useState(0);
-  const [isPurified, setIsPurified] = useState(isAlreadyPurified);
-  const [screenShake, setScreenShake] = useState(false);
-
+  const answerSeqRef = useRef(0);
   const completionSentRef = useRef(false);
-  const currentWave = waves[waveIdx] || waves[0];
-  const currentPath = tierCfg.paths[currentWave.laneIndex % tierCfg.paths.length];
+  const nextQuestionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Reset code draft whenever the wave changes
+  const currentQuestion = questionPool[questionIdx % Math.max(1, questionPool.length)];
+
+  // Reset per-question draft when question advances
   useEffect(() => {
-    if (currentWave.question.format === 'code') {
-      setCodeDraft(currentWave.question.starterCode || '');
-    } else {
-      setCodeDraft('');
-    }
+    if (!currentQuestion) return;
+    setCodeDraft(currentQuestion.format === 'code' ? currentQuestion.starterCode || '' : '');
     setSelectedOpt(null);
     setShowHint(false);
-    setResolved(null);
-    setEnemyAlive(true);
-    setEnemyHpPct(100);
-    setVisualState('marching');
-    setBoltProgress(0);
-    setPathProgress(0.08);
-  }, [waveIdx, currentWave]);
+    setAnswerLocked(false);
+  }, [questionIdx, currentQuestion]);
 
-  // Smooth enemy march along the cobblestone waypoints while player is thinking!
-  // Gently pauses at ~68% so the student always has time to read & trace the C++ loop cleanly.
+  // Clear pending question advance timer on unmount
   useEffect(() => {
-    if (phase !== 'playing' || resolved || isAnimating || !enemyAlive) return;
-    const interval = setInterval(() => {
-      setPathProgress((prev) => {
-        const cap = currentWave.isBoss ? 0.62 : 0.72;
-        if (prev >= cap) return cap;
-        return Math.min(cap, prev + 0.0065);
-      });
-    }, 120);
-    return () => clearInterval(interval);
-  }, [phase, resolved, isAnimating, enemyAlive, currentWave.isBoss]);
-
-  // Whole-realm countdown timer
-  useEffect(() => {
-    if (phase !== 'playing' || remainingSec === null) return;
-    if (remainingSec <= 0) {
-      if (!completionSentRef.current) {
-        completionSentRef.current = true;
-        setFailReason('timeout');
-        setPhase('defeat_cutscene');
-        void onFailed(correctCount, waves.length, 'timeout');
-      }
-      return;
-    }
-    const id = setTimeout(() => {
-      setRemainingSec((s) => (s !== null ? Math.max(0, s - 1) : null));
-    }, 1000);
-    return () => clearTimeout(id);
-  }, [phase, remainingSec, correctCount, waves.length, onFailed]);
-
-  const enemyPos = useMemo(
-    () => samplePathPosition(currentPath, pathProgress),
-    [currentPath, pathProgress]
-  );
+    return () => {
+      if (nextQuestionTimerRef.current) clearTimeout(nextQuestionTimerRef.current);
+    };
+  }, []);
 
   const playSfx = useCallback(
-    (kind: 'shoot' | 'hit' | 'wrong' | 'win' | 'lose') => {
+    (kind: 'shoot' | 'aerial' | 'hit' | 'bastion' | 'boss' | 'win' | 'lose') => {
       if (!sfxEnabled) return;
       try {
         if (kind === 'shoot') pixelSfx.playSwordSlash();
-        else if (kind === 'hit') pixelSfx.playCriticalSlash();
-        else if (kind === 'wrong') pixelSfx.playShieldBreak();
+        else if (kind === 'aerial') pixelSfx.playCriticalSlash();
+        else if (kind === 'hit') pixelSfx.playStampCorrect();
+        else if (kind === 'bastion') pixelSfx.playShieldBreak();
+        else if (kind === 'boss') pixelSfx.playBossWarning();
         else if (kind === 'win') pixelSfx.playPurifyVictory();
         else if (kind === 'lose') pixelSfx.playStampWrong();
       } catch {
@@ -203,165 +168,187 @@ export function LoopingLabyrinthGame({
     [sfxEnabled]
   );
 
-  // Fires the Chrono-Bolt smoothly from cannon muzzle -> monster
-  const animateCannonShot = useCallback(
-    (isBossKill: boolean, onDone: () => void) => {
-      setIsAnimating(true);
-      setVisualState('firing');
-      playSfx('shoot');
+  // ── Centralized 60 FPS Real-Time Kingdom Rush Simulation Loop ──────────────
+  useEffect(() => {
+    if (phase !== 'playing') return;
 
-      const start = performance.now();
-      const duration = 380;
-      const step = (now: number) => {
-        const t = Math.min(1, (now - start) / duration);
-        setBoltProgress(t);
-        if (t < 1) {
-          requestAnimationFrame(step);
-        } else {
-          setVisualState('impact');
-          setEnemyHpPct(0);
-          playSfx('hit');
-          setTimeout(() => {
-            setEnemyAlive(false);
-            if (isBossKill) {
-              setIsPurified(true);
-              setVisualState('purified');
-            }
-            setIsAnimating(false);
-            onDone();
-          }, isBossKill ? 680 : 420);
-        }
-      };
-      requestAnimationFrame(step);
-    },
-    [playSfx]
-  );
+    let rafId = 0;
+    let lastTime = performance.now();
 
-  // Wrong answer: monster surges to the Watchtower gate & strikes!
-  const animateGateBreach = useCallback(
-    (nextHearts: number, onDone: () => void) => {
-      setIsAnimating(true);
-      setPathProgress(0.98);
-      setVisualState('breaching');
-      setScreenShake(true);
-      playSfx('wrong');
+    const loop = (now: number) => {
+      const dtSec = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      lastTime = now;
 
-      setTimeout(() => {
-        setScreenShake(false);
-        setIsAnimating(false);
-        if (nextHearts <= 0) {
-          playSfx('lose');
-        }
-        onDone();
-      }, 650);
-    },
-    [playSfx]
-  );
+      const sim = simRef.current;
+      const events = stepLabyrinthSimulation(sim, dtSec);
 
-  const resolveSubmission = useCallback(
-    (isCorrect: boolean, customMessage?: string) => {
-      if (resolved || isAnimating) return;
-      const q = currentWave.question;
+      if (events.aerialShotsFired > 0) playSfx('aerial');
+      else if (events.shotsFired > 0) playSfx('shoot');
+      if (events.enemiesKilled > 0) playSfx('hit');
+      if (events.bastionHits > 0) playSfx('bastion');
+      if (events.bossEntered) playSfx('boss');
 
-      if (isCorrect) {
-        const nextCorrect = correctCount + 1;
-        const nextStreak = streak + 1;
-        setCorrectCount(nextCorrect);
-        setStreak(nextStreak);
-        setBestStreak((b) => Math.max(b, nextStreak));
-
-        animateCannonShot(currentWave.isBoss, () => {
-          setResolved({
-            isCorrect: true,
-            message:
-              customMessage ||
-              (currentWave.isBoss
-                ? `DIRECT HIT! ${currentWave.enemy.name} shattered — the infinite loop is broken!`
-                : `CHRONO-CANNON HIT! ${currentWave.enemy.name} vaporized!`),
-            trace: q.traceExplanation,
-          });
-        });
-      } else {
-        const nextHearts = Math.max(0, hearts - 1);
-        setHearts(nextHearts);
-        setStreak(0);
-        setMissedConcepts((prev) =>
-          prev.includes(q.conceptTag) ? prev : [...prev, q.conceptTag]
-        );
-
-        animateGateBreach(nextHearts, () => {
-          if (nextHearts <= 0) {
-            if (!completionSentRef.current) {
-              completionSentRef.current = true;
-              setFailReason('hearts');
-              setPhase('defeat_cutscene');
-              void onFailed(correctCount, waves.length, 'hearts');
-            }
-            return;
-          }
-          setResolved({
-            isCorrect: false,
-            message:
-              customMessage ||
-              `${currentWave.enemy.name} breached the Watchtower gate! (-1 Heart)`,
-            trace: q.traceExplanation,
-          });
-        });
-      }
-    },
-    [
-      resolved,
-      isAnimating,
-      currentWave,
-      correctCount,
-      streak,
-      hearts,
-      waves.length,
-      animateCannonShot,
-      animateGateBreach,
-      onFailed,
-    ]
-  );
-
-  const handleSelectOption = (idx: number) => {
-    if (resolved || isAnimating) return;
-    setSelectedOpt(idx);
-    const isCorrect = idx === currentWave.question.correctIndex;
-    resolveSubmission(isCorrect);
-  };
-
-  const handleRunCode = () => {
-    if (resolved || isAnimating) return;
-    const evalRes = evaluateLoopCodeAnswer(codeDraft, currentWave.question);
-    resolveSubmission(evalRes.isCorrect, evalRes.feedback);
-  };
-
-  const handleNextWave = () => {
-    if (waveIdx + 1 >= waves.length) {
-      if (!completionSentRef.current) {
+      // Check real simulation victory / defeat transitions
+      if (sim.status === 'victory' && !completionSentRef.current) {
         completionSentRef.current = true;
         playSfx('win');
         setPhase('victory_cutscene');
-        void onComplete(correctCount, waves.length);
+        const total = Math.max(1, answeredCount);
+        void onComplete(Math.min(correctCount, total), total);
+        return;
+      }
+
+      if (sim.status === 'defeat' && !completionSentRef.current) {
+        completionSentRef.current = true;
+        playSfx('lose');
+        setFailReason('hearts');
+        setPhase('defeat_cutscene');
+        const total = Math.max(1, answeredCount);
+        void onFailed(Math.min(correctCount, total), total, 'hearts');
+        return;
+      }
+
+      setRenderTick((t) => (t + 1) % 1000000);
+      rafId = requestAnimationFrame(loop);
+    };
+
+    rafId = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(rafId);
+  }, [phase, playSfx, answeredCount, correctCount, onComplete, onFailed]);
+
+  // Whole-realm countdown timer
+  useEffect(() => {
+    if (phase !== 'playing' || remainingSec === null) return;
+    if (remainingSec <= 0) {
+      if (!completionSentRef.current) {
+        completionSentRef.current = true;
+        simRef.current.status = 'defeat';
+        playSfx('lose');
+        setFailReason('timeout');
+        setPhase('defeat_cutscene');
+        const total = Math.max(1, answeredCount);
+        void onFailed(Math.min(correctCount, total), total, 'timeout');
       }
       return;
     }
-    setWaveIdx((i) => i + 1);
+    const id = setTimeout(() => {
+      setRemainingSec((s) => (s !== null ? Math.max(0, s - 1) : null));
+    }, 1000);
+    return () => clearTimeout(id);
+  }, [phase, remainingSec, answeredCount, correctCount, onFailed, playSfx]);
+
+  // ── Immediate Answer Confirmation -> Trigger Cannon Attack (Zero Submit Button!) ──
+  const confirmAnswerAndFire = useCallback(
+    (isCorrect: boolean, customMessage?: string) => {
+      if (answerLocked || phase !== 'playing' || !currentQuestion) return;
+
+      // Immediately lock this answer slot so duplicate clicks/Enter presses cannot double-fire
+      setAnswerLocked(true);
+      const seqId = ++answerSeqRef.current;
+
+      setAnsweredCount((c) => c + 1);
+      if (isCorrect) {
+        setCorrectCount((c) => c + 1);
+        setStreak((s) => {
+          const next = s + 1;
+          setBestStreak((b) => Math.max(b, next));
+          return next;
+        });
+      } else {
+        setStreak(0);
+        setMissedConcepts((prev) =>
+          prev.includes(currentQuestion.conceptTag)
+            ? prev
+            : [...prev, currentQuestion.conceptTag]
+        );
+      }
+
+      // Fire ONE cannon attack sequence via the centralized probability + pity engine
+      const attackRes = triggerAnswerCannonAttack(simRef.current, isCorrect, seqId);
+      const attackLabel = attackRes.triggered
+        ? `${attackRes.label}${attackRes.triggeredByPity ? ' (Pity Guaranteed!)' : ''}`
+        : 'Cannon Fired';
+
+      setLastFeedback({
+        isCorrect,
+        message:
+          customMessage ||
+          (isCorrect
+            ? `Correct! Chrono-Cannon fired: ${attackLabel}!`
+            : `Off-target trace — grazing shot fired (${attackLabel}). Review the loop trace!`),
+        trace: currentQuestion.traceExplanation,
+        attackLabel,
+      });
+
+      // Automatically advance to the next question smoothly while enemies keep marching!
+      if (nextQuestionTimerRef.current) clearTimeout(nextQuestionTimerRef.current);
+      nextQuestionTimerRef.current = setTimeout(() => {
+        setQuestionIdx((idx) => {
+          const next = idx + 1;
+          // Refresh shuffled pool seamlessly when wrapping around
+          if (next % questionPool.length === 0) {
+            setQuestionPool(generateLabyrinthRun(tier).map((w) => w.question));
+          }
+          return next;
+        });
+      }, 1050);
+    },
+    [answerLocked, phase, currentQuestion, questionPool.length, tier]
+  );
+
+  // MCQ: clicking an option immediately confirms & triggers the cannon
+  const handleSelectOption = (idx: number) => {
+    if (answerLocked || !currentQuestion) return;
+    setSelectedOpt(idx);
+    const isCorrect = idx === currentQuestion.correctIndex;
+    confirmAnswerAndFire(isCorrect);
   };
 
+  // Code Entry: pressing Enter (without Shift) immediately confirms & triggers the cannon
+  const handleCodeKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      if (answerLocked || !currentQuestion) return;
+      const evalRes = evaluateLoopCodeAnswer(codeDraft, currentQuestion);
+      confirmAnswerAndFire(evalRes.isCorrect, evalRes.feedback);
+    }
+  };
+
+  // Operator prepares the cannon visibly whenever player starts typing or hovering options
+  const markOperatorPreparing = useCallback(() => {
+    const sim = simRef.current;
+    if (sim.operatorState === 'idle') {
+      sim.operatorState = 'preparing';
+      sim.operatorStateTimerSec = 0.4;
+    }
+  }, []);
+
   const handleRestart = () => {
+    if (nextQuestionTimerRef.current) clearTimeout(nextQuestionTimerRef.current);
     completionSentRef.current = false;
-    setWaves(generateLabyrinthRun(tier));
-    setWaveIdx(0);
-    setHearts(3);
+    answerSeqRef.current = 0;
+    simRef.current = createLabyrinthSimState(tier);
+    setQuestionPool(generateLabyrinthRun(tier).map((w) => w.question));
+    setQuestionIdx(0);
+    setAnsweredCount(0);
     setCorrectCount(0);
     setStreak(0);
     setBestStreak(0);
     setMissedConcepts([]);
+    setLastFeedback(null);
     setRemainingSec(timerSeconds);
-    setIsPurified(false);
     setPhase('playing');
   };
+
+  // Snapshot live sim for rendering (read each rAF tick via `renderTick`)
+  const sim = simRef.current;
+  void renderTick;
+
+  const activeBoss = useMemo(
+    () => sim.enemies.find((e) => e.spec.isBoss && e.state !== 'dead'),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [renderTick]
+  );
 
   // ── PHASE 1: INTRO CUTSCENE ────────────────────────────────────────────────
   if (phase === 'intro') {
@@ -369,7 +356,10 @@ export function LoopingLabyrinthGame({
       <LoopingLabyrinthIntroCutscene
         tier={tier}
         characterConfig={characterConfig}
-        onStartBattle={() => setPhase('playing')}
+        onStartBattle={() => {
+          simRef.current = createLabyrinthSimState(tier);
+          setPhase('playing');
+        }}
       />
     );
   }
@@ -386,7 +376,7 @@ export function LoopingLabyrinthGame({
 
   // ── PHASE 3B: VICTORY SUMMARY SCREEN ───────────────────────────────────────
   if (phase === 'victory') {
-    const accuracy = Math.round((correctCount / Math.max(1, waves.length)) * 100);
+    const accuracy = Math.round((correctCount / Math.max(1, answeredCount)) * 100);
     return (
       <div className="overflow-hidden rounded-sm border-2 border-emerald-400/90 bg-[#071512] shadow-[0_8px_0_#030b09]">
         <div className="relative aspect-[1820/520] w-full overflow-hidden">
@@ -400,7 +390,7 @@ export function LoopingLabyrinthGame({
             <img
               src={LABYRINTH_ASSETS.relic}
               alt="Chrono Relic"
-              className="h-20 w-auto animate-bounce drop-shadow-[0_0_24px_rgba(250,204,21,0.95)]"
+              className="h-20 w-auto drop-shadow-[0_0_24px_rgba(250,204,21,0.95)]"
             />
             <span className="mt-2 rounded-sm border border-emerald-400/80 bg-emerald-950/90 px-3 py-0.5 text-[10px] font-black uppercase tracking-widest text-emerald-200">
               REALM 03 PURIFIED · {tier.toUpperCase()} TIER COMPLETE
@@ -418,20 +408,20 @@ export function LoopingLabyrinthGame({
               <div className="mt-1 text-xl font-black text-emerald-200">{accuracy}%</div>
             </div>
             <div className="rounded-sm border border-amber-700/70 bg-[#1c160b] p-3 text-center">
-              <div className="text-[10px] font-bold uppercase text-amber-300/80">Waves Cleared</div>
+              <div className="text-[10px] font-bold uppercase text-amber-300/80">Enemies Slain</div>
               <div className="mt-1 text-xl font-black text-amber-200">
-                {correctCount}/{waves.length}
+                {sim.enemiesDefeated}/{sim.totalEnemiesInRun}
               </div>
             </div>
             <div className="rounded-sm border border-cyan-700/70 bg-[#0b1b24] p-3 text-center">
-              <div className="text-[10px] font-bold uppercase text-cyan-300/80">Best Streak</div>
-              <div className="mt-1 text-xl font-black text-cyan-200">{bestStreak}×</div>
+              <div className="text-[10px] font-bold uppercase text-cyan-300/80">Bastion HP</div>
+              <div className="mt-1 text-xl font-black text-cyan-200">
+                {Math.ceil(sim.bastionHp)}/{sim.bastionMaxHp}
+              </div>
             </div>
             <div className="rounded-sm border border-rose-700/70 bg-[#1f0d14] p-3 text-center">
-              <div className="text-[10px] font-bold uppercase text-rose-300/80">Boss Slain</div>
-              <div className="mt-1 truncate text-xs font-black text-rose-200">
-                {tierCfg.boss.name.split(',')[0]}
-              </div>
+              <div className="text-[10px] font-bold uppercase text-rose-300/80">Best Streak</div>
+              <div className="mt-1 text-xl font-black text-rose-200">{bestStreak}×</div>
             </div>
           </div>
 
@@ -476,11 +466,18 @@ export function LoopingLabyrinthGame({
     );
   }
 
-  // ── PHASE 2: ACTIVE TOWER-DEFENSE LOOP GAMEPLAY ────────────────────────────
-  const q = currentWave.question;
-  const stageDialogue = resolved
-    ? resolved.message
-    : currentWave.enemy.taunt;
+  // ── PHASE 2: ACTIVE CONTINUOUS TOWER DEFENSE GAMEPLAY ──────────────────────
+  const stageSpeaker = activeBoss
+    ? `FINAL BOSS · ${activeBoss.spec.name.toUpperCase()}`
+    : sim.enemies.some((e) => e.state === 'attacking_bastion')
+      ? 'BASTION UNDER ATTACK!'
+      : 'CHRONO-CANNON STATION';
+
+  const stageDialogue = activeBoss
+    ? activeBoss.spec.taunt
+    : sim.enemies.some((e) => e.state === 'attacking_bastion')
+      ? 'Monsters are battering the Watchtower gate—answer quickly to fire the Chrono-Cannon!'
+      : 'Enemies are marching continuously! Answer each C++ loop challenge to fire immediately.';
 
   return (
     <div className={REALM_UI_TOKENS.rootStack}>
@@ -493,23 +490,14 @@ export function LoopingLabyrinthGame({
               <Flame size={14} /> {tierCfg.realmLabel}
             </span>
             <div className={REALM_UI_TOKENS.hudDivider} />
-            <div className="flex items-center gap-1" aria-label={`Hearts: ${hearts} of 3`}>
-              {[0, 1, 2].map((i) => (
-                <Heart
-                  key={i}
-                  size={15}
-                  className={
-                    i < hearts
-                      ? 'fill-rose-500 text-rose-400'
-                      : 'fill-slate-800 text-slate-700'
-                  }
-                />
-              ))}
-            </div>
+            <span className="inline-flex items-center gap-1 font-mono text-xs font-bold text-emerald-300">
+              <Shield size={13} className="text-emerald-400" />
+              {Math.ceil(sim.bastionHp)}/{sim.bastionMaxHp} HP
+            </span>
             <div className={REALM_UI_TOKENS.hudDivider} />
             <span className="font-mono text-xs font-bold text-cyan-200">
-              Wave {currentWave.waveNumber}/{currentWave.totalWaves}
-              {currentWave.isBoss ? ' · FINAL BOSS' : ''}
+              Wave {sim.currentWaveNumber}/{sim.totalWaves} · Slain {sim.enemiesDefeated}/
+              {sim.totalEnemiesInRun}
             </span>
             {streak >= 2 && (
               <span className="rounded-sm border border-amber-400/60 bg-amber-950/70 px-2 py-0.5 font-mono text-[10px] font-black text-amber-300">
@@ -523,7 +511,7 @@ export function LoopingLabyrinthGame({
             {remainingSec !== null && (
               <span
                 className={`${REALM_UI_TOKENS.hudTimerPill} ${
-                  remainingSec <= 60 ? 'border-rose-500 text-rose-300 animate-pulse' : ''
+                  remainingSec <= 60 ? 'border-rose-500 text-rose-300' : ''
                 }`}
               >
                 <Clock size={12} /> {formatClock(remainingSec)}
@@ -548,179 +536,160 @@ export function LoopingLabyrinthGame({
         }
       />
 
-      {/* Unified Stage + C++ Loop Terminal Frame */}
+      {/* Unified Grounded Stage + Answer-Triggered C++ Loop Console */}
       <div className={REALM_UI_TOKENS.unifiedFrame}>
         <LoopingLabyrinthStage
           tierCfg={tierCfg}
-          wave={currentWave}
+          sim={sim}
           characterConfig={characterConfig}
-          enemyPos={enemyPos}
-          enemyAlive={enemyAlive}
-          enemyHpPct={enemyHpPct}
-          visualState={visualState}
-          boltProgress={boltProgress}
-          isPurified={isPurified}
-          screenShake={screenShake}
-          speaker={
-            resolved
-              ? resolved.isCorrect
-                ? 'CHRONO-CANNON · TARGET LOCKED'
-                : 'WATCHTOWER ALERT · GATE BREACH'
-              : `${currentWave.enemy.name.toUpperCase()} · ${currentWave.enemy.title}`
-          }
+          isPurified={isAlreadyPurified && sim.status === 'victory'}
+          cloLabel={currentQuestion?.cloFocus || 'CP1-CLO3 · Iteration & Loops'}
+          speaker={stageSpeaker}
           dialogue={stageDialogue}
-          cloLabel={q.cloFocus}
         />
 
-        {/* Side-by-Side C++ Loop Terminal */}
-        <div className={REALM_UI_TOKENS.terminalOuter}>
-          <div className={REALM_UI_TOKENS.terminalInner}>
-            <div className={REALM_UI_TOKENS.terminalHeader}>
-              <div className={REALM_UI_TOKENS.terminalTitle}>
-                <Code2 size={14} />
-                <span>
-                  {q.format === 'code'
-                    ? 'CHRONO-CANNON C++ LOOP TERMINAL'
-                    : 'LOOP TRACE TARGETING CONSOLE'}
-                </span>
-                <span className="rounded-sm border border-cyan-600/60 bg-cyan-950/60 px-1.5 py-0.5 text-[9px] text-cyan-200">
-                  {q.conceptTag}
-                </span>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setShowHint((h) => !h)}
-                className="inline-flex items-center gap-1 rounded-sm border border-amber-500/60 bg-amber-950/50 px-2 py-0.5 text-[10px] font-bold text-amber-200 hover:bg-amber-900/60 transition"
-              >
-                <Lightbulb size={11} /> {showHint ? 'Hide Hint' : 'Loop Hint'}
-              </button>
-            </div>
-
-            {showHint && (
-              <div className={REALM_UI_TOKENS.hintBanner}>
-                <Lightbulb size={13} className="mt-0.5 shrink-0 text-amber-300" />
-                <span>{q.hint}</span>
-              </div>
-            )}
-
-            <div className={REALM_UI_TOKENS.terminalGrid}>
-              {/* Left Column: Question Prompt + C++ Code Snippet */}
-              <div className="flex flex-col gap-2 lg:col-span-5">
-                <p className="text-xs sm:text-[13px] font-bold leading-snug text-slate-100">
-                  {q.prompt}
-                </p>
-                {q.codeSnippet && (
-                  <pre className={REALM_UI_TOKENS.codeBox}>
-                    <code>{q.codeSnippet}</code>
-                  </pre>
-                )}
-              </div>
-
-              {/* Right Column: MCQ Options OR Live C++ Loop Editor */}
-              <div className="flex flex-col gap-2 lg:col-span-7">
-                {q.format === 'mcq' && q.options ? (
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    {q.options.map((opt, idx) => {
-                      const isPicked = selectedOpt === idx;
-                      const isRight = idx === q.correctIndex;
-                      let stateClass: string = REALM_UI_TOKENS.optionIdle;
-                      if (resolved) {
-                        if (isRight) stateClass = REALM_UI_TOKENS.optionCorrect;
-                        else if (isPicked) stateClass = REALM_UI_TOKENS.optionWrong;
-                        else stateClass = REALM_UI_TOKENS.optionMuted;
-                      } else if (isPicked) {
-                        stateClass = REALM_UI_TOKENS.optionSelected;
-                      }
-                      const letter = String.fromCharCode(65 + idx);
-                      return (
-                        <button
-                          key={idx}
-                          type="button"
-                          disabled={Boolean(resolved) || isAnimating}
-                          onClick={() => handleSelectOption(idx)}
-                          className={`${REALM_UI_TOKENS.optionBase} ${stateClass}`}
-                        >
-                          <span className={REALM_UI_TOKENS.optionLetterBadge}>{letter}</span>
-                          <span>{opt}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <div className="flex flex-col gap-2">
-                    <div className="flex flex-wrap gap-1">
-                      {LOOP_CODE_CHIPS.map((chip) => (
-                        <button
-                          key={chip}
-                          type="button"
-                          disabled={Boolean(resolved) || isAnimating}
-                          onClick={() => setCodeDraft((prev) => `${prev}${chip}`)}
-                          className={REALM_UI_TOKENS.tokenChip}
-                        >
-                          {chip}
-                        </button>
-                      ))}
-                    </div>
-                    <textarea
-                      value={codeDraft}
-                      onChange={(e) => setCodeDraft(e.target.value)}
-                      disabled={Boolean(resolved) || isAnimating}
-                      rows={4}
-                      spellCheck={false}
-                      className={REALM_UI_TOKENS.editorTextarea}
-                      placeholder="Write your C++ loop code here..."
-                    />
-                    {!resolved && (
-                      <div className="flex justify-end">
-                        <button
-                          type="button"
-                          disabled={isAnimating}
-                          onClick={handleRunCode}
-                          className={REALM_UI_TOKENS.primaryCtaBtn}
-                        >
-                          <Sparkles size={13} /> Fire Chrono-Cannon
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Post-Answer Loop Trace Feedback & Next Wave CTA */}
-            {resolved && (
-              <div
-                className={
-                  resolved.isCorrect
-                    ? REALM_UI_TOKENS.feedbackCorrect
-                    : REALM_UI_TOKENS.feedbackWrong
-                }
-              >
-                <div className="flex items-start gap-2 max-w-3xl">
-                  {resolved.isCorrect ? (
-                    <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-300" />
-                  ) : (
-                    <XCircle size={16} className="mt-0.5 shrink-0 text-rose-300" />
-                  )}
-                  <div className="text-xs leading-snug">
-                    <div className="font-black">{resolved.message}</div>
-                    <div className="mt-0.5 opacity-90">{resolved.trace}</div>
-                  </div>
+        {/* Answer-Driven Cannon Control Terminal (NO Submit Button — Direct Fire on Answer!) */}
+        {currentQuestion && (
+          <div className={REALM_UI_TOKENS.terminalOuter}>
+            <div className={REALM_UI_TOKENS.terminalInner}>
+              <div className={REALM_UI_TOKENS.terminalHeader}>
+                <div className={REALM_UI_TOKENS.terminalTitle}>
+                  <Code2 size={14} />
+                  <span>
+                    {currentQuestion.format === 'code'
+                      ? 'CHRONO-CANNON C++ TERMINAL (PRESS ENTER TO FIRE)'
+                      : 'LOOP TARGETING CONSOLE (SELECT AN ANSWER TO FIRE IMMEDIATELY)'}
+                  </span>
+                  <span className="rounded-sm border border-cyan-600/60 bg-cyan-950/60 px-1.5 py-0.5 text-[9px] text-cyan-200">
+                    {currentQuestion.conceptTag}
+                  </span>
                 </div>
 
                 <button
                   type="button"
-                  onClick={handleNextWave}
-                  className={REALM_UI_TOKENS.primaryCtaBtn}
+                  onClick={() => setShowHint((h) => !h)}
+                  className="inline-flex items-center gap-1 rounded-sm border border-amber-500/60 bg-amber-950/50 px-2 py-0.5 text-[10px] font-bold text-amber-200 hover:bg-amber-900/60 transition"
                 >
-                  {waveIdx + 1 >= waves.length ? 'Trigger Chrono Reversal' : 'Next Wave'}{' '}
-                  <ArrowRight size={13} />
+                  <Lightbulb size={11} /> {showHint ? 'Hide Hint' : 'Loop Hint'}
                 </button>
               </div>
-            )}
+
+              {showHint && (
+                <div className={REALM_UI_TOKENS.hintBanner}>
+                  <Lightbulb size={13} className="mt-0.5 shrink-0 text-amber-300" />
+                  <span>{currentQuestion.hint}</span>
+                </div>
+              )}
+
+              <div className={REALM_UI_TOKENS.terminalGrid}>
+                {/* Left Column: Question Prompt + C++ Code Snippet */}
+                <div className="flex flex-col gap-2 lg:col-span-5">
+                  <p className="text-xs sm:text-[13px] font-bold leading-snug text-slate-100">
+                    {currentQuestion.prompt}
+                  </p>
+                  {currentQuestion.codeSnippet && (
+                    <pre className={REALM_UI_TOKENS.codeBox}>
+                      <code>{currentQuestion.codeSnippet}</code>
+                    </pre>
+                  )}
+                </div>
+
+                {/* Right Column: Instant-Fire MCQ OR Enter-to-Fire C++ Code Input (ZERO Submit Button) */}
+                <div className="flex flex-col gap-2 lg:col-span-7">
+                  {currentQuestion.format === 'mcq' && currentQuestion.options ? (
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {currentQuestion.options.map((opt, idx) => {
+                        const isPicked = selectedOpt === idx;
+                        const isRight = idx === currentQuestion.correctIndex;
+                        let stateClass: string = REALM_UI_TOKENS.optionIdle;
+                        if (answerLocked) {
+                          if (isRight) stateClass = REALM_UI_TOKENS.optionCorrect;
+                          else if (isPicked) stateClass = REALM_UI_TOKENS.optionWrong;
+                          else stateClass = REALM_UI_TOKENS.optionMuted;
+                        } else if (isPicked) {
+                          stateClass = REALM_UI_TOKENS.optionSelected;
+                        }
+                        const letter = String.fromCharCode(65 + idx);
+                        return (
+                          <button
+                            key={idx}
+                            type="button"
+                            disabled={answerLocked}
+                            onMouseEnter={markOperatorPreparing}
+                            onClick={() => handleSelectOption(idx)}
+                            className={`${REALM_UI_TOKENS.optionBase} ${stateClass}`}
+                          >
+                            <span className={REALM_UI_TOKENS.optionLetterBadge}>{letter}</span>
+                            <span>{opt}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="flex flex-col gap-1.5">
+                      <div className="flex flex-wrap gap-1">
+                        {LOOP_CODE_CHIPS.map((chip) => (
+                          <button
+                            key={chip}
+                            type="button"
+                            disabled={answerLocked}
+                            onClick={() => {
+                              markOperatorPreparing();
+                              setCodeDraft((prev) => `${prev}${chip}`);
+                            }}
+                            className={REALM_UI_TOKENS.tokenChip}
+                          >
+                            {chip}
+                          </button>
+                        ))}
+                      </div>
+                      <textarea
+                        value={codeDraft}
+                        onFocus={markOperatorPreparing}
+                        onChange={(e) => {
+                          markOperatorPreparing();
+                          setCodeDraft(e.target.value);
+                        }}
+                        onKeyDown={handleCodeKeyDown}
+                        disabled={answerLocked}
+                        rows={4}
+                        spellCheck={false}
+                        className={REALM_UI_TOKENS.editorTextarea}
+                        placeholder="Write your C++ loop and press Enter to fire immediately (Shift+Enter for newline)..."
+                      />
+                      <div className="text-[10px] font-mono text-cyan-300/85">
+                        Press <kbd className="rounded border border-cyan-500/60 bg-cyan-950 px-1 py-0.5 text-cyan-200">Enter</kbd> to confirm &amp; fire the Chrono-Cannon immediately · <kbd className="rounded border border-slate-600 bg-slate-900 px-1 py-0.5 text-slate-300">Shift+Enter</kbd> for new line
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Non-Blocking Live Feedback Ribbon (Enemies continue advancing!) */}
+              {lastFeedback && (
+                <div
+                  className={
+                    lastFeedback.isCorrect
+                      ? REALM_UI_TOKENS.feedbackCorrect
+                      : REALM_UI_TOKENS.feedbackWrong
+                  }
+                >
+                  <div className="flex items-start gap-2">
+                    {lastFeedback.isCorrect ? (
+                      <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-300" />
+                    ) : (
+                      <XCircle size={15} className="mt-0.5 shrink-0 text-rose-300" />
+                    )}
+                    <div className="text-[11px] leading-snug">
+                      <span className="font-black">{lastFeedback.message}</span>{' '}
+                      <span className="opacity-90">{lastFeedback.trace}</span>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );

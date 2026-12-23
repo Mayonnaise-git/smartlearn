@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import type { GameDifficultyTier } from '@/lib/game-engine/types';
 import type { CharacterConfig } from '@/components/character/PixelCharacter';
-import { BattlePixelHero } from '@/components/game/BattlePixelHero';
+import { CannonOperatorAvatar } from '@/components/game/CannonOperatorAvatar';
 import {
   LABYRINTH_ASSETS,
   LABYRINTH_TIERS,
@@ -135,8 +135,8 @@ export function LoopingLabyrinthIntroCutscene({
               alt="Master Chrono"
               className="absolute bottom-[10%] left-[10%] h-[44%] w-auto drop-shadow-[0_6px_14px_rgba(0,0,0,0.85)]"
             />
-            <div className="absolute bottom-[12%] left-[25%] origin-bottom scale-110">
-              <BattlePixelHero config={characterConfig} pose="idle" facing={1} />
+            <div className="absolute bottom-[12%] left-[25%] origin-bottom">
+              <CannonOperatorAvatar config={characterConfig} state="operating" className="h-24 w-auto" />
             </div>
             <img
               src={LABYRINTH_ASSETS.cannonFire}

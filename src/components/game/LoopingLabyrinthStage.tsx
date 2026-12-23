@@ -1,75 +1,54 @@
 'use client';
 
 import React from 'react';
+import { Shield, Skull, Sparkles } from 'lucide-react';
 import type { CharacterConfig } from '@/components/character/PixelCharacter';
-import { BattlePixelHero, type BattleHeroPose } from '@/components/game/BattlePixelHero';
-import { RealmStageHudOverlay } from '@/components/game/RealmUiStandard';
+import { CannonOperatorAvatar } from '@/components/game/CannonOperatorAvatar';
 import {
   LABYRINTH_ASSETS,
-  type GeneratedLabyrinthWave,
   type LabyrinthTierConfig,
-  type Waypoint,
 } from '@/lib/game-engine/looping-labyrinth-bank';
-
-export type CannonCombatVisual =
-  | 'marching'
-  | 'firing'
-  | 'impact'
-  | 'breaching'
-  | 'purified';
+import {
+  LABYRINTH_SCENE_ANCHORS,
+} from '@/lib/game-engine/labyrinth-combat-config';
+import {
+  sampleProjectilePosition,
+  type LabyrinthSimState,
+} from '@/lib/game-engine/labyrinth-engine';
 
 interface LoopingLabyrinthStageProps {
   tierCfg: LabyrinthTierConfig;
-  wave: GeneratedLabyrinthWave;
+  sim: LabyrinthSimState;
   characterConfig: CharacterConfig;
-  enemyPos: Waypoint;
-  enemyAlive: boolean;
-  enemyHpPct: number;
-  visualState: CannonCombatVisual;
-  boltProgress: number; // 0..1 while firing
   isPurified: boolean;
-  screenShake: boolean;
+  cloLabel: string;
   speaker: string;
   dialogue: string;
-  cloLabel: string;
 }
 
 export function LoopingLabyrinthStage({
   tierCfg,
-  wave,
+  sim,
   characterConfig,
-  enemyPos,
-  enemyAlive,
-  enemyHpPct,
-  visualState,
-  boltProgress,
   isPurified,
-  screenShake,
+  cloLabel,
   speaker,
   dialogue,
-  cloLabel,
 }: LoopingLabyrinthStageProps) {
-  const heroPose: BattleHeroPose =
-    visualState === 'firing'
-      ? 'swing'
-      : visualState === 'breaching'
-        ? 'hurt'
-        : isPurified
-          ? 'cheer'
-          : 'idle';
+  const anchors = LABYRINTH_SCENE_ANCHORS[sim.tier];
+  const bastionHpPct = Math.max(0, Math.min(100, (sim.bastionHp / sim.bastionMaxHp) * 100));
+  const activeBoss = sim.enemies.find((e) => e.spec.isBoss && e.state !== 'dead');
 
-  // Compute live projectile position from Chrono-Cannon muzzle -> enemy position
-  const boltX = tierCfg.muzzlePos.x + (enemyPos.x - tierCfg.muzzlePos.x) * boltProgress;
-  const boltY = tierCfg.muzzlePos.y + (enemyPos.y - tierCfg.muzzlePos.y) * boltProgress;
-  const boltAngleDeg =
-    (Math.atan2(enemyPos.y - tierCfg.muzzlePos.y, enemyPos.x - tierCfg.muzzlePos.x) * 180) /
-    Math.PI;
+  // Depth-sort all enemies by ground Y coordinate (smaller Y = further back, larger Y = in front)
+  const depthSortedEnemies = [...sim.enemies].sort((a, b) => a.pos.y - b.pos.y);
 
-  const spriteHeightPct = wave.isBoss ? 31 : 22;
+  const isCannonFiring = sim.cannonRecoilTimerSec > 0;
+  const isAerialAim = sim.cannonMode === 'aerial' && (isCannonFiring || sim.queuedShots.length > 0);
+  const screenShake = sim.screenShakeTimerSec > 0;
 
   return (
     <div
-      className={`relative aspect-[1820/560] w-full overflow-hidden bg-[#0a101d] select-none transition-transform duration-150 ${
+      className={`relative aspect-[1820/560] w-full overflow-hidden bg-[#0a101d] select-none transition-transform duration-75 ${
         screenShake ? 'translate-x-1 -translate-y-0.5' : ''
       }`}
     >
@@ -89,180 +68,389 @@ export function LoopingLabyrinthStage({
         }`}
       />
 
-      {/* In-Stage Unified Dialogue & CLO Badge Overlay */}
-      <RealmStageHudOverlay
-        speaker={speaker}
-        speakerClass={wave.isBoss ? 'text-rose-300' : 'text-amber-300'}
-        dialogue={dialogue}
-        cloLabel={cloLabel}
-      />
+      {/* Top-Left Compact Dialogue & Last Cannon Roll Banner */}
+      <div className="pointer-events-none absolute left-2.5 top-2 z-40 flex max-w-[38%] flex-col gap-1">
+        <div className="rounded-sm border border-slate-600/80 bg-[#070d18]/85 px-2.5 py-1 shadow-lg backdrop-blur-[2px]">
+          <div className="text-[9px] font-black uppercase tracking-wider text-amber-300">
+            {speaker}
+          </div>
+          <p className="mt-0.5 line-clamp-2 text-[10px] italic leading-snug text-amber-100/95">
+            &ldquo;{dialogue}&rdquo;
+          </p>
+        </div>
 
-      {/* Right Circular Portal Pedestal: Spinning Chrono-Rift Portal (vanishes when purified) */}
-      {!isPurified && (
+        {sim.lastAttackBanner && sim.elapsedSec - sim.lastAttackBanner.timestampSec < 3.2 && (
+          <div
+            className={`inline-flex w-fit items-center gap-1.5 rounded-sm border px-2 py-0.5 text-[10px] font-black uppercase tracking-wider shadow-lg ${
+              sim.lastAttackBanner.outcomeType === 'aerial'
+                ? 'border-cyan-400 bg-cyan-950/92 text-cyan-200'
+                : 'border-amber-400/80 bg-amber-950/90 text-amber-200'
+            }`}
+          >
+            <Sparkles size={11} />
+            <span>
+              {sim.lastAttackBanner.label}
+              {sim.lastAttackBanner.triggeredByPity ? ' (PITY GUARANTEED!)' : ''}
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* Top-Center Intimidating Boss HP Banner when Tier Boss is on the Battlefield */}
+      {activeBoss && (
+        <div className="pointer-events-none absolute left-1/2 top-2 z-40 w-[34%] min-w-[210px] -translate-x-1/2 rounded-sm border-2 border-rose-500/90 bg-[#1a060d]/92 px-3 py-1.5 shadow-[0_4px_16px_rgba(244,63,94,0.45)]">
+          <div className="flex items-center justify-between gap-2 text-[10px] font-black uppercase tracking-wider text-rose-200">
+            <span className="inline-flex items-center gap-1 truncate">
+              <Skull size={12} className="shrink-0 text-rose-400" />
+              {activeBoss.spec.name}
+            </span>
+            <span className="font-mono text-rose-300">
+              {Math.ceil(activeBoss.hp)}/{activeBoss.maxHp}
+            </span>
+          </div>
+          <div className="mt-1 h-2 w-full overflow-hidden rounded-full border border-rose-900 bg-slate-950">
+            <div
+              className="h-full bg-gradient-to-r from-rose-600 via-red-500 to-amber-400 transition-all duration-150"
+              style={{ width: `${Math.max(0, (activeBoss.hp / activeBoss.maxHp) * 100)}%` }}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Top-Right CLO Badge + Aerial Pity Charge Meter */}
+      <div className="pointer-events-none absolute right-2.5 top-2 z-40 flex flex-col items-end gap-1">
+        <div className="rounded-sm border border-sky-600/75 bg-[#071526]/88 px-2.5 py-1 text-right text-[10px] font-bold text-sky-200 shadow-lg">
+          {cloLabel}
+        </div>
+        <div className="flex items-center gap-1.5 rounded-sm border border-cyan-700/70 bg-[#061422]/88 px-2 py-0.5 text-[9px] font-mono font-bold text-cyan-200">
+          <span>AERIAL PITY</span>
+          <div className="flex gap-0.5">
+            {[0, 1, 2, 3, 4].map((slot) => (
+              <span
+                key={slot}
+                className={`h-1.5 w-2.5 rounded-[1px] ${
+                  slot < sim.consecutiveNonAerial ? 'bg-cyan-400' : 'bg-slate-700'
+                }`}
+              />
+            ))}
+          </div>
+          <span className="text-amber-300">
+            {sim.consecutiveNonAerial >= 5 ? 'NEXT!' : `${sim.consecutiveNonAerial}/5`}
+          </span>
+        </div>
+      </div>
+
+      {/* Bastion Health Bar anchored cleanly over Watchtower Gate */}
+      <div
+        className="pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-1/2"
+        style={{ left: `${anchors.bastionPos.x}%`, top: `${anchors.bastionPos.y}%` }}
+      >
+        <div className="flex flex-col items-center rounded-sm border border-slate-600/90 bg-[#080f1d]/90 px-2 py-0.5 shadow-md">
+          <div className="flex items-center gap-1 text-[9px] font-black uppercase tracking-wider text-emerald-200">
+            <Shield size={10} className="text-emerald-400" />
+            <span>
+              BASTION {Math.ceil(sim.bastionHp)}/{sim.bastionMaxHp}
+            </span>
+          </div>
+          <div className="mt-0.5 h-1.5 w-20 overflow-hidden rounded-full border border-black bg-slate-900">
+            <div
+              className={`h-full transition-all duration-200 ${
+                bastionHpPct > 50
+                  ? 'bg-emerald-400'
+                  : bastionHpPct > 25
+                    ? 'bg-amber-400'
+                    : 'bg-rose-500'
+              }`}
+              style={{ width: `${bastionHpPct}%` }}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Right Circular Portal Pedestal: Grounded Chrono-Rift Portal */}
+      {!isPurified ? (
         <div
-          className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2"
-          style={{ left: `${tierCfg.portalPos.x}%`, top: `${tierCfg.portalPos.y}%` }}
+          className="pointer-events-none absolute -translate-x-1/2 -translate-y-full"
+          style={{
+            left: `${anchors.portalPos.x}%`,
+            top: `${anchors.portalPos.y}%`,
+            zIndex: Math.round(anchors.portalPos.y * 10),
+          }}
         >
+          <div
+            className="mx-auto mb-[-8px] h-2.5 w-20 rounded-full bg-purple-950/75 blur-[2px]"
+            aria-hidden="true"
+          />
           <img
             src={LABYRINTH_ASSETS.portal}
             alt="Chrono-Rift Portal"
-            className="h-24 sm:h-32 w-auto animate-pulse drop-shadow-[0_0_22px_rgba(168,85,247,0.85)]"
+            className="h-24 sm:h-28 w-auto drop-shadow-[0_0_18px_rgba(168,85,247,0.8)]"
           />
-          {visualState === 'marching' && (
-            <img
-              src={LABYRINTH_ASSETS.vfxPortalSurge}
-              alt=""
-              className="absolute inset-0 m-auto h-20 w-auto opacity-45"
-            />
-          )}
         </div>
-      )}
-
-      {/* Purified Relic on Portal Pedestal */}
-      {isPurified && (
+      ) : (
         <div
-          className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-1/2"
-          style={{ left: `${tierCfg.portalPos.x}%`, top: `${tierCfg.portalPos.y}%` }}
+          className="pointer-events-none absolute -translate-x-1/2 -translate-y-full"
+          style={{
+            left: `${anchors.portalPos.x}%`,
+            top: `${anchors.portalPos.y}%`,
+            zIndex: Math.round(anchors.portalPos.y * 10),
+          }}
         >
           <img
             src={LABYRINTH_ASSETS.relic}
-            alt="Chrono Relic"
-            className="h-20 sm:h-24 w-auto animate-bounce drop-shadow-[0_0_24px_rgba(250,204,21,0.95)]"
-          />
-          <img
-            src={LABYRINTH_ASSETS.vfxPurify}
-            alt=""
-            className="absolute -inset-4 m-auto h-28 w-auto animate-pulse"
+            alt="Purified Chrono Relic"
+            className="h-20 sm:h-24 w-auto drop-shadow-[0_0_24px_rgba(250,204,21,0.95)]"
           />
         </div>
       )}
 
-      {/* Left Watchtower Rooftop: Hero + Chrono-Cannon */}
+      {/* Left Watchtower Rooftop: Swordless Cannon Operator Avatar (grounded at operatorPos) */}
       <div
-        className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-1/2 scale-[0.65] sm:scale-[0.82]"
-        style={{ left: `${tierCfg.heroPos.x}%`, top: `${tierCfg.heroPos.y}%` }}
+        className="pointer-events-none absolute -translate-x-1/2 -translate-y-full"
+        style={{
+          left: `${anchors.operatorPos.x}%`,
+          top: `${anchors.operatorPos.y}%`,
+          zIndex: Math.round(anchors.operatorPos.y * 10) + 1,
+        }}
       >
-        <BattlePixelHero config={characterConfig} pose={heroPose} facing={1} />
-      </div>
-
-      <div
-        className={`pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-1/2 transition-transform duration-150 ${
-          visualState === 'firing' ? '-translate-x-[58%] scale-105' : ''
-        }`}
-        style={{ left: `${tierCfg.cannonPos.x}%`, top: `${tierCfg.cannonPos.y}%` }}
-      >
-        <img
-          src={
-            visualState === 'firing'
-              ? LABYRINTH_ASSETS.cannonFire
-              : LABYRINTH_ASSETS.cannonIdle
-          }
-          alt="Chrono-Cannon"
-          className="h-14 sm:h-20 w-auto drop-shadow-[0_6px_10px_rgba(0,0,0,0.85)]"
+        <CannonOperatorAvatar
+          config={characterConfig}
+          state={sim.operatorState}
+          cannonMode={sim.cannonMode}
+          className="h-14 sm:h-16 w-auto"
         />
       </div>
 
-      {/* Active Wave Monster / Final Boss marching along the cobblestone waypoints */}
-      {enemyAlive && (
-        <div
-          className="pointer-events-none absolute z-20 flex flex-col items-center transition-all duration-150 ease-linear"
-          style={{
-            left: `${enemyPos.x}%`,
-            top: `${enemyPos.y}%`,
-            transform: 'translate(-50%, -82%)',
-            height: `${spriteHeightPct}%`,
-          }}
-        >
-          {/* Floating Name & HP Bar */}
-          <div className="mb-1 flex flex-col items-center whitespace-nowrap">
-            <span
-              className={`rounded-sm border px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider shadow ${
-                wave.isBoss
-                  ? 'border-rose-400 bg-rose-950/95 text-rose-100'
-                  : 'border-slate-600 bg-[#080e1a]/90 text-amber-200'
-              }`}
+      {/* Left Watchtower Rooftop: Grounded Chrono-Cannon (recoil + aerial upward elevation) */}
+      <div
+        className="pointer-events-none absolute -translate-x-1/2 -translate-y-full transition-transform duration-100"
+        style={{
+          left: `${anchors.cannonPos.x}%`,
+          top: `${anchors.cannonPos.y}%`,
+          zIndex: Math.round(anchors.cannonPos.y * 10) + 2,
+          transform: `translate(${isCannonFiring ? '-58%' : '-50%'}, -100%) rotate(${
+            isAerialAim ? '-26deg' : isCannonFiring ? '-5deg' : '0deg'
+          })`,
+        }}
+      >
+        <div className="relative flex flex-col items-center">
+          <img
+            src={
+              isCannonFiring
+                ? LABYRINTH_ASSETS.cannonFire
+                : LABYRINTH_ASSETS.cannonIdle
+            }
+            alt="Chrono-Cannon"
+            className="h-14 sm:h-[72px] w-auto drop-shadow-[0_4px_6px_rgba(0,0,0,0.85)]"
+          />
+          <div
+            className="-mt-1.5 h-2 w-14 rounded-full bg-black/55 blur-[1.5px]"
+            aria-hidden="true"
+          />
+        </div>
+      </div>
+
+      {/* Continuous Kingdom Rush-Style Grounded, Depth-Sorted Enemies & Boss */}
+      {depthSortedEnemies.map((enemy) => {
+        const hpPct = Math.max(0, Math.min(100, (enemy.hp / enemy.maxHp) * 100));
+        const isDying = enemy.state === 'dying';
+        const isAttacking = enemy.state === 'attacking_bastion' && enemy.attackAnimTimerSec > 0;
+        const isBoss = Boolean(enemy.spec.isBoss);
+
+        // Grounded walking gait (tiny 1.2px stride + subtle tilt — NEVER floating/bouncing)
+        const strideY =
+          enemy.state === 'marching'
+            ? Math.abs(Math.sin(enemy.walkPhase)) * (isBoss ? -1.5 : -2.0)
+            : 0;
+        const strideTilt =
+          enemy.state === 'marching'
+            ? Math.sin(enemy.walkPhase) * (isBoss ? 1.4 : 2.2)
+            : isAttacking
+              ? -8
+              : 0;
+        const lungeX = isAttacking ? -6 : 0;
+
+        return (
+          <div
+            key={enemy.uid}
+            className="pointer-events-none absolute flex flex-col items-center"
+            style={{
+              left: `${enemy.pos.x}%`,
+              top: `${enemy.pos.y}%`,
+              height: `${enemy.combat.heightPct}%`,
+              zIndex: Math.round(enemy.pos.y * 10) + (isBoss ? 5 : 0),
+              transform: `translate(-50%, -100%)`,
+              opacity: isDying ? Math.max(0, enemy.deathTimerSec / 0.45) : 1,
+            }}
+          >
+            {/* Compact Grounded HP Bar above monster (Boss also has the grand top banner) */}
+            {!isDying && (
+              <div className="mb-0.5 flex flex-col items-center whitespace-nowrap">
+                {isBoss && (
+                  <span className="mb-0.5 rounded-sm border border-rose-400 bg-rose-950/95 px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider text-rose-100 shadow">
+                    BOSS · {enemy.spec.name.split(',')[0]}
+                  </span>
+                )}
+                <div
+                  className={`overflow-hidden rounded-full border border-black/90 bg-slate-950/90 ${
+                    isBoss ? 'h-2 w-20' : 'h-1.5 w-11'
+                  }`}
+                >
+                  <div
+                    className={`h-full transition-all duration-100 ${
+                      isBoss
+                        ? 'bg-rose-500'
+                        : hpPct > 55
+                          ? 'bg-emerald-400'
+                          : hpPct > 25
+                            ? 'bg-amber-400'
+                            : 'bg-rose-500'
+                    }`}
+                    style={{ width: `${hpPct}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Sprite anchored with feet flush at bottom */}
+            <div
+              className="relative flex h-full items-end justify-center"
+              style={{
+                transform: `translate(${lungeX}px, ${strideY}px) rotate(${strideTilt}deg) scale(${
+                  isDying ? 0.75 : 1
+                })`,
+                transition: 'transform 60ms linear',
+              }}
             >
-              {wave.isBoss ? `BOSS · ${wave.enemy.name}` : wave.enemy.name}
-            </span>
-            <div className="mt-0.5 h-1.5 w-16 overflow-hidden rounded-full border border-black/80 bg-slate-900">
+              {/* Ground-contact ellipse shadow directly under enemy feet */}
               <div
-                className={`h-full transition-all duration-300 ${
-                  wave.isBoss ? 'bg-rose-500' : 'bg-amber-400'
-                }`}
-                style={{ width: `${Math.max(0, Math.min(100, enemyHpPct))}%` }}
+                className="absolute bottom-[-2px] left-1/2 -translate-x-1/2 rounded-full bg-black/55 blur-[1.5px]"
+                style={{
+                  width: `${enemy.combat.shadowWidthPx}px`,
+                  height: isBoss ? '11px' : '6px',
+                }}
+              />
+              <img
+                src={enemy.spec.sprite}
+                alt={enemy.spec.name}
+                className="relative h-full w-auto object-contain"
+                style={{
+                  filter:
+                    enemy.hitFlashTimerSec > 0
+                      ? 'brightness(2.2) saturate(0.4) drop-shadow(0 0 8px rgba(255,255,255,0.95))'
+                      : isBoss
+                        ? 'drop-shadow(0 0 14px rgba(244,63,94,0.65))'
+                        : 'drop-shadow(0 2px 3px rgba(0,0,0,0.75))',
+                }}
               />
             </div>
           </div>
+        );
+      })}
 
-          <img
-            src={wave.enemy.sprite}
-            alt={wave.enemy.name}
-            className={`h-full w-auto object-contain transition-transform ${
-              visualState === 'impact'
-                ? 'scale-110 brightness-150'
-                : 'animate-bounce'
+      {/* Real Active Projectiles (Direct Cannonbolts + Parabolic Aerial Shells) */}
+      {sim.projectiles.map((proj) => {
+        const { x, y, angleDeg } = sampleProjectilePosition(proj);
+        return (
+          <div
+            key={proj.uid}
+            className="pointer-events-none absolute z-[920]"
+            style={{
+              left: `${x}%`,
+              top: `${y}%`,
+              transform: `translate(-50%, -50%) rotate(${angleDeg}deg)`,
+            }}
+          >
+            <img
+              src={LABYRINTH_ASSETS.vfxBolt}
+              alt=""
+              className={
+                proj.mode === 'aerial'
+                  ? 'h-9 sm:h-11 w-auto drop-shadow-[0_0_14px_rgba(34,211,238,0.95)]'
+                  : 'h-7 sm:h-9 w-auto drop-shadow-[0_0_12px_rgba(250,204,21,0.9)]'
+              }
+            />
+          </div>
+        );
+      })}
+
+      {/* Real Impact Explosions, Muzzle Smoke & Bastion Gate Strikes */}
+      {sim.impacts.map((vfx) => {
+        const lifePct = Math.min(1, vfx.ageSec / vfx.durationSec);
+        const opacity = Math.max(0, 1 - lifePct);
+        const scale = 0.75 + lifePct * 0.55;
+        return (
+          <div
+            key={vfx.uid}
+            className="pointer-events-none absolute z-[940]"
+            style={{
+              left: `${vfx.pos.x}%`,
+              top: `${vfx.pos.y}%`,
+              transform: `translate(-50%, -50%) scale(${scale})`,
+              opacity,
+            }}
+          >
+            {vfx.kind === 'muzzle_smoke' && (
+              <img
+                src={LABYRINTH_ASSETS.vfxSmoke}
+                alt=""
+                className="h-10 w-auto opacity-80"
+              />
+            )}
+            {vfx.kind === 'impact' && (
+              <img
+                src={LABYRINTH_ASSETS.vfxImpact}
+                alt=""
+                className="h-16 sm:h-20 w-auto drop-shadow-[0_0_16px_rgba(250,204,21,0.9)]"
+              />
+            )}
+            {vfx.kind === 'aerial_impact' && (
+              <div className="relative flex items-center justify-center">
+                <img
+                  src={LABYRINTH_ASSETS.vfxShockwave}
+                  alt=""
+                  className="h-24 w-auto"
+                />
+                <img
+                  src={LABYRINTH_ASSETS.vfxImpact}
+                  alt=""
+                  className="absolute h-20 w-auto drop-shadow-[0_0_20px_rgba(34,211,238,0.95)]"
+                />
+              </div>
+            )}
+            {vfx.kind === 'bastion_hit' && (
+              <img
+                src={LABYRINTH_ASSETS.vfxRiftStrike}
+                alt=""
+                className="h-24 sm:h-28 w-auto drop-shadow-[0_0_18px_rgba(244,63,94,0.95)]"
+              />
+            )}
+          </div>
+        );
+      })}
+
+      {/* Floating Real Damage Popups */}
+      {sim.damagePopups.map((pop) => {
+        const lifePct = Math.min(1, pop.ageSec / pop.durationSec);
+        return (
+          <div
+            key={pop.uid}
+            className={`pointer-events-none absolute z-[960] font-mono font-black drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] ${
+              pop.isCritOrAerial
+                ? 'text-sm sm:text-base text-cyan-300'
+                : 'text-xs sm:text-sm text-amber-300'
             }`}
             style={{
-              animationDuration: wave.isBoss ? '1.6s' : '1.15s',
-              filter: wave.isBoss
-                ? 'drop-shadow(0 0 18px rgba(244,63,94,0.85))'
-                : 'drop-shadow(0 6px 10px rgba(0,0,0,0.85))',
+              left: `${pop.pos.x}%`,
+              top: `${pop.pos.y - lifePct * 7}%`,
+              transform: 'translate(-50%, -50%)',
+              opacity: Math.max(0, 1 - lifePct * 1.1),
             }}
-          />
-        </div>
-      )}
-
-      {/* Flying Chrono-Bolt Projectile */}
-      {visualState === 'firing' && (
-        <img
-          src={LABYRINTH_ASSETS.vfxBolt}
-          alt=""
-          className="pointer-events-none absolute z-30 h-10 sm:h-12 w-auto drop-shadow-[0_0_16px_rgba(56,189,248,0.95)]"
-          style={{
-            left: `${boltX}%`,
-            top: `${boltY}%`,
-            transform: `translate(-50%, -50%) rotate(${boltAngleDeg}deg)`,
-          }}
-        />
-      )}
-
-      {/* Impact Explosion + Shockwave Ring on Enemy Hit */}
-      {visualState === 'impact' && (
-        <div
-          className="pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-1/2"
-          style={{ left: `${enemyPos.x}%`, top: `${enemyPos.y - 6}%` }}
-        >
-          <img
-            src={LABYRINTH_ASSETS.vfxShockwave}
-            alt=""
-            className="h-24 sm:h-28 w-auto animate-ping opacity-85"
-          />
-          <img
-            src={LABYRINTH_ASSETS.vfxImpact}
-            alt=""
-            className="absolute inset-0 m-auto h-24 sm:h-28 w-auto drop-shadow-[0_0_24px_rgba(250,204,21,0.95)]"
-          />
-        </div>
-      )}
-
-      {/* Watchtower Gate Breach VFX on Wrong Answer */}
-      {visualState === 'breaching' && (
-        <div
-          className="pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-1/2"
-          style={{ left: `${tierCfg.gatePos.x}%`, top: `${tierCfg.gatePos.y}%` }}
-        >
-          <img
-            src={LABYRINTH_ASSETS.vfxRiftStrike}
-            alt=""
-            className="h-28 sm:h-36 w-auto animate-pulse drop-shadow-[0_0_24px_rgba(244,63,94,0.95)]"
-          />
-          <img
-            src={LABYRINTH_ASSETS.vfxTimeCrack}
-            alt=""
-            className="absolute inset-0 m-auto h-24 w-auto opacity-85"
-          />
-        </div>
-      )}
+          >
+            -{pop.amount}
+          </div>
+        );
+      })}
     </div>
   );
 }
