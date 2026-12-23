@@ -1930,6 +1930,15 @@ const DEFEAT_BARRIER_SHARDS = Array.from({ length: 14 }, (_, i) => ({
   rot: (i * 47) % 360,
 }));
 
+const DEFEAT_FINAL_ACT_MOTES = Array.from({ length: 16 }, (_, i) => ({
+  id: i,
+  angle: (i / 16) * Math.PI * 2,
+  radius: 54 + (i % 3) * 26,
+  size: i % 3 === 0 ? 3.2 : 2.2,
+  speed: 1.4 + (i % 4) * 0.25,
+  color: i % 2 === 0 ? '#ffffff' : '#67e8f9',
+}));
+
 const DEFEAT_ASH_MOTES = Array.from({ length: 28 }, (_, i) => ({
   id: i,
   xPct: 4 + ((i * 37) % 92),
@@ -2027,14 +2036,13 @@ export function LoopingLabyrinthDefeatCutscene({
   const shakeX = shakeAmt ? Math.sin(t * 105) * shakeAmt : 0;
   const shakeY = shakeAmt ? Math.cos(t * 120) * (shakeAmt * 0.65) : 0;
 
-  // Aftermath Avatar emergence (pops out from left ruins at 8.3s -> walks to Chrono's shattered hourglass -> shocked -> weeps!)
+  // Aftermath Avatar emergence (pops out from left ruins at 8.3s -> walks to Chrono's shattered hourglass -> shocked -> kneels & weeps!)
   const avatarVisible = t >= 8.25;
   const avatarWalkT = Math.max(0, Math.min(1, (t - 8.25) / 2.25));
-  const avatarLeftPct = 7 + (40 - 7) * easeOutCubic(avatarWalkT);
+  const avatarLeftPct = 7 + (43.5 - 7) * easeOutCubic(avatarWalkT);
   const avatarArrived = avatarWalkT >= 1;
-  const avatarShocked = avatarArrived && t < 11.35;
-  const avatarWeeping = avatarArrived && t >= 11.35;
-  const weepSobY = avatarWeeping ? Math.sin(t * 6.5) * 1.6 : 0;
+  const avatarShocked = avatarArrived && t < 11.25;
+  const avatarWeeping = avatarArrived && t >= 11.25;
 
   const phaseDialogue =
     phase === 'surrounded'
@@ -2204,59 +2212,62 @@ export function LoopingLabyrinthDefeatCutscene({
             <div
               className="pointer-events-none absolute bottom-[6%] left-1/2 z-25 flex -translate-x-1/2 flex-col items-center"
               style={{
-                transform: `translateX(calc(-50% + ${bossImpactHit ? Math.sin(t * 80) * 3 : 0}px))`,
+                transform: `translateX(calc(-50% + ${bossImpactHit ? Math.sin(t * 75) * 2.5 : 0}px))`,
               }}
             >
-              {/* Grounded contact shadow */}
-              <div className="absolute -bottom-0.5 left-1/2 h-3 w-28 -translate-x-1/2 rounded-full bg-black/80 blur-[3px]" />
+              {/* Grounded contact shadow aligned directly under her kneeling robe/boots */}
+              <div
+                className="absolute -bottom-0.5 h-3 w-28 -translate-x-1/2 rounded-full bg-black/80 blur-[3px]"
+                style={{ left: phase === 'surrounded' ? '43%' : '50%' }}
+              />
 
-              {/* Animated SVG Barrier Crack Overlay intensifying over her shield during Phase 0 */}
+              {/* Animated SVG Barrier Crack Overlay aligned precisely to her cyan shield dome */}
               {phase === 'surrounded' && (
                 <svg
                   viewBox="0 0 180 180"
-                  className="pointer-events-none absolute -top-2 left-1/2 z-30 h-36 w-36 sm:h-44 sm:w-44 -translate-x-1/2 mix-blend-screen"
-                  style={{ opacity: 0.35 + barrierStress * 0.65 }}
+                  className="pointer-events-none absolute left-[41%] top-[54%] z-30 h-32 w-32 sm:h-40 sm:w-40 -translate-x-1/2 -translate-y-1/2 mix-blend-screen"
+                  style={{ opacity: 0.32 + barrierStress * 0.65 }}
                 >
                   <circle
                     cx="90"
-                    cy="95"
-                    r="72"
+                    cy="92"
+                    r="68"
                     fill="none"
                     stroke={bossImpactHit ? '#f43f5e' : '#67e8f9'}
-                    strokeWidth={bossImpactHit ? '2.8' : '1.6'}
-                    strokeDasharray="14 6 5 6"
+                    strokeWidth={bossImpactHit ? '2.5' : '1.4'}
+                    strokeDasharray="12 6 4 6"
                   />
-                  {/* Spreading glass fracture cracks across the barrier dome */}
+                  {/* Spreading glass fracture cracks across her dome */}
                   <path
-                    d="M90 25 L82 54 L96 72 L78 96"
+                    d="M90 26 L83 52 L95 70 L80 94"
                     fill="none"
                     stroke="#e0f2fe"
                     strokeWidth="2"
-                    opacity={barrierStress > 0.15 ? 0.95 : 0}
+                    opacity={barrierStress > 0.15 ? 0.92 : 0}
                   />
                   <path
-                    d="M36 74 L60 84 L54 110 L72 126"
+                    d="M36 74 L58 84 L52 108 L70 124"
                     fill="none"
                     stroke="#7dd3fc"
                     strokeWidth="1.8"
-                    opacity={barrierStress > 0.4 ? 0.95 : 0}
+                    opacity={barrierStress > 0.4 ? 0.92 : 0}
                   />
                   <path
-                    d="M144 68 L120 82 L130 108 L108 122"
+                    d="M142 70 L118 82 L126 106 L106 120"
                     fill="none"
                     stroke="#f472b6"
-                    strokeWidth="1.9"
-                    opacity={barrierStress > 0.65 ? 0.95 : 0}
+                    strokeWidth="1.8"
+                    opacity={barrierStress > 0.65 ? 0.92 : 0}
                   />
                 </svg>
               )}
 
-              {/* Shattering Barrier Shards bursting outward at t = 4.6s */}
+              {/* Shattering Barrier Shards bursting outward directly from her dome center at t = 4.6s */}
               {shatterAge >= 0 && shatterAge < 1 && (
-                <div className="pointer-events-none absolute left-1/2 top-1/2 z-30">
+                <div className="pointer-events-none absolute left-[41%] top-[54%] z-30">
                   {DEFEAT_BARRIER_SHARDS.map((sh) => {
                     const sx = Math.cos(sh.angle) * sh.dist * easeOutCubic(shatterAge);
-                    const sy = Math.sin(sh.angle) * sh.dist * easeOutCubic(shatterAge) + shatterAge * 26;
+                    const sy = Math.sin(sh.angle) * sh.dist * easeOutCubic(shatterAge) + shatterAge * 24;
                     return (
                       <span
                         key={`shard-${sh.id}`}
@@ -2275,28 +2286,59 @@ export function LoopingLabyrinthDefeatCutscene({
                 </div>
               )}
 
-              {/* Final Act: Expanding White-Cyan Chrono Wipe Spell Sphere around Professor Chrono! */}
+              {/* Final Act: Aligned White-Cyan Chrono Wipe Spell Sphere, Ground Sigil & Spiraling Motes */}
               {phase !== 'surrounded' && (
                 <>
+                  {/* Ground casting sigil planted under her feet */}
                   <div
-                    className="pointer-events-none absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 rounded-full mix-blend-screen blur-xl"
+                    className="pointer-events-none absolute -bottom-1 left-[48%] z-10 h-6 w-36 -translate-x-1/2 rounded-full border border-cyan-200/80 mix-blend-screen"
                     style={{
-                      width: `${110 + finalCharge * 260}px`,
-                      height: `${110 + finalCharge * 260}px`,
+                      transform: `translateX(-50%) scale(${0.85 + finalCharge * 0.45})`,
+                      boxShadow: '0 0 18px rgba(103,232,249,0.75), inset 0 0 12px rgba(255,255,255,0.65)',
+                    }}
+                  />
+                  {/* Radiant white-cyan core sphere aligned directly over Professor Chrono's casting hands/chest */}
+                  <div
+                    className="pointer-events-none absolute left-[48%] top-[46%] z-20 -translate-x-1/2 -translate-y-1/2 rounded-full mix-blend-screen blur-xl"
+                    style={{
+                      width: `${96 + finalCharge * 250}px`,
+                      height: `${96 + finalCharge * 250}px`,
                       background:
-                        'radial-gradient(circle, rgba(255,255,255,0.98) 0%, rgba(186,230,253,0.85) 42%, rgba(56,189,248,0.4) 70%, transparent 100%)',
-                      opacity: 0.75 + finalCharge * 0.25,
+                        'radial-gradient(circle, rgba(255,255,255,0.98) 0%, rgba(186,230,253,0.82) 40%, rgba(56,189,248,0.35) 68%, transparent 100%)',
+                      opacity: 0.72 + finalCharge * 0.28,
                     }}
                   />
+                  {/* Expanding crisp arcane shock-ring centered on her */}
                   <div
-                    className="pointer-events-none absolute left-1/2 top-1/2 z-30 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white/90 mix-blend-screen"
+                    className="pointer-events-none absolute left-[48%] top-[46%] z-30 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white/85 mix-blend-screen"
                     style={{
-                      width: `${80 + finalCharge * 340}px`,
-                      height: `${80 + finalCharge * 340}px`,
-                      opacity: Math.max(0.2, 1 - finalCharge * 0.4),
-                      boxShadow: '0 0 28px rgba(255,255,255,0.95)',
+                      width: `${76 + finalCharge * 310}px`,
+                      height: `${76 + finalCharge * 310}px`,
+                      opacity: Math.max(0.18, 1 - finalCharge * 0.45),
+                      boxShadow: '0 0 24px rgba(255,255,255,0.9)',
                     }}
                   />
+                  {/* Fine glowing temporal particles spiraling inward into her wiping spell */}
+                  <div className="pointer-events-none absolute left-[48%] top-[46%] z-30">
+                    {DEFEAT_FINAL_ACT_MOTES.map((m) => {
+                      const a = m.angle + t * m.speed * 2.2;
+                      const r = m.radius * (1 - finalCharge * 0.65);
+                      return (
+                        <span
+                          key={`final-mote-${m.id}`}
+                          className="absolute rounded-full mix-blend-screen"
+                          style={{
+                            width: `${m.size}px`,
+                            height: `${m.size}px`,
+                            backgroundColor: m.color,
+                            boxShadow: `0 0 ${m.size * 2.6}px ${m.color}`,
+                            transform: `translate(${Math.cos(a) * r}px, ${Math.sin(a) * r}px)`,
+                            opacity: 0.85,
+                          }}
+                        />
+                      );
+                    })}
+                  </div>
                 </>
               )}
 
@@ -2309,11 +2351,11 @@ export function LoopingLabyrinthDefeatCutscene({
                 alt="Professor Chrono"
                 className="relative z-25 h-32 sm:h-40 md:h-44 w-auto origin-bottom"
                 style={{
-                  transform: `scaleY(${1 + Math.sin(t * 3) * 0.012})`,
+                  transform: `scaleY(${1 + Math.sin(t * 2.8) * 0.01})`,
                   filter:
                     phase === 'surrounded'
                       ? 'drop-shadow(0 6px 14px rgba(0,0,0,0.9))'
-                      : 'drop-shadow(0 0 22px rgba(255,255,255,0.95)) brightness(1.22)',
+                      : 'drop-shadow(0 0 20px rgba(255,255,255,0.9)) brightness(1.18)',
                 }}
               />
             </div>
@@ -2400,7 +2442,7 @@ export function LoopingLabyrinthDefeatCutscene({
               </div>
             </div>
 
-            {/* PLAYER AVATAR pops out from the ruined left archway, runs to Chrono's shattered hourglass, & WEEPS for her */}
+            {/* PLAYER AVATAR pops out from the ruined left archway, walks to Chrono's shattered hourglass, & KNEELS WEEPING solidly on the ground! */}
             {avatarVisible && (
               <div
                 className="pointer-events-none absolute bottom-[5.5%] z-25 flex flex-col items-center"
@@ -2409,55 +2451,29 @@ export function LoopingLabyrinthDefeatCutscene({
                   transform: 'translateX(-50%)',
                 }}
               >
-                {/* Heartfelt Sorrow Callout above the weeping Avatar */}
+                {/* Heartfelt Sorrow Callout tucked cleanly above the Avatar's head */}
                 {avatarShocked && (
                   <div className="-mb-11 z-30 whitespace-nowrap rounded-sm border border-slate-400/80 bg-[#0d111a]/92 px-2.5 py-0.5 text-[10px] font-black text-slate-100 shadow-lg">
                     Professor Chrono...?!
                   </div>
                 )}
                 {avatarWeeping && (
-                  <div className="-mb-11 z-30 whitespace-nowrap rounded-sm border border-sky-400/70 bg-[#0b1322]/92 px-2.5 py-0.5 text-[10px] font-bold italic text-sky-200 shadow-lg">
+                  <div className="-mb-16 z-30 whitespace-nowrap rounded-sm border border-sky-400/70 bg-[#0b1322]/92 px-2.5 py-0.5 text-[10px] font-bold italic text-sky-200 shadow-lg">
                     *sobbing* ...I&apos;m so sorry, Professor Chrono...
                   </div>
                 )}
 
-                <div
-                  className="relative flex flex-col items-center"
-                  style={{ transform: `translateY(${weepSobY}px)` }}
-                >
+                <div className="relative flex flex-col items-center">
                   <div className="absolute bottom-0.5 left-1/2 h-3 w-24 -translate-x-1/2 rounded-full bg-black/75 blur-[2.5px]" />
 
                   <BattlePixelHero
                     config={characterConfig}
-                    pose={!avatarArrived ? 'walk' : avatarShocked ? 'shocked' : 'hurt'}
+                    pose={!avatarArrived ? 'walk' : avatarShocked ? 'shocked' : 'kneel_weep'}
                     facing={1}
                     hasSword={false}
                     scale={3.15}
                     className="relative z-10"
                   />
-
-                  {/* Animated glistening teardrops falling from the weeping Avatar's eyes */}
-                  {avatarWeeping && (
-                    <div className="pointer-events-none absolute left-[54%] top-[44%] z-20">
-                      {[0, 1, 2].map((dropIdx) => {
-                        const d = (t * 1.35 + dropIdx * 0.34) % 1;
-                        return (
-                          <span
-                            key={`tear-${dropIdx}`}
-                            className="absolute block rounded-full bg-sky-200"
-                            style={{
-                              left: `${(dropIdx % 2) * 5 - 2}px`,
-                              top: `${d * 34}px`,
-                              width: '3.5px',
-                              height: '5px',
-                              opacity: Math.sin(d * Math.PI) * 0.95,
-                              boxShadow: '0 0 6px rgba(125,211,252,0.9)',
-                            }}
-                          />
-                        );
-                      })}
-                    </div>
-                  )}
                 </div>
               </div>
             )}

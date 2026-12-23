@@ -23,7 +23,10 @@ export type BattleHeroPose =
   | 'hurt'
   | 'shocked'
   | 'cheer'
-  | 'dance';
+  | 'dance'
+  | 'kneel_weep';
+
+type InternalHeroAnimState = HeroAnimState | 'KNEEL_WEEP';
 
 const SKIN: Record<SkinTone, { base: string; shadow: string; highlight: string }> = {
   light:        { base: '#FDDBB4', shadow: '#D8A074', highlight: '#FFF0D8' },
@@ -320,7 +323,7 @@ const RUN_KINEMATICS = [
   { bob: -2, lKnee: [-2, 6], lFoot: [-6, 13], rKnee: [4, 5], rFoot: [-2, 11], bArm: [2, 8], fArm: [0, 8] },
 ] as const;
 
-function mapPoseToAnimState(pose: BattleHeroPose): HeroAnimState {
+function mapPoseToAnimState(pose: BattleHeroPose): InternalHeroAnimState {
   switch (pose) {
     case 'casual': return 'CASUAL';
     case 'walk': return 'WALK';
@@ -335,6 +338,7 @@ function mapPoseToAnimState(pose: BattleHeroPose): HeroAnimState {
     case 'shocked': return 'SHOCKED';
     case 'cheer': return 'CHEER';
     case 'dance': return 'DANCE';
+    case 'kneel_weep': return 'KNEEL_WEEP';
     default: return 'IDLE';
   }
 }
@@ -342,7 +346,7 @@ function mapPoseToAnimState(pose: BattleHeroPose): HeroAnimState {
 function drawHeroFrame(
   ctx: CanvasRenderingContext2D,
   config: CharacterConfig,
-  state: HeroAnimState,
+  state: InternalHeroAnimState,
   frame: number,
   hasSword: boolean,
   damageLevel: 0 | 1 | 2 | 3,
@@ -405,16 +409,22 @@ function drawHeroFrame(
   } else if (state === 'HURT' || state === 'KNOCKBACK') {
     leanX = -3;
     bob = 1;
+  } else if (state === 'KNEEL_WEEP') {
+    // Firmly kneeling on the ground — ZERO bouncing! Only subtle bowed torso/head breath.
+    leanX = 2;
+    bob = 0;
   } else if (isAttack) {
     leanX = attackPhaseIdx === 0 ? -2 : attackPhaseIdx === 1 ? -1 : attackPhaseIdx === 2 ? 4 : attackPhaseIdx === 3 ? 3 : 1;
     bob = attackPhaseIdx === 2 ? 1 : 0;
   }
 
+  const isKneelWeep = state === 'KNEEL_WEEP';
+  const weepSobShift = isKneelWeep && frame % 4 === 2 ? 1 : 0;
   const cx = 25 + leanX; // torso center X
-  const hipY = GROUND_Y - 13 + bob; // hip anchor Y (42 + bob)
-  const shoulderY = hipY - 13; // shoulder Y (29 + bob)
-  const headX = cx - 4 + (isRunning ? 1 : 0);
-  const headY = shoulderY - 13;
+  const hipY = isKneelWeep ? GROUND_Y - 6 : GROUND_Y - 13 + bob; // kneeling drops hips close to ground
+  const shoulderY = hipY - (isKneelWeep ? 11 : 13) + weepSobShift;
+  const headX = cx - 4 + (isRunning ? 1 : isKneelWeep ? 2 : 0);
+  const headY = shoulderY - (isKneelWeep ? 11 : 13);
 
   // Ground contact shadow (shrinks when airborne!)
   if (!isAirborne) {
@@ -477,6 +487,10 @@ function drawHeroFrame(
   } else if (state === 'SHOCKED' || state === 'HURT') {
     buf.line(cx + 2, shoulderY + 3, cx + 7, shoulderY + 1, shirtShade, 2);
     buf.rect(cx + 7, shoulderY, 2, 2, sk.shadow);
+  } else if (state === 'KNEEL_WEEP') {
+    // Back arm resting down on front knee in quiet grief
+    buf.line(cx + 2, shoulderY + 3, cx + 6, hipY, shirtShade, 2);
+    buf.rect(cx + 6, hipY, 2, 2, sk.shadow);
   } else {
     // Relaxed / combat guard back arm
     buf.line(cx + 2, shoulderY + 3, cx + 5, shoulderY + 9, shirtShade, 2);
@@ -522,6 +536,10 @@ function drawHeroFrame(
       drawJointedLeg(buf, cx - 2, hipY, cx - 4, hipY + 5, cx - 5, GROUND_Y - 3, oliveShade, oliveShade, shoeMain, shoeHi, isFemale, sk.shadow);
       drawJointedLeg(buf, cx + 2, hipY, cx + 4, hipY + 5, cx + 5, GROUND_Y - 3, oliveMid, oliveShade, shoeMain, shoeHi, isFemale, sk.base);
     }
+  } else if (state === 'KNEEL_WEEP') {
+    // Grounded kneeling pose: back knee & shin resting flat on the stone floor, front knee bent with boot planted!
+    drawJointedLeg(buf, cx - 2, hipY, cx - 2, GROUND_Y - 1, cx - 9, GROUND_Y - 1, oliveShade, oliveShade, shoeMain, shoeHi, isFemale, sk.shadow);
+    drawJointedLeg(buf, cx + 1, hipY, cx + 6, hipY + 1, cx + 6, GROUND_Y - 1, oliveMid, oliveShade, shoeMain, shoeHi, isFemale, sk.base);
   } else if (state === 'CASUAL') {
     // Natural relaxed standing feet together
     drawJointedLeg(buf, cx - 2, hipY, cx - 2, hipY + 6, cx - 3, GROUND_Y - 1, oliveShade, oliveShade, shoeMain, shoeHi, isFemale, sk.shadow);
@@ -591,6 +609,17 @@ function drawHeroFrame(
     buf.line(headX + 5, headY + 7, headX + 7, headY + 6, '#1A1208', 1);
     buf.line(headX + 8, headY + 6, headX + 10, headY + 7, '#1A1208', 1);
     buf.rect(headX + 6, headY + 10, 3, 2, '#FFFFFF');
+  } else if (state === 'KNEEL_WEEP') {
+    // Sorrowful downcast closed eyes + sad tilted brows + trembling sad mouth
+    buf.line(headX + 5, headY + 5, headX + 7, headY + 6, hr.shadow, 1);
+    buf.line(headX + 9, headY + 6, headX + 10, headY + 5, hr.shadow, 1);
+    buf.rect(headX + 5, headY + 8, 2, 1, '#1A1208');
+    buf.rect(headX + 9, headY + 8, 2, 1, '#1A1208');
+    // Glistening tear pool right under the eyes
+    buf.set(headX + 6, headY + 9, '#7DD3FC');
+    buf.set(headX + 9, headY + 9, '#7DD3FC');
+    // Quiet sad frown
+    buf.rect(headX + 7, headY + 11, 2, 1, '#7F1D1D');
   } else if (isBlinking) {
     // Natural blink frame!
     buf.rect(headX + 5, headY + 8, 2, 1, '#1A1208');
@@ -681,6 +710,12 @@ function drawHeroFrame(
       const wy = frame % 2 === 0 ? shoulderY - 3 : shoulderY - 1;
       buf.line(cx + 1, shoulderY + 3, cx + 8, wy, shirtHi, 2);
       buf.rect(cx + 8, wy - 1, 2, 2, sk.base);
+    } else if (state === 'KNEEL_WEEP') {
+      // Front hand raised gently near eyes/cheek wiping tears
+      const wipeY = headY + 9 + (frame % 4 === 1 ? -1 : 0);
+      buf.line(cx, shoulderY + 3, cx + 4, shoulderY + 5, shirtMid, 2);
+      buf.line(cx + 4, shoulderY + 5, headX + 5, wipeY, shirtHi, 2);
+      buf.rect(headX + 5, wipeY - 1, 2, 2, sk.base);
     } else if (state === 'DANCE') {
       const dStep = frame % 4;
       const wy = dStep === 2 || dStep === 3 ? shoulderY - 5 : shoulderY + 3;
@@ -841,6 +876,33 @@ function drawHeroFrame(
     ctx.fillRect(cx + 10, headY, 2, 2);
     ctx.fillStyle = '#38BDF8';
     ctx.fillRect(headX - 1, headY + 2, 2, 3);
+  }
+
+  // Kneeling Weep: Real glistening pixel teardrops falling straight from the eyes down to the stone floor
+  if (state === 'KNEEL_WEEP') {
+    const f = frame % 4;
+    // Left eye tear stream
+    const ly1 = headY + 9 + f * 3;
+    if (ly1 < GROUND_Y - 1) {
+      ctx.fillStyle = '#38BDF8';
+      ctx.fillRect(headX + 6, ly1, 1, 2);
+      ctx.fillStyle = '#E0F2FE';
+      ctx.fillRect(headX + 6, ly1, 1, 1);
+    }
+    // Right eye tear stream (staggered phase)
+    const rf = (frame + 2) % 4;
+    const ry1 = headY + 9 + rf * 3;
+    if (ry1 < GROUND_Y - 1) {
+      ctx.fillStyle = '#38BDF8';
+      ctx.fillRect(headX + 10, ry1, 1, 2);
+      ctx.fillStyle = '#E0F2FE';
+      ctx.fillRect(headX + 10, ry1, 1, 1);
+    }
+    // Tiny tear droplet glint splashing on the stone floor beneath face
+    if (f === 3) {
+      ctx.fillStyle = '#7DD3FC';
+      ctx.fillRect(headX + 8, GROUND_Y, 2, 1);
+    }
   }
 
   // Celebratory Cheer & Dance Sparkles / Music Notes
