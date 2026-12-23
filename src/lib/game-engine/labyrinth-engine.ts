@@ -162,6 +162,14 @@ export interface LabyrinthSimState {
   bossKillElapsedSec: number | null;
   /** Win / Loss status */
   status: 'running' | 'victory' | 'defeat';
+  /** Advanced Wave 5: God-Killing Chrono-Cannon unlocked by Professor Chrono */
+  godCannonUnlocked: boolean;
+  /** Advanced Wave 5: Rift Portal shattered by Demigod Aeon's teleport arrival */
+  portalShattered: boolean;
+  /** Advanced Wave 5: Pauses simulation to trigger the Epic Aeon Arrival sequence */
+  aeonEventPending: boolean;
+  /** Advanced Wave 5: True once the Epic Aeon Arrival sequence has resolved */
+  aeonEventDone: boolean;
   /** Monotonic ID counter */
   nextUid: number;
 }
@@ -233,8 +241,81 @@ export function createLabyrinthSimState(tier: GameDifficultyTier): LabyrinthSimS
     enemiesReachedBastion: 0,
     bossKillElapsedSec: null,
     status: 'running',
+    godCannonUnlocked: false,
+    portalShattered: false,
+    aeonEventPending: false,
+    aeonEventDone: false,
     nextUid: 1,
   };
+}
+
+/**
+ * Resolves the Advanced Tier Wave 5 Epic Aeon Arrival Event:
+ * - Professor Chrono wipes remaining regular monsters & upgrades the cannon into the God-Killing Cannon
+ * - Aeon transforms into his large Demigod Form and teleports onto the spawn pad, shattering the Portal
+ */
+export function resolveAeonArrivalEvent(state: LabyrinthSimState): void {
+  if (state.aeonEventDone) return;
+  const anchors = LABYRINTH_SCENE_ANCHORS[state.tier];
+
+  // Clear any remaining regular monsters (credited cleanly)
+  for (const enemy of state.enemies) {
+    if (!enemy.spec.isBoss && enemy.state !== 'dead' && enemy.state !== 'dying') {
+      enemy.hp = 0;
+      enemy.state = 'dying';
+      enemy.deathTimerSec = 0.25;
+      state.enemiesDefeated++;
+    }
+  }
+
+  state.godCannonUnlocked = true;
+  state.portalShattered = true;
+  state.aeonEventPending = false;
+  state.aeonEventDone = true;
+  state.screenShakeTimerSec = 0.4;
+
+  // Pop Aeon Paradox from pendingSpawns and spawn his large Demigod Form at the shattered portal!
+  const idx = state.pendingSpawns.findIndex((p) => p.enemyId === 'aeon_paradox');
+  const spawnItem = idx >= 0 ? state.pendingSpawns.splice(idx, 1)[0] : null;
+  const lane = spawnItem ? spawnItem.laneIndex : 0;
+  const spec = findEnemySpec(state.tier, 'aeon_paradox');
+  const combat = getEnemyCombatConfig('aeon_paradox');
+  const path = anchors.paths[lane % anchors.paths.length];
+  const startPos = samplePathPosition(path, 0);
+
+  state.currentWaveNumber = Math.max(state.currentWaveNumber, state.totalWaves);
+  state.bossSpawned = true;
+
+  state.enemies.push({
+    uid: `enemy_${state.nextUid++}`,
+    spec,
+    combat,
+    hp: combat.maxHp,
+    maxHp: combat.maxHp,
+    laneIndex: lane,
+    pathProgress: 0,
+    crowdOffsetX: 0,
+    crowdOffsetY: 0,
+    pos: { x: startPos.x, y: startPos.y },
+    state: 'marching',
+    attackSlotIndex: 0,
+    attackTimerSec: 0.4,
+    attackAnimTimerSec: 0,
+    attackAnimDurationSec: 0.62,
+    hitFlashTimerSec: 0,
+    deathTimerSec: 0.45,
+    walkPhase: 0,
+    facingDir: 'left',
+    slopeDeg: 0,
+  });
+
+  state.impacts.push({
+    uid: `vfx_${state.nextUid++}`,
+    pos: { ...anchors.portalPos },
+    kind: 'aerial_impact',
+    ageSec: 0,
+    durationSec: 0.75,
+  });
 }
 
 /**
@@ -245,13 +326,15 @@ export function calculateFlatCannonDamage(
   tier: GameDifficultyTier,
   mode: 'direct' | 'aerial',
   isBoss: boolean,
-  rng: () => number = Math.random
+  rng: () => number = Math.random,
+  godCannonUnlocked = false
 ): number {
   const cfg = LABYRINTH_TIER_CANNON_CONFIG[tier];
   const minDmg = mode === 'aerial' ? cfg.aerialHitMin : cfg.directHitMin;
   const maxDmg = mode === 'aerial' ? cfg.aerialHitMax : cfg.directHitMax;
   const raw = minDmg + rng() * (maxDmg - minDmg);
-  const scaled = isBoss ? raw * cfg.bossDamageMultiplier : raw;
+  const godMult = godCannonUnlocked ? 1.35 : 1.0;
+  const scaled = (isBoss ? raw * cfg.bossDamageMultiplier : raw) * godMult;
   return Math.max(1, Math.round(scaled));
 }
 
@@ -419,7 +502,13 @@ export function triggerAnswerCannonAttack(
       LABYRINTH_CANNON_CONFIG.aerialMaxTargets
     );
     aerialTargets.forEach((target, idx) => {
-      const dmg = calculateFlatCannonDamage(state.tier, 'aerial', Boolean(target.spec.isBoss), rng);
+      const dmg = calculateFlatCannonDamage(
+        state.tier,
+        'aerial',
+        Boolean(target.spec.isBoss),
+        rng,
+        state.godCannonUnlocked
+      );
       state.queuedShots.push({
         delayRemainingSec: idx * 0.14,
         mode: 'aerial',
@@ -441,7 +530,13 @@ export function triggerAnswerCannonAttack(
   // Direct multi-shot (1 to 5 distinct projectiles with independent flat damage rolls)
   for (let i = 0; i < roll.outcome.shotCount; i++) {
     const target = visibleTargets[i % visibleTargets.length];
-    const dmg = calculateFlatCannonDamage(state.tier, 'direct', Boolean(target.spec.isBoss), rng);
+    const dmg = calculateFlatCannonDamage(
+      state.tier,
+      'direct',
+      Boolean(target.spec.isBoss),
+      rng,
+      state.godCannonUnlocked
+    );
     state.queuedShots.push({
       delayRemainingSec: i * LABYRINTH_CANNON_CONFIG.shotIntervalSec,
       mode: 'direct',
@@ -498,6 +593,17 @@ export function stepLabyrinthSimulation(
     state.pendingSpawns.length > 0 &&
     state.pendingSpawns[0].spawnAtElapsedSec <= state.elapsedSec
   ) {
+    // Advanced Wave 5: Pause right before Aeon Paradox spawns so the Beacon -> Galactic Descent -> God-Killing Cannon sequence plays!
+    if (
+      state.tier === 'advanced' &&
+      !state.aeonEventDone &&
+      state.pendingSpawns[0].enemyId === 'aeon_paradox'
+    ) {
+      state.aeonEventPending = true;
+      state.currentWaveNumber = Math.max(state.currentWaveNumber, state.totalWaves);
+      break;
+    }
+
     const next = state.pendingSpawns.shift()!;
     const spec = findEnemySpec(state.tier, next.enemyId);
     const combat = getEnemyCombatConfig(next.enemyId);

@@ -33,6 +33,7 @@ import {
 import { LABYRINTH_TIER_CANNON_CONFIG } from '@/lib/game-engine/labyrinth-combat-config';
 import {
   createLabyrinthSimState,
+  resolveAeonArrivalEvent,
   stepLabyrinthSimulation,
   triggerAnswerCannonAttack,
   type LabyrinthSimState,
@@ -96,6 +97,8 @@ export function LoopingLabyrinthGame({
   const [deckExhausted, setDeckExhausted] = useState(false);
   const [isFleeing, setIsFleeing] = useState(false);
   const [defeatOutOfAmmo, setDefeatOutOfAmmo] = useState(false);
+  const [aeonEventSec, setAeonEventSec] = useState<number | null>(null);
+  const aeonSfxFiredRef = useRef({ doom: false, freeze: false, upgrade: false, shatter: false });
   const missedQueueRef = useRef<LoopEncounterQuestion[]>([]);
 
   // Centralized Real-Time Tower Defense Simulation State
@@ -179,9 +182,51 @@ export function LoopingLabyrinthGame({
     [sfxEnabled]
   );
 
+  // ── Advanced Tier Wave 5 Epic Aeon Paradox Arrival Sequence (15.2s cinematic) ──
+  const finishAeonEvent = useCallback(() => {
+    resolveAeonArrivalEvent(simRef.current);
+    setAeonEventSec(null);
+    setRenderTick((t) => (t + 1) % 1000000);
+  }, []);
+
+  useEffect(() => {
+    if (aeonEventSec === null) return;
+    let rafId = 0;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const sec = (now - start) / 1000;
+      if (sfxEnabled) {
+        if (sec >= 0.1 && !aeonSfxFiredRef.current.doom) {
+          aeonSfxFiredRef.current.doom = true;
+          pixelSfx.playBossWarning();
+        }
+        if (sec >= 6.8 && !aeonSfxFiredRef.current.freeze) {
+          aeonSfxFiredRef.current.freeze = true;
+          pixelSfx.playShieldBreak();
+        }
+        if (sec >= 9.6 && !aeonSfxFiredRef.current.upgrade) {
+          aeonSfxFiredRef.current.upgrade = true;
+          pixelSfx.playSanctuaryRestoreChord();
+        }
+        if (sec >= 13.0 && !aeonSfxFiredRef.current.shatter) {
+          aeonSfxFiredRef.current.shatter = true;
+          pixelSfx.playCriticalSlash();
+        }
+      }
+      if (sec >= 15.2) {
+        finishAeonEvent();
+        return;
+      }
+      setAeonEventSec(sec);
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [aeonEventSec !== null, finishAeonEvent, sfxEnabled]);
+
   // ── Centralized 60 FPS Real-Time Kingdom Rush Simulation Loop ──────────────
   useEffect(() => {
-    if (phase !== 'playing') return;
+    if (phase !== 'playing' || aeonEventSec !== null) return;
 
     let rafId = 0;
     let lastTime = performance.now();
@@ -192,6 +237,13 @@ export function LoopingLabyrinthGame({
 
       const sim = simRef.current;
       const events = stepLabyrinthSimulation(sim, dtSec);
+
+      // Advanced Wave 5: Trigger Epic Aeon Arrival Event cleanly before Aeon spawns!
+      if (sim.aeonEventPending) {
+        aeonSfxFiredRef.current = { doom: false, freeze: false, upgrade: false, shatter: false };
+        setAeonEventSec(0);
+        return;
+      }
 
       if (events.aerialShotsFired > 0) playSfx('aerial');
       else if (events.shotsFired > 0) playSfx('shoot');
@@ -252,6 +304,7 @@ export function LoopingLabyrinthGame({
     return () => cancelAnimationFrame(rafId);
   }, [
     phase,
+    aeonEventSec !== null,
     playSfx,
     creditedAnswered,
     creditedCorrect,
@@ -260,9 +313,9 @@ export function LoopingLabyrinthGame({
     onFailed,
   ]);
 
-  // Whole-realm countdown timer
+  // Whole-realm countdown timer (paused during the Wave 5 Aeon Arrival cinematic)
   useEffect(() => {
-    if (phase !== 'playing' || remainingSec === null) return;
+    if (phase !== 'playing' || remainingSec === null || aeonEventSec !== null) return;
     if (remainingSec <= 0) {
       if (!completionSentRef.current) {
         completionSentRef.current = true;
@@ -454,6 +507,7 @@ export function LoopingLabyrinthGame({
     setDeckExhausted(false);
     setIsFleeing(false);
     setDefeatOutOfAmmo(false);
+    setAeonEventSec(null);
     setCreditedAnswered(0);
     setCreditedCorrect(0);
     setStreak(0);
@@ -678,10 +732,39 @@ export function LoopingLabyrinthGame({
               : 0
           }
           isFleeing={isFleeing}
+          aeonEventSec={aeonEventSec}
+          onSkipAeonEvent={finishAeonEvent}
         />
 
         {/* Answer-Driven MCQ-Only Cannon Control Terminal (NO Submit Button, Anti-Spam Jam) */}
-        {reserveReloadActive ? (
+        {aeonEventSec !== null ? (
+          <div className={REALM_UI_TOKENS.terminalOuter}>
+            <div className={`${REALM_UI_TOKENS.terminalInner} flex flex-col items-center justify-center py-6 text-center`}>
+              <div className="text-xs font-black uppercase tracking-widest text-rose-300">
+                {aeonEventSec < 3.0
+                  ? '⚠ ALL 4 PYLONS IGNITED · BEACON SIGNAL TRANSMITTED ⚠'
+                  : aeonEventSec < 6.8
+                    ? 'COSMIC INTERVENTION · AEON PARADOX DESCENDS FROM THE GALAXIES'
+                    : aeonEventSec < 9.6
+                      ? 'TEMPORAL STASIS · AEON PARADOX FREEZES THE LABYRINTH'
+                      : aeonEventSec < 13.0
+                        ? 'PROFESSOR CHRONO INTERVENES · GOD-KILLING CHRONO-CANNON FORGED!'
+                        : 'AEON DEMIGOD FORM · RIFT PORTAL SHATTERED!'}
+              </div>
+              <p className="mt-1.5 max-w-2xl text-xs text-slate-200">
+                {aeonEventSec < 3.0
+                  ? 'All four crystal pylons around the central Beacon have lit up—an impending doom signal shoots straight into the blood-moon sky!'
+                  : aeonEventSec < 6.8
+                    ? 'Answering the Beacon’s call, Aeon Paradox descends from the galaxies above the Blight Ring...'
+                    : aeonEventSec < 9.6
+                      ? 'Colossal Aeon grips the Watchtower ramparts and freezes time across the entire Sanctuary!'
+                      : aeonEventSec < 13.0
+                        ? 'Professor Chrono shatters the time freeze, wipes out the remaining horde, and channels her last strength to upgrade your Chrono-Cannon into the God-Killing Cannon!'
+                        : 'Aeon compresses into his Demigod Form and teleports onto the spawn pad, shattering the Rift Portal itself! Prepare for the final showdown!'}
+              </p>
+            </div>
+          </div>
+        ) : reserveReloadActive ? (
           <div className={REALM_UI_TOKENS.terminalOuter}>
             <div className={`${REALM_UI_TOKENS.terminalInner} flex flex-col items-center justify-center py-6 text-center`}>
               <div className="text-xs font-black uppercase tracking-widest text-amber-300">

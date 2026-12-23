@@ -174,6 +174,11 @@ export function LoopingLabyrinthIntroCutscene({
   ];
 
   const current = beats[beat];
+  // Advanced Tier hides Aeon Paradox from the Intro (he gets his own epic Wave 5 Galactic Descent cutscene!)
+  const maxBeat: 2 | 3 = tier === 'advanced' ? 2 : 3;
+  if (tier === 'advanced' && beat === 2) {
+    current.line = `Scout report: ${tierCfg.enemies.map((e) => e.name).join(', ')} are swarming the split-ring lanes! Four dormant crystal pylons surround the central Beacon—pray they never all ignite...`;
+  }
 
   // ── Real-time Destruction Physics (Beat 0 & 1) ──
   // 3 staggered meteor fireballs arcing cleanly onto the stone courtyard with grounded debris splash
@@ -899,7 +904,7 @@ export function LoopingLabyrinthIntroCutscene({
 
         <div className="flex items-center gap-2">
           <div className="mr-2 flex items-center gap-1.5">
-            {[0, 1, 2, 3].map((idx) => (
+            {(maxBeat === 2 ? [0, 1, 2] : [0, 1, 2, 3]).map((idx) => (
               <span
                 key={idx}
                 className={`h-2 w-5 rounded-sm transition ${
@@ -913,10 +918,10 @@ export function LoopingLabyrinthIntroCutscene({
             ))}
           </div>
 
-          {beat < 3 ? (
+          {beat < maxBeat ? (
             <button
               type="button"
-              onClick={() => setBeat((b) => (b + 1) as 0 | 1 | 2 | 3)}
+              onClick={() => setBeat((b) => Math.min(maxBeat, b + 1) as 0 | 1 | 2 | 3)}
               className="inline-flex items-center gap-1.5 rounded-sm border border-amber-400 bg-amber-400 px-4 py-2 text-xs font-black uppercase tracking-wider text-amber-950 hover:bg-amber-300 transition"
             >
               Next <ArrowRight size={14} />

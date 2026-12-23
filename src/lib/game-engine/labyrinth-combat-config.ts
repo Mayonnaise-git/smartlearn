@@ -372,7 +372,7 @@ export const LABYRINTH_ENEMY_STATS: Record<string, EnemyCombatConfig> = {
     },
   },
 
-  // Advanced Tier Regulars (Balance Sheet)
+  // Advanced Tier Regulars (Balance Sheet + Animated Frames)
   riftstalker_scourge: {
     id: 'riftstalker_scourge',
     maxHp: 70,
@@ -384,6 +384,10 @@ export const LABYRINTH_ENEMY_STATS: Record<string, EnemyCombatConfig> = {
     knockbackResistance: 0.10,
     sizeClass: 'standard',
     locomotion: 'crawl',
+    animFrames: {
+      move: [`${ANIM}/scourge-prowl-1.png`, `${ANIM}/scourge-prowl-2.png`, `${ANIM}/scourge-prowl-3.png`],
+      attack: [`${ANIM}/scourge-attack.png`],
+    },
   },
   relic_devourer: {
     id: 'relic_devourer',
@@ -396,6 +400,10 @@ export const LABYRINTH_ENEMY_STATS: Record<string, EnemyCombatConfig> = {
     knockbackResistance: 0.25,
     sizeClass: 'elite',
     locomotion: 'float',
+    animFrames: {
+      move: [`${ANIM}/devourer-float-1.png`, `${ANIM}/devourer-float-2.png`, `${ANIM}/devourer-float-3.png`],
+      attack: [`${ANIM}/devourer-attack.png`],
+    },
   },
   eternity_executioner: {
     id: 'eternity_executioner',
@@ -408,6 +416,10 @@ export const LABYRINTH_ENEMY_STATS: Record<string, EnemyCombatConfig> = {
     knockbackResistance: 0.60,
     sizeClass: 'elite',
     locomotion: 'march',
+    animFrames: {
+      move: [`${ANIM}/executioner-walk-1.png`, `${ANIM}/executioner-walk-2.png`, `${ANIM}/executioner-walk-3.png`],
+      attack: [`${ANIM}/executioner-attack.png`],
+    },
   },
   chronosaur: {
     id: 'chronosaur',
@@ -420,19 +432,28 @@ export const LABYRINTH_ENEMY_STATS: Record<string, EnemyCombatConfig> = {
     knockbackResistance: 0.80,
     sizeClass: 'elite',
     locomotion: 'titan',
+    animFrames: {
+      move: [`${ANIM}/chronosaur-stomp-1.png`, `${ANIM}/chronosaur-stomp-2.png`, `${ANIM}/chronosaur-stomp-3.png`],
+      attack: [`${ANIM}/chronosaur-attack.png`],
+    },
   },
-  // Advanced Tier Final Boss (Massive Colossus)
+  // Advanced Tier Final Boss (Large Demigod Form — glides down the Blight Ring after shattering the Portal!)
   aeon_paradox: {
     id: 'aeon_paradox',
     maxHp: 236,
     moveSpeed: 0.009,
     bastionDamage: 22,
     attackCooldownSec: 2.2,
-    heightPct: 42.0,
+    heightPct: 44.0,
     shadowWidthPx: 118,
     knockbackResistance: 0.95,
     sizeClass: 'boss',
-    locomotion: 'titan',
+    locomotion: 'float',
+    animFrames: {
+      move: [`${ANIM}/aeon-glide-1.png`, `${ANIM}/aeon-glide-2.png`, `${ANIM}/aeon-glide-3.png`],
+      attack: [`${ANIM}/aeon-windup.png`, `${ANIM}/aeon-slash.png`],
+      hit: `${ANIM}/aeon-hit.png`,
+    },
   },
 };
 

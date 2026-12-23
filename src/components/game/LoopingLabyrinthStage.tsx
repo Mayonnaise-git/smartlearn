@@ -31,7 +31,25 @@ interface LoopingLabyrinthStageProps {
   reserveShellsLeft?: number;
   /** True when all reserve shells are spent and operator flees to face the inevitable */
   isFleeing?: boolean;
+  /** Elapsed seconds (0..15.2) during the Advanced Tier Wave 5 Epic Aeon Paradox Arrival sequence */
+  aeonEventSec?: number | null;
+  /** Optional skip callback for the Wave 5 Aeon Arrival sequence */
+  onSkipAeonEvent?: () => void;
 }
+
+const ADVANCED_PYLON_POSITIONS = [
+  { x: 52.8, y: 58.2 }, // Wave 1: Front-Left Pylon
+  { x: 59.5, y: 65.4 }, // Wave 2: Front-Center Pylon
+  { x: 69.2, y: 58.4 }, // Wave 3: Front-Right Pylon
+  { x: 60.4, y: 31.2 }, // Wave 4: Central Beacon Armillary Crown
+] as const;
+
+const CHRONO_CHEER_LINES = [
+  'Strike true, Champion!',
+  'Even a God can fall!',
+  'Fire the God-Killing Cannon!',
+  'I believe in you!',
+] as const;
 
 export function LoopingLabyrinthStage({
   tierCfg,
@@ -44,12 +62,14 @@ export function LoopingLabyrinthStage({
   reserveReloadActive = false,
   reserveShellsLeft = 0,
   isFleeing = false,
+  aeonEventSec = null,
+  onSkipAeonEvent,
 }: LoopingLabyrinthStageProps) {
   const anchors = LABYRINTH_SCENE_ANCHORS[sim.tier];
   const bastionHpPct = Math.max(0, Math.min(100, (sim.bastionHp / sim.bastionMaxHp) * 100));
   const activeBoss = sim.enemies.find((e) => e.spec.isBoss && e.state !== 'dead');
 
-  // Preload all multi-frame animation PNGs for this tier so sprites animate cleanly on frame 1
+  // Preload all multi-frame animation PNGs + Advanced Wave 5 assets for this tier
   useEffect(() => {
     const urls = new Set<string>();
     for (const spec of [...tierCfg.enemies, tierCfg.boss]) {
@@ -60,11 +80,20 @@ export function LoopingLabyrinthStage({
         if (cfg.animFrames.hit) urls.add(cfg.animFrames.hit);
       }
     }
+    if (sim.tier === 'advanced') {
+      urls.add(LABYRINTH_ASSETS.advancedAeonArrival);
+      urls.add(LABYRINTH_ASSETS.advancedCrater);
+      urls.add(LABYRINTH_ASSETS.aeonDescent);
+      urls.add(LABYRINTH_ASSETS.godCannonIdle);
+      urls.add(LABYRINTH_ASSETS.godCannonFire);
+      urls.add(LABYRINTH_ASSETS.godBullet);
+      urls.add(LABYRINTH_ASSETS.godImpact);
+    }
     urls.forEach((src) => {
       const img = new window.Image();
       img.src = src;
     });
-  }, [tierCfg]);
+  }, [tierCfg, sim.tier]);
 
   // Depth-sort all enemies by ground Y coordinate (smaller Y = further back, larger Y = in front)
   const depthSortedEnemies = [...sim.enemies].sort((a, b) => a.pos.y - b.pos.y);
@@ -72,18 +101,50 @@ export function LoopingLabyrinthStage({
   const isCannonFiring = sim.cannonRecoilTimerSec > 0;
   const isAerialAim = sim.cannonMode === 'aerial' && (isCannonFiring || sim.queuedShots.length > 0);
   const screenShake = sim.screenShakeTimerSec > 0;
+  const isAdvanced = sim.tier === 'advanced';
+  const isAeonEvent = aeonEventSec !== null;
+  const aeonT = aeonEventSec ?? 0;
+
+  // Dynamic Advanced Tier backdrop progression:
+  // Waves 1-4 -> bg-labyrinth-advanced.png
+  // Aeon Arrival (6.8s..13.0s) -> bg-labyrinth-advanced-aeon-arrival.png
+  // Post-Arrival / Crater (13.0s+ or godCannonUnlocked) -> bg-labyrinth-advanced-crater.png
+  const activeBackdrop = isAdvanced
+    ? isAeonEvent && aeonT >= 6.8 && aeonT < 13.0
+      ? LABYRINTH_ASSETS.advancedAeonArrival
+      : (isAeonEvent && aeonT >= 13.0) || sim.godCannonUnlocked
+        ? LABYRINTH_ASSETS.advancedCrater
+        : tierCfg.bgActive
+    : tierCfg.bgActive;
+
+  const showGodCannon = sim.godCannonUnlocked || (isAeonEvent && aeonT >= 10.6);
+  const showChronoSupport = sim.godCannonUnlocked || (isAeonEvent && aeonT >= 9.6);
+  const showShatteredPortal = sim.portalShattered || (isAeonEvent && aeonT >= 13.2);
+  const litPylonsCount = isAdvanced
+    ? isAeonEvent || sim.godCannonUnlocked
+      ? 4
+      : Math.min(4, sim.currentWaveNumber)
+    : 0;
 
   return (
     <div
       className={`relative aspect-[1820/560] w-full overflow-hidden bg-[#0a101d] select-none transition-transform duration-75 ${
-        screenShake ? 'translate-x-1 -translate-y-0.5' : ''
+        screenShake || (isAeonEvent && ((aeonT >= 6.8 && aeonT < 7.4) || (aeonT >= 13.0 && aeonT < 13.6)))
+          ? 'translate-x-1 -translate-y-0.5'
+          : ''
       }`}
     >
-      {/* Active Labyrinth Backdrop (Dusk / Dread / Blight) */}
+      {/* Active Labyrinth Backdrop (Dusk / Dread / Blight -> Aeon Arrival -> Crater) */}
       <img
-        src={tierCfg.bgActive}
+        src={activeBackdrop}
         alt={tierCfg.realmLabel}
         className="absolute inset-0 h-full w-full object-cover"
+        style={{
+          filter:
+            isAeonEvent && aeonT >= 7.2 && aeonT < 9.6
+              ? 'saturate(0.35) hue-rotate(195deg) brightness(0.88) contrast(1.18)'
+              : undefined,
+        }}
       />
 
       {/* Sunlit Eden Backdrop cross-fades in when purified */}
@@ -94,6 +155,29 @@ export function LoopingLabyrinthStage({
           isPurified ? 'opacity-100' : 'opacity-0'
         }`}
       />
+
+      {/* ADVANCED TIER: 4 Crystal Pylons Lighting Up Around the Central Beacon (Waves 1 -> 4) */}
+      {isAdvanced && !isPurified && !sim.godCannonUnlocked && (
+        <div className="pointer-events-none absolute inset-0 z-15">
+          {ADVANCED_PYLON_POSITIONS.slice(0, litPylonsCount).map((py, idx) => (
+            <div
+              key={`pylon-${idx}`}
+              className="absolute -translate-x-1/2 -translate-y-1/2"
+              style={{ left: `${py.x}%`, top: `${py.y}%` }}
+            >
+              <div
+                className="h-12 w-7 rounded-full mix-blend-screen blur-md"
+                style={{
+                  background:
+                    'radial-gradient(circle, rgba(254,240,138,0.95) 0%, rgba(244,63,94,0.85) 48%, transparent 78%)',
+                  transform: `scale(${0.92 + Math.sin((isAeonEvent ? aeonT : sim.elapsedSec) * 6 + idx) * 0.14})`,
+                }}
+              />
+              <div className="absolute left-1/2 top-1/2 h-5 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-100/90 mix-blend-screen blur-[1.5px]" />
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Top-Left Compact Dialogue & Last Cannon Roll Banner */}
       <div className="pointer-events-none absolute left-2.5 top-2 z-40 flex max-w-[38%] flex-col gap-1">
@@ -201,8 +285,42 @@ export function LoopingLabyrinthStage({
         </div>
       </div>
 
-      {/* Right Circular Portal Pedestal: Grounded Chrono-Rift Portal */}
-      {!isPurified ? (
+      {/* Right Circular Portal Pedestal: Intact Rift Portal -> Shattered by Demigod Aeon -> Purified Relic */}
+      {isPurified ? (
+        <div
+          className="pointer-events-none absolute -translate-x-1/2 -translate-y-full"
+          style={{
+            left: `${anchors.portalPos.x}%`,
+            top: `${anchors.portalPos.y}%`,
+            zIndex: Math.round(anchors.portalPos.y * 10),
+          }}
+        >
+          <img
+            src={LABYRINTH_ASSETS.relic}
+            alt="Purified Chrono Relic"
+            className="h-20 sm:h-24 w-auto drop-shadow-[0_0_24px_rgba(250,204,21,0.95)]"
+          />
+        </div>
+      ) : showShatteredPortal ? (
+        <div
+          className="pointer-events-none absolute -translate-x-1/2 -translate-y-full"
+          style={{
+            left: `${anchors.portalPos.x}%`,
+            top: `${anchors.portalPos.y}%`,
+            zIndex: Math.round(anchors.portalPos.y * 10),
+          }}
+        >
+          {/* Shattered Rift Portal rubble & dying temporal fracture */}
+          <div className="relative flex flex-col items-center">
+            <div className="h-4 w-20 rounded-full bg-rose-950/75 blur-[3px]" />
+            <img
+              src={LABYRINTH_ASSETS.vfxDebris}
+              alt="Shattered Rift Portal"
+              className="-mt-10 h-14 w-auto opacity-85 drop-shadow-[0_4px_8px_rgba(0,0,0,0.9)]"
+            />
+          </div>
+        </div>
+      ) : (
         <div
           className="pointer-events-none absolute -translate-x-1/2 -translate-y-full"
           style={{
@@ -221,20 +339,35 @@ export function LoopingLabyrinthStage({
             className="h-24 sm:h-28 w-auto drop-shadow-[0_0_18px_rgba(168,85,247,0.8)]"
           />
         </div>
-      ) : (
+      )}
+
+      {/* ADVANCED WAVE 5: Professor Chrono stays right beside the Hero on the Watchtower cheering & motivating (pure support!) */}
+      {showChronoSupport && (
         <div
           className="pointer-events-none absolute -translate-x-1/2 -translate-y-full"
           style={{
-            left: `${anchors.portalPos.x}%`,
-            top: `${anchors.portalPos.y}%`,
-            zIndex: Math.round(anchors.portalPos.y * 10),
+            left: `${anchors.operatorPos.x - 5.8}%`,
+            top: `${anchors.operatorPos.y + 0.5}%`,
+            zIndex: Math.round(anchors.operatorPos.y * 10) + 1,
           }}
         >
-          <img
-            src={LABYRINTH_ASSETS.relic}
-            alt="Purified Chrono Relic"
-            className="h-20 sm:h-24 w-auto drop-shadow-[0_0_24px_rgba(250,204,21,0.95)]"
-          />
+          {!isAeonEvent && (
+            <div className="mb-1 whitespace-nowrap rounded-sm border border-amber-300/85 bg-[#081320]/92 px-1.5 py-0.5 text-[8px] font-black text-amber-200 shadow-md">
+              {CHRONO_CHEER_LINES[Math.floor(sim.elapsedSec / 4.5) % CHRONO_CHEER_LINES.length]}
+            </div>
+          )}
+          <div className="relative flex flex-col items-center">
+            <div className="absolute -bottom-0.5 left-1/2 h-2 w-12 -translate-x-1/2 rounded-full bg-black/70 blur-[2px]" />
+            <img
+              src={
+                isAeonEvent && aeonT < 12.6
+                  ? LABYRINTH_ASSETS.victoryChronoCast
+                  : LABYRINTH_ASSETS.masterChrono
+              }
+              alt="Professor Chrono Supporting"
+              className="relative z-10 h-16 sm:h-20 w-auto origin-bottom drop-shadow-[0_0_10px_rgba(250,204,21,0.55)]"
+            />
+          </div>
         </div>
       )}
 
@@ -332,14 +465,25 @@ export function LoopingLabyrinthStage({
         }}
       >
         <div className="relative flex flex-col items-center">
+          {showGodCannon && (
+            <div className="pointer-events-none absolute inset-0 rounded-full bg-amber-300/35 blur-md mix-blend-screen" />
+          )}
           <img
             src={
-              isCannonFiring
-                ? LABYRINTH_ASSETS.cannonFire
-                : LABYRINTH_ASSETS.cannonIdle
+              showGodCannon
+                ? isCannonFiring
+                  ? LABYRINTH_ASSETS.godCannonFire
+                  : LABYRINTH_ASSETS.godCannonIdle
+                : isCannonFiring
+                  ? LABYRINTH_ASSETS.cannonFire
+                  : LABYRINTH_ASSETS.cannonIdle
             }
-            alt="Chrono-Cannon"
-            className="h-14 sm:h-[72px] w-auto drop-shadow-[0_4px_6px_rgba(0,0,0,0.85)]"
+            alt={showGodCannon ? 'God-Killing Chrono-Cannon' : 'Chrono-Cannon'}
+            className={`w-auto ${
+              showGodCannon
+                ? 'h-16 sm:h-[82px] drop-shadow-[0_0_14px_rgba(250,204,21,0.85)]'
+                : 'h-14 sm:h-[72px] drop-shadow-[0_4px_6px_rgba(0,0,0,0.85)]'
+            }`}
           />
           <div
             className="-mt-1.5 h-2 w-14 rounded-full bg-black/55 blur-[1.5px]"
@@ -547,12 +691,14 @@ export function LoopingLabyrinthStage({
             }}
           >
             <img
-              src={LABYRINTH_ASSETS.vfxBolt}
+              src={sim.godCannonUnlocked ? LABYRINTH_ASSETS.godBullet : LABYRINTH_ASSETS.vfxBolt}
               alt=""
               className={
                 proj.mode === 'aerial'
                   ? 'h-9 sm:h-11 w-auto mix-blend-screen drop-shadow-[0_0_14px_rgba(34,211,238,0.95)]'
-                  : 'h-7 sm:h-9 w-auto mix-blend-screen drop-shadow-[0_0_12px_rgba(250,204,21,0.9)]'
+                  : sim.godCannonUnlocked
+                    ? 'h-8 sm:h-10 w-auto mix-blend-screen drop-shadow-[0_0_16px_rgba(250,204,21,0.95)]'
+                    : 'h-7 sm:h-9 w-auto mix-blend-screen drop-shadow-[0_0_12px_rgba(250,204,21,0.9)]'
               }
             />
           </div>
@@ -584,7 +730,7 @@ export function LoopingLabyrinthStage({
             )}
             {vfx.kind === 'impact' && (
               <img
-                src={LABYRINTH_ASSETS.vfxImpact}
+                src={sim.godCannonUnlocked ? LABYRINTH_ASSETS.godImpact : LABYRINTH_ASSETS.vfxImpact}
                 alt=""
                 className="h-16 sm:h-20 w-auto mix-blend-screen drop-shadow-[0_0_16px_rgba(250,204,21,0.9)]"
               />
@@ -636,6 +782,142 @@ export function LoopingLabyrinthStage({
           </div>
         );
       })}
+      {/* ── ADVANCED TIER WAVE 5 EPIC AEON PARADOX EVENT OVERLAY (Beacon -> Galactic Descent -> Freeze -> God-Killing Upgrade -> Portal Shatter) ── */}
+      {isAeonEvent && (
+        <div className="absolute inset-0 z-[980] overflow-hidden">
+          {/* STAGE 1 (0.0s .. 3.0s): BEACON SKY BEAM + RED DOOM ALERT ("An impending doom is coming") */}
+          {aeonT < 3.0 && (
+            <>
+              {/* Blazing Crimson-Gold Beacon Signal Beam shooting straight into the Blood-Moon Sky */}
+              <div
+                className="pointer-events-none absolute bottom-[38%] left-[60.4%] -translate-x-1/2 mix-blend-screen"
+                style={{
+                  width: `${28 + Math.min(1, aeonT / 1.2) * 34}px`,
+                  height: `${Math.min(1, aeonT / 0.7) * 75}%`,
+                  background:
+                    'linear-gradient(to top, rgba(254,240,138,0.98) 0%, rgba(244,63,94,0.92) 45%, rgba(225,29,72,0.5) 85%, transparent 100%)',
+                  boxShadow: '0 0 36px 10px rgba(244,63,94,0.85)',
+                }}
+              />
+              {/* Pulsing Red Signal Vignette around screen edges */}
+              <div
+                className="pointer-events-none absolute inset-0"
+                style={{
+                  boxShadow: 'inset 0 0 90px 28px rgba(220,38,38,0.75)',
+                  opacity: 0.55 + Math.abs(Math.sin(aeonT * 7)) * 0.45,
+                }}
+              />
+              <div className="pointer-events-none absolute left-1/2 top-[22%] -translate-x-1/2 rounded-sm border-2 border-rose-500 bg-rose-950/95 px-6 py-2.5 text-center shadow-[0_0_40px_rgba(244,63,94,0.9)]">
+                <div className="text-[10px] font-black uppercase tracking-[0.3em] text-amber-300">
+                  ALL 4 PYLONS IGNITED · BEACON SIGNAL LOCKED
+                </div>
+                <div className="mt-1 font-mono text-base sm:text-xl font-black uppercase tracking-wider text-rose-100">
+                  ⚠ AN IMPENDING DOOM IS COMING ⚠
+                </div>
+              </div>
+            </>
+          )}
+
+          {/* STAGE 2 (3.0s .. 6.8s): AEON GALACTIC DESCENT CUTSCENE (Descending downwards from the galaxies!) */}
+          {aeonT >= 3.0 && aeonT < 6.8 && (() => {
+            const dT = Math.min(1, (aeonT - 3.0) / 3.8);
+            const panY = -12 + dT * 24;
+            return (
+              <div className="absolute inset-0 bg-[#05030c]">
+                <img
+                  src={LABYRINTH_ASSETS.aeonDescent}
+                  alt="Aeon Paradox Descending from the Galaxies"
+                  className="h-[135%] w-full object-cover"
+                  style={{
+                    transform: `translateY(${panY}%) scale(${1.08 - dT * 0.06})`,
+                    filter: 'contrast(1.08) saturate(1.15)',
+                  }}
+                />
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#07040e]/85 via-transparent to-[#07040e]/55" />
+                <div className="pointer-events-none absolute inset-x-0 bottom-5 flex flex-col items-center text-center">
+                  <span className="rounded-sm border border-purple-400/80 bg-purple-950/90 px-3 py-0.5 text-[10px] font-black uppercase tracking-[0.28em] text-purple-200">
+                    COSMIC ENTITY · SIGNAL ANSWERED
+                  </span>
+                  <h3 className="mt-1 font-mono text-xl sm:text-3xl font-black uppercase tracking-wider text-amber-100 drop-shadow-[0_0_24px_rgba(168,85,247,0.95)]">
+                    AEON PARADOX DESCENDS
+                  </h3>
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* STAGE 3 (6.8s .. 9.6s): COLOSSAL AEON ARRIVES & FREEZES TIME */}
+          {aeonT >= 6.8 && aeonT < 9.6 && (
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+              <div className="rounded-sm border-2 border-cyan-400/85 bg-[#061826]/90 px-5 py-2 text-center shadow-[0_0_32px_rgba(56,189,248,0.75)]">
+                <div className="text-[10px] font-black uppercase tracking-[0.26em] text-cyan-300">
+                  AEON PARADOX · TEMPORAL ABSOLUTE
+                </div>
+                <div className="mt-0.5 font-mono text-sm sm:text-base font-black text-white">
+                  &ldquo;TIME ITSELF BOWS TO MY INFINITE LOOP!&rdquo;
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* STAGE 4 (9.6s .. 13.0s): PROFESSOR CHRONO UNFREEZES TIME, CLEARS HORDE & FORGES GOD-KILLING CANNON */}
+          {aeonT >= 9.6 && aeonT < 13.0 && (
+            <>
+              {aeonT < 10.6 && (
+                <div
+                  className="pointer-events-none absolute inset-0 bg-amber-100 mix-blend-screen"
+                  style={{ opacity: Math.max(0, 1 - (aeonT - 9.6) / 1.0) * 0.75 }}
+                />
+              )}
+              <div className="pointer-events-none absolute left-1/2 top-[18%] -translate-x-1/2 rounded-sm border-2 border-amber-400 bg-[#1a1204]/95 px-5 py-2.5 text-center shadow-[0_0_34px_rgba(251,191,36,0.85)]">
+                <div className="text-[10px] font-black uppercase tracking-[0.26em] text-amber-300">
+                  PROFESSOR CHRONO · DIVINE UPGRADE
+                </div>
+                <div className="mt-0.5 font-mono text-sm sm:text-base font-black text-amber-100">
+                  GOD-KILLING CHRONO-CANNON &amp; BULLETS UNLOCKED!
+                </div>
+              </div>
+            </>
+          )}
+
+          {/* STAGE 5 (13.0s .. 15.2s): DEMIGOD TRANSFORMATION & PORTAL SHATTER */}
+          {aeonT >= 13.0 && (
+            <>
+              <div
+                className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full mix-blend-screen blur-xl"
+                style={{
+                  left: `${anchors.portalPos.x}%`,
+                  top: `${anchors.portalPos.y - 8}%`,
+                  width: `${100 + (aeonT - 13.0) * 90}px`,
+                  height: `${100 + (aeonT - 13.0) * 90}px`,
+                  background:
+                    'radial-gradient(circle, rgba(255,255,255,0.98) 0%, rgba(168,85,247,0.85) 45%, transparent 78%)',
+                  opacity: Math.max(0, 1 - (aeonT - 13.0) / 1.6),
+                }}
+              />
+              <div className="pointer-events-none absolute left-1/2 top-[20%] -translate-x-1/2 rounded-sm border-2 border-purple-400 bg-[#140720]/92 px-5 py-2 text-center shadow-[0_0_30px_rgba(168,85,247,0.8)]">
+                <div className="text-[10px] font-black uppercase tracking-[0.24em] text-purple-300">
+                  DEMIGOD FORM MANIFESTED · RIFT PORTAL SHATTERED!
+                </div>
+                <div className="mt-0.5 font-mono text-sm font-black text-amber-100">
+                  AEON PARADOX ENTERS THE LABYRINTH!
+                </div>
+              </div>
+            </>
+          )}
+
+          {/* Skip Button for Replays */}
+          {onSkipAeonEvent && (
+            <button
+              type="button"
+              onClick={onSkipAeonEvent}
+              className="absolute right-3 top-3 z-[990] rounded-sm border border-amber-400/80 bg-[#0b1220]/90 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-amber-200 hover:bg-amber-950 transition"
+            >
+              Skip Cutscene →
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
