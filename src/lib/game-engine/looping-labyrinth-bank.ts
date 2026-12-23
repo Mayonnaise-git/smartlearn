@@ -101,6 +101,21 @@ export const LABYRINTH_ASSETS = {
     `${IMG}/anim/aion-front-atk-5.png`,
     `${IMG}/anim/aion-front-atk-6.png`,
   ] as const,
+  // Front-facing flying Veydrak sprites (for Intermediate Defeat Cutscene behind Professor Chrono)
+  veydrakFrontIdle: [
+    `${IMG}/anim/veydrak-front-idle-1.png`,
+    `${IMG}/anim/veydrak-front-idle-2.png`,
+    `${IMG}/anim/veydrak-front-idle-3.png`,
+    `${IMG}/anim/veydrak-front-idle-4.png`,
+  ] as const,
+  veydrakFrontAttack: [
+    `${IMG}/anim/veydrak-front-atk-1.png`,
+    `${IMG}/anim/veydrak-front-atk-2.png`,
+    `${IMG}/anim/veydrak-front-atk-3.png`,
+    `${IMG}/anim/veydrak-front-atk-4.png`,
+    `${IMG}/anim/veydrak-front-atk-5.png`,
+    `${IMG}/anim/veydrak-front-atk-6.png`,
+  ] as const,
   // Combat VFX
   vfxBolt: `${IMG}/vfx-chrono-bolt.png`,
   vfxImpact: `${IMG}/vfx-impact-burst.png`,

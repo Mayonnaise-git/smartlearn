@@ -288,7 +288,7 @@ export const LABYRINTH_ENEMY_STATS: Record<string, EnemyCombatConfig> = {
     },
   },
 
-  // Intermediate Tier Regulars (Balance Sheet)
+  // Intermediate Tier Regulars (Balance Sheet + Animated Frames)
   riftcoil_serpent: {
     id: 'riftcoil_serpent',
     maxHp: 35,
@@ -300,6 +300,10 @@ export const LABYRINTH_ENEMY_STATS: Record<string, EnemyCombatConfig> = {
     knockbackResistance: 0.10,
     sizeClass: 'standard',
     locomotion: 'crawl',
+    animFrames: {
+      move: [`${ANIM}/serpent-slither-1.png`, `${ANIM}/serpent-slither-2.png`, `${ANIM}/serpent-slither-3.png`],
+      attack: [`${ANIM}/serpent-attack.png`],
+    },
   },
   epoch_warden: {
     id: 'epoch_warden',
@@ -312,6 +316,10 @@ export const LABYRINTH_ENEMY_STATS: Record<string, EnemyCombatConfig> = {
     knockbackResistance: 0.40,
     sizeClass: 'standard',
     locomotion: 'march',
+    animFrames: {
+      move: [`${ANIM}/warden-walk-1.png`, `${ANIM}/warden-walk-2.png`, `${ANIM}/warden-walk-3.png`],
+      attack: [`${ANIM}/warden-attack.png`],
+    },
   },
   astral_sphinx: {
     id: 'astral_sphinx',
@@ -324,6 +332,10 @@ export const LABYRINTH_ENEMY_STATS: Record<string, EnemyCombatConfig> = {
     knockbackResistance: 0.30,
     sizeClass: 'elite',
     locomotion: 'fly',
+    animFrames: {
+      move: [`${ANIM}/sphinx-fly-1.png`, `${ANIM}/sphinx-fly-2.png`, `${ANIM}/sphinx-fly-3.png`],
+      attack: [`${ANIM}/sphinx-attack.png`],
+    },
   },
   paradox_golem: {
     id: 'paradox_golem',
@@ -336,19 +348,28 @@ export const LABYRINTH_ENEMY_STATS: Record<string, EnemyCombatConfig> = {
     knockbackResistance: 0.75,
     sizeClass: 'elite',
     locomotion: 'titan',
+    animFrames: {
+      move: [`${ANIM}/golem-stomp-1.png`, `${ANIM}/golem-stomp-2.png`, `${ANIM}/golem-stomp-3.png`],
+      attack: [`${ANIM}/golem-attack.png`],
+    },
   },
-  // Intermediate Tier Final Boss (Colossal & Intimidating)
+  // Intermediate Tier Final Boss (Colossal Flying Storm Dragon!)
   veydrak_sovereign: {
     id: 'veydrak_sovereign',
     maxHp: 169,
     moveSpeed: 0.010,
     bastionDamage: 16,
     attackCooldownSec: 2.2,
-    heightPct: 40.0,
+    heightPct: 41.0,
     shadowWidthPx: 112,
     knockbackResistance: 0.90,
     sizeClass: 'boss',
-    locomotion: 'titan',
+    locomotion: 'fly',
+    animFrames: {
+      move: [`${ANIM}/veydrak-fly-1.png`, `${ANIM}/veydrak-fly-2.png`, `${ANIM}/veydrak-fly-3.png`],
+      attack: [`${ANIM}/veydrak-windup.png`, `${ANIM}/veydrak-blast.png`],
+      hit: `${ANIM}/veydrak-hit.png`,
+    },
   },
 
   // Advanced Tier Regulars (Balance Sheet)

@@ -710,8 +710,9 @@ export function LoopingLabyrinthIntroCutscene({
                   ? 1.035
                   : 1;
           const idleBreathScaleX = bossAnimMode === 'idle' ? 1 - Math.sin(beatT * 2.3) * 0.01 : 1;
+          const bossIsFlying = bossCombat.locomotion === 'fly';
           const bossOffsetX = bossInWindup ? 8 : bossInSmash ? -16 : 0;
-          const bossOffsetY = 0;
+          const bossOffsetY = bossIsFlying ? -12 - Math.sin(beatT * 4.6) * 7 : 0;
           const titleOpacity = easeOutCubic((beatT - 0.35) / 0.75);
           const titleSlideX = (1 - titleOpacity) * -28;
 
@@ -1996,16 +1997,22 @@ export function LoopingLabyrinthDefeatCutscene({
     }
   }, [t, sfxEnabled]);
 
-  // Front-facing Final Boss attack animation behind Professor Chrono (6-frame cycle for Aion!)
+  // Front-facing Final Boss attack animation behind Professor Chrono (6-frame front-facing cycle for Aion & Veydrak!)
   const bossAtkCycle = (t * 0.72) % 1;
-  const aionAtkIdx = Math.min(5, Math.floor(bossAtkCycle * 6));
-  const bossImpactHit = !isAftermathBackdrop && phase === 'surrounded' && (aionAtkIdx === 3 || aionAtkIdx === 4);
+  const frontAtkIdx = Math.min(5, Math.floor(bossAtkCycle * 6));
+  const bossImpactHit = !isAftermathBackdrop && phase === 'surrounded' && (frontAtkIdx === 3 || frontAtkIdx === 4);
+  const isVeydrak = tierCfg.boss.id === 'veydrak_sovereign';
   const bossBehindSprite =
     tierCfg.boss.id === 'aion_timekeeper'
       ? phase === 'surrounded'
-        ? LABYRINTH_ASSETS.aionFrontAttack[aionAtkIdx]
+        ? LABYRINTH_ASSETS.aionFrontAttack[frontAtkIdx]
         : LABYRINTH_ASSETS.aionFrontIdle[Math.floor(t * 4) % 4]
-      : getAnimatedSprite(tierCfg.boss.id, tierCfg.boss.sprite, t, 'attack');
+      : isVeydrak
+        ? phase === 'surrounded'
+          ? LABYRINTH_ASSETS.veydrakFrontAttack[frontAtkIdx]
+          : LABYRINTH_ASSETS.veydrakFrontIdle[Math.floor(t * 4.5) % 4]
+        : getAnimatedSprite(tierCfg.boss.id, tierCfg.boss.sprite, t, 'attack');
+  const veydrakHoverY = isVeydrak ? -8 - Math.sin(t * 4.6) * 6 : 0;
 
   // Barrier damage progression (0 -> 1 across Phase 0) & shatter burst at 4.6s
   const barrierStress = Math.min(1, t / 4.5);
@@ -2127,34 +2134,46 @@ export function LoopingLabyrinthDefeatCutscene({
               );
             })()}
 
-            {/* FINAL BOSS DIRECTLY BEHIND PROFESSOR CHRONO (Center-Back, towering & hammering her barrier!) */}
+            {/* FINAL BOSS DIRECTLY BEHIND PROFESSOR CHRONO (Center-Back, towering & hammering her barrier — Veydrak flies HUGE!) */}
             <div
-              className="pointer-events-none absolute bottom-[15%] left-1/2 z-15 flex h-[66%] -translate-x-1/2 flex-col items-center justify-end"
+              className={`pointer-events-none absolute left-1/2 z-15 flex -translate-x-1/2 flex-col items-center justify-end ${
+                isVeydrak ? 'bottom-[14%] h-[84%]' : 'bottom-[15%] h-[66%]'
+              }`}
               style={{
                 transform: `translateX(-50%) scale(${phase === 'final_act' ? 0.96 : 1})`,
                 opacity: phase === 'final_act' ? Math.max(0.25, 1 - finalCharge * 0.6) : 1,
               }}
             >
-              {/* Crimson-Cyan Boss Aura Halo behind the Boss */}
+              {/* Crimson-Cyan / Violet Boss Aura Halo behind the Boss */}
               <div
-                className="pointer-events-none absolute bottom-[16%] left-1/2 h-44 w-44 -translate-x-1/2 rounded-full mix-blend-screen blur-2xl"
+                className={`pointer-events-none absolute bottom-[16%] left-1/2 -translate-x-1/2 rounded-full mix-blend-screen blur-2xl ${
+                  isVeydrak ? 'h-56 w-72' : 'h-44 w-44'
+                }`}
                 style={{
-                  background:
-                    'radial-gradient(circle, rgba(56,189,248,0.45) 0%, rgba(244,63,94,0.48) 52%, transparent 76%)',
+                  background: isVeydrak
+                    ? 'radial-gradient(circle, rgba(168,85,247,0.58) 0%, rgba(56,189,248,0.42) 52%, transparent 76%)'
+                    : 'radial-gradient(circle, rgba(56,189,248,0.45) 0%, rgba(244,63,94,0.48) 52%, transparent 76%)',
                 }}
               />
               <img
                 src={bossBehindSprite}
                 alt={tierCfg.boss.name}
-                className="relative z-10 h-[92%] w-auto origin-bottom object-contain"
+                className={`relative z-10 w-auto origin-bottom object-contain ${
+                  isVeydrak ? 'h-[96%]' : 'h-[92%]'
+                }`}
                 style={{
-                  transform: `translateY(${bossImpactHit ? 5 : 0}px) scale(${bossImpactHit ? 1.04 : 1})`,
+                  transform: `translateY(${(bossImpactHit ? 5 : 0) + veydrakHoverY}px) scale(${bossImpactHit ? 1.04 : 1})`,
                   filter: bossImpactHit
-                    ? 'drop-shadow(0 0 22px rgba(56,189,248,0.95)) drop-shadow(0 10px 14px rgba(0,0,0,0.9)) brightness(1.12)'
-                    : 'drop-shadow(0 0 18px rgba(244,63,94,0.75)) drop-shadow(0 10px 14px rgba(0,0,0,0.9))',
+                    ? 'drop-shadow(0 0 24px rgba(56,189,248,0.95)) drop-shadow(0 10px 14px rgba(0,0,0,0.9)) brightness(1.12)'
+                    : isVeydrak
+                      ? 'drop-shadow(0 0 22px rgba(168,85,247,0.85)) drop-shadow(0 10px 14px rgba(0,0,0,0.9))'
+                      : 'drop-shadow(0 0 18px rgba(244,63,94,0.75)) drop-shadow(0 10px 14px rgba(0,0,0,0.9))',
                 }}
               />
-              <div className="-mt-2 h-3.5 w-36 rounded-full bg-black/75 blur-[3px]" />
+              <div
+                className="-mt-2 h-3.5 w-36 rounded-full bg-black/75 blur-[3px]"
+                style={{ transform: `scale(${isVeydrak ? 0.85 : 1})` }}
+              />
             </div>
 
             {/* 4 TIER MONSTERS SURROUNDING PROFESSOR CHRONO'S SHIELD (2 Left facing Right, 2 Right facing Left!) */}
