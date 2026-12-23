@@ -1953,20 +1953,22 @@ svg.w-5, svg.h-5 { width: 1.375rem; height: 1.375rem; }
   animation: realm-portal-swirl-ccw 3.8s linear infinite;
 }
 
-@keyframes realm-void-ash-drift {
-  0% {
-    transform: translate3d(0, 0, 0) scale(0.85);
-    opacity: 0;
+@keyframes realm-void-idle-mote {
+  0%, 100% {
+    transform: translate3d(0px, 0px, 0) scale(0.88);
+    opacity: 0.28;
   }
-  20% {
+  28% {
+    transform: translate3d(3px, -5px, 0) scale(1.08);
+    opacity: 0.82;
+  }
+  58% {
+    transform: translate3d(-2.5px, -8px, 0) scale(0.96);
+    opacity: 0.56;
+  }
+  82% {
+    transform: translate3d(2px, -3px, 0) scale(1.04);
     opacity: 0.72;
-  }
-  75% {
-    opacity: 0.45;
-  }
-  100% {
-    transform: translate3d(8px, -22px, 0) scale(1.1);
-    opacity: 0;
   }
 }
 
@@ -1976,7 +1978,7 @@ svg.w-5, svg.h-5 { width: 1.375rem; height: 1.375rem; }
     opacity: 0;
   }
   22% {
-    opacity: 0.42;
+    opacity: 0.36;
   }
   100% {
     transform: translate(-50%, -50%) scale(1.65);
@@ -1986,17 +1988,80 @@ svg.w-5, svg.h-5 { width: 1.375rem; height: 1.375rem; }
 
 @keyframes realm-incantation-pulse {
   0%, 100% {
-    opacity: 0.78;
-    filter: drop-shadow(0 0 4px rgba(192, 132, 252, 0.55));
+    opacity: 0.68;
+    filter: drop-shadow(0 0 3px rgba(192, 132, 252, 0.45));
   }
   50% {
     opacity: 1;
-    filter: drop-shadow(0 0 9px rgba(232, 121, 249, 0.9));
+    filter: drop-shadow(0 0 8px rgba(232, 121, 249, 0.92));
+  }
+}
+
+@keyframes realm-chain-idle-a {
+  0%, 100% {
+    transform: translate3d(0px, 0px, 0) rotate(0deg);
+    opacity: 0.86;
+  }
+  35% {
+    transform: translate3d(0.9px, -0.7px, 0) rotate(0.28deg);
+    opacity: 0.96;
+  }
+  70% {
+    transform: translate3d(-0.8px, 0.8px, 0) rotate(-0.24deg);
+    opacity: 0.82;
+  }
+}
+
+@keyframes realm-chain-idle-b {
+  0%, 100% {
+    transform: translate3d(0px, 0px, 0) rotate(0deg);
+    opacity: 0.84;
+  }
+  42% {
+    transform: translate3d(-1px, 0.7px, 0) rotate(-0.3deg);
+    opacity: 0.95;
+  }
+  78% {
+    transform: translate3d(0.8px, -0.8px, 0) rotate(0.25deg);
+    opacity: 0.8;
+  }
+}
+
+@keyframes realm-void-whisper {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.86);
+    filter: blur(1.4px);
+  }
+  6% {
+    opacity: 0.9;
+    transform: translate(-50%, 1px) scale(0.98);
+    filter: blur(0px);
+  }
+  12% {
+    opacity: 0.95;
+    transform: translate(calc(-50% + 1px), -2px) scale(1);
+    filter: blur(0px);
+  }
+  18% {
+    opacity: 0.88;
+    transform: translate(calc(-50% - 1px), -5px) scale(1.01);
+    filter: blur(0px);
+  }
+  25% {
+    opacity: 0.45;
+    transform: translate(-50%, -9px) scale(0.97);
+    filter: blur(0.6px);
+  }
+  31%, 100% {
+    opacity: 0;
+    transform: translate(-50%, -13px) scale(0.92);
+    filter: blur(1.5px);
   }
 }
 
 .realm-void-ash {
-  animation: realm-void-ash-drift 9.5s ease-in-out infinite;
+  animation: realm-void-idle-mote 7.5s ease-in-out infinite;
 }
 
 .realm-vertigo-ring {
@@ -2005,6 +2070,23 @@ svg.w-5, svg.h-5 { width: 1.375rem; height: 1.375rem; }
 
 .realm-incantation-glow {
   animation: realm-incantation-pulse 4.6s ease-in-out infinite;
+}
+
+.realm-chain-idle-a {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: realm-chain-idle-a 6.8s ease-in-out infinite;
+}
+
+.realm-chain-idle-b {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: realm-chain-idle-b 7.9s ease-in-out infinite;
+}
+
+.realm-void-whisper {
+  animation: realm-void-whisper 17s ease-in-out infinite;
+  will-change: transform, opacity;
 }
 
 [data-realm-paused="true"] * {
@@ -2090,7 +2172,10 @@ svg.w-5, svg.h-5 { width: 1.375rem; height: 1.375rem; }
   .realm-portal-swirl-ccw,
   .realm-void-ash,
   .realm-vertigo-ring,
-  .realm-incantation-glow {
+  .realm-incantation-glow,
+  .realm-chain-idle-a,
+  .realm-chain-idle-b,
+  .realm-void-whisper {
     animation: none !important;
   }
 
@@ -2100,7 +2185,8 @@ svg.w-5, svg.h-5 { width: 1.375rem; height: 1.375rem; }
   .realm-smoke-rise,
   .realm-petal-drift,
   .realm-void-ash,
-  .realm-vertigo-ring {
+  .realm-vertigo-ring,
+  .realm-void-whisper {
     opacity: 0 !important;
   }
 }

@@ -39,6 +39,131 @@ export const REALM_INCANTATION_SYMBOLS: Record<
   },
 };
 
+interface MysteryWhisperItem {
+  text: string;
+  left: string;
+  top: string;
+  tone: 'whisper' | 'scream' | 'growl';
+}
+
+interface RealmMysteryProfile {
+  phaseOffset: number;
+  ringDur: number;
+  coreDur: number;
+  chainDurA: number;
+  chainDurB: number;
+  whisperCycle: number;
+  whisperOffset: number;
+  chainPrimary: string;
+  chainSecondary: string;
+  runeBorder: string;
+  whispers: [
+    MysteryWhisperItem,
+    MysteryWhisperItem,
+    MysteryWhisperItem,
+    MysteryWhisperItem,
+    MysteryWhisperItem,
+  ];
+}
+
+const REALM_MYSTERY_PROFILES: Record<string, RealmMysteryProfile> = {
+  cp1_variables: {
+    phaseOffset: 0.7,
+    ringDur: 7.4,
+    coreDur: 5.9,
+    chainDurA: 6.3,
+    chainDurB: 7.7,
+    whisperCycle: 16.3,
+    whisperOffset: 1.4,
+    chainPrimary: '#a855f7',
+    chainSecondary: '#d8b4fe',
+    runeBorder: '#c084fc',
+    whispers: [
+      { text: 'help me...', left: '48%', top: '44%', tone: 'whisper' },
+      { text: '*low hollow growl*', left: '54%', top: '62%', tone: 'growl' },
+      { text: 'who erased my name?', left: '44%', top: '31%', tone: 'whisper' },
+      { text: "don't open it...", left: '52%', top: '53%', tone: 'whisper' },
+      { text: 'LET ME OUT!', left: '46%', top: '39%', tone: 'scream' },
+    ],
+  },
+  cp1_conditionals: {
+    phaseOffset: 3.1,
+    ringDur: 8.9,
+    coreDur: 6.7,
+    chainDurA: 7.1,
+    chainDurB: 5.8,
+    whisperCycle: 18.7,
+    whisperOffset: 5.2,
+    chainPrimary: '#818cf8',
+    chainSecondary: '#c084fc',
+    runeBorder: '#a5b4fc',
+    whispers: [
+      { text: 'IS ANYONE THERE?!', left: '50%', top: '40%', tone: 'scream' },
+      { text: '*claws scraping iron*', left: '43%', top: '61%', tone: 'growl' },
+      { text: 'false... always false...', left: '53%', top: '30%', tone: 'whisper' },
+      { text: 'GRRRAAAH—', left: '48%', top: '52%', tone: 'growl' },
+      { text: 'please... unlock it...', left: '46%', top: '46%', tone: 'whisper' },
+    ],
+  },
+  cp1_loops: {
+    phaseOffset: 5.8,
+    ringDur: 6.6,
+    coreDur: 7.3,
+    chainDurA: 5.9,
+    chainDurB: 8.4,
+    whisperCycle: 17.1,
+    whisperOffset: 9.6,
+    chainPrimary: '#d946ef',
+    chainSecondary: '#a855f7',
+    runeBorder: '#e879f9',
+    whispers: [
+      { text: 'it never ends...', left: '49%', top: '43%', tone: 'whisper' },
+      { text: "HELP! I'M TRAPPED!", left: '47%', top: '32%', tone: 'scream' },
+      { text: '*echoing abyssal scream*', left: '53%', top: '58%', tone: 'growl' },
+      { text: 'break... please break...', left: '45%', top: '51%', tone: 'whisper' },
+      { text: 'again... again...', left: '52%', top: '38%', tone: 'whisper' },
+    ],
+  },
+  cp1_functions: {
+    phaseOffset: 8.4,
+    ringDur: 8.1,
+    coreDur: 5.3,
+    chainDurA: 8.2,
+    chainDurB: 6.4,
+    whisperCycle: 19.9,
+    whisperOffset: 13.1,
+    chainPrimary: '#c084fc',
+    chainSecondary: '#f472b6',
+    runeBorder: '#f0abfc',
+    whispers: [
+      { text: 'IT BURNS!!', left: '51%', top: '38%', tone: 'scream' },
+      { text: '*metallic snarl*', left: '46%', top: '60%', tone: 'growl' },
+      { text: "don't call it back...", left: '49%', top: '48%', tone: 'whisper' },
+      { text: 'save us...', left: '43%', top: '33%', tone: 'whisper' },
+      { text: 'no return... ever...', left: '54%', top: '54%', tone: 'whisper' },
+    ],
+  },
+  cp1_arrays: {
+    phaseOffset: 11.2,
+    ringDur: 9.3,
+    coreDur: 6.1,
+    chainDurA: 6.7,
+    chainDurB: 8.9,
+    whisperCycle: 15.7,
+    whisperOffset: 3.8,
+    chainPrimary: '#a855f7',
+    chainSecondary: '#fb7185',
+    runeBorder: '#fda4af',
+    whispers: [
+      { text: 'OUT OF BOUNDS!!', left: '49%', top: '36%', tone: 'scream' },
+      { text: '*deep abyssal roar*', left: '51%', top: '59%', tone: 'growl' },
+      { text: 'something is watching...', left: '46%', top: '47%', tone: 'whisper' },
+      { text: 'pull me out...', left: '54%', top: '31%', tone: 'whisper' },
+      { text: "it's behind the chains...", left: '47%', top: '54%', tone: 'whisper' },
+    ],
+  },
+};
+
 interface RealmThumbnailSet {
   cursed: Record<GameDifficultyTier, string>;
   purified: Record<GameDifficultyTier, string>;
@@ -168,8 +293,10 @@ export function AnimatedRealmThumbnail({
       : assetSet!.cursed[tier];
 
   // Image tone treatment for locked / closed / mystery states
+  // Mystery is intentionally darkened to show the void is still sealed,
+  // while staying visibly richer/brighter than closed/locked realms (0.42).
   const imgFilterClass = isMystery
-    ? 'brightness-[0.94] contrast-[1.14] saturate-[1.08]'
+    ? 'brightness-[0.65] contrast-[1.18] saturate-[0.92]'
     : isLocked
       ? 'grayscale-[68%] brightness-[0.42] contrast-[1.08]'
       : isDestroyed
@@ -178,6 +305,8 @@ export function AnimatedRealmThumbnail({
 
   const incantation =
     REALM_INCANTATION_SYMBOLS[topicId] || REALM_INCANTATION_SYMBOLS.cp1_variables;
+  const mysteryProfile =
+    REALM_MYSTERY_PROFILES[topicId] || REALM_MYSTERY_PROFILES.cp1_variables;
 
   const isSyntaxValley = topicId === 'cp1_variables';
   const isLogicGate = topicId === 'cp1_conditionals';
@@ -2208,78 +2337,129 @@ export function AnimatedRealmThumbnail({
         />
       )}
 
-      {/* ── MYSTERY (???) HOLLOW VOID PARTICLES + ARCANE CODE INCANTATION CHAINS ── */}
+      {/* ── MYSTERY (???) HOLLOW VOID PARTICLES + WHISPERS + UNIQUE REALM CHAINS ── */}
       {isMystery && (
         <div className="pointer-events-none absolute inset-0">
-          {/* Deep Peripheral Existential Vignette */}
+          {/* Darkened Sealed-Void Vignette (darker than open realms, richer than closed/locked) */}
           <div
             className="absolute inset-0"
             style={{
               background:
-                'radial-gradient(ellipse 68% 66% at 47% 36%, transparent 28%, rgba(10, 4, 20, 0.58) 78%, rgba(4, 1, 10, 0.85) 100%)',
+                'radial-gradient(ellipse 64% 62% at 47% 36%, rgba(8, 3, 18, 0.14) 18%, rgba(8, 3, 18, 0.64) 74%, rgba(3, 1, 8, 0.9) 100%)',
             }}
           />
 
-          {/* Quiet Hollow Stillness — Concentric Vertigo Ripples from the Abyssal Eye */}
-          <div
-            className="realm-vertigo-ring absolute h-16 w-16 rounded-full border border-purple-300/35"
-            style={{ left: '47%', top: '34%', animationDelay: '0s' }}
-          />
-          <div
-            className="realm-vertigo-ring absolute h-16 w-16 rounded-full border border-fuchsia-300/25"
-            style={{ left: '47%', top: '34%', animationDelay: '2.4s' }}
-          />
-          <div
-            className="realm-vertigo-ring absolute h-16 w-16 rounded-full border border-violet-200/20"
-            style={{ left: '47%', top: '34%', animationDelay: '4.8s' }}
-          />
-
-          {/* Quiet Breathing Void Core Glow */}
-          <div
-            className="realm-crystal-pulse absolute h-20 w-24 -translate-x-1/2 -translate-y-1/2 rounded-full bg-purple-400/25 blur-[6px] mix-blend-screen"
-            style={{ left: '47%', top: '34%', animationDuration: '6.4s' }}
-          />
-
-          {/* Slow Suspended Hollow Grief Ash & Quiet Stillness Motes */}
-          {[
-            { left: '14%', top: '74%', delay: '0s', dur: '10.2s', size: 2, tone: 'bg-purple-200/80 shadow-[0_0_5px_rgba(216,180,254,0.85)]' },
-            { left: '24%', top: '52%', delay: '2.1s', dur: '11.4s', size: 1.5, tone: 'bg-white/75 shadow-[0_0_4px_rgba(233,213,255,0.8)]' },
-            { left: '34%', top: '82%', delay: '4.0s', dur: '9.8s', size: 2, tone: 'bg-violet-300/75 shadow-[0_0_5px_rgba(167,139,250,0.8)]' },
-            { left: '45%', top: '62%', delay: '1.3s', dur: '12.0s', size: 1.5, tone: 'bg-fuchsia-200/80 shadow-[0_0_5px_rgba(240,171,252,0.85)]' },
-            { left: '53%', top: '26%', delay: '3.2s', dur: '10.6s', size: 2, tone: 'bg-white/80 shadow-[0_0_6px_rgba(216,180,254,0.9)]' },
-            { left: '63%', top: '76%', delay: '0.7s', dur: '11.0s', size: 2, tone: 'bg-purple-300/75 shadow-[0_0_5px_rgba(192,132,252,0.85)]' },
-            { left: '74%', top: '44%', delay: '5.1s', dur: '9.4s', size: 1.5, tone: 'bg-indigo-200/80 shadow-[0_0_5px_rgba(199,210,254,0.85)]' },
-            { left: '84%', top: '68%', delay: '2.8s', dur: '10.8s', size: 2, tone: 'bg-purple-200/75 shadow-[0_0_5px_rgba(216,180,254,0.8)]' },
-            { left: '39%', top: '22%', delay: '6.2s', dur: '11.8s', size: 1.5, tone: 'bg-white/70 shadow-[0_0_4px_rgba(255,255,255,0.75)]' },
-          ].map((p, i) => (
-            <span
-              key={i}
-              className={`realm-void-ash absolute rounded-none ${p.tone}`}
+          {/* Desynced Concentric Vertigo Ripples from the Abyssal Eye */}
+          {[0, 1, 2].map((ringIdx) => (
+            <div
+              key={ringIdx}
+              className={`realm-vertigo-ring absolute h-16 w-16 rounded-full border ${
+                ringIdx === 0
+                  ? 'border-purple-300/30'
+                  : ringIdx === 1
+                    ? 'border-fuchsia-300/22'
+                    : 'border-violet-200/18'
+              }`}
               style={{
-                left: p.left,
-                top: p.top,
-                width: `${p.size}px`,
-                height: `${p.size}px`,
-                animationDelay: p.delay,
-                animationDuration: p.dur,
+                left: '47%',
+                top: '34%',
+                animationDuration: `${mysteryProfile.ringDur}s`,
+                animationDelay: `${-(mysteryProfile.phaseOffset + ringIdx * (mysteryProfile.ringDur / 3)).toFixed(2)}s`,
               }}
             />
           ))}
 
-          {/* Distant Still Stars Inside the Cavern Opening */}
+          {/* Desynced Quiet Breathing Void Core Glow */}
+          <div
+            className="realm-crystal-pulse absolute h-20 w-24 -translate-x-1/2 -translate-y-1/2 rounded-full bg-purple-400/22 blur-[6px] mix-blend-screen"
+            style={{
+              left: '47%',
+              top: '34%',
+              animationDuration: `${mysteryProfile.coreDur}s`,
+              animationDelay: `${-(mysteryProfile.phaseOffset * 0.85).toFixed(2)}s`,
+            }}
+          />
+
+          {/* Idle Suspended Void Particles — Desynced Per Particle & Per Realm */}
           {[
-            { left: '41%', top: '12%', delay: '0.4s' },
-            { left: '56%', top: '14%', delay: '2.2s' },
-            { left: '49%', top: '8%', delay: '1.5s' },
+            { left: '13%', top: '72%', dur: 6.4, offset: 0.3, size: 2, tone: 'bg-purple-200/80 shadow-[0_0_5px_rgba(216,180,254,0.85)]' },
+            { left: '23%', top: '48%', dur: 7.9, offset: 2.7, size: 1.5, tone: 'bg-white/75 shadow-[0_0_4px_rgba(233,213,255,0.8)]' },
+            { left: '33%', top: '80%', dur: 5.8, offset: 4.1, size: 2, tone: 'bg-violet-300/75 shadow-[0_0_5px_rgba(167,139,250,0.8)]' },
+            { left: '44%', top: '62%', dur: 8.3, offset: 1.6, size: 1.5, tone: 'bg-fuchsia-200/80 shadow-[0_0_5px_rgba(240,171,252,0.85)]' },
+            { left: '54%', top: '26%', dur: 7.1, offset: 5.2, size: 2, tone: 'bg-white/80 shadow-[0_0_6px_rgba(216,180,254,0.9)]' },
+            { left: '64%', top: '75%', dur: 6.7, offset: 3.4, size: 2, tone: 'bg-purple-300/75 shadow-[0_0_5px_rgba(192,132,252,0.85)]' },
+            { left: '75%', top: '43%', dur: 8.6, offset: 0.9, size: 1.5, tone: 'bg-indigo-200/80 shadow-[0_0_5px_rgba(199,210,254,0.85)]' },
+            { left: '85%', top: '66%', dur: 6.1, offset: 4.8, size: 2, tone: 'bg-purple-200/75 shadow-[0_0_5px_rgba(216,180,254,0.8)]' },
+            { left: '38%', top: '22%', dur: 7.5, offset: 2.2, size: 1.5, tone: 'bg-white/70 shadow-[0_0_4px_rgba(255,255,255,0.75)]' },
+          ].map((p, i) => {
+            const shiftedDur = +(p.dur + ((mysteryProfile.phaseOffset * (i + 1)) % 2.1)).toFixed(2);
+            const negDelay = -(((mysteryProfile.phaseOffset * 1.7 + p.offset + i * 1.13) % shiftedDur)).toFixed(2);
+            return (
+              <span
+                key={i}
+                className={`realm-void-ash absolute rounded-none ${p.tone}`}
+                style={{
+                  left: p.left,
+                  top: p.top,
+                  width: `${p.size}px`,
+                  height: `${p.size}px`,
+                  animationDelay: `${negDelay}s`,
+                  animationDuration: `${shiftedDur}s`,
+                }}
+              />
+            );
+          })}
+
+          {/* Distant Still Stars Inside the Cavern Opening — Desynced */}
+          {[
+            { left: '41%', top: '12%', dur: 4.7, offset: 0.6 },
+            { left: '56%', top: '14%', dur: 6.1, offset: 2.9 },
+            { left: '49%', top: '8%', dur: 5.3, offset: 1.8 },
           ].map((s, i) => (
             <span
               key={i}
               className="realm-star-twinkle absolute h-[2px] w-[2px] bg-purple-100 shadow-[0_0_4px_1px_rgba(233,213,255,0.9)]"
-              style={{ left: s.left, top: s.top, animationDelay: s.delay, animationDuration: '5.4s' }}
+              style={{
+                left: s.left,
+                top: s.top,
+                animationDelay: `${-(mysteryProfile.phaseOffset + s.offset).toFixed(2)}s`,
+                animationDuration: `${s.dur}s`,
+              }}
             />
           ))}
 
-          {/* Arcane Sealed Chains + Realm-Specific C++ Code Incantation Glyphs */}
+          {/* Eerie Unsynced Whispers, Screams & Growls Emerging From Behind the Chains */}
+          <div className="pointer-events-none absolute inset-0 overflow-hidden">
+            {mysteryProfile.whispers.map((w, idx) => {
+              const step = mysteryProfile.whisperCycle / mysteryProfile.whispers.length;
+              const negDelay = -(
+                (mysteryProfile.whisperOffset + idx * step) %
+                mysteryProfile.whisperCycle
+              ).toFixed(2);
+              const toneClass =
+                w.tone === 'scream'
+                  ? 'font-black tracking-wider text-rose-200/95 [text-shadow:0_0_6px_rgba(244,63,94,0.85),0_1px_2px_rgba(0,0,0,0.95)]'
+                  : w.tone === 'growl'
+                    ? 'italic tracking-wide text-fuchsia-200/90 [text-shadow:0_0_6px_rgba(192,38,211,0.85),0_1px_2px_rgba(0,0,0,0.95)]'
+                    : 'tracking-wide text-purple-100/90 [text-shadow:0_0_6px_rgba(168,85,247,0.85),0_1px_2px_rgba(0,0,0,0.95)]';
+              return (
+                <span
+                  key={idx}
+                  className={`realm-void-whisper absolute whitespace-nowrap font-mono text-[8.5px] leading-none ${toneClass}`}
+                  style={{
+                    left: w.left,
+                    top: w.top,
+                    animationDuration: `${mysteryProfile.whisperCycle}s`,
+                    animationDelay: `${negDelay}s`,
+                  }}
+                >
+                  {w.text}
+                </span>
+              );
+            })}
+          </div>
+
+          {/* Unique Per-Realm Arcane Chains (Individually Idle & Unsynced) + Code Incantations */}
           <svg
             viewBox="0 0 320 176"
             preserveAspectRatio="xMidYMid slice"
@@ -2296,81 +2476,452 @@ export function AnimatedRealmThumbnail({
               </filter>
             </defs>
 
-            {/* Crossed Heavy Obsidian-Violet Chains Binding the Realm */}
-            <g opacity="0.88">
-              {Array.from({ length: 12 }, (_, i) => {
-                const x1 = -8 + i * 30;
-                const y1 = -6 + i * 16.5;
-                const y2 = 178 - i * 16.5;
-                return (
-                  <g key={i}>
-                    {/* Diagonal Chain A (Top-Left -> Bottom-Right) */}
-                    <rect
-                      x={x1}
-                      y={y1}
-                      width="24"
-                      height="10"
-                      rx="5"
-                      fill="none"
-                      stroke="#1e1030"
-                      strokeWidth="5.5"
-                      transform={`rotate(29 ${x1 + 12} ${y1 + 5})`}
-                    />
-                    <rect
-                      x={x1}
-                      y={y1}
-                      width="24"
-                      height="10"
-                      rx="5"
-                      fill="none"
-                      stroke="#a855f7"
-                      strokeWidth="2.2"
-                      strokeOpacity="0.85"
-                      transform={`rotate(29 ${x1 + 12} ${y1 + 5})`}
-                    />
-                    {/* Diagonal Chain B (Bottom-Left -> Top-Right) */}
-                    <rect
-                      x={x1}
-                      y={y2}
-                      width="24"
-                      height="10"
-                      rx="5"
-                      fill="none"
-                      stroke="#160a24"
-                      strokeWidth="5.5"
-                      transform={`rotate(-29 ${x1 + 12} ${y2 + 5})`}
-                    />
-                    <rect
-                      x={x1}
-                      y={y2}
-                      width="24"
-                      height="10"
-                      rx="5"
-                      fill="none"
-                      stroke="#c084fc"
-                      strokeWidth="2"
-                      strokeOpacity="0.72"
-                      transform={`rotate(-29 ${x1 + 12} ${y2 + 5})`}
-                    />
-                  </g>
-                );
-              })}
-            </g>
+            {/* REALM 1 (SYNTAX VALLEY): Faceted Crystal-Diamond Binding Chains */}
+            {isSyntaxValley && (
+              <>
+                <g
+                  className="realm-chain-idle-a"
+                  style={{
+                    animationDuration: `${mysteryProfile.chainDurA}s`,
+                    animationDelay: `${-(mysteryProfile.phaseOffset + 0.4).toFixed(2)}s`,
+                  }}
+                >
+                  {Array.from({ length: 12 }, (_, i) => {
+                    const cx = 4 + i * 29;
+                    const cy = 6 + i * 15.2;
+                    return (
+                      <g key={i} transform={`translate(${cx}, ${cy}) rotate(27)`}>
+                        <polygon
+                          points="-13,0 0,-6.5 13,0 0,6.5"
+                          fill="#120620"
+                          fillOpacity="0.6"
+                          stroke="#1e1030"
+                          strokeWidth="4.2"
+                        />
+                        <polygon
+                          points="-13,0 0,-6.5 13,0 0,6.5"
+                          fill="none"
+                          stroke={mysteryProfile.chainPrimary}
+                          strokeWidth="1.9"
+                          strokeOpacity="0.9"
+                        />
+                      </g>
+                    );
+                  })}
+                </g>
+                <g
+                  className="realm-chain-idle-b"
+                  style={{
+                    animationDuration: `${mysteryProfile.chainDurB}s`,
+                    animationDelay: `${-(mysteryProfile.phaseOffset + 3.6).toFixed(2)}s`,
+                  }}
+                >
+                  {Array.from({ length: 12 }, (_, i) => {
+                    const cx = 4 + i * 29;
+                    const cy = 170 - i * 15.2;
+                    return (
+                      <g key={i} transform={`translate(${cx}, ${cy}) rotate(-27)`}>
+                        <polygon
+                          points="-13,0 0,-6.5 13,0 0,6.5"
+                          fill="#0e051a"
+                          fillOpacity="0.55"
+                          stroke="#160a24"
+                          strokeWidth="4.2"
+                        />
+                        <polygon
+                          points="-13,0 0,-6.5 13,0 0,6.5"
+                          fill="none"
+                          stroke={mysteryProfile.chainSecondary}
+                          strokeWidth="1.7"
+                          strokeOpacity="0.78"
+                        />
+                      </g>
+                    );
+                  })}
+                </g>
+              </>
+            )}
 
-            {/* Arcane Code Incantation Glyphs Woven Onto the Chains */}
+            {/* REALM 2 (LOGIC GATE KEEP): Forged Portcullis Bars & Heavy Gate Shackles */}
+            {isLogicGate && (
+              <>
+                <g
+                  className="realm-chain-idle-a"
+                  style={{
+                    animationDuration: `${mysteryProfile.chainDurA}s`,
+                    animationDelay: `${-(mysteryProfile.phaseOffset + 1.2).toFixed(2)}s`,
+                  }}
+                >
+                  {[42, 112, 208, 278].map((bx) => (
+                    <g key={bx}>
+                      <line x1={bx} y1="0" x2={bx} y2="176" stroke="#130d26" strokeWidth="7" />
+                      <line
+                        x1={bx}
+                        y1="0"
+                        x2={bx}
+                        y2="176"
+                        stroke={mysteryProfile.chainPrimary}
+                        strokeWidth="2.2"
+                        strokeOpacity="0.78"
+                      />
+                      <rect
+                        x={bx - 5}
+                        y="82"
+                        width="10"
+                        height="12"
+                        fill="#140c29"
+                        stroke={mysteryProfile.chainSecondary}
+                        strokeWidth="1.4"
+                      />
+                    </g>
+                  ))}
+                </g>
+                <g
+                  className="realm-chain-idle-b"
+                  style={{
+                    animationDuration: `${mysteryProfile.chainDurB}s`,
+                    animationDelay: `${-(mysteryProfile.phaseOffset + 4.3).toFixed(2)}s`,
+                  }}
+                >
+                  {Array.from({ length: 11 }, (_, i) => {
+                    const x1 = 4 + i * 30;
+                    const y1 = 16 + i * 14.5;
+                    const y2 = 160 - i * 14.5;
+                    return (
+                      <g key={i}>
+                        <rect
+                          x={x1}
+                          y={y1}
+                          width="22"
+                          height="9"
+                          rx="1.5"
+                          fill="none"
+                          stroke="#140c29"
+                          strokeWidth="4.8"
+                          transform={`rotate(26 ${x1 + 11} ${y1 + 4.5})`}
+                        />
+                        <rect
+                          x={x1}
+                          y={y1}
+                          width="22"
+                          height="9"
+                          rx="1.5"
+                          fill="none"
+                          stroke={mysteryProfile.chainSecondary}
+                          strokeWidth="1.8"
+                          strokeOpacity="0.82"
+                          transform={`rotate(26 ${x1 + 11} ${y1 + 4.5})`}
+                        />
+                        <rect
+                          x={x1}
+                          y={y2}
+                          width="22"
+                          height="9"
+                          rx="1.5"
+                          fill="none"
+                          stroke="#140c29"
+                          strokeWidth="4.8"
+                          transform={`rotate(-26 ${x1 + 11} ${y2 + 4.5})`}
+                        />
+                        <rect
+                          x={x1}
+                          y={y2}
+                          width="22"
+                          height="9"
+                          rx="1.5"
+                          fill="none"
+                          stroke={mysteryProfile.chainPrimary}
+                          strokeWidth="1.8"
+                          strokeOpacity="0.78"
+                          transform={`rotate(-26 ${x1 + 11} ${y2 + 4.5})`}
+                        />
+                      </g>
+                    );
+                  })}
+                </g>
+              </>
+            )}
+
+            {/* REALM 3 (LOOPING LABYRINTH): Concentric Ouroboros Ring Chains & Tethers */}
+            {isLoopingLabyrinth && (
+              <>
+                <g
+                  className="realm-chain-idle-a"
+                  style={{
+                    animationDuration: `${mysteryProfile.chainDurA}s`,
+                    animationDelay: `${-(mysteryProfile.phaseOffset + 0.8).toFixed(2)}s`,
+                  }}
+                >
+                  <ellipse
+                    cx="152"
+                    cy="76"
+                    rx="116"
+                    ry="62"
+                    fill="none"
+                    stroke="#1c0829"
+                    strokeWidth="7"
+                    strokeDasharray="16 8"
+                  />
+                  <ellipse
+                    cx="152"
+                    cy="76"
+                    rx="116"
+                    ry="62"
+                    fill="none"
+                    stroke={mysteryProfile.chainPrimary}
+                    strokeWidth="2.4"
+                    strokeDasharray="16 8"
+                    strokeOpacity="0.88"
+                  />
+                  <ellipse
+                    cx="152"
+                    cy="76"
+                    rx="74"
+                    ry="38"
+                    fill="none"
+                    stroke="#160622"
+                    strokeWidth="5.5"
+                    strokeDasharray="11 7"
+                  />
+                  <ellipse
+                    cx="152"
+                    cy="76"
+                    rx="74"
+                    ry="38"
+                    fill="none"
+                    stroke={mysteryProfile.chainSecondary}
+                    strokeWidth="2"
+                    strokeDasharray="11 7"
+                    strokeOpacity="0.82"
+                  />
+                </g>
+                <g
+                  className="realm-chain-idle-b"
+                  style={{
+                    animationDuration: `${mysteryProfile.chainDurB}s`,
+                    animationDelay: `${-(mysteryProfile.phaseOffset + 3.9).toFixed(2)}s`,
+                  }}
+                >
+                  {[
+                    [0, 12, 86, 52],
+                    [320, 12, 218, 52],
+                    [0, 168, 86, 102],
+                    [320, 168, 218, 102],
+                  ].map(([x1, y1, x2, y2], idx) => (
+                    <g key={idx}>
+                      <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#1a0726" strokeWidth="6.5" strokeDasharray="12 5" />
+                      <line
+                        x1={x1}
+                        y1={y1}
+                        x2={x2}
+                        y2={y2}
+                        stroke={mysteryProfile.chainPrimary}
+                        strokeWidth="2.1"
+                        strokeDasharray="12 5"
+                        strokeOpacity="0.85"
+                      />
+                    </g>
+                  ))}
+                </g>
+              </>
+            )}
+
+            {/* REALM 4 (FUNCTION FORGE): Barbed Forged Hook-Chains */}
+            {isFunctionForge && (
+              <>
+                <g
+                  className="realm-chain-idle-a"
+                  style={{
+                    animationDuration: `${mysteryProfile.chainDurA}s`,
+                    animationDelay: `${-(mysteryProfile.phaseOffset + 1.5).toFixed(2)}s`,
+                  }}
+                >
+                  {Array.from({ length: 11 }, (_, i) => {
+                    const cx = 6 + i * 31;
+                    const cy = 12 + i * 15;
+                    return (
+                      <g key={i} transform={`translate(${cx}, ${cy}) rotate(26)`}>
+                        <path
+                          d="M-12,-4 L8,-4 L14,0 L8,4 L-12,4 L-7,0 Z"
+                          fill="#190822"
+                          fillOpacity="0.72"
+                          stroke="#260c30"
+                          strokeWidth="3.2"
+                        />
+                        <path
+                          d="M-12,-4 L8,-4 L14,0 L8,4 L-12,4 L-7,0 Z"
+                          fill="none"
+                          stroke={mysteryProfile.chainPrimary}
+                          strokeWidth="1.7"
+                          strokeOpacity="0.88"
+                        />
+                      </g>
+                    );
+                  })}
+                </g>
+                <g
+                  className="realm-chain-idle-b"
+                  style={{
+                    animationDuration: `${mysteryProfile.chainDurB}s`,
+                    animationDelay: `${-(mysteryProfile.phaseOffset + 4.9).toFixed(2)}s`,
+                  }}
+                >
+                  {Array.from({ length: 11 }, (_, i) => {
+                    const cx = 6 + i * 31;
+                    const cy = 164 - i * 15;
+                    return (
+                      <g key={i} transform={`translate(${cx}, ${cy}) rotate(-26)`}>
+                        <path
+                          d="M-12,-4 L8,-4 L14,0 L8,4 L-12,4 L-7,0 Z"
+                          fill="#190822"
+                          fillOpacity="0.68"
+                          stroke="#260c30"
+                          strokeWidth="3.2"
+                        />
+                        <path
+                          d="M-12,-4 L8,-4 L14,0 L8,4 L-12,4 L-7,0 Z"
+                          fill="none"
+                          stroke={mysteryProfile.chainSecondary}
+                          strokeWidth="1.6"
+                          strokeOpacity="0.82"
+                        />
+                      </g>
+                    );
+                  })}
+                </g>
+              </>
+            )}
+
+            {/* REALM 5 (ARRAY CATACOMBS): Interlocking Monolith Vault Bracket-Chains */}
+            {isArrayCatacombs && (
+              <>
+                <g
+                  className="realm-chain-idle-a"
+                  style={{
+                    animationDuration: `${mysteryProfile.chainDurA}s`,
+                    animationDelay: `${-(mysteryProfile.phaseOffset + 0.9).toFixed(2)}s`,
+                  }}
+                >
+                  {[46, 130].map((hy) => (
+                    <g key={hy}>
+                      {Array.from({ length: 11 }, (_, i) => {
+                        const x = -4 + i * 31;
+                        return (
+                          <g key={i}>
+                            <rect
+                              x={x}
+                              y={hy - 4.5}
+                              width="24"
+                              height="9"
+                              fill="#14061d"
+                              fillOpacity="0.65"
+                              stroke="#1f092b"
+                              strokeWidth="3.5"
+                            />
+                            <rect
+                              x={x}
+                              y={hy - 4.5}
+                              width="24"
+                              height="9"
+                              fill="none"
+                              stroke={mysteryProfile.chainPrimary}
+                              strokeWidth="1.7"
+                              strokeOpacity="0.86"
+                            />
+                            <line
+                              x1={x + 12}
+                              y1={hy - 7}
+                              x2={x + 12}
+                              y2={hy + 7}
+                              stroke={mysteryProfile.chainSecondary}
+                              strokeWidth="1.2"
+                              strokeOpacity="0.65"
+                            />
+                          </g>
+                        );
+                      })}
+                    </g>
+                  ))}
+                </g>
+                <g
+                  className="realm-chain-idle-b"
+                  style={{
+                    animationDuration: `${mysteryProfile.chainDurB}s`,
+                    animationDelay: `${-(mysteryProfile.phaseOffset + 5.1).toFixed(2)}s`,
+                  }}
+                >
+                  {Array.from({ length: 10 }, (_, i) => {
+                    const x = 10 + i * 32;
+                    const y1 = 4 + i * 17;
+                    const y2 = 172 - i * 17;
+                    return (
+                      <g key={i}>
+                        <rect
+                          x={x}
+                          y={y1}
+                          width="20"
+                          height="8"
+                          fill="none"
+                          stroke="#1a061c"
+                          strokeWidth="4.2"
+                          transform={`rotate(30 ${x + 10} ${y1 + 4})`}
+                        />
+                        <rect
+                          x={x}
+                          y={y1}
+                          width="20"
+                          height="8"
+                          fill="none"
+                          stroke={mysteryProfile.chainSecondary}
+                          strokeWidth="1.6"
+                          strokeOpacity="0.78"
+                          transform={`rotate(30 ${x + 10} ${y1 + 4})`}
+                        />
+                        <rect
+                          x={x}
+                          y={y2}
+                          width="20"
+                          height="8"
+                          fill="none"
+                          stroke="#1a061c"
+                          strokeWidth="4.2"
+                          transform={`rotate(-30 ${x + 10} ${y2 + 4})`}
+                        />
+                        <rect
+                          x={x}
+                          y={y2}
+                          width="20"
+                          height="8"
+                          fill="none"
+                          stroke={mysteryProfile.chainPrimary}
+                          strokeWidth="1.6"
+                          strokeOpacity="0.78"
+                          transform={`rotate(-30 ${x + 10} ${y2 + 4})`}
+                        />
+                      </g>
+                    );
+                  })}
+                </g>
+              </>
+            )}
+
+            {/* Arcane Code Incantation Glyphs Woven Onto the Chains (Individually Idle & Unsynced) */}
             {[
-              { x: 46, y: 38, rot: 26, glyph: incantation.glyphs[0] },
-              { x: 274, y: 38, rot: -26, glyph: incantation.glyphs[1] },
-              { x: 96, y: 66, rot: 26, glyph: incantation.glyphs[2] },
-              { x: 224, y: 66, rot: -26, glyph: incantation.glyphs[3] },
-              { x: 64, y: 138, rot: -26, glyph: incantation.glyphs[4] },
-              { x: 256, y: 138, rot: 26, glyph: incantation.glyphs[5] },
+              { x: 46, y: 38, rot: isLogicGate ? 0 : 24, glyph: incantation.glyphs[0], dur: 4.3 },
+              { x: 274, y: 38, rot: isLogicGate ? 0 : -24, glyph: incantation.glyphs[1], dur: 5.7 },
+              { x: 94, y: 68, rot: isLoopingLabyrinth ? -14 : 24, glyph: incantation.glyphs[2], dur: 4.9 },
+              { x: 226, y: 68, rot: isLoopingLabyrinth ? 14 : -24, glyph: incantation.glyphs[3], dur: 6.1 },
+              { x: 64, y: 138, rot: isArrayCatacombs ? 0 : -24, glyph: incantation.glyphs[4], dur: 5.2 },
+              { x: 256, y: 138, rot: isArrayCatacombs ? 0 : 24, glyph: incantation.glyphs[5], dur: 4.6 },
             ].map((node, idx) => (
               <g
                 key={idx}
                 transform={`translate(${node.x}, ${node.y}) rotate(${node.rot})`}
                 className="realm-incantation-glow"
-                style={{ animationDelay: `${idx * 0.65}s` }}
+                style={{
+                  animationDuration: `${node.dur}s`,
+                  animationDelay: `${-(mysteryProfile.phaseOffset * 1.3 + idx * 1.17).toFixed(2)}s`,
+                }}
                 filter={`url(#rune-glow-${topicId})`}
               >
                 <rect
@@ -2378,11 +2929,11 @@ export function AnimatedRealmThumbnail({
                   y="-9"
                   width="44"
                   height="17"
-                  rx="2"
-                  fill="#120620"
-                  fillOpacity="0.88"
-                  stroke="#c084fc"
-                  strokeWidth="1.1"
+                  rx={isLoopingLabyrinth ? 8 : isSyntaxValley ? 0 : 2}
+                  fill="#10051c"
+                  fillOpacity="0.9"
+                  stroke={mysteryProfile.runeBorder}
+                  strokeWidth="1.15"
                 />
                 <text
                   x="0"
