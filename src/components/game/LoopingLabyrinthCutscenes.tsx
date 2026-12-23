@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   Flame,
+  Music,
   RotateCcw,
   ShieldAlert,
   SkipForward,
@@ -14,12 +15,14 @@ import {
 } from 'lucide-react';
 import type { GameDifficultyTier } from '@/lib/game-engine/types';
 import type { CharacterConfig } from '@/components/character/PixelCharacter';
+import { BattlePixelHero } from '@/components/game/BattlePixelHero';
 import { CannonOperatorAvatar } from '@/components/game/CannonOperatorAvatar';
 import {
   LABYRINTH_ASSETS,
   LABYRINTH_TIERS,
 } from '@/lib/game-engine/looping-labyrinth-bank';
 import { getEnemyCombatConfig } from '@/lib/game-engine/labyrinth-combat-config';
+import { pixelSfx } from '@/lib/game-engine/pixel-sfx';
 
 /**
  * Shared 60 FPS animation clock hook for real choreographed cutscene motion.
@@ -414,20 +417,18 @@ export function LoopingLabyrinthIntroCutscene({
         {/* Beat 0: Grounded Master Chrono + Seamless Towering Chrono-Rift Vortex */}
         {beat === 0 && (
           <>
-            {/* Master Chrono with grounded floor shadow & warm firelight rim */}
-            <div
-              className="absolute bottom-[9%] left-[12%] z-30 flex flex-col items-center"
-              style={{ transform: `translateY(${Math.sin(t * 3.0) * -2}px)` }}
-            >
+            {/* Master Chrono standing firmly on the courtyard stones (zero floating!) */}
+            <div className="absolute bottom-[6%] left-[12%] z-30 flex flex-col items-center">
+              <div className="absolute -bottom-0.5 left-1/2 h-2.5 w-24 -translate-x-1/2 rounded-full bg-black/75 blur-[3px]" />
               <img
                 src={LABYRINTH_ASSETS.masterChrono}
                 alt="Master Chrono"
-                className="h-32 sm:h-40 md:h-48 w-auto"
+                className="relative z-10 h-32 sm:h-40 md:h-48 w-auto origin-bottom"
                 style={{
-                  filter: 'drop-shadow(0 8px 10px rgba(0,0,0,0.85)) brightness(0.96) contrast(1.06)',
+                  transform: `scaleY(${1 + Math.sin(t * 2.4) * 0.01})`,
+                  filter: 'drop-shadow(0 6px 9px rgba(0,0,0,0.85)) brightness(0.96) contrast(1.06)',
                 }}
               />
-              <div className="-mt-2.5 h-3.5 w-24 rounded-full bg-black/70 blur-[3px]" />
             </div>
 
             {/* Towering Rift Vortex — feathered top so it merges into storm sky with ZERO cut edge! */}
@@ -550,17 +551,17 @@ export function LoopingLabyrinthIntroCutscene({
             )}
 
             {/* Grounded Rift Portal on the Right */}
-            <div className="absolute bottom-[9%] right-[9%] z-20 flex flex-col items-center">
+            <div className="absolute bottom-[6%] right-[9%] z-20 flex flex-col items-center">
+              <div className="absolute -bottom-0.5 left-1/2 h-3 w-28 -translate-x-1/2 rounded-full bg-purple-950/85 blur-[3px]" />
               <img
                 src={LABYRINTH_ASSETS.portal}
                 alt="Chrono-Rift Portal"
-                className="h-36 sm:h-44 md:h-48 w-auto"
+                className="relative z-10 h-36 sm:h-44 md:h-48 w-auto origin-bottom"
                 style={{
-                  transform: `scale(${0.96 + Math.sin(t * 4.5) * 0.04})`,
+                  transform: `scale(${0.97 + Math.sin(t * 4.5) * 0.03})`,
                   filter: 'drop-shadow(0 0 22px rgba(192,132,252,0.85))',
                 }}
               />
-              <div className="-mt-2 h-3.5 w-28 rounded-full bg-purple-950/80 blur-[3px]" />
             </div>
           </>
         )}
@@ -621,13 +622,18 @@ export function LoopingLabyrinthIntroCutscene({
 
               const isFlying = combat.locomotion === 'fly';
               const isFloating = combat.locomotion === 'float';
+              // Only genuine flyers/spirit-floaters hover; ground enemies stay firmly planted on the courtyard!
               const bobY = isFlying
                 ? -14 - Math.sin(beatT * 7.5 + idx) * 5.5
                 : isFloating
                   ? -8 - Math.sin(beatT * 4.2 + idx) * 3.5
-                  : !hasArrived
-                    ? Math.abs(Math.sin(beatT * 8.5 + idx)) * -3
-                    : Math.sin(beatT * 2.6 + idx) * -1.2;
+                  : 0;
+              const groundBreathY =
+                !isFlying && !isFloating
+                  ? !hasArrived
+                    ? 1 + Math.abs(Math.sin(beatT * 8.5 + idx)) * 0.03
+                    : 1 + Math.sin(beatT * 2.4 + idx) * 0.015
+                  : 1;
               const attackLungeX = isAttackShowcase ? -7 : 0;
               const labelOpacity = hasArrived ? Math.min(1, (rawTravel - 1) * 3 + 0.15) : 0;
 
@@ -636,7 +642,7 @@ export function LoopingLabyrinthIntroCutscene({
               return (
                 <div
                   key={enemy.id}
-                  className="absolute bottom-[12%] z-20 flex flex-col items-center"
+                  className="absolute bottom-[11%] z-20 flex flex-col items-center"
                   style={{
                     left: `${currentLeftPct}%`,
                     transform: 'translateX(-50%)',
@@ -644,21 +650,21 @@ export function LoopingLabyrinthIntroCutscene({
                   }}
                 >
                   <div className="relative flex flex-col items-center">
+                    <div
+                      className="absolute -bottom-0.5 left-1/2 h-2.5 w-16 -translate-x-1/2 rounded-full bg-black/70 blur-[2px]"
+                      style={{
+                        transform: `translateX(-50%) scale(${isFlying ? 0.72 : isFloating ? 0.85 : 1})`,
+                      }}
+                    />
                     <img
                       src={sprite}
                       alt={enemy.name}
-                      className="h-20 sm:h-24 md:h-28 w-auto drop-shadow-[0_6px_12px_rgba(0,0,0,0.9)]"
+                      className="relative z-10 h-20 sm:h-24 md:h-28 w-auto origin-bottom drop-shadow-[0_6px_12px_rgba(0,0,0,0.9)]"
                       style={{
                         transform: `translate(${attackLungeX}px, ${bobY}px) scale(${
                           isAttackShowcase ? 1.06 : 1
-                        })`,
+                        }, ${(isAttackShowcase ? 1.06 : 1) * groundBreathY})`,
                         transition: 'transform 120ms ease-out',
-                      }}
-                    />
-                    <div
-                      className="mt-0.5 h-2.5 w-16 rounded-full bg-black/65 blur-[2px]"
-                      style={{
-                        transform: `scale(${isFlying ? 0.72 : isFloating ? 0.85 : 1})`,
                       }}
                     />
                   </div>
@@ -694,15 +700,18 @@ export function LoopingLabyrinthIntroCutscene({
                 ? 'smash'
                 : 'idle';
 
-          // Smooth breathing & poise for idle, subtle lift on windup, forward thrust on smash
-          const idleBreathScaleY = bossAnimMode === 'idle' ? 1 + Math.sin(beatT * 2.3) * 0.022 : 1;
-          const idleBreathScaleX = bossAnimMode === 'idle' ? 1 - Math.sin(beatT * 2.3) * 0.012 : 1;
+          // Smooth grounded breathing & poise for idle (feet stay firmly planted on the courtyard)
+          const idleBreathScaleY =
+            bossAnimMode === 'idle'
+              ? 1 + Math.sin(beatT * 2.3) * 0.018
+              : !bossArrived
+                ? 1 + Math.abs(Math.sin(beatT * 4.5)) * 0.028
+                : bossInWindup
+                  ? 1.035
+                  : 1;
+          const idleBreathScaleX = bossAnimMode === 'idle' ? 1 - Math.sin(beatT * 2.3) * 0.01 : 1;
           const bossOffsetX = bossInWindup ? 8 : bossInSmash ? -16 : 0;
-          const bossOffsetY = !bossArrived
-            ? Math.abs(Math.sin(beatT * 4.5)) * -4.5
-            : bossInWindup
-              ? -5
-              : 0;
+          const bossOffsetY = 0;
           const titleOpacity = easeOutCubic((beatT - 0.35) / 0.75);
           const titleSlideX = (1 - titleOpacity) * -28;
 
@@ -963,42 +972,154 @@ const RELIC_ORBIT_SPARKS = Array.from({ length: 14 }, (_, i) => ({
   color: i % 2 === 0 ? '#fef08a' : '#67e8f9',
 }));
 
+interface SanctuaryBystander {
+  id: string;
+  leftPct: number;
+  bottomPct: number;
+  facing: 1 | -1;
+  cheerText: string;
+  celebratePose: 'dance' | 'cheer';
+  scale: number;
+  config: CharacterConfig;
+}
+
+const SANCTUARY_BYSTANDERS: SanctuaryBystander[] = [
+  {
+    id: 'civ-1',
+    leftPct: 37,
+    bottomPct: 7.5,
+    facing: -1,
+    cheerText: 'HUZZAH! ♪',
+    celebratePose: 'dance',
+    scale: 1.55,
+    config: { gender: 'female', skinTone: 'light', hairColor: 'blonde', hairStyle: 'long', eyeColor: 'blue' },
+  },
+  {
+    id: 'civ-2',
+    leftPct: 68,
+    bottomPct: 8.5,
+    facing: -1,
+    cheerText: 'SAVED!',
+    celebratePose: 'cheer',
+    scale: 1.5,
+    config: { gender: 'male', skinTone: 'medium', hairColor: 'black', hairStyle: 'short', eyeColor: 'dark' },
+  },
+  {
+    id: 'civ-3',
+    leftPct: 78,
+    bottomPct: 6.5,
+    facing: -1,
+    cheerText: 'THANK YOU! ♪',
+    celebratePose: 'dance',
+    scale: 1.62,
+    config: { gender: 'female', skinTone: 'tan', hairColor: 'auburn', hairStyle: 'ponytail', eyeColor: 'emerald' },
+  },
+  {
+    id: 'civ-4',
+    leftPct: 88,
+    bottomPct: 7.5,
+    facing: -1,
+    cheerText: 'BRAVO! ♪',
+    celebratePose: 'cheer',
+    scale: 1.55,
+    config: { gender: 'male', skinTone: 'medium_light', hairColor: 'brown', hairStyle: 'swept', eyeColor: 'amber' },
+  },
+];
+
 export function LoopingLabyrinthVictoryCutscene({
   tier,
+  characterConfig,
+  sfxEnabled = true,
   onContinue,
 }: {
   tier: GameDifficultyTier;
+  characterConfig: CharacterConfig;
+  sfxEnabled?: boolean;
   onContinue: () => void;
 }) {
   const t = useCutsceneClock();
   const tierCfg = LABYRINTH_TIERS[tier];
+  const audioFiredRef = useRef({ examine: false, chant: false, celebrate: false });
 
-  // 0.5s grounded cast windup -> 3.6s smooth eased time-reversal sweep across the Sanctuary
-  const rawSweep = Math.max(0, Math.min(1, (t - 0.5) / 3.6));
+  // ── 4-Phase Respectful & Magical Victory Choreography ──
+  // Phase 0 (0.0s .. 2.6s): Professor Chrono examines the damaged Sanctuary surroundings (Avatar & Bystanders stand behavedly)
+  // Phase 1 (2.6s .. 5.3s): Professor Chrono touches the Chrono Relic & chants the Looping Spell (Avatar & Bystanders watch quietly)
+  // Phase 2 (5.3s .. 8.9s): Time-Reversal Wave sweeps left-to-right restoring the Sanctuary (everyone watches in awe)
+  // Phase 3 (8.9s+):        Sanctuary restored! Victory Music plays, Avatar & Bystanders dance & celebrate, Relic sways!
+  const phase: 'examine' | 'chant' | 'rewind' | 'celebrate' =
+    t < 2.6 ? 'examine' : t < 5.3 ? 'chant' : t < 8.9 ? 'rewind' : 'celebrate';
+
+  // Sync Sanctuary-themed SFX & Victory Music to each phase cleanly
+  useEffect(() => {
+    if (!sfxEnabled) return;
+    if (phase === 'examine' && !audioFiredRef.current.examine) {
+      audioFiredRef.current.examine = true;
+      pixelSfx.playSanctuaryExamine();
+    } else if (phase === 'chant' && !audioFiredRef.current.chant) {
+      audioFiredRef.current.chant = true;
+      pixelSfx.playLoopSpellChant();
+    } else if (phase === 'celebrate' && !audioFiredRef.current.celebrate) {
+      audioFiredRef.current.celebrate = true;
+      pixelSfx.playSanctuaryRestoreChord();
+      pixelSfx.startBgm('sanctuary_victory');
+    }
+  }, [phase, sfxEnabled]);
+
+  useEffect(() => {
+    return () => {
+      pixelSfx.stopBgm();
+    };
+  }, []);
+
+  // Rewind sweep runs smoothly during Phase 2 (5.3s -> 8.9s)
+  const rawSweep = Math.max(0, Math.min(1, (t - 5.3) / 3.6));
   const easedSweep =
     rawSweep < 0.5
       ? 2 * rawSweep * rawSweep
       : 1 - Math.pow(-2 * rawSweep + 2, 2) / 2;
   const rewindPct = easedSweep * 100;
   const isWaveActive = rewindPct > 0.5 && rewindPct < 99.5;
-  const isRestored = rewindPct >= 98.5;
+  const isRestored = phase === 'celebrate' || rewindPct >= 98.5;
 
-  // Smooth eased Relic descent once the reversal nears completion (starts at 3.85s)
-  const relicProgress = easeOutCubic((t - 3.85) / 1.35);
-  const relicTopPct = -16 + (26 - -16) * relicProgress;
-  const relicHoverPx = relicProgress >= 0.98 ? Math.sin((t - 5.2) * 2.4) * 3.5 : 0;
-  const relicReady = t >= 3.85;
+  // Professor Chrono position & look-around examination before touching the Relic:
+  // During 'examine', she inspects left/right on the courtyard stones (zero floating!).
+  // At 2.6s ('chant'), she steps smoothly right beside the Relic to touch it and chant the looping spell.
+  const examineLookFlip = phase === 'examine' && t > 1.0 && t < 1.95 ? -1 : 1;
+  const chronoStepToRelic = phase === 'examine' ? 0 : easeOutCubic((t - 2.6) / 0.65);
+  const chronoLeftPct = 11 + chronoStepToRelic * 4.5;
+  const isTouchingRelic = phase === 'chant' && t >= 3.05;
 
-  // Gentle expanding purification pulse ring after the Relic arrives
-  const pulseCycle = relicProgress >= 0.95 ? ((t - 5.1) * 0.34) % 1 : -1;
+  // Chrono Relic trajectory & majestic pendulum SWAYING animation:
+  // - Phase 0 (examine): rests at reachable height in front of Professor Chrono (left 25%, top 52%), dormant glow
+  // - Phase 1 (chant):   touched by Professor Chrono -> awakens & rises smoothly to mid-height (top 36%)
+  // - Phase 2-3 (rewind/celebrate): glides majestically to the Sanctuary archway center (left 50%, top 26%)
+  const chantLift = easeOutCubic((t - 3.2) / 1.9);
+  const archGlide = easeOutCubic((t - 5.3) / 2.6);
+  const relicLeftPct = 25 + archGlide * 25;
+  const relicTopPct = 52 - chantLift * 15 - archGlide * 11;
+  const relicAwakened = phase === 'examine' ? 0.22 : Math.min(1, 0.22 + chantLift * 0.78);
 
-  // Soft dawn flash right as restoration completes
+  // Graceful pendulum swaying animation for the Relic (tilt + gentle horizontal & vertical sway)
+  const swayStrength = phase === 'examine' ? 0.45 : 1;
+  const relicSwayDeg = Math.sin(t * 1.75) * 6.5 * swayStrength;
+  const relicSwayX = Math.sin(t * 1.35) * 6 * swayStrength;
+  const relicSwayY = Math.cos(t * 1.75) * 3.5 * swayStrength;
+
+  // Gentle expanding purification pulse ring once the Relic is awakened
+  const pulseCycle = t >= 3.8 ? ((t - 3.8) * 0.34) % 1 : -1;
+
+  // Soft dawn flash right as restoration completes (8.7s .. 9.9s)
   const dawnFlashOpacity =
-    t >= 3.9 && t <= 5.1 ? Math.sin(((t - 3.9) / 1.2) * Math.PI) * 0.32 : 0;
+    t >= 8.7 && t <= 9.9 ? Math.sin(((t - 8.7) / 1.2) * Math.PI) * 0.34 : 0;
 
-  // Subtle rooted breathing for Master Chrono (feet stay 100% locked to the courtyard stones)
+  // Subtle rooted breathing for Professor Chrono (feet stay 100% locked to the courtyard stones!)
   const castBreathY = 1 + Math.sin(t * 2.4) * 0.012;
-  const castGlow = isWaveActive ? 0.85 + Math.sin(t * 7) * 0.15 : 0.45 + Math.sin(t * 2.5) * 0.12;
+  const castGlow =
+    phase === 'chant' || isWaveActive
+      ? 0.85 + Math.sin(t * 7) * 0.15
+      : phase === 'celebrate'
+        ? 0.5 + Math.sin(t * 2.5) * 0.12
+        : 0.2;
 
   // Soft feathered mask for the restored Sanctuary so there is zero hard sticker edge
   const featherHalf = 3.8;
@@ -1011,6 +1132,27 @@ export function LoopingLabyrinthVictoryCutscene({
           WebkitMaskImage: `linear-gradient(to right, #000 0%, #000 ${maskSolidStop}%, transparent ${maskFadeStop}%)`,
           maskImage: `linear-gradient(to right, #000 0%, #000 ${maskSolidStop}%, transparent ${maskFadeStop}%)`,
         };
+
+  const phaseDialogue =
+    phase === 'examine'
+      ? {
+          speaker: 'PROFESSOR CHRONO · EXAMINING THE SANCTUARY',
+          line: 'Let me examine the courtyard... The siege left deep fractures across our stones, yet the Chrono Relic still hums. Stand steady, everyone.',
+        }
+      : phase === 'chant'
+        ? {
+            speaker: 'PROFESSOR CHRONO · CHANTING THE LOOPING SPELL',
+            line: 'while (sanctuary.isScarred()) { rewindTimeline(); } — By the sacred Chrono Relic, I bind this loop to reverse the siege!',
+          }
+        : phase === 'rewind'
+          ? {
+              speaker: 'PROFESSOR CHRONO · CHRONO REVERSAL ACTIVE',
+              line: `With ${tierCfg.boss.name} vanquished, watch as the looping spell rewinds every shattered stone back to its peaceful dawn...`,
+            }
+          : {
+              speaker: 'PROFESSOR CHRONO · CHRONO SANCTUARY RESTORED',
+              line: `The Chrono Sanctuary is whole once more! Rejoice, citizens—celebrate our Champion who mastered the Looping Labyrinth! ♪`,
+            };
 
   return (
     <div className="overflow-hidden rounded-sm border-2 border-emerald-400/90 bg-[#071512] shadow-[0_8px_0_#030b09]">
@@ -1042,7 +1184,6 @@ export function LoopingLabyrinthVictoryCutscene({
             alt="Chrono Sanctuary Restored"
             className="h-full w-full object-cover"
           />
-          {/* Subtle warm sunlit shimmer trailing gently behind the reversal frontier */}
           {isWaveActive && (
             <div
               className="pointer-events-none absolute inset-y-0 w-44 mix-blend-screen"
@@ -1055,13 +1196,12 @@ export function LoopingLabyrinthVictoryCutscene({
           )}
         </div>
 
-        {/* Embedded Atmospheric Reversal Wave Frontier (NO rectangular vignette sprites!) */}
+        {/* Embedded Atmospheric Reversal Wave Frontier */}
         {isWaveActive && (
           <div
             className="pointer-events-none absolute inset-y-0 z-20"
             style={{ left: `${rewindPct}%`, transform: 'translateX(-50%)' }}
           >
-            {/* Soft atmospheric golden-cyan light curtain blended into the scenery */}
             <div
               className="absolute inset-y-0 left-1/2 w-28 -translate-x-1/2 mix-blend-screen"
               style={{
@@ -1070,7 +1210,6 @@ export function LoopingLabyrinthVictoryCutscene({
                 filter: 'blur(6px)',
               }}
             />
-            {/* Delicate luminous core filament tapered at top & bottom */}
             <div
               className="absolute inset-y-0 left-1/2 w-[3px] -translate-x-1/2 mix-blend-screen"
               style={{
@@ -1079,7 +1218,6 @@ export function LoopingLabyrinthVictoryCutscene({
                 boxShadow: '0 0 18px 4px rgba(103,232,249,0.65)',
               }}
             />
-            {/* Fine small temporal dust motes shedding right off the wave front */}
             {VICTORY_WAVE_PARTICLES.map((p) => {
               const drift = (t * p.speed + p.phase) % 1;
               const yPct = (p.yBase - drift * 18 + 100) % 100;
@@ -1116,41 +1254,145 @@ export function LoopingLabyrinthVictoryCutscene({
           />
         )}
 
-        {/* Master Chrono: FIRMLY STANDING on the courtyard flagstones (zero floating!) */}
-        <div className="pointer-events-none absolute bottom-[5.5%] left-[7.5%] z-30 flex flex-col items-center">
+        {/* Professor Chrono: FIRMLY STANDING on the courtyard flagstones (examining -> touching relic & chanting -> restoring!) */}
+        <div
+          className="pointer-events-none absolute bottom-[5.5%] z-30 flex flex-col items-center"
+          style={{ left: `${chronoLeftPct}%` }}
+        >
           {/* Flat perspective arcane casting sigil resting directly on the stone tiles */}
-          <div
-            className="absolute -bottom-1.5 left-1/2 h-5 w-28 -translate-x-1/2 rounded-full border border-cyan-300/60 mix-blend-screen"
-            style={{
-              opacity: castGlow * 0.65,
-              boxShadow: '0 0 14px rgba(103,232,249,0.45), inset 0 0 10px rgba(253,224,71,0.35)',
-              transform: `translateX(-50%) scale(${0.96 + Math.sin(t * 3) * 0.04})`,
-            }}
-          />
-          {/* Natural dark grounded contact shadow directly under Master Chrono's boots */}
+          {phase !== 'examine' && (
+            <div
+              className="absolute -bottom-1.5 left-1/2 h-5 w-28 -translate-x-1/2 rounded-full border border-cyan-300/60 mix-blend-screen"
+              style={{
+                opacity: castGlow * 0.65,
+                boxShadow: '0 0 14px rgba(103,232,249,0.45), inset 0 0 10px rgba(253,224,71,0.35)',
+                transform: `translateX(-50%) scale(${0.96 + Math.sin(t * 3) * 0.04})`,
+              }}
+            />
+          )}
+          {/* Natural dark grounded contact shadow directly under Professor Chrono's boots */}
           <div className="absolute -bottom-0.5 left-1/2 h-2.5 w-20 -translate-x-1/2 rounded-full bg-black/75 blur-[3px]" />
 
-          {/* Subtle golden-cyan magic shimmer around his raised casting hand */}
-          <div
-            className="absolute right-[10%] top-[24%] h-10 w-10 rounded-full mix-blend-screen blur-md"
-            style={{
-              opacity: castGlow * 0.75,
-              background:
-                'radial-gradient(circle, rgba(254,249,195,0.9) 0%, rgba(56,189,248,0.55) 55%, transparent 80%)',
-            }}
-          />
+          {/* Glowing arcane hand touch aura when touching the Relic & chanting */}
+          {phase !== 'examine' && (
+            <div
+              className="absolute right-[8%] top-[24%] h-10 w-10 rounded-full mix-blend-screen blur-md"
+              style={{
+                opacity: castGlow * 0.8,
+                background:
+                  'radial-gradient(circle, rgba(254,249,195,0.95) 0%, rgba(56,189,248,0.6) 55%, transparent 80%)',
+              }}
+            />
+          )}
+
+          {/* Luminous touch-channel beam connecting Professor Chrono's hand to the Relic during chanting */}
+          {isTouchingRelic && (
+            <div
+              className="absolute left-[76%] top-[34%] h-1.5 w-24 origin-left rounded-full mix-blend-screen"
+              style={{
+                background:
+                  'linear-gradient(to right, rgba(254,249,195,0.95), rgba(103,232,249,0.85), transparent)',
+                boxShadow: '0 0 12px rgba(103,232,249,0.8)',
+                transform: `rotate(${-14 - chantLift * 14}deg)`,
+                opacity: 0.75 + Math.sin(t * 12) * 0.2,
+              }}
+            />
+          )}
 
           <img
-            src={LABYRINTH_ASSETS.victoryChronoCast}
-            alt="Master Chrono Casting Time Reversal"
+            src={
+              phase === 'examine'
+                ? LABYRINTH_ASSETS.masterChrono
+                : LABYRINTH_ASSETS.victoryChronoCast
+            }
+            alt="Professor Chrono"
             className="relative z-10 h-32 sm:h-40 md:h-44 w-auto origin-bottom"
             style={{
-              transform: `scaleY(${castBreathY})`,
+              transform: `scaleX(${examineLookFlip}) scaleY(${castBreathY})`,
               filter:
-                'drop-shadow(0 4px 8px rgba(0,0,0,0.75)) drop-shadow(0 0 12px rgba(56,189,248,0.45))',
+                phase === 'examine'
+                  ? 'drop-shadow(0 4px 8px rgba(0,0,0,0.8))'
+                  : 'drop-shadow(0 4px 8px rgba(0,0,0,0.75)) drop-shadow(0 0 12px rgba(56,189,248,0.45))',
             }}
           />
         </div>
+
+        {/* Glowing C++ Looping Spell Incantation Runes while Professor Chrono chants */}
+        {phase === 'chant' && (
+          <div
+            className="pointer-events-none absolute left-[28%] top-[18%] z-35 rounded-sm border border-cyan-300/75 bg-[#061824]/88 px-3 py-1.5 shadow-[0_0_24px_rgba(56,189,248,0.45)] backdrop-blur-[2px]"
+            style={{
+              opacity: Math.min(1, (t - 2.75) / 0.45),
+              transform: `translateY(${Math.sin(t * 3) * -2}px)`,
+            }}
+          >
+            <div className="text-[8px] font-black uppercase tracking-[0.22em] text-amber-300">
+              LOOPING RESTORATION SPELL
+            </div>
+            <div className="mt-0.5 font-mono text-[10px] sm:text-xs font-bold text-cyan-200">
+              while (sanctuary.isScarred()) &#123; rewindTime(); &#125;
+            </div>
+          </div>
+        )}
+
+        {/* PLAYER AVATAR: Stands behavedly ('casual') during Examine/Chant/Rewind -> DANCES ('dance') once restored! */}
+        <div
+          className="pointer-events-none absolute bottom-[6%] left-[52%] z-30 flex flex-col items-center"
+          style={{ transform: 'translateX(-50%)' }}
+        >
+          {phase === 'celebrate' && (
+            <div
+              className="mb-1 whitespace-nowrap rounded-sm border border-amber-300/90 bg-amber-950/92 px-2 py-0.5 text-[9px] font-black tracking-wide text-amber-200 shadow-md"
+              style={{ transform: `translateY(${Math.sin(t * 5.2) * -3}px)` }}
+            >
+              WE DID IT! ♪
+            </div>
+          )}
+          <div className="relative flex flex-col items-center">
+            <div className="absolute -bottom-0.5 left-1/2 h-2.5 w-16 -translate-x-1/2 rounded-full bg-black/70 blur-[2px]" />
+            <BattlePixelHero
+              config={characterConfig}
+              pose={phase === 'celebrate' ? 'dance' : 'casual'}
+              facing={phase === 'celebrate' ? 1 : -1}
+              hasSword={false}
+              scale={1.85}
+              className="relative z-10"
+            />
+          </div>
+        </div>
+
+        {/* SANCTUARY CIVILIAN BYSTANDERS: Stand behavedly watching Professor Chrono -> Dance & Cheer after restoration! */}
+        {SANCTUARY_BYSTANDERS.map((civ, idx) => (
+          <div
+            key={civ.id}
+            className="pointer-events-none absolute z-25 flex flex-col items-center"
+            style={{
+              left: `${civ.leftPct}%`,
+              bottom: `${civ.bottomPct}%`,
+              transform: 'translateX(-50%)',
+            }}
+          >
+            {phase === 'celebrate' && (
+              <div
+                className="mb-1 whitespace-nowrap rounded-sm border border-amber-300/85 bg-[#0b192c]/90 px-1.5 py-0.5 text-[8px] font-black tracking-wide text-amber-200 shadow"
+                style={{ transform: `translateY(${Math.sin(t * 5 + idx * 1.1) * -3}px)` }}
+              >
+                {civ.cheerText}
+              </div>
+            )}
+            <div className="relative flex flex-col items-center">
+              <div className="absolute -bottom-0.5 left-1/2 h-2 w-12 -translate-x-1/2 rounded-full bg-black/65 blur-[2px]" />
+              <BattlePixelHero
+                config={civ.config}
+                pose={phase === 'celebrate' ? civ.celebratePose : 'casual'}
+                facing={civ.facing}
+                hasSword={false}
+                scale={civ.scale}
+                className="relative z-10"
+              />
+            </div>
+          </div>
+        ))}
 
         {/* Fine, Small Magical Purification Motes rising across the restored Sanctuary */}
         {isRestored && (
@@ -1212,210 +1454,224 @@ export function LoopingLabyrinthVictoryCutscene({
           </div>
         )}
 
-        {/* MAJESTIC PURIFIED CHRONO RELIC with God-Rays, Arcane Clockwork Rings & Fine Orbiting Sparks */}
-        {relicReady && (
+        {/* MAJESTIC SWAYING CHRONO RELIC with God-Rays, Arcane Clockwork Rings & Fine Orbiting Sparks */}
+        <div
+          className="pointer-events-none absolute z-35 flex items-center justify-center"
+          style={{
+            left: `${relicLeftPct}%`,
+            top: `${relicTopPct}%`,
+            transform: `translate(calc(-50% + ${relicSwayX}px), ${relicSwayY}px)`,
+          }}
+        >
+          {/* 1. Warm Golden-Cyan Celestial Bloom Aura */}
           <div
-            className="pointer-events-none absolute left-1/2 z-30 flex items-center justify-center"
+            className="absolute h-44 w-44 sm:h-52 sm:w-52 rounded-full mix-blend-screen blur-2xl"
             style={{
-              top: `${relicTopPct}%`,
-              transform: `translate(-50%, ${relicHoverPx}px)`,
-              opacity: Math.min(1, relicProgress * 1.4),
+              opacity: relicAwakened,
+              background:
+                'radial-gradient(circle, rgba(254,240,138,0.72) 0%, rgba(103,232,249,0.36) 44%, transparent 74%)',
+              transform: `scale(${0.88 + Math.sin(t * 2.4) * 0.08})`,
+            }}
+          />
+
+          {/* 2. Soft Rotating Sunlit God-Rays behind the Relic */}
+          <svg
+            viewBox="0 0 240 240"
+            className="absolute h-52 w-52 sm:h-64 sm:w-64 mix-blend-screen"
+            style={{
+              transform: `rotate(${t * 8}deg)`,
+              opacity: 0.58 * relicAwakened,
             }}
           >
-            {/* 1. Warm Golden-Cyan Celestial Bloom Aura */}
-            <div
-              className="absolute h-48 w-48 sm:h-56 sm:w-56 rounded-full mix-blend-screen blur-2xl"
-              style={{
-                background:
-                  'radial-gradient(circle, rgba(254,240,138,0.72) 0%, rgba(103,232,249,0.36) 44%, transparent 74%)',
-                transform: `scale(${0.92 + Math.sin(t * 2.4) * 0.08})`,
-              }}
-            />
+            <defs>
+              <radialGradient id="relicRayGrad" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stopColor="#fef9c3" stopOpacity="0.9" />
+                <stop offset="55%" stopColor="#fde047" stopOpacity="0.28" />
+                <stop offset="100%" stopColor="#67e8f9" stopOpacity="0" />
+              </radialGradient>
+            </defs>
+            {[0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map((deg, idx) => (
+              <polygon
+                key={`ray-${deg}`}
+                points="120,120 113,10 127,10"
+                fill="url(#relicRayGrad)"
+                opacity={idx % 2 === 0 ? 0.65 : 0.35}
+                transform={`rotate(${deg} 120 120)`}
+              />
+            ))}
+          </svg>
 
-            {/* 2. Soft Rotating Sunlit God-Rays behind the Relic */}
-            <svg
-              viewBox="0 0 240 240"
-              className="absolute h-52 w-52 sm:h-64 sm:w-64 mix-blend-screen"
-              style={{
-                transform: `rotate(${t * 8}deg)`,
-                opacity: 0.55 * relicProgress,
-              }}
-            >
-              <defs>
-                <radialGradient id="relicRayGrad" cx="50%" cy="50%" r="50%">
-                  <stop offset="0%" stopColor="#fef9c3" stopOpacity="0.9" />
-                  <stop offset="55%" stopColor="#fde047" stopOpacity="0.28" />
-                  <stop offset="100%" stopColor="#67e8f9" stopOpacity="0" />
-                </radialGradient>
-              </defs>
-              {[0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map((deg, idx) => (
-                <polygon
-                  key={`ray-${deg}`}
-                  points="120,120 113,10 127,10"
-                  fill="url(#relicRayGrad)"
-                  opacity={idx % 2 === 0 ? 0.65 : 0.35}
-                  transform={`rotate(${deg} 120 120)`}
+          {/* 3. Counter-Rotating Delicate Arcane Clockwork Astrolabe Halo */}
+          <svg
+            viewBox="0 0 220 220"
+            className="absolute h-40 w-40 sm:h-48 sm:w-48 mix-blend-screen"
+            style={{ opacity: 0.82 * relicAwakened }}
+          >
+            <g transform={`rotate(${t * 14} 110 110)`}>
+              <circle
+                cx="110"
+                cy="110"
+                r="86"
+                fill="none"
+                stroke="#fde68a"
+                strokeWidth="1.2"
+                strokeDasharray="10 6 2 6"
+                opacity="0.85"
+              />
+              {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => (
+                <rect
+                  key={`tick-${deg}`}
+                  x="108.8"
+                  y="19"
+                  width="2.4"
+                  height="6"
+                  rx="1"
+                  fill="#fef08a"
+                  transform={`rotate(${deg} 110 110)`}
                 />
               ))}
-            </svg>
-
-            {/* 3. Counter-Rotating Delicate Arcane Clockwork Astrolabe Halo */}
-            <svg
-              viewBox="0 0 220 220"
-              className="absolute h-40 w-40 sm:h-48 sm:w-48 mix-blend-screen"
-              style={{ opacity: 0.8 * relicProgress }}
-            >
-              {/* Outer Golden Clockwork Ring */}
-              <g transform={`rotate(${t * 14} 110 110)`}>
-                <circle
-                  cx="110"
-                  cy="110"
-                  r="86"
-                  fill="none"
-                  stroke="#fde68a"
-                  strokeWidth="1.2"
-                  strokeDasharray="10 6 2 6"
-                  opacity="0.85"
-                />
-                {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => (
-                  <rect
-                    key={`tick-${deg}`}
-                    x="108.8"
-                    y="19"
-                    width="2.4"
-                    height="6"
-                    rx="1"
-                    fill="#fef08a"
-                    transform={`rotate(${deg} 110 110)`}
-                  />
-                ))}
-              </g>
-              {/* Inner Cyan Temporal Rune Ring */}
-              <g transform={`rotate(${-t * 22} 110 110)`}>
-                <circle
-                  cx="110"
-                  cy="110"
-                  r="64"
-                  fill="none"
-                  stroke="#67e8f9"
-                  strokeWidth="1"
-                  strokeDasharray="4 5"
-                  opacity="0.75"
-                />
-                {[0, 90, 180, 270].map((deg) => (
-                  <polygon
-                    key={`node-${deg}`}
-                    points="110,42 113,46 110,50 107,46"
-                    fill="#a5f3fc"
-                    transform={`rotate(${deg} 110 110)`}
-                  />
-                ))}
-              </g>
-            </svg>
-
-            {/* 4. Gentle Expanding Purification Wave Ring */}
-            {pulseCycle >= 0 && (
-              <div
-                className="absolute h-28 w-28 rounded-full border border-amber-200/80 mix-blend-screen"
-                style={{
-                  transform: `scale(${0.75 + pulseCycle * 1.65})`,
-                  opacity: Math.max(0, (1 - pulseCycle) * 0.65),
-                  boxShadow: '0 0 14px rgba(103,232,249,0.55)',
-                }}
+            </g>
+            <g transform={`rotate(${-t * 22} 110 110)`}>
+              <circle
+                cx="110"
+                cy="110"
+                r="64"
+                fill="none"
+                stroke="#67e8f9"
+                strokeWidth="1"
+                strokeDasharray="4 5"
+                opacity="0.75"
               />
-            )}
+              {[0, 90, 180, 270].map((deg) => (
+                <polygon
+                  key={`node-${deg}`}
+                  points="110,42 113,46 110,50 107,46"
+                  fill="#a5f3fc"
+                  transform={`rotate(${deg} 110 110)`}
+                />
+              ))}
+            </g>
+          </svg>
 
-            {/* 5. Fine Small Orbiting Relic Micro-Sparks (2px-3.5px) */}
-            {RELIC_ORBIT_SPARKS.map((sp) => {
-              const angle = sp.angleOffset + t * sp.speed;
-              const x = Math.cos(angle) * sp.radiusX;
-              const y = Math.sin(angle) * sp.radiusY;
-              const twinkle = 0.4 + 0.6 * Math.sin(t * 5.2 + sp.phase);
-              return (
-                <div
-                  key={`orb-${sp.id}`}
-                  className="absolute mix-blend-screen"
-                  style={{
-                    transform: `translate(${x}px, ${y}px)`,
-                    opacity: twinkle * relicProgress,
-                  }}
-                >
-                  {sp.isCross ? (
-                    <div className="relative flex items-center justify-center">
-                      <span
-                        className="block rounded-full"
-                        style={{
-                          width: `${sp.size * 2.2}px`,
-                          height: '1.5px',
-                          backgroundColor: sp.color,
-                          boxShadow: `0 0 6px ${sp.color}`,
-                        }}
-                      />
-                      <span
-                        className="absolute block rounded-full"
-                        style={{
-                          width: '1.5px',
-                          height: `${sp.size * 2.2}px`,
-                          backgroundColor: sp.color,
-                          boxShadow: `0 0 6px ${sp.color}`,
-                        }}
-                      />
-                    </div>
-                  ) : (
+          {/* 4. Gentle Expanding Purification Wave Ring */}
+          {pulseCycle >= 0 && (
+            <div
+              className="absolute h-28 w-28 rounded-full border border-amber-200/80 mix-blend-screen"
+              style={{
+                transform: `scale(${0.75 + pulseCycle * 1.65})`,
+                opacity: Math.max(0, (1 - pulseCycle) * 0.65) * relicAwakened,
+                boxShadow: '0 0 14px rgba(103,232,249,0.55)',
+              }}
+            />
+          )}
+
+          {/* 5. Fine Small Orbiting Relic Micro-Sparks (2px-3.5px) */}
+          {RELIC_ORBIT_SPARKS.map((sp) => {
+            const angle = sp.angleOffset + t * sp.speed;
+            const x = Math.cos(angle) * sp.radiusX;
+            const y = Math.sin(angle) * sp.radiusY;
+            const twinkle = 0.4 + 0.6 * Math.sin(t * 5.2 + sp.phase);
+            return (
+              <div
+                key={`orb-${sp.id}`}
+                className="absolute mix-blend-screen"
+                style={{
+                  transform: `translate(${x}px, ${y}px)`,
+                  opacity: twinkle * relicAwakened,
+                }}
+              >
+                {sp.isCross ? (
+                  <div className="relative flex items-center justify-center">
                     <span
                       className="block rounded-full"
                       style={{
-                        width: `${sp.size}px`,
-                        height: `${sp.size}px`,
+                        width: `${sp.size * 2.2}px`,
+                        height: '1.5px',
                         backgroundColor: sp.color,
-                        boxShadow: `0 0 ${sp.size * 2.5}px ${sp.color}`,
+                        boxShadow: `0 0 6px ${sp.color}`,
                       }}
                     />
-                  )}
-                </div>
-              );
-            })}
+                    <span
+                      className="absolute block rounded-full"
+                      style={{
+                        width: '1.5px',
+                        height: `${sp.size * 2.2}px`,
+                        backgroundColor: sp.color,
+                        boxShadow: `0 0 6px ${sp.color}`,
+                      }}
+                    />
+                  </div>
+                ) : (
+                  <span
+                    className="block rounded-full"
+                    style={{
+                      width: `${sp.size}px`,
+                      height: `${sp.size}px`,
+                      backgroundColor: sp.color,
+                      boxShadow: `0 0 ${sp.size * 2.5}px ${sp.color}`,
+                    }}
+                  />
+                )}
+              </div>
+            );
+          })}
 
-            {/* 6. The Purified Chrono Relic Hourglass */}
-            <img
-              src={LABYRINTH_ASSETS.relic}
-              alt="Purified Chrono Relic"
-              className="relative z-10 h-24 sm:h-28 w-auto"
-              style={{
-                filter:
-                  'drop-shadow(0 0 18px rgba(253,224,71,0.92)) drop-shadow(0 0 34px rgba(103,232,249,0.55))',
-              }}
-            />
-          </div>
-        )}
+          {/* 6. The Purified Chrono Relic Hourglass with graceful pendulum SWAYING animation */}
+          <img
+            src={LABYRINTH_ASSETS.relic}
+            alt="Purified Chrono Relic"
+            className="relative z-10 h-20 sm:h-24 md:h-28 w-auto origin-top"
+            style={{
+              transform: `rotate(${relicSwayDeg}deg)`,
+              filter:
+                phase === 'examine'
+                  ? 'drop-shadow(0 0 10px rgba(253,224,71,0.45)) brightness(0.88)'
+                  : 'drop-shadow(0 0 18px rgba(253,224,71,0.92)) drop-shadow(0 0 34px rgba(103,232,249,0.55))',
+            }}
+          />
+        </div>
 
         {/* Top Banner */}
-        <div className="absolute inset-x-3 top-3 z-40 flex items-center justify-between">
+        <div className="absolute inset-x-3 top-3 z-40 flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-sm border border-cyan-400/80 bg-[#061820]/90 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-cyan-200">
             <Sparkles size={12} />{' '}
-            {isRestored
-              ? 'CHRONO SANCTUARY RESTORED · TIMELINE PURIFIED'
-              : `REVERSING TIMELINE... ${Math.round(rewindPct)}%`}
+            {phase === 'examine'
+              ? 'EXAMINING THE CHRONO SANCTUARY...'
+              : phase === 'chant'
+                ? 'CHANTING THE LOOPING SPELL...'
+                : phase === 'rewind'
+                  ? `REVERSING TIMELINE... ${Math.round(rewindPct)}%`
+                  : 'CHRONO SANCTUARY RESTORED · CELEBRATION!'}
           </span>
-          <span className="rounded-sm border border-amber-400/70 bg-amber-950/90 px-2.5 py-1 text-[10px] font-black uppercase text-amber-200">
-            {tierCfg.boss.name} VANQUISHED
-          </span>
+          <div className="flex items-center gap-2">
+            {phase === 'celebrate' && sfxEnabled && (
+              <span className="inline-flex items-center gap-1 rounded-sm border border-emerald-400/70 bg-emerald-950/90 px-2 py-1 text-[10px] font-black uppercase text-emerald-200">
+                <Music size={11} /> Sanctuary Victory Theme ♪
+              </span>
+            )}
+            <span className="rounded-sm border border-amber-400/70 bg-amber-950/90 px-2.5 py-1 text-[10px] font-black uppercase text-amber-200">
+              {tierCfg.boss.name} VANQUISHED
+            </span>
+          </div>
         </div>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-4 border-t-2 border-emerald-700/70 bg-[#071a16] px-4 py-3.5">
         <div className="max-w-3xl">
           <div className="text-[10px] font-black uppercase tracking-widest text-emerald-300">
-            MASTER CHRONO · CHRONO REVERSAL COMPLETE
+            {phaseDialogue.speaker}
           </div>
           <p className="mt-1 text-xs sm:text-sm text-emerald-50">
-            &ldquo;With {tierCfg.boss.name} defeated and the infinite loop broken, I rewind the Chrono Sanctuary back to its peaceful dawn—as if the siege never happened!&rdquo;
+            &ldquo;{phaseDialogue.line}&rdquo;
           </p>
         </div>
 
         <button
           type="button"
-          onClick={onContinue}
+          onClick={() => {
+            pixelSfx.stopBgm();
+            onContinue();
+          }}
           className="inline-flex items-center gap-1.5 rounded-sm border border-amber-400 bg-amber-400 px-4 py-2 text-xs font-black uppercase tracking-wider text-amber-950 hover:bg-amber-300 transition shadow-[0_3px_0_#78350f]"
         >
           <Trophy size={14} /> Claim Victory Rewards
@@ -1523,17 +1779,18 @@ export function LoopingLabyrinthDefeatCutscene({
           );
         })()}
 
-        {/* Master Chrono Overwhelmed inside cracking barrier */}
+        {/* Master Chrono Overwhelmed inside cracking barrier (grounded on stones) */}
         <div
-          className="absolute bottom-[8%] left-[6%] z-20 flex flex-col items-center"
+          className="absolute bottom-[6%] left-[6%] z-20 flex flex-col items-center"
           style={{ transform: `translateX(${bossSmashHit ? -4 : 0}px)` }}
         >
+          <div className="absolute -bottom-0.5 left-1/2 h-3 w-24 -translate-x-1/2 rounded-full bg-black/80 blur-[3px]" />
           <img
             src={LABYRINTH_ASSETS.defeatMasterOverwhelmed}
             alt="Master Chrono Overwhelmed"
-            className="h-32 sm:h-40 md:h-44 w-auto drop-shadow-[0_6px_16px_rgba(0,0,0,0.95)]"
+            className="relative z-10 h-32 sm:h-40 md:h-44 w-auto origin-bottom drop-shadow-[0_6px_16px_rgba(0,0,0,0.95)]"
+            style={{ transform: `scaleY(${1 + Math.sin(t * 2.6) * 0.01})` }}
           />
-          <div className="-mt-2 h-3 w-24 rounded-full bg-black/75 blur-[3px]" />
         </div>
 
         {/* DIFFICULTY-SYNCED ANIMATED SWARM */}
@@ -1548,14 +1805,16 @@ export function LoopingLabyrinthDefeatCutscene({
             isAttacking ? 'attack' : 'move'
           );
           const baseLefts = [26, 38, 76, 88];
-          const baseBottoms = [11, 16, 15, 10];
+          const baseBottoms = [9, 13, 12, 8];
           const xShift = isAttacking ? -3 : Math.sin(t * 1.8 + idx) * 3;
-          const yBob =
-            combat.locomotion === 'fly'
-              ? -12 - Math.sin(t * 9 + idx) * 5
-              : combat.locomotion === 'float'
-                ? -7 - Math.sin(t * 5 + idx) * 3.5
-                : Math.abs(Math.sin(t * 8 + idx)) * -2.5;
+          const isFlying = combat.locomotion === 'fly';
+          const isFloating = combat.locomotion === 'float';
+          const yBob = isFlying
+            ? -12 - Math.sin(t * 9 + idx) * 5
+            : isFloating
+              ? -7 - Math.sin(t * 5 + idx) * 3.5
+              : 0;
+          const strideScaleY = !isFlying && !isFloating ? 1 + Math.abs(Math.sin(t * 7 + idx)) * 0.03 : 1;
 
           return (
             <div
@@ -1567,13 +1826,13 @@ export function LoopingLabyrinthDefeatCutscene({
                 transform: 'translateX(-50%)',
               }}
             >
+              <div className="absolute -bottom-0.5 left-1/2 h-2.5 w-14 -translate-x-1/2 rounded-full bg-black/70 blur-[2px]" />
               <img
                 src={sprite}
                 alt={enemy.name}
-                className="h-18 sm:h-24 w-auto drop-shadow-[0_6px_14px_rgba(0,0,0,0.95)]"
-                style={{ transform: `translateY(${yBob}px)` }}
+                className="relative z-10 h-18 sm:h-24 w-auto origin-bottom drop-shadow-[0_6px_14px_rgba(0,0,0,0.95)]"
+                style={{ transform: `translateY(${yBob}px) scaleY(${strideScaleY})` }}
               />
-              <div className="-mt-1 h-2.5 w-14 rounded-full bg-black/65 blur-[2px]" />
             </div>
           );
         })}

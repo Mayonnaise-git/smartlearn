@@ -3,7 +3,7 @@
  * Pure Web Audio API (zero external audio files, instant playback, mute-safe).
  */
 
-export type BgmTheme = 'cursed' | 'boss' | 'purified' | 'exam';
+export type BgmTheme = 'cursed' | 'boss' | 'purified' | 'exam' | 'sanctuary_victory';
 
 class PixelSfxEngine {
   private ctx: AudioContext | null = null;
@@ -201,6 +201,31 @@ class PixelSfxEngine {
     this.tone(1046.5, 1567.98, 0.18, 'square', 0.08, 0.16);
   }
 
+  // ── Chrono Sanctuary Victory Cutscene SFX & Clockwork-Sanctuary Music ─────
+  playSanctuaryExamine() {
+    // Gentle contemplative clockwork-bell chime as Professor Chrono inspects the ruins
+    this.tone(587.33, 587.33, 0.28, 'sine', 0.055, 0);       // D5
+    this.tone(880.0, 880.0, 0.32, 'triangle', 0.04, 0.16);   // A5
+    this.tone(659.25, 659.25, 0.38, 'sine', 0.05, 0.34);     // E5
+  }
+
+  playLoopSpellChant() {
+    // Resonant ascending looping-spell arpeggio when Professor Chrono touches the Relic
+    const notes = [440.0, 554.37, 659.25, 880.0, 739.99, 880.0, 1174.66];
+    notes.forEach((freq, idx) => {
+      this.tone(freq, freq, 0.22, 'triangle', 0.06, idx * 0.11);
+      this.tone(freq * 2, freq * 2, 0.16, 'sine', 0.025, idx * 0.11 + 0.03);
+    });
+  }
+
+  playSanctuaryRestoreChord() {
+    // Radiant sunlit D-Major-9 bloom chord right as the Sanctuary finishes restoring!
+    const chord = [293.66, 440.0, 587.33, 739.99, 880.0, 1174.66, 1318.51];
+    chord.forEach((freq, idx) => {
+      this.tone(freq, freq, 0.72, idx < 3 ? 'triangle' : 'sine', 0.055, idx * 0.055);
+    });
+  }
+
   startBgm(theme: BgmTheme) {
     if (typeof window === 'undefined') return;
     if (this.activeBgmTheme === theme && this.bgmTimer !== null) return;
@@ -208,8 +233,44 @@ class PixelSfxEngine {
     this.activeBgmTheme = theme;
     this.bgmStep = 0;
 
+    // Dedicated majestic Chrono Sanctuary Victory theme: clockwork celesta + harp harmony + warm bass
+    if (theme === 'sanctuary_victory') {
+      // 16-step uplifting D-Major clockwork-sanctuary celebratory melody
+      const melody = [
+        587.33, 739.99, 880.0, 1174.66,  // D5 F#5 A5 D6
+        987.77, 880.0, 739.99, 880.0,    // B5 A5 F#5 A5
+        659.25, 739.99, 880.0, 1108.73,  // E5 F#5 A5 C#6
+        1174.66, 987.77, 880.0, 739.99,  // D6 B5 A5 F#5
+      ];
+      const bass = [
+        146.83, 0, 220.0, 0,             // D3 - A3 -
+        196.0, 0, 146.83, 0,             // G3 - D3 -
+        164.81, 0, 220.0, 0,             // E3 - A3 -
+        146.83, 0, 220.0, 0,             // D3 - A3 -
+      ];
+      const tempoMs = 260;
+      this.bgmTimer = window.setInterval(() => {
+        if (this.muted || this.bgmMuted) return;
+        const step = this.bgmStep % melody.length;
+        this.bgmStep += 1;
+        const melFreq = melody[step];
+        const bassFreq = bass[step];
+        // Main sanctuary harp/celesta note
+        this.tone(melFreq, melFreq, 0.24, 'triangle', 0.032, 0);
+        // Crystalline clockwork bell shimmer on every 2nd beat
+        if (step % 2 === 0) {
+          this.tone(melFreq * 2, melFreq * 2, 0.16, 'sine', 0.014, 0.02);
+        }
+        // Warm grounded bass pulse
+        if (bassFreq > 0) {
+          this.tone(bassFreq, bassFreq, 0.34, 'sine', 0.034, 0);
+        }
+      }, tempoMs);
+      return;
+    }
+
     // Lightweight 8-bit chiptune arpeggio patterns (quiet background volume so SFX pops cleanly!)
-    const melodies: Record<BgmTheme, { notes: number[]; tempoMs: number; wave: OscillatorType }> = {
+    const melodies: Record<Exclude<BgmTheme, 'sanctuary_victory'>, { notes: number[]; tempoMs: number; wave: OscillatorType }> = {
       cursed: {
         notes: [220, 261.63, 329.63, 293.66, 220, 246.94, 293.66, 196],
         tempoMs: 360,

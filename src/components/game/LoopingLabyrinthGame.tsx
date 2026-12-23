@@ -492,6 +492,8 @@ export function LoopingLabyrinthGame({
     return (
       <LoopingLabyrinthVictoryCutscene
         tier={tier}
+        characterConfig={characterConfig}
+        sfxEnabled={sfxEnabled}
         onContinue={() => setPhase('victory')}
       />
     );
