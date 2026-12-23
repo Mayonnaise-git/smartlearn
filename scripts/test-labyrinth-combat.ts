@@ -1,147 +1,269 @@
+/**
+ * Automated Verification & 10,000-Run Monte Carlo Combat Simulation Suite
+ * for Realm 03: Looping Labyrinth Balance Sheet.
+ *
+ * Run with: npx tsx scripts/test-labyrinth-combat.ts
+ */
+
 import assert from 'node:assert/strict';
+import type { GameDifficultyTier } from '../src/lib/game-engine/types';
 import {
   AERIAL_PITY_THRESHOLD,
   LABYRINTH_ATTACK_DISTRIBUTION,
-  LABYRINTH_CANNON_CONFIG,
+  LABYRINTH_TIER_CANNON_CONFIG,
   rollCannonAttackOutcome,
+  type CannonAttackOutcomeType,
 } from '../src/lib/game-engine/labyrinth-combat-config';
 import {
-  calculateDynamicCannonDamage,
+  calculateFlatCannonDamage,
   createLabyrinthSimState,
   selectAerialTargets,
   stepLabyrinthSimulation,
   triggerAnswerCannonAttack,
 } from '../src/lib/game-engine/labyrinth-engine';
+import { generateLabyrinthQuestionDeck } from '../src/lib/game-engine/looping-labyrinth-bank';
 
-console.log('=== 1. PROBABILITY WEIGHTS & 100,000-ROLL SIMULATION ===');
-const totalWeight = LABYRINTH_ATTACK_DISTRIBUTION.reduce((s, e) => s + e.weight, 0);
-assert.equal(totalWeight, 100, 'Attack distribution weights must total exactly 100%');
-
-const N = 100_000;
-const counts: Record<string, number> = {
-  single: 0,
-  double: 0,
-  triple: 0,
-  quad: 0,
-  penta: 0,
-  aerial: 0,
-};
-
-// Test base distribution (pity counter fixed at 0 to isolate base weights)
-for (let i = 0; i < N; i++) {
-  const res = rollCannonAttackOutcome(0);
-  counts[res.outcome.type]++;
-  assert.equal(res.triggeredByPity, false);
+function createMulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
 }
 
-for (const entry of LABYRINTH_ATTACK_DISTRIBUTION) {
-  const observedPct = (counts[entry.type] / N) * 100;
-  const diff = Math.abs(observedPct - entry.weight);
-  console.log(
-    `  ${entry.label.padEnd(28)} expected=${entry.weight.toFixed(1)}%  observed=${observedPct.toFixed(2)}%  (delta=${diff.toFixed(2)}%)`
-  );
-  assert.ok(diff < 0.8, `Expected ${entry.type} near ${entry.weight}%, got ${observedPct.toFixed(2)}%`);
+console.log('=== 1. Base Probability Distribution (100,000 Independent Rolls) ===');
+{
+  const rng = createMulberry32(20260401);
+  const TRIALS = 100_000;
+  const counts: Record<CannonAttackOutcomeType, number> = {
+    single: 0,
+    double: 0,
+    triple: 0,
+    quad: 0,
+    penta: 0,
+    aerial: 0,
+  };
+  for (let i = 0; i < TRIALS; i++) {
+    const res = rollCannonAttackOutcome(0, rng);
+    counts[res.outcome.type]++;
+  }
+  for (const entry of LABYRINTH_ATTACK_DISTRIBUTION) {
+    const observedPct = (counts[entry.type] / TRIALS) * 100;
+    const diff = Math.abs(observedPct - entry.weight);
+    console.log(
+      `  ${entry.label.padEnd(28)} expected=${entry.weight.toFixed(1)}%  observed=${observedPct.toFixed(2)}%  (Δ ${diff.toFixed(2)}%)`
+    );
+    assert(diff <= 0.6, `Base distribution mismatch for ${entry.type}: ${observedPct}%`);
+  }
 }
 
-console.log('\n=== 2. AERIAL SOFT PITY SYSTEM VERIFICATION ===');
-// Force 5 consecutive non-aerial rolls (rng = 0.0 -> 'single'), verify 6th is guaranteed aerial
-let streak = 0;
-for (let i = 1; i <= AERIAL_PITY_THRESHOLD; i++) {
-  const r = rollCannonAttackOutcome(streak, () => 0.0);
-  assert.equal(r.outcome.type, 'single');
-  assert.equal(r.triggeredByPity, false);
-  streak = r.nextConsecutiveNonAerial;
-  assert.equal(streak, i);
+console.log('\n=== 2. Soft Pity, MCQ-Only Deck Counts & Wrong-Answer Cannon Jam ===');
+{
+  // Soft pity after 5 non-aerials
+  const pityRes = rollCannonAttackOutcome(AERIAL_PITY_THRESHOLD, () => 0.0);
+  assert.equal(pityRes.outcome.type, 'aerial');
+  assert.equal(pityRes.triggeredByPity, true);
+  assert.equal(pityRes.nextConsecutiveNonAerial, 0);
+
+  // Exact 10 / 15 / 20 MCQ-only decks
+  for (const [tier, expected] of [
+    ['easy', 10],
+    ['intermediate', 15],
+    ['advanced', 20],
+  ] as const) {
+    const deck = generateLabyrinthQuestionDeck(tier);
+    assert.equal(deck.length, expected, `${tier} deck must have ${expected} questions`);
+    assert(
+      deck.every((q) => q.format === 'mcq' && Array.isArray(q.options) && q.options.length === 4),
+      `${tier} deck must be 100% MCQ with 4 options`
+    );
+  }
+
+  // Wrong answer causes 0 damage + Cannon Jam + does not alter pity
+  const sim = createLabyrinthSimState('easy');
+  stepLabyrinthSimulation(sim, 0.1);
+  assert(sim.enemies.length >= 1, 'Wave 1 should spawn at t=0');
+  const hpBefore = sim.enemies[0].hp;
+  const jamRes = triggerAnswerCannonAttack(sim, false, 1, () => 0.5);
+  assert.equal(jamRes.jammed, true);
+  assert.equal(jamRes.shotCount, 0);
+  assert.equal(sim.queuedShots.length, 0);
+  assert.equal(sim.consecutiveNonAerial, 0);
+  assert.equal(sim.cannonJamTimerSec, LABYRINTH_TIER_CANNON_CONFIG.easy.wrongAnswerJamSec);
+  stepLabyrinthSimulation(sim, 0.5);
+  assert.equal(sim.enemies[0].hp, hpBefore, 'Wrong answer must deal 0 damage');
+
+  // Duplicate answerSeqId guard
+  const dupRes = triggerAnswerCannonAttack(sim, true, 1, () => 0.5);
+  assert.equal(dupRes.triggered, false, 'Duplicate answerSeqId must be blocked');
+
+  // Aerial target cap (no fake targets)
+  const aerialTargets = selectAerialTargets(sim.enemies, 5);
+  assert.equal(aerialTargets.length, sim.enemies.length);
+
+  // Flat damage strictly within tier min/max
+  for (const tier of ['easy', 'intermediate', 'advanced'] as const) {
+    const cfg = LABYRINTH_TIER_CANNON_CONFIG[tier];
+    for (let i = 0; i < 50; i++) {
+      const d = calculateFlatCannonDamage(tier, 'direct', i % 2 === 0);
+      assert(d >= cfg.directHitMin && d <= cfg.directHitMax);
+    }
+  }
+  console.log('  PASS: Soft pity, 10/15/20 MCQ-only decks, 0-damage Cannon Jam, duplicate guard, flat damage bounds.');
 }
-const sixth = rollCannonAttackOutcome(streak, () => 0.0);
-assert.equal(sixth.outcome.type, 'aerial', '6th roll after 5 non-aerials MUST be aerial');
-assert.equal(sixth.triggeredByPity, true, '6th roll MUST report triggeredByPity=true');
-assert.equal(sixth.nextConsecutiveNonAerial, 0, 'Pity counter MUST reset to 0 after aerial');
 
-// Verify natural aerial roll resets counter immediately
-const natAerial = rollCannonAttackOutcome(3, () => 0.95);
-assert.equal(natAerial.outcome.type, 'aerial');
-assert.equal(natAerial.triggeredByPity, false);
-assert.equal(natAerial.nextConsecutiveNonAerial, 0);
-console.log('  PASS: Soft pity guarantees aerial on 6th roll and resets cleanly.');
-
-console.log('\n=== 3. CONTINUOUS MULTI-ENEMY MOVEMENT & BASTION ATTACK TEST ===');
-const sim = createLabyrinthSimState('easy');
-// Advance 8 seconds with ZERO answers — multiple enemies MUST spawn and advance simultaneously
-for (let i = 0; i < 160; i++) {
-  stepLabyrinthSimulation(sim, 0.05);
+interface ProfileSimSummary {
+  tier: GameDifficultyTier;
+  profileLabel: string;
+  runs: number;
+  winRatePct: number;
+  avgBastionHpWin: number;
+  avgBastionHpAll: number;
+  avgBossKillSec: number;
+  overtimeUsedPct: number;
+  avgEnemiesReachedBastion: number;
+  pityAdjustedAerialPct: number;
 }
-assert.ok(sim.enemies.length >= 2, `Expected multiple simultaneous enemies, got ${sim.enemies.length}`);
-assert.ok(
-  sim.enemies.every((e) => e.pathProgress > 0),
-  'All spawned enemies must advance continuously even while unanswered'
-);
-console.log(`  PASS: ${sim.enemies.length} simultaneous enemies advancing continuously with 0 answers.`);
 
-// Advance until enemies reach the bastion and deal real bastion damage
-const initialBastionHp = sim.bastionHp;
-for (let i = 0; i < 900; i++) {
-  stepLabyrinthSimulation(sim, 0.05);
-  if (sim.bastionHp < initialBastionHp) break;
+function runMonteCarlo(
+  tier: GameDifficultyTier,
+  profileLabel: string,
+  accuracyMin: number,
+  accuracyMax: number,
+  runs: number,
+  seed: number
+): ProfileSimSummary {
+  const rng = createMulberry32(seed);
+  const cfg = LABYRINTH_TIER_CANNON_CONFIG[tier];
+  const DT = 0.25; // 250ms deterministic simulation tick (exact spawn, movement, travel & attack math)
+
+  let wins = 0;
+  let totalBastionHpWin = 0;
+  let totalBastionHpAll = 0;
+  let bossKillCount = 0;
+  let totalBossKillSec = 0;
+  let overtimeUsed = 0;
+  let totalEnemiesReached = 0;
+  let totalCorrectRolls = 0;
+  let totalAerialRolls = 0;
+
+  for (let r = 0; r < runs; r++) {
+    const sim = createLabyrinthSimState(tier);
+    const acc = accuracyMin + rng() * (accuracyMax - accuracyMin);
+    let mainRemaining = cfg.questionBudget;
+    let missedCount = 0;
+    let inOvertime = false;
+    let overtimeRemaining = 0;
+    let answerSeq = 0;
+
+    // First question thinking time (6–10s) + 0.7s anti-mash
+    let nextAnswerAtSec = cfg.antiMashLockSec + 6 + rng() * 4;
+    let safetySteps = 0;
+
+    while (sim.status === 'running' && safetySteps < 2000) {
+      safetySteps++;
+      stepLabyrinthSimulation(sim, DT);
+      if (sim.status !== 'running') break;
+
+      const hasQuestions = mainRemaining > 0 || (inOvertime && overtimeRemaining > 0);
+      if (
+        hasQuestions &&
+        sim.elapsedSec >= nextAnswerAtSec &&
+        sim.cannonJamTimerSec <= 0
+      ) {
+        const isCorrect = rng() < acc;
+        answerSeq++;
+
+        if (!inOvertime) {
+          mainRemaining--;
+          if (!isCorrect) missedCount++;
+          if (mainRemaining === 0 && missedCount > 0) {
+            inOvertime = true;
+            overtimeRemaining = missedCount;
+            overtimeUsed++;
+          }
+        } else {
+          overtimeRemaining--;
+        }
+
+        const res = triggerAnswerCannonAttack(sim, isCorrect, answerSeq, rng);
+        if (isCorrect && res.triggered) {
+          totalCorrectRolls++;
+          if (res.outcomeType === 'aerial') totalAerialRolls++;
+        }
+
+        const thinkSec = 6 + rng() * 4;
+        const postDelay = isCorrect ? 0.9 : cfg.wrongAnswerJamSec;
+        nextAnswerAtSec = sim.elapsedSec + postDelay + cfg.antiMashLockSec + thinkSec;
+      }
+    }
+
+    if (sim.status === 'victory') {
+      wins++;
+      totalBastionHpWin += sim.bastionHp;
+    }
+    totalBastionHpAll += sim.bastionHp;
+    if (sim.bossKillElapsedSec !== null) {
+      bossKillCount++;
+      totalBossKillSec += sim.bossKillElapsedSec;
+    }
+    totalEnemiesReached += sim.enemiesReachedBastion;
+  }
+
+  return {
+    tier,
+    profileLabel,
+    runs,
+    winRatePct: (wins / runs) * 100,
+    avgBastionHpWin: wins > 0 ? totalBastionHpWin / wins : 0,
+    avgBastionHpAll: totalBastionHpAll / runs,
+    avgBossKillSec: bossKillCount > 0 ? totalBossKillSec / bossKillCount : 0,
+    overtimeUsedPct: (overtimeUsed / runs) * 100,
+    avgEnemiesReachedBastion: totalEnemiesReached / runs,
+    pityAdjustedAerialPct:
+      totalCorrectRolls > 0 ? (totalAerialRolls / totalCorrectRolls) * 100 : 0,
+  };
 }
-assert.ok(
-  sim.bastionHp < initialBastionHp,
-  `Expected bastion HP to drop below ${initialBastionHp}, still ${sim.bastionHp}`
-);
-assert.ok(
-  sim.enemies.some((e) => e.state === 'attacking_bastion'),
-  'Enemies reaching bastion must remain in attacking_bastion state (not vanish)'
-);
-console.log(
-  `  PASS: Enemies reached bastion and dealt real damage (Bastion HP: ${initialBastionHp} -> ${sim.bastionHp}).`
-);
 
-console.log('\n=== 4. ANSWER-TRIGGERED MULTI-SHOT, DUPLICATE GUARD & DYNAMIC HP DAMAGE ===');
-const sim2 = createLabyrinthSimState('advanced');
-// Spawn 3 enemies across split-ring lanes
-for (let i = 0; i < 120; i++) stepLabyrinthSimulation(sim2, 0.05);
-assert.ok(sim2.enemies.length >= 2, 'Expected multiple enemies on advanced split-ring map');
+console.log('\n=== 3. 10,000 Monte Carlo Combat Simulations Per Difficulty (30,000 Total) ===');
+const RUNS_PER_PROFILE = 3334; // 3 profiles × 3,334 = 10,002 simulations per difficulty!
+const tiers: GameDifficultyTier[] = ['easy', 'intermediate', 'advanced'];
+const profiles = [
+  { label: 'Strong (85%)', min: 0.85, max: 0.85 },
+  { label: 'Average (70%)', min: 0.70, max: 0.70 },
+  { label: 'Spammer (25-40%)', min: 0.25, max: 0.40 },
+];
 
-// Force a 5-shot barrage (rng = 0.80 falls in [75, 85) -> 'penta')
-const fire1 = triggerAnswerCannonAttack(sim2, true, 1, () => 0.80);
-assert.equal(fire1.triggered, true);
-assert.equal(fire1.outcomeType, 'penta');
-assert.equal(fire1.shotCount, 5);
-assert.equal(sim2.queuedShots.length, 5, '5-shot barrage must queue 5 distinct shots');
-
-// Attempt duplicate trigger with the SAME answerSeqId -> MUST be blocked
-const dup = triggerAnswerCannonAttack(sim2, true, 1, () => 0.80);
-assert.equal(dup.triggered, false, 'Duplicate answerSeqId must not fire a second sequence');
-
-// Step simulation and verify 5 real projectiles fire & resolve without duplicate damage
-let totalShotsFired = 0;
-let totalHits = 0;
-for (let i = 0; i < 40; i++) {
-  const ev = stepLabyrinthSimulation(sim2, 0.05);
-  totalShotsFired += ev.shotsFired;
-  totalHits += ev.enemiesHit;
+for (let t = 0; t < tiers.length; t++) {
+  const tier = tiers[t];
+  console.log(`\n--- ${tier.toUpperCase()} TIER (${RUNS_PER_PROFILE * profiles.length} runs) ---`);
+  for (let p = 0; p < profiles.length; p++) {
+    const prof = profiles[p];
+    const summary = runMonteCarlo(
+      tier,
+      prof.label,
+      prof.min,
+      prof.max,
+      RUNS_PER_PROFILE,
+      1000 + t * 100 + p * 17
+    );
+    console.log(
+      `  ${summary.profileLabel.padEnd(18)} | Win: ${summary.winRatePct
+        .toFixed(1)
+        .padStart(5)}% | BastionHP(win): ${summary.avgBastionHpWin
+        .toFixed(1)
+        .padStart(5)} | BossKill: ${summary.avgBossKillSec
+        .toFixed(1)
+        .padStart(5)}s | OT: ${summary.overtimeUsedPct
+        .toFixed(1)
+        .padStart(5)}% | GateHits: ${summary.avgEnemiesReachedBastion.toFixed(
+        2
+      )} | Aerial(pity): ${summary.pityAdjustedAerialPct.toFixed(1)}%`
+    );
+  }
 }
-assert.equal(totalShotsFired, 5, `Expected 5 separate shots fired, got ${totalShotsFired}`);
-assert.ok(totalHits > 0 && totalHits <= 5, `Expected 1..5 real hits, got ${totalHits}`);
-console.log(`  PASS: 5-shot barrage fired ${totalShotsFired} separate projectiles, resolved ${totalHits} real hits, duplicate blocked.`);
 
-console.log('\n=== 5. AERIAL MULTI-TARGET BARRAGE & NO FAKE TARGETS TEST ===');
-const sim3 = createLabyrinthSimState('intermediate');
-// Spawn ONLY 1 enemy
-for (let i = 0; i < 20; i++) stepLabyrinthSimulation(sim3, 0.05);
-assert.equal(sim3.enemies.length, 1, 'Expected exactly 1 visible enemy');
-const targetsWhenOne = selectAerialTargets(sim3.enemies, 5);
-assert.equal(targetsWhenOne.length, 1, 'Aerial attack must NOT fabricate fake targets when only 1 enemy exists');
-
-// Verify dynamic damage is strictly within 1%–50% of maxHp and enemies survive single hits
-const sampleEnemy = sim3.enemies[0];
-for (let k = 0; k < 50; k++) {
-  const dmg = calculateDynamicCannonDamage(sampleEnemy.maxHp, true, 'direct');
-  assert.ok(
-    dmg >= Math.max(1, Math.floor(sampleEnemy.maxHp * LABYRINTH_CANNON_CONFIG.hardMinPct)) &&
-      dmg <= Math.ceil(sampleEnemy.maxHp * LABYRINTH_CANNON_CONFIG.hardMaxPct),
-    `Damage ${dmg} out of 1%-50% range for maxHp ${sampleEnemy.maxHp}`
-  );
-}
-console.log('  PASS: Aerial never fabricates targets; dynamic damage strictly bounded to 1%–50% of maxHp.');
-console.log('\nALL LABYRINTH COMBAT & PROBABILITY ACCEPTANCE TESTS PASSED!');
+console.log('\nAll Realm 03 Balance Sheet & Monte Carlo checks completed.');

@@ -17,6 +17,7 @@ import {
 import {
   LABYRINTH_CANNON_CONFIG,
   LABYRINTH_SCENE_ANCHORS,
+  LABYRINTH_TIER_CANNON_CONFIG,
   LABYRINTH_WAVE_SCHEDULES,
   getEnemyCombatConfig,
   rollCannonAttackOutcome,
@@ -55,12 +56,18 @@ export interface ActiveEnemy {
   attackTimerSec: number;
   /** Visual attack lunge timer (> 0 while striking bastion) */
   attackAnimTimerSec: number;
+  /** Duration of current attack animation window (for multi-frame windup -> smash) */
+  attackAnimDurationSec: number;
   /** Visual hit flash timer (> 0 right after taking cannon damage) */
   hitFlashTimerSec: number;
   /** Death dissolve timer (counts down from 0.45s to 0 before removal) */
   deathTimerSec: number;
-  /** Monotonic walk phase for subtle grounded stride */
+  /** Monotonic walk phase for frame-by-frame Kingdom Rush locomotion */
   walkPhase: number;
+  /** Direction along path so sprites face their real travel direction */
+  facingDir: 'left' | 'right';
+  /** Subtle path slope angle in degrees for crawling/flying alignment */
+  slopeDeg: number;
 }
 
 export interface ActiveProjectile {
@@ -139,6 +146,8 @@ export interface LabyrinthSimState {
   operatorStateTimerSec: number;
   cannonMode: 'direct' | 'aerial';
   cannonRecoilTimerSec: number;
+  /** Wrong-answer Cannon Jam lockout timer (> 0 while jammed; 0 damage) */
+  cannonJamTimerSec: number;
   queuedShots: QueuedCannonShot[];
   projectiles: ActiveProjectile[];
   impacts: ActiveImpactVfx[];
@@ -148,6 +157,9 @@ export interface LabyrinthSimState {
   consecutiveNonAerial: number;
   lastProcessedAnswerId: number;
   lastAttackBanner: LastAttackBanner | null;
+  /** Telemetry counters for automated Monte Carlo verification */
+  enemiesReachedBastion: number;
+  bossKillElapsedSec: number | null;
   /** Win / Loss status */
   status: 'running' | 'victory' | 'defeat';
   /** Monotonic ID counter */
@@ -162,16 +174,15 @@ function findEnemySpec(tier: GameDifficultyTier, enemyId: string): LabyrinthEnem
 
 /**
  * Builds the flat chronological spawn queue from the centralized wave schedule.
+ * Per Balance Sheet: `leadDelaySec` is measured from the start of the difficulty,
+ * and `delaySec` is measured from the start of that wave.
  */
 function buildPendingSpawns(tier: GameDifficultyTier): PendingSpawnItem[] {
   const schedule = LABYRINTH_WAVE_SCHEDULES[tier];
   const anchors = LABYRINTH_SCENE_ANCHORS[tier];
   const items: PendingSpawnItem[] = [];
-  let cursorSec = 0;
 
   for (const wave of schedule) {
-    cursorSec += wave.leadDelaySec;
-    let maxDelayInWave = 0;
     wave.spawns.forEach((entry, idx) => {
       const lane =
         typeof entry.laneIndex === 'number'
@@ -181,11 +192,9 @@ function buildPendingSpawns(tier: GameDifficultyTier): PendingSpawnItem[] {
         waveNumber: wave.waveNumber,
         enemyId: entry.enemyId,
         laneIndex: lane,
-        spawnAtElapsedSec: cursorSec + entry.delaySec,
+        spawnAtElapsedSec: wave.leadDelaySec + entry.delaySec,
       });
-      if (entry.delaySec > maxDelayInWave) maxDelayInWave = entry.delaySec;
     });
-    cursorSec += maxDelayInWave;
   }
 
   return items.sort((a, b) => a.spawnAtElapsedSec - b.spawnAtElapsedSec);
@@ -194,11 +203,12 @@ function buildPendingSpawns(tier: GameDifficultyTier): PendingSpawnItem[] {
 export function createLabyrinthSimState(tier: GameDifficultyTier): LabyrinthSimState {
   const pendingSpawns = buildPendingSpawns(tier);
   const totalWaves = LABYRINTH_WAVE_SCHEDULES[tier].length;
+  const tierCannon = LABYRINTH_TIER_CANNON_CONFIG[tier];
   return {
     tier,
     elapsedSec: 0,
-    bastionHp: LABYRINTH_CANNON_CONFIG.bastionMaxHp,
-    bastionMaxHp: LABYRINTH_CANNON_CONFIG.bastionMaxHp,
+    bastionHp: tierCannon.bastionMaxHp,
+    bastionMaxHp: tierCannon.bastionMaxHp,
     currentWaveNumber: 1,
     totalWaves,
     pendingSpawns,
@@ -211,6 +221,7 @@ export function createLabyrinthSimState(tier: GameDifficultyTier): LabyrinthSimS
     operatorStateTimerSec: 0,
     cannonMode: 'direct',
     cannonRecoilTimerSec: 0,
+    cannonJamTimerSec: 0,
     queuedShots: [],
     projectiles: [],
     impacts: [],
@@ -219,36 +230,29 @@ export function createLabyrinthSimState(tier: GameDifficultyTier): LabyrinthSimS
     consecutiveNonAerial: 0,
     lastProcessedAnswerId: -1,
     lastAttackBanner: null,
+    enemiesReachedBastion: 0,
+    bossKillElapsedSec: null,
     status: 'running',
     nextUid: 1,
   };
 }
 
 /**
- * Dynamic damage calculation strictly bounded to 1%–50% of the target enemy's maxHp.
- * Changing an enemy's maxHp in LABYRINTH_ENEMY_STATS automatically scales its damage taken.
+ * Flat per-projectile damage rolled independently within the tier's configured min/max range.
+ * Bosses use their configured HP directly (`bossDamageMultiplier = 1.0`).
  */
-export function calculateDynamicCannonDamage(
-  targetMaxHp: number,
-  isCorrectAnswer: boolean,
+export function calculateFlatCannonDamage(
+  tier: GameDifficultyTier,
   mode: 'direct' | 'aerial',
+  isBoss: boolean,
   rng: () => number = Math.random
 ): number {
-  const [minPct, maxPct] =
-    mode === 'aerial'
-      ? isCorrectAnswer
-        ? [LABYRINTH_CANNON_CONFIG.aerialHitMinPct, LABYRINTH_CANNON_CONFIG.aerialHitMaxPct]
-        : [LABYRINTH_CANNON_CONFIG.grazingHitMinPct, LABYRINTH_CANNON_CONFIG.grazingHitMaxPct]
-      : isCorrectAnswer
-        ? [LABYRINTH_CANNON_CONFIG.directHitMinPct, LABYRINTH_CANNON_CONFIG.directHitMaxPct]
-        : [LABYRINTH_CANNON_CONFIG.grazingHitMinPct, LABYRINTH_CANNON_CONFIG.grazingHitMaxPct];
-
-  const pct = Math.max(
-    LABYRINTH_CANNON_CONFIG.hardMinPct,
-    Math.min(LABYRINTH_CANNON_CONFIG.hardMaxPct, minPct + rng() * (maxPct - minPct))
-  );
-
-  return Math.max(1, Math.round(targetMaxHp * pct));
+  const cfg = LABYRINTH_TIER_CANNON_CONFIG[tier];
+  const minDmg = mode === 'aerial' ? cfg.aerialHitMin : cfg.directHitMin;
+  const maxDmg = mode === 'aerial' ? cfg.aerialHitMax : cfg.directHitMax;
+  const raw = minDmg + rng() * (maxDmg - minDmg);
+  const scaled = isBoss ? raw * cfg.bossDamageMultiplier : raw;
+  return Math.max(1, Math.round(scaled));
 }
 
 /**
@@ -343,8 +347,9 @@ export function sampleProjectilePosition(proj: ActiveProjectile): {
 /**
  * Triggers ONE cannon attack sequence from a confirmed player answer.
  * - Guards against duplicate firing via `answerSeqId`.
- * - Rolls the balanced probability distribution with soft pity.
- * - Queues distinct staggered shots (1–5 direct shots OR aerial multi-target barrage).
+ * - WRONG ANSWER: 0 damage, starts `wrongAnswerJamSec` cooldown (does NOT fire or alter pity).
+ * - CORRECT ANSWER: Rolls the balanced probability distribution with soft pity and queues
+ *   distinct staggered flat-damage shots (1–5 direct shots OR aerial multi-target barrage).
  */
 export function triggerAnswerCannonAttack(
   state: LabyrinthSimState,
@@ -353,6 +358,8 @@ export function triggerAnswerCannonAttack(
   rng: () => number = Math.random
 ): {
   triggered: boolean;
+  jammed?: boolean;
+  jamDurationSec?: number;
   outcomeType?: CannonAttackOutcomeType;
   label?: string;
   shotCount?: number;
@@ -362,6 +369,22 @@ export function triggerAnswerCannonAttack(
   // Prevent duplicate firing from repeated input events for the same answer
   if (answerSeqId === state.lastProcessedAnswerId) return { triggered: false };
   state.lastProcessedAnswerId = answerSeqId;
+
+  const tierCfg = LABYRINTH_TIER_CANNON_CONFIG[state.tier];
+
+  // Wrong answer -> ZERO damage + Cannon Jam cooldown while enemies keep marching!
+  if (!isCorrectAnswer) {
+    state.cannonJamTimerSec = tierCfg.wrongAnswerJamSec;
+    state.operatorState = 'hit';
+    state.operatorStateTimerSec = 0.55;
+    state.screenShakeTimerSec = 0.16;
+    return {
+      triggered: false,
+      jammed: true,
+      jamDurationSec: tierCfg.wrongAnswerJamSec,
+      shotCount: 0,
+    };
+  }
 
   const roll = rollCannonAttackOutcome(state.consecutiveNonAerial, rng);
   state.consecutiveNonAerial = roll.nextConsecutiveNonAerial;
@@ -381,7 +404,6 @@ export function triggerAnswerCannonAttack(
   state.operatorStateTimerSec = 0.25 + roll.outcome.shotCount * LABYRINTH_CANNON_CONFIG.shotIntervalSec;
 
   if (visibleTargets.length === 0) {
-    // No enemies currently visible; cannon still performs a ready/warning posture without fabricating targets
     return {
       triggered: true,
       outcomeType: roll.outcome.type,
@@ -397,7 +419,7 @@ export function triggerAnswerCannonAttack(
       LABYRINTH_CANNON_CONFIG.aerialMaxTargets
     );
     aerialTargets.forEach((target, idx) => {
-      const dmg = calculateDynamicCannonDamage(target.maxHp, isCorrectAnswer, 'aerial', rng);
+      const dmg = calculateFlatCannonDamage(state.tier, 'aerial', Boolean(target.spec.isBoss), rng);
       state.queuedShots.push({
         delayRemainingSec: idx * 0.14,
         mode: 'aerial',
@@ -416,11 +438,10 @@ export function triggerAnswerCannonAttack(
     };
   }
 
-  // Direct multi-shot (1 to 5 distinct projectiles)
+  // Direct multi-shot (1 to 5 distinct projectiles with independent flat damage rolls)
   for (let i = 0; i < roll.outcome.shotCount; i++) {
-    // Lead target prioritized; spread across nearby targets if multiple exist on big barrages
     const target = visibleTargets[i % visibleTargets.length];
-    const dmg = calculateDynamicCannonDamage(target.maxHp, isCorrectAnswer, 'direct', rng);
+    const dmg = calculateFlatCannonDamage(state.tier, 'direct', Boolean(target.spec.isBoss), rng);
     state.queuedShots.push({
       delayRemainingSec: i * LABYRINTH_CANNON_CONFIG.shotIntervalSec,
       mode: 'direct',
@@ -509,9 +530,12 @@ export function stepLabyrinthSimulation(
       attackSlotIndex: (state.nextUid - 1) % anchors.gateAttackSlots.length,
       attackTimerSec: 0.4,
       attackAnimTimerSec: 0,
+      attackAnimDurationSec: spec.isBoss ? 0.62 : 0.36,
       hitFlashTimerSec: 0,
       deathTimerSec: 0.45,
       walkPhase: (spreadIdx % 7) * 0.9,
+      facingDir: 'left',
+      slopeDeg: 0,
     });
   }
 
@@ -586,8 +610,22 @@ export function stepLabyrinthSimulation(
     }
 
     if (enemy.state === 'marching') {
+      const prevX = enemy.pos.x;
+      const prevY = enemy.pos.y;
       enemy.pathProgress = Math.min(1, enemy.pathProgress + enemy.combat.moveSpeed * dt);
-      enemy.walkPhase += dt * (enemy.spec.isBoss ? 5.2 : 9.5);
+
+      // Locomotion-specific cadence matching body physics
+      const cadence =
+        enemy.combat.locomotion === 'crawl'
+          ? 12.5
+          : enemy.combat.locomotion === 'fly'
+            ? 11.0
+            : enemy.combat.locomotion === 'float'
+              ? 6.0
+              : enemy.combat.locomotion === 'titan'
+                ? 4.6
+                : 7.4;
+      enemy.walkPhase += dt * cadence;
 
       const path = anchors.paths[enemy.laneIndex % anchors.paths.length];
       const basePos = samplePathPosition(path, enemy.pathProgress);
@@ -596,8 +634,21 @@ export function stepLabyrinthSimulation(
         y: basePos.y + enemy.crowdOffsetY,
       };
 
+      const dx = enemy.pos.x - prevX;
+      const dy = enemy.pos.y - prevY;
+      if (Math.abs(dx) > 0.004) {
+        enemy.facingDir = dx > 0 ? 'right' : 'left';
+      }
+      if (Math.abs(dx) + Math.abs(dy) > 0.004) {
+        const rawSlope = (Math.atan2(dy, Math.abs(dx) + 0.001) * 180) / Math.PI;
+        enemy.slopeDeg = Math.max(-14, Math.min(14, rawSlope * 0.35));
+      }
+
       if (enemy.pathProgress >= 1) {
         enemy.state = 'attacking_bastion';
+        enemy.facingDir = 'left';
+        enemy.slopeDeg = 0;
+        state.enemiesReachedBastion++;
         const slot = anchors.gateAttackSlots[enemy.attackSlotIndex % anchors.gateAttackSlots.length];
         enemy.pos = { x: slot.x, y: slot.y };
         enemy.attackTimerSec = 0.35;
@@ -606,7 +657,8 @@ export function stepLabyrinthSimulation(
       enemy.attackTimerSec -= dt;
       if (enemy.attackTimerSec <= 0) {
         enemy.attackTimerSec = enemy.combat.attackCooldownSec;
-        enemy.attackAnimTimerSec = 0.35;
+        enemy.attackAnimDurationSec = enemy.spec.isBoss ? 0.62 : 0.38;
+        enemy.attackAnimTimerSec = enemy.attackAnimDurationSec;
 
         // Deal REAL damage to the Bastion
         state.bastionHp = Math.max(0, state.bastionHp - enemy.combat.bastionDamage);
@@ -690,6 +742,7 @@ export function stepLabyrinthSimulation(
           events.enemiesKilled++;
           if (liveTarget.spec.isBoss) {
             state.bossDefeated = true;
+            state.bossKillElapsedSec = state.elapsedSec;
           }
         }
       }
@@ -703,6 +756,9 @@ export function stepLabyrinthSimulation(
   // 5. Update Timers & VFX Lifetimes
   if (state.cannonRecoilTimerSec > 0) {
     state.cannonRecoilTimerSec = Math.max(0, state.cannonRecoilTimerSec - dt);
+  }
+  if (state.cannonJamTimerSec > 0) {
+    state.cannonJamTimerSec = Math.max(0, state.cannonJamTimerSec - dt);
   }
   if (state.screenShakeTimerSec > 0) {
     state.screenShakeTimerSec = Math.max(0, state.screenShakeTimerSec - dt);

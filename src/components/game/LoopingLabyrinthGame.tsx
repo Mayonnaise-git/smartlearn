@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   CheckCircle2,
   Clock,
   Code2,
@@ -25,10 +26,11 @@ import {
 import {
   LABYRINTH_ASSETS,
   LABYRINTH_TIERS,
-  evaluateLoopCodeAnswer,
-  generateLabyrinthRun,
+  generateLabyrinthQuestionDeck,
+  shuffleMcqOptions,
   type LoopEncounterQuestion,
 } from '@/lib/game-engine/looping-labyrinth-bank';
+import { LABYRINTH_TIER_CANNON_CONFIG } from '@/lib/game-engine/labyrinth-combat-config';
 import {
   createLabyrinthSimState,
   stepLabyrinthSimulation,
@@ -64,20 +66,6 @@ type GamePhase =
   | 'victory'
   | 'defeat_cutscene';
 
-const LOOP_CODE_CHIPS = [
-  'for (int i = 0; i < ',
-  'while (',
-  'do {',
-  'i++',
-  'i--',
-  'i += 2',
-  '<=',
-  'break;',
-  'continue;',
-  'cout << ',
-  'sum += i;',
-];
-
 function formatClock(sec: number): string {
   const s = Math.max(0, Math.floor(sec));
   const m = Math.floor(s / 60);
@@ -95,12 +83,16 @@ export function LoopingLabyrinthGame({
   onExit,
 }: LoopingLabyrinthGameProps) {
   const tierCfg = LABYRINTH_TIERS[tier];
+  const tierBalance = LABYRINTH_TIER_CANNON_CONFIG[tier];
 
-  // Continuous question queue drawn from CP1-CLO3 bank
-  const [questionPool, setQuestionPool] = useState<LoopEncounterQuestion[]>(() =>
-    generateLabyrinthRun(tier).map((w) => w.question)
+  // Fixed 10 / 15 / 20 MCQ-only deck + Chrono-Echo Overtime queue (ONLY previously missed questions!)
+  const [questionDeck, setQuestionDeck] = useState<LoopEncounterQuestion[]>(() =>
+    generateLabyrinthQuestionDeck(tier)
   );
   const [questionIdx, setQuestionIdx] = useState(0);
+  const [isOvertime, setIsOvertime] = useState(false);
+  const [deckExhausted, setDeckExhausted] = useState(false);
+  const missedQueueRef = useRef<LoopEncounterQuestion[]>([]);
 
   // Centralized Real-Time Tower Defense Simulation State
   const simRef = useRef<LabyrinthSimState>(createLabyrinthSimState(tier));
@@ -116,11 +108,11 @@ export function LoopingLabyrinthGame({
   const [sfxEnabled, setSfxEnabled] = useState(true);
   const [remainingSec, setRemainingSec] = useState<number | null>(timerSeconds);
 
-  // Answer UI state (no Submit button — MCQ click or Enter key fires immediately!)
+  // Answer UI state (100% MCQ-only, instant fire, 0.7s anti-mash lock, 2.5s/3.0s Cannon Jam)
   const [selectedOpt, setSelectedOpt] = useState<number | null>(null);
-  const [codeDraft, setCodeDraft] = useState('');
   const [showHint, setShowHint] = useState(false);
   const [answerLocked, setAnswerLocked] = useState(false);
+  const [antiMashLocked, setAntiMashLocked] = useState(false);
   const [lastFeedback, setLastFeedback] = useState<{
     isCorrect: boolean;
     message: string;
@@ -131,22 +123,29 @@ export function LoopingLabyrinthGame({
   const answerSeqRef = useRef(0);
   const completionSentRef = useRef(false);
   const nextQuestionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const antiMashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const currentQuestion = questionPool[questionIdx % Math.max(1, questionPool.length)];
+  const currentQuestion = !deckExhausted ? questionDeck[questionIdx] ?? null : null;
 
-  // Reset per-question draft when question advances
+  // Apply 0.7s anti-mash lock whenever a new question appears during active gameplay
   useEffect(() => {
-    if (!currentQuestion) return;
-    setCodeDraft(currentQuestion.format === 'code' ? currentQuestion.starterCode || '' : '');
+    if (phase !== 'playing' || !currentQuestion) return;
     setSelectedOpt(null);
     setShowHint(false);
     setAnswerLocked(false);
-  }, [questionIdx, currentQuestion]);
+    setAntiMashLocked(true);
 
-  // Clear pending question advance timer on unmount
+    if (antiMashTimerRef.current) clearTimeout(antiMashTimerRef.current);
+    antiMashTimerRef.current = setTimeout(() => {
+      setAntiMashLocked(false);
+    }, Math.round(tierBalance.antiMashLockSec * 1000));
+  }, [phase, questionIdx, isOvertime, currentQuestion, tierBalance.antiMashLockSec]);
+
+  // Clear pending timers on unmount
   useEffect(() => {
     return () => {
       if (nextQuestionTimerRef.current) clearTimeout(nextQuestionTimerRef.current);
+      if (antiMashTimerRef.current) clearTimeout(antiMashTimerRef.current);
     };
   }, []);
 
@@ -237,12 +236,21 @@ export function LoopingLabyrinthGame({
     return () => clearTimeout(id);
   }, [phase, remainingSec, answeredCount, correctCount, onFailed, playSfx]);
 
-  // ── Immediate Answer Confirmation -> Trigger Cannon Attack (Zero Submit Button!) ──
+  // ── Immediate MCQ Confirmation -> Fire on Correct OR Jam on Wrong ──────────
   const confirmAnswerAndFire = useCallback(
-    (isCorrect: boolean, customMessage?: string) => {
-      if (answerLocked || phase !== 'playing' || !currentQuestion) return;
+    (isCorrect: boolean) => {
+      if (
+        answerLocked ||
+        antiMashLocked ||
+        deckExhausted ||
+        phase !== 'playing' ||
+        !currentQuestion ||
+        simRef.current.cannonJamTimerSec > 0
+      ) {
+        return;
+      }
 
-      // Immediately lock this answer slot so duplicate clicks/Enter presses cannot double-fire
+      // Immediately lock this answer slot so duplicate clicks cannot double-fire
       setAnswerLocked(true);
       const seqId = ++answerSeqRef.current;
 
@@ -256,6 +264,11 @@ export function LoopingLabyrinthGame({
         });
       } else {
         setStreak(0);
+        playSfx('lose');
+        // Record missed question for limited Chrono-Echo Overtime (only on first pass)
+        if (!isOvertime) {
+          missedQueueRef.current.push(currentQuestion);
+        }
         setMissedConcepts((prev) =>
           prev.includes(currentQuestion.conceptTag)
             ? prev
@@ -263,61 +276,84 @@ export function LoopingLabyrinthGame({
         );
       }
 
-      // Fire ONE cannon attack sequence via the centralized probability + pity engine
+      // Trigger cannon attack (correct) OR 0-damage Cannon Jam (wrong)
       const attackRes = triggerAnswerCannonAttack(simRef.current, isCorrect, seqId);
-      const attackLabel = attackRes.triggered
-        ? `${attackRes.label}${attackRes.triggeredByPity ? ' (Pity Guaranteed!)' : ''}`
-        : 'Cannon Fired';
 
-      setLastFeedback({
-        isCorrect,
-        message:
-          customMessage ||
-          (isCorrect
-            ? `Correct! Chrono-Cannon fired: ${attackLabel}!`
-            : `Off-target trace — grazing shot fired (${attackLabel}). Review the loop trace!`),
-        trace: currentQuestion.traceExplanation,
-        attackLabel,
-      });
+      if (attackRes.jammed) {
+        setLastFeedback({
+          isCorrect: false,
+          message: `CANNON JAMMED (${attackRes.jamDurationSec?.toFixed(1)}s · 0 DMG)!`,
+          trace: currentQuestion.traceExplanation,
+          attackLabel: 'JAMMED',
+        });
+      } else {
+        const attackLabel = attackRes.triggered
+          ? `${attackRes.label}${attackRes.triggeredByPity ? ' (Pity Guaranteed!)' : ''}`
+          : 'Cannon Ready';
+        setLastFeedback({
+          isCorrect: true,
+          message: `Direct Hit! Chrono-Cannon fired: ${attackLabel}!`,
+          trace: currentQuestion.traceExplanation,
+          attackLabel,
+        });
+      }
 
-      // Automatically advance to the next question smoothly while enemies keep marching!
+      // Advance to next question after brief feedback (or full jam cooldown on wrong answer)
+      const advanceDelayMs = isCorrect
+        ? 900
+        : Math.round(tierBalance.wrongAnswerJamSec * 1000);
+
       if (nextQuestionTimerRef.current) clearTimeout(nextQuestionTimerRef.current);
       nextQuestionTimerRef.current = setTimeout(() => {
-        setQuestionIdx((idx) => {
-          const next = idx + 1;
-          // Refresh shuffled pool seamlessly when wrapping around
-          if (next % questionPool.length === 0) {
-            setQuestionPool(generateLabyrinthRun(tier).map((w) => w.question));
-          }
-          return next;
-        });
-      }, 1050);
+        const nextIdx = questionIdx + 1;
+        if (nextIdx < questionDeck.length) {
+          setQuestionIdx(nextIdx);
+        } else if (!isOvertime && missedQueueRef.current.length > 0) {
+          // Chrono-Echo Overtime: re-present ONLY previously missed questions (one retry pass)
+          const retryDeck = missedQueueRef.current.map(shuffleMcqOptions);
+          missedQueueRef.current = [];
+          setIsOvertime(true);
+          setQuestionDeck(retryDeck);
+          setQuestionIdx(0);
+        } else {
+          // No unlimited overtime — question budget & missed retries exhausted
+          setDeckExhausted(true);
+        }
+      }, advanceDelayMs);
     },
-    [answerLocked, phase, currentQuestion, questionPool.length, tier]
+    [
+      answerLocked,
+      antiMashLocked,
+      deckExhausted,
+      phase,
+      currentQuestion,
+      isOvertime,
+      playSfx,
+      tierBalance.wrongAnswerJamSec,
+      questionIdx,
+      questionDeck.length,
+    ]
   );
 
-  // MCQ: clicking an option immediately confirms & triggers the cannon
+  // MCQ: clicking an option immediately confirms & triggers the cannon (or jam)
   const handleSelectOption = (idx: number) => {
-    if (answerLocked || !currentQuestion) return;
+    if (
+      answerLocked ||
+      antiMashLocked ||
+      !currentQuestion ||
+      simRef.current.cannonJamTimerSec > 0
+    ) {
+      return;
+    }
     setSelectedOpt(idx);
     const isCorrect = idx === currentQuestion.correctIndex;
     confirmAnswerAndFire(isCorrect);
   };
 
-  // Code Entry: pressing Enter (without Shift) immediately confirms & triggers the cannon
-  const handleCodeKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      if (answerLocked || !currentQuestion) return;
-      const evalRes = evaluateLoopCodeAnswer(codeDraft, currentQuestion);
-      confirmAnswerAndFire(evalRes.isCorrect, evalRes.feedback);
-    }
-  };
-
-  // Operator prepares the cannon visibly whenever player starts typing or hovering options
+  // Operator prepares the cannon visibly whenever player hovers options
   const markOperatorPreparing = useCallback(() => {
     const sim = simRef.current;
-    if (sim.operatorState === 'idle') {
+    if (sim.operatorState === 'idle' && sim.cannonJamTimerSec <= 0) {
       sim.operatorState = 'preparing';
       sim.operatorStateTimerSec = 0.4;
     }
@@ -325,11 +361,15 @@ export function LoopingLabyrinthGame({
 
   const handleRestart = () => {
     if (nextQuestionTimerRef.current) clearTimeout(nextQuestionTimerRef.current);
+    if (antiMashTimerRef.current) clearTimeout(antiMashTimerRef.current);
     completionSentRef.current = false;
     answerSeqRef.current = 0;
+    missedQueueRef.current = [];
     simRef.current = createLabyrinthSimState(tier);
-    setQuestionPool(generateLabyrinthRun(tier).map((w) => w.question));
+    setQuestionDeck(generateLabyrinthQuestionDeck(tier));
     setQuestionIdx(0);
+    setIsOvertime(false);
+    setDeckExhausted(false);
     setAnsweredCount(0);
     setCorrectCount(0);
     setStreak(0);
@@ -499,6 +539,18 @@ export function LoopingLabyrinthGame({
               Wave {sim.currentWaveNumber}/{sim.totalWaves} · Slain {sim.enemiesDefeated}/
               {sim.totalEnemiesInRun}
             </span>
+            <div className={REALM_UI_TOKENS.hudDivider} />
+            <span
+              className={`font-mono text-xs font-bold ${
+                isOvertime ? 'text-amber-300' : 'text-slate-200'
+              }`}
+            >
+              {deckExhausted
+                ? 'CELLS DEPLETED'
+                : isOvertime
+                  ? `CHRONO-ECHO ${questionIdx + 1}/${questionDeck.length}`
+                  : `Q ${questionIdx + 1}/${tierBalance.questionBudget}`}
+            </span>
             {streak >= 2 && (
               <span className="rounded-sm border border-amber-400/60 bg-amber-950/70 px-2 py-0.5 font-mono text-[10px] font-black text-amber-300">
                 {streak}× STREAK
@@ -548,147 +600,139 @@ export function LoopingLabyrinthGame({
           dialogue={stageDialogue}
         />
 
-        {/* Answer-Driven Cannon Control Terminal (NO Submit Button — Direct Fire on Answer!) */}
-        {currentQuestion && (
+        {/* Answer-Driven MCQ-Only Cannon Control Terminal (NO Submit Button, Anti-Spam Jam) */}
+        {deckExhausted ? (
           <div className={REALM_UI_TOKENS.terminalOuter}>
-            <div className={REALM_UI_TOKENS.terminalInner}>
-              <div className={REALM_UI_TOKENS.terminalHeader}>
-                <div className={REALM_UI_TOKENS.terminalTitle}>
-                  <Code2 size={14} />
-                  <span>
-                    {currentQuestion.format === 'code'
-                      ? 'CHRONO-CANNON C++ TERMINAL (PRESS ENTER TO FIRE)'
-                      : 'LOOP TARGETING CONSOLE (SELECT AN ANSWER TO FIRE IMMEDIATELY)'}
-                  </span>
-                  <span className="rounded-sm border border-cyan-600/60 bg-cyan-950/60 px-1.5 py-0.5 text-[9px] text-cyan-200">
-                    {currentQuestion.conceptTag}
-                  </span>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setShowHint((h) => !h)}
-                  className="inline-flex items-center gap-1 rounded-sm border border-amber-500/60 bg-amber-950/50 px-2 py-0.5 text-[10px] font-bold text-amber-200 hover:bg-amber-900/60 transition"
-                >
-                  <Lightbulb size={11} /> {showHint ? 'Hide Hint' : 'Loop Hint'}
-                </button>
+            <div className={`${REALM_UI_TOKENS.terminalInner} flex flex-col items-center justify-center py-6 text-center`}>
+              <AlertTriangle size={22} className="text-amber-400" />
+              <div className="mt-2 text-xs font-black uppercase tracking-wider text-amber-200">
+                Chrono-Cells Depleted — All Questions &amp; Missed Retries Exhausted
               </div>
-
-              {showHint && (
-                <div className={REALM_UI_TOKENS.hintBanner}>
-                  <Lightbulb size={13} className="mt-0.5 shrink-0 text-amber-300" />
-                  <span>{currentQuestion.hint}</span>
-                </div>
-              )}
-
-              <div className={REALM_UI_TOKENS.terminalGrid}>
-                {/* Left Column: Question Prompt + C++ Code Snippet */}
-                <div className="flex flex-col gap-2 lg:col-span-5">
-                  <p className="text-xs sm:text-[13px] font-bold leading-snug text-slate-100">
-                    {currentQuestion.prompt}
-                  </p>
-                  {currentQuestion.codeSnippet && (
-                    <pre className={REALM_UI_TOKENS.codeBox}>
-                      <code>{currentQuestion.codeSnippet}</code>
-                    </pre>
-                  )}
-                </div>
-
-                {/* Right Column: Instant-Fire MCQ OR Enter-to-Fire C++ Code Input (ZERO Submit Button) */}
-                <div className="flex flex-col gap-2 lg:col-span-7">
-                  {currentQuestion.format === 'mcq' && currentQuestion.options ? (
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      {currentQuestion.options.map((opt, idx) => {
-                        const isPicked = selectedOpt === idx;
-                        const isRight = idx === currentQuestion.correctIndex;
-                        let stateClass: string = REALM_UI_TOKENS.optionIdle;
-                        if (answerLocked) {
-                          if (isRight) stateClass = REALM_UI_TOKENS.optionCorrect;
-                          else if (isPicked) stateClass = REALM_UI_TOKENS.optionWrong;
-                          else stateClass = REALM_UI_TOKENS.optionMuted;
-                        } else if (isPicked) {
-                          stateClass = REALM_UI_TOKENS.optionSelected;
-                        }
-                        const letter = String.fromCharCode(65 + idx);
-                        return (
-                          <button
-                            key={idx}
-                            type="button"
-                            disabled={answerLocked}
-                            onMouseEnter={markOperatorPreparing}
-                            onClick={() => handleSelectOption(idx)}
-                            className={`${REALM_UI_TOKENS.optionBase} ${stateClass}`}
-                          >
-                            <span className={REALM_UI_TOKENS.optionLetterBadge}>{letter}</span>
-                            <span>{opt}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <div className="flex flex-col gap-1.5">
-                      <div className="flex flex-wrap gap-1">
-                        {LOOP_CODE_CHIPS.map((chip) => (
-                          <button
-                            key={chip}
-                            type="button"
-                            disabled={answerLocked}
-                            onClick={() => {
-                              markOperatorPreparing();
-                              setCodeDraft((prev) => `${prev}${chip}`);
-                            }}
-                            className={REALM_UI_TOKENS.tokenChip}
-                          >
-                            {chip}
-                          </button>
-                        ))}
-                      </div>
-                      <textarea
-                        value={codeDraft}
-                        onFocus={markOperatorPreparing}
-                        onChange={(e) => {
-                          markOperatorPreparing();
-                          setCodeDraft(e.target.value);
-                        }}
-                        onKeyDown={handleCodeKeyDown}
-                        disabled={answerLocked}
-                        rows={4}
-                        spellCheck={false}
-                        className={REALM_UI_TOKENS.editorTextarea}
-                        placeholder="Write your C++ loop and press Enter to fire immediately (Shift+Enter for newline)..."
-                      />
-                      <div className="text-[10px] font-mono text-cyan-300/85">
-                        Press <kbd className="rounded border border-cyan-500/60 bg-cyan-950 px-1 py-0.5 text-cyan-200">Enter</kbd> to confirm &amp; fire the Chrono-Cannon immediately · <kbd className="rounded border border-slate-600 bg-slate-900 px-1 py-0.5 text-slate-300">Shift+Enter</kbd> for new line
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Non-Blocking Live Feedback Ribbon (Enemies continue advancing!) */}
-              {lastFeedback && (
-                <div
-                  className={
-                    lastFeedback.isCorrect
-                      ? REALM_UI_TOKENS.feedbackCorrect
-                      : REALM_UI_TOKENS.feedbackWrong
-                  }
-                >
-                  <div className="flex items-start gap-2">
-                    {lastFeedback.isCorrect ? (
-                      <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-300" />
-                    ) : (
-                      <XCircle size={15} className="mt-0.5 shrink-0 text-rose-300" />
-                    )}
-                    <div className="text-[11px] leading-snug">
-                      <span className="font-black">{lastFeedback.message}</span>{' '}
-                      <span className="opacity-90">{lastFeedback.trace}</span>
-                    </div>
-                  </div>
-                </div>
-              )}
+              <p className="mt-1 max-w-md text-[11px] text-slate-300">
+                Hold the line! Remaining shots are resolving while surviving enemies march on the Bastion.
+              </p>
             </div>
           </div>
+        ) : (
+          currentQuestion && (
+            <div className={REALM_UI_TOKENS.terminalOuter}>
+              <div className={REALM_UI_TOKENS.terminalInner}>
+                <div className={REALM_UI_TOKENS.terminalHeader}>
+                  <div className={REALM_UI_TOKENS.terminalTitle}>
+                    <Code2 size={14} />
+                    <span>
+                      {isOvertime
+                        ? 'CHRONO-ECHO OVERTIME (RETRY MISSED LOOP QUESTION)'
+                        : 'LOOP TARGETING CONSOLE (SELECT AN ANSWER TO FIRE IMMEDIATELY)'}
+                    </span>
+                    <span className="rounded-sm border border-cyan-600/60 bg-cyan-950/60 px-1.5 py-0.5 text-[9px] text-cyan-200">
+                      {currentQuestion.conceptTag}
+                    </span>
+                    {sim.cannonJamTimerSec > 0 && (
+                      <span className="rounded-sm border border-rose-500 bg-rose-950 px-1.5 py-0.5 font-mono text-[9px] font-black text-rose-200">
+                        JAMMED {sim.cannonJamTimerSec.toFixed(1)}s
+                      </span>
+                    )}
+                    {antiMashLocked && sim.cannonJamTimerSec <= 0 && (
+                      <span className="rounded-sm border border-amber-500/70 bg-amber-950/80 px-1.5 py-0.5 font-mono text-[9px] font-bold text-amber-200">
+                        AIMING...
+                      </span>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowHint((h) => !h)}
+                    className="inline-flex items-center gap-1 rounded-sm border border-amber-500/60 bg-amber-950/50 px-2 py-0.5 text-[10px] font-bold text-amber-200 hover:bg-amber-900/60 transition"
+                  >
+                    <Lightbulb size={11} /> {showHint ? 'Hide Hint' : 'Loop Hint'}
+                  </button>
+                </div>
+
+                {showHint && (
+                  <div className={REALM_UI_TOKENS.hintBanner}>
+                    <Lightbulb size={13} className="mt-0.5 shrink-0 text-amber-300" />
+                    <span>{currentQuestion.hint}</span>
+                  </div>
+                )}
+
+                <div className={REALM_UI_TOKENS.terminalGrid}>
+                  {/* Left Column: Question Prompt + C++ Code Snippet */}
+                  <div className="flex flex-col gap-2 lg:col-span-5">
+                    <p className="text-xs sm:text-[13px] font-bold leading-snug text-slate-100">
+                      {currentQuestion.prompt}
+                    </p>
+                    {currentQuestion.codeSnippet && (
+                      <pre className={REALM_UI_TOKENS.codeBox}>
+                        <code>{currentQuestion.codeSnippet}</code>
+                      </pre>
+                    )}
+                  </div>
+
+                  {/* Right Column: Instant-Fire MCQ Choices (100% MCQ-Only, Shuffled Options) */}
+                  <div className="flex flex-col gap-2 lg:col-span-7">
+                    {currentQuestion.options && (
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        {currentQuestion.options.map((opt, idx) => {
+                          const isPicked = selectedOpt === idx;
+                          const isRight = idx === currentQuestion.correctIndex;
+                          const isDisabled =
+                            answerLocked || antiMashLocked || sim.cannonJamTimerSec > 0;
+                          let stateClass: string = REALM_UI_TOKENS.optionIdle;
+                          if (answerLocked) {
+                            if (isRight) stateClass = REALM_UI_TOKENS.optionCorrect;
+                            else if (isPicked) stateClass = REALM_UI_TOKENS.optionWrong;
+                            else stateClass = REALM_UI_TOKENS.optionMuted;
+                          } else if (isPicked) {
+                            stateClass = REALM_UI_TOKENS.optionSelected;
+                          }
+                          const letter = String.fromCharCode(65 + idx);
+                          return (
+                            <button
+                              key={idx}
+                              type="button"
+                              disabled={isDisabled}
+                              onMouseEnter={markOperatorPreparing}
+                              onClick={() => handleSelectOption(idx)}
+                              className={`${REALM_UI_TOKENS.optionBase} ${stateClass} ${
+                                antiMashLocked && !answerLocked ? 'opacity-70 cursor-wait' : ''
+                              }`}
+                            >
+                              <span className={REALM_UI_TOKENS.optionLetterBadge}>{letter}</span>
+                              <span>{opt}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Non-Blocking Live Feedback Ribbon (Enemies continue advancing!) */}
+                {lastFeedback && (
+                  <div
+                    className={
+                      lastFeedback.isCorrect
+                        ? REALM_UI_TOKENS.feedbackCorrect
+                        : REALM_UI_TOKENS.feedbackWrong
+                    }
+                  >
+                    <div className="flex items-start gap-2">
+                      {lastFeedback.isCorrect ? (
+                        <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-300" />
+                      ) : (
+                        <XCircle size={15} className="mt-0.5 shrink-0 text-rose-300" />
+                      )}
+                      <div className="text-[11px] leading-snug">
+                        <span className="font-black">{lastFeedback.message}</span>{' '}
+                        <span className="opacity-90">{lastFeedback.trace}</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )
         )}
       </div>
     </div>

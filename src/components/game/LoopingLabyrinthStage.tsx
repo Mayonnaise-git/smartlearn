@@ -79,20 +79,27 @@ export function LoopingLabyrinthStage({
           </p>
         </div>
 
-        {sim.lastAttackBanner && sim.elapsedSec - sim.lastAttackBanner.timestampSec < 3.2 && (
-          <div
-            className={`inline-flex w-fit items-center gap-1.5 rounded-sm border px-2 py-0.5 text-[10px] font-black uppercase tracking-wider shadow-lg ${
-              sim.lastAttackBanner.outcomeType === 'aerial'
-                ? 'border-cyan-400 bg-cyan-950/92 text-cyan-200'
-                : 'border-amber-400/80 bg-amber-950/90 text-amber-200'
-            }`}
-          >
-            <Sparkles size={11} />
-            <span>
-              {sim.lastAttackBanner.label}
-              {sim.lastAttackBanner.triggeredByPity ? ' (PITY GUARANTEED!)' : ''}
-            </span>
+        {sim.cannonJamTimerSec > 0 ? (
+          <div className="inline-flex w-fit items-center gap-1.5 rounded-sm border border-rose-500 bg-rose-950/95 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-rose-200 shadow-lg">
+            <span>CANNON JAMMED · {sim.cannonJamTimerSec.toFixed(1)}s</span>
           </div>
+        ) : (
+          sim.lastAttackBanner &&
+          sim.elapsedSec - sim.lastAttackBanner.timestampSec < 3.2 && (
+            <div
+              className={`inline-flex w-fit items-center gap-1.5 rounded-sm border px-2 py-0.5 text-[10px] font-black uppercase tracking-wider shadow-lg ${
+                sim.lastAttackBanner.outcomeType === 'aerial'
+                  ? 'border-cyan-400 bg-cyan-950/92 text-cyan-200'
+                  : 'border-amber-400/80 bg-amber-950/90 text-amber-200'
+              }`}
+            >
+              <Sparkles size={11} />
+              <span>
+                {sim.lastAttackBanner.label}
+                {sim.lastAttackBanner.triggeredByPity ? ' (PITY GUARANTEED!)' : ''}
+              </span>
+            </div>
+          )
         )}
       </div>
 
@@ -250,25 +257,84 @@ export function LoopingLabyrinthStage({
         </div>
       </div>
 
-      {/* Continuous Kingdom Rush-Style Grounded, Depth-Sorted Enemies & Boss */}
+      {/* Continuous Kingdom Rush-Style Grounded, Depth-Sorted, Frame-Animated Enemies & Boss */}
       {depthSortedEnemies.map((enemy) => {
         const hpPct = Math.max(0, Math.min(100, (enemy.hp / enemy.maxHp) * 100));
         const isDying = enemy.state === 'dying';
         const isAttacking = enemy.state === 'attacking_bastion' && enemy.attackAnimTimerSec > 0;
         const isBoss = Boolean(enemy.spec.isBoss);
+        const loco = enemy.combat.locomotion;
+        const frames = enemy.combat.animFrames;
 
-        // Grounded walking gait (tiny 1.2px stride + subtle tilt — NEVER floating/bouncing)
-        const strideY =
-          enemy.state === 'marching'
-            ? Math.abs(Math.sin(enemy.walkPhase)) * (isBoss ? -1.5 : -2.0)
-            : 0;
-        const strideTilt =
-          enemy.state === 'marching'
-            ? Math.sin(enemy.walkPhase) * (isBoss ? 1.4 : 2.2)
-            : isAttacking
-              ? -8
-              : 0;
-        const lungeX = isAttacking ? -6 : 0;
+        // Resolve active sprite frame from multi-frame animation sheet (falling back to static sprite)
+        let activeSprite = enemy.spec.sprite;
+        if (frames) {
+          if (enemy.hitFlashTimerSec > 0.04 && frames.hit) {
+            activeSprite = frames.hit;
+          } else if (isAttacking && frames.attack.length > 0) {
+            if (frames.attack.length >= 2) {
+              // 2-stage boss attack: first 45% = windup, final 55% = smash
+              const attackProgress =
+                1 - enemy.attackAnimTimerSec / Math.max(0.1, enemy.attackAnimDurationSec);
+              activeSprite = attackProgress < 0.45 ? frames.attack[0] : frames.attack[1];
+            } else {
+              activeSprite = frames.attack[0];
+            }
+          } else if (frames.move.length > 0) {
+            // Ping-pong 3-frame cycle (0 -> 1 -> 2 -> 1) for smooth legs/wings/stomp
+            const cycle = frames.move.length === 3 ? [0, 1, 2, 1] : frames.move.map((_, i) => i);
+            const frameIdx = cycle[Math.floor(enemy.walkPhase) % cycle.length];
+            activeSprite = frames.move[frameIdx] || enemy.spec.sprite;
+          }
+        }
+
+        // Real-world body physics per locomotion type (NEVER random floating!)
+        let offsetY = 0;
+        let tiltDeg = 0;
+        let shadowScale = 1;
+
+        if (enemy.state === 'marching') {
+          if (loco === 'crawl') {
+            // Low ground-hugging scuttle aligned with path slope
+            offsetY = Math.abs(Math.sin(enemy.walkPhase * 1.4)) * -1.2;
+            tiltDeg = enemy.slopeDeg + Math.sin(enemy.walkPhase * 1.4) * 1.8;
+          } else if (loco === 'float') {
+            // Smooth levitation hover above ground shadow
+            const hover = Math.sin(enemy.walkPhase * 0.9);
+            offsetY = -5 - hover * 3.5;
+            tiltDeg = enemy.slopeDeg * 0.5 + Math.cos(enemy.walkPhase * 0.9) * 2.5;
+            shadowScale = 0.82 - hover * 0.1;
+          } else if (loco === 'fly') {
+            // Wing-flap lift synced to upstroke/downstroke with dynamic ground shadow below
+            const flap = Math.sin(enemy.walkPhase * 1.15);
+            offsetY = -10 - flap * 4.5;
+            tiltDeg = enemy.slopeDeg * 0.6 - flap * 3.0;
+            shadowScale = 0.72 - flap * 0.12;
+          } else if (loco === 'titan') {
+            // Heavy colossus ground-planted stomp (minimal lift, weight-shift sway)
+            offsetY = Math.abs(Math.sin(enemy.walkPhase)) * -1.6;
+            tiltDeg = Math.sin(enemy.walkPhase) * 1.4;
+          } else {
+            // Armored infantry march (crisp rhythmic step)
+            offsetY = Math.abs(Math.sin(enemy.walkPhase)) * -2.0;
+            tiltDeg = enemy.slopeDeg * 0.4 + Math.sin(enemy.walkPhase) * 2.0;
+          }
+        } else if (isAttacking) {
+          tiltDeg = isBoss ? -3 : -6;
+          if (loco === 'fly') offsetY = -7;
+          else if (loco === 'float') offsetY = -4;
+        } else {
+          if (loco === 'fly') {
+            offsetY = -8 - Math.sin(sim.elapsedSec * 5) * 2.5;
+            shadowScale = 0.75;
+          } else if (loco === 'float') {
+            offsetY = -4 - Math.sin(sim.elapsedSec * 3.5) * 2.0;
+            shadowScale = 0.84;
+          }
+        }
+
+        const lungeX = isAttacking ? (isBoss ? -5 : -6) : 0;
+        const flipX = enemy.facingDir === 'right' ? -1 : 1;
 
         return (
           <div
@@ -285,7 +351,10 @@ export function LoopingLabyrinthStage({
           >
             {/* Compact Grounded HP Bar above monster (Boss also has the grand top banner) */}
             {!isDying && (
-              <div className="mb-0.5 flex flex-col items-center whitespace-nowrap">
+              <div
+                className="mb-0.5 flex flex-col items-center whitespace-nowrap"
+                style={{ transform: `translateY(${Math.min(0, offsetY * 0.6)}px)` }}
+              >
                 {isBoss && (
                   <span className="mb-0.5 rounded-sm border border-rose-400 bg-rose-950/95 px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider text-rose-100 shadow">
                     BOSS · {enemy.spec.name.split(',')[0]}
@@ -312,37 +381,39 @@ export function LoopingLabyrinthStage({
               </div>
             )}
 
-            {/* Sprite anchored with feet flush at bottom */}
-            <div
-              className="relative flex h-full items-end justify-center"
-              style={{
-                transform: `translate(${lungeX}px, ${strideY}px) rotate(${strideTilt}deg) scale(${
-                  isDying ? 0.75 : 1
-                })`,
-                transition: 'transform 60ms linear',
-              }}
-            >
-              {/* Ground-contact ellipse shadow directly under enemy feet */}
+            {/* Ground-contact shadow stays pinned to path surface even when moth flies / wisp floats */}
+            <div className="relative flex h-full items-end justify-center">
               <div
-                className="absolute bottom-[-2px] left-1/2 -translate-x-1/2 rounded-full bg-black/55 blur-[1.5px]"
+                className="absolute bottom-[-2px] left-1/2 rounded-full bg-black/55 blur-[1.5px]"
                 style={{
                   width: `${enemy.combat.shadowWidthPx}px`,
                   height: isBoss ? '11px' : '6px',
+                  transform: `translateX(-50%) scale(${shadowScale})`,
                 }}
               />
-              <img
-                src={enemy.spec.sprite}
-                alt={enemy.spec.name}
-                className="relative h-full w-auto object-contain"
+              <div
+                className="relative flex h-full items-end justify-center"
                 style={{
-                  filter:
-                    enemy.hitFlashTimerSec > 0
-                      ? 'brightness(2.2) saturate(0.4) drop-shadow(0 0 8px rgba(255,255,255,0.95))'
-                      : isBoss
-                        ? 'drop-shadow(0 0 14px rgba(244,63,94,0.65))'
-                        : 'drop-shadow(0 2px 3px rgba(0,0,0,0.75))',
+                  transform: `translate(${lungeX}px, ${offsetY}px) scaleX(${flipX}) rotate(${tiltDeg}deg) scale(${
+                    isDying ? 0.75 : 1
+                  })`,
+                  transition: 'transform 55ms linear',
                 }}
-              />
+              >
+                <img
+                  src={activeSprite}
+                  alt={enemy.spec.name}
+                  className="relative h-full w-auto object-contain"
+                  style={{
+                    filter:
+                      enemy.hitFlashTimerSec > 0
+                        ? 'brightness(2.2) saturate(0.4) drop-shadow(0 0 8px rgba(255,255,255,0.95))'
+                        : isBoss
+                          ? 'drop-shadow(0 0 14px rgba(244,63,94,0.65))'
+                          : 'drop-shadow(0 2px 3px rgba(0,0,0,0.75))',
+                  }}
+                />
+              </div>
             </div>
           </div>
         );

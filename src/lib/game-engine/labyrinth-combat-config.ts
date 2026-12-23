@@ -164,13 +164,24 @@ export const LABYRINTH_SCENE_ANCHORS: Record<GameDifficultyTier, LabyrinthSceneA
   },
 };
 
-// ── 2. Centralized Configurable Monster Stats (Placeholder HP Ready for Scaling) ──
+// ── 2. Centralized Configurable Monster Stats (Balance Sheet + Locomotion) ───
+
+export type EnemyLocomotionKind = 'crawl' | 'float' | 'march' | 'fly' | 'titan';
+
+export interface EnemyAnimFrames {
+  /** Ordered locomotion cycle frames (all natively facing LEFT) */
+  move: readonly string[];
+  /** Attack frames at Bastion gate (1 frame for regulars, 2 frames [windup, smash] for boss) */
+  attack: readonly string[];
+  /** Optional stagger/hit reaction frame */
+  hit?: string;
+}
 
 export interface EnemyCombatConfig {
   id: string;
-  /** Configurable placeholder HP — awaiting final user-supplied HP scaling */
+  /** Balance Sheet HP */
   maxHp: number;
-  /** Continuous movement speed in normalized path-progress units per second */
+  /** Continuous movement speed in normalized path-progress units per second (0.0 portal -> 1.0 bastion) */
   moveSpeed: number;
   /** Actual damage dealt to the Bastion per attack swing */
   bastionDamage: number;
@@ -184,220 +195,296 @@ export interface EnemyCombatConfig {
   knockbackResistance: number;
   /** Classification for threat priority & visual presentation */
   sizeClass: 'small' | 'standard' | 'elite' | 'boss';
+  /** Physics-driven Kingdom Rush locomotion style */
+  locomotion: EnemyLocomotionKind;
+  /** Optional multi-frame sprite animation set */
+  animFrames?: EnemyAnimFrames;
 }
 
+const ANIM = '/images/looping-labyrinth/anim';
+
 export const LABYRINTH_ENEMY_STATS: Record<string, EnemyCombatConfig> = {
-  // Easy Tier Regulars (Placeholder HP — easily adjustable later)
+  // Easy Tier Regulars (Balance Sheet)
   clockwork_scarab: {
     id: 'clockwork_scarab',
-    maxHp: 100,
-    moveSpeed: 0.032,
+    maxHp: 15,
+    moveSpeed: 0.024,
     bastionDamage: 5,
-    attackCooldownSec: 1.8,
-    heightPct: 11.2,
-    shadowWidthPx: 30,
-    knockbackResistance: 0.15,
+    attackCooldownSec: 1.5,
+    heightPct: 11.4,
+    shadowWidthPx: 32,
+    knockbackResistance: 0.10,
     sizeClass: 'small',
+    locomotion: 'crawl',
+    animFrames: {
+      move: [`${ANIM}/scarab-walk-1.png`, `${ANIM}/scarab-walk-2.png`, `${ANIM}/scarab-walk-3.png`],
+      attack: [`${ANIM}/scarab-attack.png`],
+    },
   },
   sandsworn_wisp: {
     id: 'sandsworn_wisp',
-    maxHp: 110,
-    moveSpeed: 0.028,
-    bastionDamage: 6,
-    attackCooldownSec: 2.0,
-    heightPct: 12.6,
-    shadowWidthPx: 28,
-    knockbackResistance: 0.25,
+    maxHp: 16,
+    moveSpeed: 0.016,
+    bastionDamage: 4,
+    attackCooldownSec: 1.8,
+    heightPct: 12.8,
+    shadowWidthPx: 26,
+    knockbackResistance: 0.15,
     sizeClass: 'small',
-  },
-  ruinbound_sentinel: {
-    id: 'ruinbound_sentinel',
-    maxHp: 150,
-    moveSpeed: 0.021,
-    bastionDamage: 8,
-    attackCooldownSec: 2.2,
-    heightPct: 14.4,
-    shadowWidthPx: 36,
-    knockbackResistance: 0.55,
-    sizeClass: 'standard',
+    locomotion: 'float',
+    animFrames: {
+      move: [`${ANIM}/wisp-float-1.png`, `${ANIM}/wisp-float-2.png`, `${ANIM}/wisp-float-3.png`],
+      attack: [`${ANIM}/wisp-attack.png`],
+    },
   },
   chrono_moth: {
     id: 'chrono_moth',
-    maxHp: 115,
-    moveSpeed: 0.030,
-    bastionDamage: 6,
-    attackCooldownSec: 1.9,
-    heightPct: 12.8,
-    shadowWidthPx: 30,
-    knockbackResistance: 0.2,
+    maxHp: 15,
+    moveSpeed: 0.022,
+    bastionDamage: 4,
+    attackCooldownSec: 1.6,
+    heightPct: 13.0,
+    shadowWidthPx: 26,
+    knockbackResistance: 0.10,
     sizeClass: 'small',
+    locomotion: 'fly',
+    animFrames: {
+      move: [`${ANIM}/moth-fly-1.png`, `${ANIM}/moth-fly-2.png`, `${ANIM}/moth-fly-3.png`],
+      attack: [`${ANIM}/moth-attack.png`],
+    },
+  },
+  ruinbound_sentinel: {
+    id: 'ruinbound_sentinel',
+    maxHp: 17,
+    moveSpeed: 0.010,
+    bastionDamage: 8,
+    attackCooldownSec: 2.0,
+    heightPct: 14.6,
+    shadowWidthPx: 36,
+    knockbackResistance: 0.65,
+    sizeClass: 'standard',
+    locomotion: 'march',
+    animFrames: {
+      move: [`${ANIM}/sentinel-walk-1.png`, `${ANIM}/sentinel-walk-2.png`, `${ANIM}/sentinel-walk-3.png`],
+      attack: [`${ANIM}/sentinel-attack.png`],
+    },
   },
   // Easy Tier Final Boss (Large & Intimidating)
   aion_timekeeper: {
     id: 'aion_timekeeper',
-    maxHp: 420,
-    moveSpeed: 0.015,
-    bastionDamage: 16,
-    attackCooldownSec: 2.4,
-    heightPct: 28.0,
-    shadowWidthPx: 74,
-    knockbackResistance: 0.9,
+    maxHp: 112,
+    moveSpeed: 0.012,
+    bastionDamage: 12,
+    attackCooldownSec: 2.2,
+    heightPct: 28.5,
+    shadowWidthPx: 76,
+    knockbackResistance: 0.90,
     sizeClass: 'boss',
+    locomotion: 'titan',
+    animFrames: {
+      move: [`${ANIM}/aion-walk-1.png`, `${ANIM}/aion-walk-2.png`, `${ANIM}/aion-walk-3.png`],
+      attack: [`${ANIM}/aion-windup.png`, `${ANIM}/aion-smash.png`],
+      hit: `${ANIM}/aion-hit.png`,
+    },
   },
 
-  // Intermediate Tier Regulars (Placeholder HP)
-  epoch_warden: {
-    id: 'epoch_warden',
-    maxHp: 160,
-    moveSpeed: 0.023,
-    bastionDamage: 9,
-    attackCooldownSec: 2.1,
-    heightPct: 14.8,
-    shadowWidthPx: 38,
-    knockbackResistance: 0.55,
-    sizeClass: 'standard',
-  },
+  // Intermediate Tier Regulars (Balance Sheet)
   riftcoil_serpent: {
     id: 'riftcoil_serpent',
-    maxHp: 135,
-    moveSpeed: 0.031,
+    maxHp: 35,
+    moveSpeed: 0.025,
     bastionDamage: 7,
-    attackCooldownSec: 1.7,
+    attackCooldownSec: 1.5,
     heightPct: 13.4,
     shadowWidthPx: 34,
-    knockbackResistance: 0.25,
+    knockbackResistance: 0.10,
     sizeClass: 'standard',
+    locomotion: 'crawl',
+  },
+  epoch_warden: {
+    id: 'epoch_warden',
+    maxHp: 40,
+    moveSpeed: 0.016,
+    bastionDamage: 8,
+    attackCooldownSec: 1.7,
+    heightPct: 14.8,
+    shadowWidthPx: 38,
+    knockbackResistance: 0.40,
+    sizeClass: 'standard',
+    locomotion: 'march',
   },
   astral_sphinx: {
     id: 'astral_sphinx',
-    maxHp: 175,
-    moveSpeed: 0.025,
-    bastionDamage: 10,
-    attackCooldownSec: 2.0,
+    maxHp: 45,
+    moveSpeed: 0.019,
+    bastionDamage: 9,
+    attackCooldownSec: 1.7,
     heightPct: 15.2,
     shadowWidthPx: 42,
-    knockbackResistance: 0.5,
+    knockbackResistance: 0.30,
     sizeClass: 'elite',
+    locomotion: 'fly',
   },
   paradox_golem: {
     id: 'paradox_golem',
-    maxHp: 210,
-    moveSpeed: 0.018,
+    maxHp: 45,
+    moveSpeed: 0.009,
     bastionDamage: 12,
-    attackCooldownSec: 2.5,
+    attackCooldownSec: 2.0,
     heightPct: 16.4,
     shadowWidthPx: 46,
     knockbackResistance: 0.75,
     sizeClass: 'elite',
+    locomotion: 'titan',
   },
   // Intermediate Tier Final Boss (Large & Intimidating)
   veydrak_sovereign: {
     id: 'veydrak_sovereign',
-    maxHp: 520,
-    moveSpeed: 0.014,
-    bastionDamage: 18,
-    attackCooldownSec: 2.3,
+    maxHp: 169,
+    moveSpeed: 0.010,
+    bastionDamage: 16,
+    attackCooldownSec: 2.2,
     heightPct: 29.5,
     shadowWidthPx: 80,
-    knockbackResistance: 0.92,
+    knockbackResistance: 0.90,
     sizeClass: 'boss',
+    locomotion: 'titan',
   },
 
-  // Advanced Tier Regulars (Placeholder HP)
-  eternity_executioner: {
-    id: 'eternity_executioner',
-    maxHp: 190,
-    moveSpeed: 0.024,
-    bastionDamage: 11,
-    attackCooldownSec: 2.0,
-    heightPct: 15.6,
-    shadowWidthPx: 40,
-    knockbackResistance: 0.6,
-    sizeClass: 'elite',
-  },
+  // Advanced Tier Regulars (Balance Sheet)
   riftstalker_scourge: {
     id: 'riftstalker_scourge',
-    maxHp: 160,
-    moveSpeed: 0.032,
-    bastionDamage: 9,
-    attackCooldownSec: 1.7,
+    maxHp: 70,
+    moveSpeed: 0.025,
+    bastionDamage: 10,
+    attackCooldownSec: 1.4,
     heightPct: 14.0,
     shadowWidthPx: 36,
-    knockbackResistance: 0.3,
+    knockbackResistance: 0.10,
     sizeClass: 'standard',
+    locomotion: 'crawl',
   },
   relic_devourer: {
     id: 'relic_devourer',
-    maxHp: 185,
-    moveSpeed: 0.025,
-    bastionDamage: 10,
-    attackCooldownSec: 1.9,
+    maxHp: 75,
+    moveSpeed: 0.019,
+    bastionDamage: 12,
+    attackCooldownSec: 1.6,
     heightPct: 14.8,
     shadowWidthPx: 38,
-    knockbackResistance: 0.45,
+    knockbackResistance: 0.25,
     sizeClass: 'elite',
+    locomotion: 'float',
+  },
+  eternity_executioner: {
+    id: 'eternity_executioner',
+    maxHp: 80,
+    moveSpeed: 0.013,
+    bastionDamage: 14,
+    attackCooldownSec: 1.8,
+    heightPct: 15.6,
+    shadowWidthPx: 40,
+    knockbackResistance: 0.60,
+    sizeClass: 'elite',
+    locomotion: 'march',
   },
   chronosaur: {
     id: 'chronosaur',
-    maxHp: 230,
-    moveSpeed: 0.021,
-    bastionDamage: 13,
-    attackCooldownSec: 2.3,
+    maxHp: 93,
+    moveSpeed: 0.009,
+    bastionDamage: 18,
+    attackCooldownSec: 2.0,
     heightPct: 16.8,
     shadowWidthPx: 48,
-    knockbackResistance: 0.7,
+    knockbackResistance: 0.80,
     sizeClass: 'elite',
+    locomotion: 'titan',
   },
   // Advanced Tier Final Boss (Massive & Intimidating)
   aeon_paradox: {
     id: 'aeon_paradox',
-    maxHp: 640,
-    moveSpeed: 0.013,
+    maxHp: 236,
+    moveSpeed: 0.009,
     bastionDamage: 22,
     attackCooldownSec: 2.2,
     heightPct: 31.0,
     shadowWidthPx: 86,
     knockbackResistance: 0.95,
     sizeClass: 'boss',
+    locomotion: 'titan',
   },
 };
 
 export const DEFAULT_ENEMY_COMBAT_CONFIG: EnemyCombatConfig = {
   id: 'default',
-  maxHp: 120,
-  moveSpeed: 0.025,
-  bastionDamage: 8,
-  attackCooldownSec: 2.0,
+  maxHp: 20,
+  moveSpeed: 0.020,
+  bastionDamage: 6,
+  attackCooldownSec: 1.8,
   heightPct: 13.5,
   shadowWidthPx: 34,
-  knockbackResistance: 0.3,
+  knockbackResistance: 0.25,
   sizeClass: 'standard',
+  locomotion: 'march',
 };
 
 export function getEnemyCombatConfig(enemyId: string): EnemyCombatConfig {
   return LABYRINTH_ENEMY_STATS[enemyId] || DEFAULT_ENEMY_COMBAT_CONFIG;
 }
 
-// ── 3. Centralized Cannon Damage & Bastion Config (1%–50% Dynamic HP Damage) ─
+// ── 3. Centralized Tier Flat Cannon Damage & Anti-Spam Config ────────────────
+
+export interface TierCannonBalanceConfig {
+  questionBudget: number;
+  bastionMaxHp: number;
+  directHitMin: number;
+  directHitMax: number;
+  aerialHitMin: number;
+  aerialHitMax: number;
+  wrongAnswerJamSec: number;
+  antiMashLockSec: number;
+  bossDamageMultiplier: number;
+}
+
+export const LABYRINTH_TIER_CANNON_CONFIG: Record<GameDifficultyTier, TierCannonBalanceConfig> = {
+  easy: {
+    questionBudget: 10,
+    bastionMaxHp: 100,
+    directHitMin: 8,
+    directHitMax: 12,
+    aerialHitMin: 8,
+    aerialHitMax: 12,
+    wrongAnswerJamSec: 2.5,
+    antiMashLockSec: 0.7,
+    bossDamageMultiplier: 1.0,
+  },
+  intermediate: {
+    questionBudget: 15,
+    bastionMaxHp: 100,
+    directHitMin: 11,
+    directHitMax: 17,
+    aerialHitMin: 11,
+    aerialHitMax: 17,
+    wrongAnswerJamSec: 2.5,
+    antiMashLockSec: 0.7,
+    bossDamageMultiplier: 1.0,
+  },
+  advanced: {
+    questionBudget: 20,
+    bastionMaxHp: 100,
+    directHitMin: 14,
+    directHitMax: 22,
+    aerialHitMin: 14,
+    aerialHitMax: 22,
+    wrongAnswerJamSec: 3.0,
+    antiMashLockSec: 0.7,
+    bossDamageMultiplier: 1.0,
+  },
+};
 
 export const LABYRINTH_CANNON_CONFIG = {
-  /** Bastion maximum HP (takes real damage from besieging enemies) */
+  /** Default bastion max HP */
   bastionMaxHp: 100,
-  /**
-   * Dynamic damage range as a fraction of target's maxHp (strictly within 1%–50% per hit).
-   * Configurable placeholder values until final HP scaling is supplied.
-   */
-  directHitMinPct: 0.20,
-  directHitMaxPct: 0.42,
-  /** Reduced grazing damage on incorrect answers (still fires cannon & deals real 1%–50% HP damage) */
-  grazingHitMinPct: 0.08,
-  grazingHitMaxPct: 0.16,
-  /** Aerial barrage damage range per descending shell (fraction of target maxHp) */
-  aerialHitMinPct: 0.22,
-  aerialHitMaxPct: 0.40,
-  /** Absolute clamp guaranteeing every hit stays within 1%–50% of target maxHp */
-  hardMinPct: 0.01,
-  hardMaxPct: 0.50,
   /** Delay between staggered shots in multi-shot barrages (seconds) */
   shotIntervalSec: 0.18,
   /** Travel duration for direct cannonbolts (seconds) */
@@ -512,111 +599,128 @@ export interface LabyrinthWaveDefinition {
 }
 
 export const LABYRINTH_WAVE_SCHEDULES: Record<GameDifficultyTier, LabyrinthWaveDefinition[]> = {
+  // Easy — 10 questions, 3 waves, 1 lane (leadDelaySec measured from start of difficulty)
   easy: [
     {
       waveNumber: 1,
       title: 'Dusk Scouts',
-      leadDelaySec: 0.4,
+      leadDelaySec: 0,
       spawns: [
         { enemyId: 'clockwork_scarab', delaySec: 0 },
-        { enemyId: 'sandsworn_wisp', delaySec: 3.2 },
-        { enemyId: 'clockwork_scarab', delaySec: 6.4 },
+        { enemyId: 'clockwork_scarab', delaySec: 5 },
+        { enemyId: 'chrono_moth', delaySec: 9 },
+        { enemyId: 'chrono_moth', delaySec: 14 },
       ],
     },
     {
       waveNumber: 2,
       title: 'Temple Vanguard',
-      leadDelaySec: 6.5,
+      leadDelaySec: 20,
       spawns: [
-        { enemyId: 'ruinbound_sentinel', delaySec: 0 },
-        { enemyId: 'chrono_moth', delaySec: 2.8 },
-        { enemyId: 'sandsworn_wisp', delaySec: 5.8 },
+        { enemyId: 'sandsworn_wisp', delaySec: 0 },
+        { enemyId: 'sandsworn_wisp', delaySec: 9 },
       ],
     },
     {
       waveNumber: 3,
       title: 'Timekeeper Assault',
-      leadDelaySec: 7.0,
+      leadDelaySec: 42,
       isBossWave: true,
       spawns: [
-        { enemyId: 'clockwork_scarab', delaySec: 0 },
-        { enemyId: 'ruinbound_sentinel', delaySec: 2.5 },
-        { enemyId: 'aion_timekeeper', delaySec: 4.8 },
-        { enemyId: 'chrono_moth', delaySec: 7.5 },
+        { enemyId: 'ruinbound_sentinel', delaySec: 0 },
+        { enemyId: 'ruinbound_sentinel', delaySec: 8 },
+        { enemyId: 'aion_timekeeper', delaySec: 15 },
       ],
     },
   ],
 
+  // Intermediate — 15 questions, 4 waves, 1 lane
   intermediate: [
     {
       waveNumber: 1,
       title: 'Stormy River Crossing',
-      leadDelaySec: 0.4,
+      leadDelaySec: 0,
       spawns: [
         { enemyId: 'riftcoil_serpent', delaySec: 0 },
-        { enemyId: 'epoch_warden', delaySec: 2.8 },
-        { enemyId: 'riftcoil_serpent', delaySec: 5.6 },
+        { enemyId: 'riftcoil_serpent', delaySec: 7 },
       ],
     },
     {
       waveNumber: 2,
-      title: 'Temporal Phalanx',
-      leadDelaySec: 6.0,
+      title: 'Epoch Vanguard',
+      leadDelaySec: 20,
       spawns: [
-        { enemyId: 'astral_sphinx', delaySec: 0 },
-        { enemyId: 'paradox_golem', delaySec: 3.0 },
-        { enemyId: 'epoch_warden', delaySec: 6.2 },
-        { enemyId: 'riftcoil_serpent', delaySec: 8.8 },
+        { enemyId: 'epoch_warden', delaySec: 0 },
+        { enemyId: 'epoch_warden', delaySec: 9 },
       ],
     },
     {
       waveNumber: 3,
+      title: 'Astral Phalanx',
+      leadDelaySec: 40,
+      spawns: [
+        { enemyId: 'astral_sphinx', delaySec: 0 },
+        { enemyId: 'astral_sphinx', delaySec: 8 },
+      ],
+    },
+    {
+      waveNumber: 4,
       title: 'Sovereign Tempest',
-      leadDelaySec: 7.0,
+      leadDelaySec: 60,
       isBossWave: true,
       spawns: [
-        { enemyId: 'epoch_warden', delaySec: 0 },
-        { enemyId: 'astral_sphinx', delaySec: 2.6 },
-        { enemyId: 'veydrak_sovereign', delaySec: 5.0 },
-        { enemyId: 'paradox_golem', delaySec: 8.2 },
+        { enemyId: 'paradox_golem', delaySec: 0 },
+        { enemyId: 'paradox_golem', delaySec: 10 },
+        { enemyId: 'veydrak_sovereign', delaySec: 18 },
       ],
     },
   ],
 
+  // Advanced — 20 questions, 5 waves, 2 alternating split-ring lanes
   advanced: [
     {
       waveNumber: 1,
       title: 'Split-Ring Incursion',
-      leadDelaySec: 0.4,
+      leadDelaySec: 0,
       spawns: [
         { enemyId: 'riftstalker_scourge', delaySec: 0, laneIndex: 0 },
-        { enemyId: 'relic_devourer', delaySec: 2.4, laneIndex: 1 },
-        { enemyId: 'eternity_executioner', delaySec: 5.0, laneIndex: 0 },
-        { enemyId: 'riftstalker_scourge', delaySec: 7.2, laneIndex: 1 },
+        { enemyId: 'riftstalker_scourge', delaySec: 6, laneIndex: 1 },
       ],
     },
     {
       waveNumber: 2,
-      title: 'Blight Convergence',
-      leadDelaySec: 6.0,
+      title: 'Relic Ambush',
+      leadDelaySec: 18,
       spawns: [
-        { enemyId: 'chronosaur', delaySec: 0, laneIndex: 0 },
-        { enemyId: 'eternity_executioner', delaySec: 2.5, laneIndex: 1 },
-        { enemyId: 'relic_devourer', delaySec: 5.2, laneIndex: 0 },
-        { enemyId: 'chronosaur', delaySec: 7.8, laneIndex: 1 },
+        { enemyId: 'relic_devourer', delaySec: 0, laneIndex: 1 },
+        { enemyId: 'relic_devourer', delaySec: 8, laneIndex: 0 },
       ],
     },
     {
       waveNumber: 3,
+      title: 'Executioner March',
+      leadDelaySec: 36,
+      spawns: [
+        { enemyId: 'eternity_executioner', delaySec: 0, laneIndex: 0 },
+        { enemyId: 'eternity_executioner', delaySec: 9, laneIndex: 1 },
+      ],
+    },
+    {
+      waveNumber: 4,
+      title: 'Blight Convergence',
+      leadDelaySec: 54,
+      spawns: [
+        { enemyId: 'chronosaur', delaySec: 0, laneIndex: 1 },
+        { enemyId: 'chronosaur', delaySec: 10, laneIndex: 0 },
+      ],
+    },
+    {
+      waveNumber: 5,
       title: 'The Eternal Paradox',
-      leadDelaySec: 7.0,
+      leadDelaySec: 72,
       isBossWave: true,
       spawns: [
-        { enemyId: 'riftstalker_scourge', delaySec: 0, laneIndex: 0 },
-        { enemyId: 'eternity_executioner', delaySec: 2.4, laneIndex: 1 },
-        { enemyId: 'aeon_paradox', delaySec: 4.8, laneIndex: 0 },
-        { enemyId: 'chronosaur', delaySec: 7.6, laneIndex: 1 },
-        { enemyId: 'relic_devourer', delaySec: 10.0, laneIndex: 0 },
+        { enemyId: 'aeon_paradox', delaySec: 0, laneIndex: 0 },
       ],
     },
   ],
