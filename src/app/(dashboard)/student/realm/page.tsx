@@ -1159,18 +1159,6 @@ export default function GameRealmPage() {
                           </span>
                         </div>
 
-                        <div className="grid h-[26px] grid-cols-3 gap-1 opacity-75">
-                          {(['easy', 'intermediate', 'advanced'] as GameDifficultyTier[]).map((tier) => (
-                            <div
-                              key={tier}
-                              className="flex h-full items-center justify-center gap-1 border border-purple-800/70 bg-[#12071f] px-2 text-[9px] font-black uppercase tracking-wider text-purple-300/70"
-                            >
-                              <Lock size={9} className="text-fuchsia-400/80" />
-                              <span>???</span>
-                            </div>
-                          ))}
-                        </div>
-
                         <RealmCard
                           scenario={scenario}
                           index={index}
