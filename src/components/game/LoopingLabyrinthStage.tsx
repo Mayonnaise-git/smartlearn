@@ -37,11 +37,17 @@ interface LoopingLabyrinthStageProps {
   onSkipAeonEvent?: () => void;
 }
 
+// Exact object-cover compensated coordinates for Advanced Tier (1820x512 map inside 1820x560 stage: xScale = 560/512 = 1.09375)
+const ADVANCED_BEACON_ORB = { x: 61.76, y: 25.5 } as const;
+// Depth Z of the Central Beacon Tower: Upper Lane enemies (y=48.5..56.5 -> z=485..565) pass BEHIND it;
+// Lower Lane enemies (y=76.5..85.0 -> z=765..850) march IN FRONT of it.
+const ADVANCED_BEACON_DEPTH_Z = 605;
+
 const ADVANCED_PYLON_POSITIONS = [
-  { x: 52.8, y: 58.2 }, // Wave 1: Front-Left Pylon
-  { x: 59.5, y: 65.4 }, // Wave 2: Front-Center Pylon
-  { x: 69.2, y: 58.4 }, // Wave 3: Front-Right Pylon
-  { x: 60.4, y: 31.2 }, // Wave 4: Central Beacon Armillary Crown
+  { x: 53.28, y: 54.5, tipY: 50.5, behindBeacon: false }, // Wave 1: Left Crystal Pylon
+  { x: 60.45, y: 62.8, tipY: 59.0, behindBeacon: false }, // Wave 2: Front-Center Crystal Pylon
+  { x: 70.78, y: 53.9, tipY: 50.0, behindBeacon: false }, // Wave 3: Right Crystal Pylon
+  { x: 63.23, y: 45.8, tipY: 41.5, behindBeacon: true },  // Wave 4: Hidden Rear Pylon behind the Beacon
 ] as const;
 
 const CHRONO_CHEER_LINES = [
@@ -84,6 +90,10 @@ export function LoopingLabyrinthStage({
       urls.add(LABYRINTH_ASSETS.advancedAeonArrival);
       urls.add(LABYRINTH_ASSETS.advancedCrater);
       urls.add(LABYRINTH_ASSETS.aeonDescent);
+      urls.add(LABYRINTH_ASSETS.beaconSummonBeam);
+      urls.add(LABYRINTH_ASSETS.beaconOverlayIntact);
+      urls.add(LABYRINTH_ASSETS.beaconOverlayCrater);
+      urls.add(LABYRINTH_ASSETS.beaconOverlayEden);
       urls.add(LABYRINTH_ASSETS.godCannonIdle);
       urls.add(LABYRINTH_ASSETS.godCannonFire);
       urls.add(LABYRINTH_ASSETS.godBullet);
@@ -125,6 +135,20 @@ export function LoopingLabyrinthStage({
       ? 4
       : Math.min(4, sim.currentWaveNumber)
     : 0;
+  const isShowingEdenOnAdvanced =
+    isAdvanced && isPurified && !(isAeonEvent && aeonT >= 6.8) && !sim.godCannonUnlocked;
+  const activeBeaconOverlay = isAdvanced
+    ? isAeonEvent && aeonT >= 6.8 && aeonT < 13.0
+      ? null
+      : isShowingEdenOnAdvanced
+        ? LABYRINTH_ASSETS.beaconOverlayEden
+        : (isAeonEvent && aeonT >= 13.0) || sim.godCannonUnlocked
+          ? LABYRINTH_ASSETS.beaconOverlayCrater
+          : LABYRINTH_ASSETS.beaconOverlayIntact
+    : null;
+  const animClock = isAeonEvent ? aeonT : sim.elapsedSec;
+  const showBeaconPowerEffects =
+    isAdvanced && !sim.godCannonUnlocked && !(isAeonEvent && aeonT >= 3.0);
 
   return (
     <div
@@ -158,26 +182,191 @@ export function LoopingLabyrinthStage({
         }`}
       />
 
-      {/* ADVANCED TIER: 4 Crystal Pylons Lighting Up Around the Central Beacon (Waves 1 -> 4) */}
-      {isAdvanced && !sim.godCannonUnlocked && (
-        <div className="pointer-events-none absolute inset-0 z-15">
-          {ADVANCED_PYLON_POSITIONS.slice(0, litPylonsCount).map((py, idx) => (
+      {/* ADVANCED TIER: Depth-Sorted Central Beacon Tower Overlay (Intact, Crater, and Broken Eden)
+          Sits at zIndex=605 so Upper-Lane enemies (y=48.5..56.5 -> z=485..565) walk cleanly BEHIND the Beacon,
+          while Lower-Lane enemies (y=76.5..85 -> z=765..850) march cleanly IN FRONT of it. */}
+      {activeBeaconOverlay && (
+        <img
+          src={activeBeaconOverlay}
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+          style={{ zIndex: ADVANCED_BEACON_DEPTH_Z }}
+        />
+      )}
+
+      {/* ADVANCED TIER: Hidden 4th Rear Pylon Powering Up BEHIND the Beacon (Wave 4+, occluded by Beacon overlay) */}
+      {showBeaconPowerEffects && litPylonsCount >= 4 && (() => {
+        const rear = ADVANCED_PYLON_POSITIONS[3];
+        const pulse = 0.88 + Math.sin(animClock * 6.5 + 3) * 0.14;
+        return (
+          <div
+            className="pointer-events-none absolute inset-0"
+            style={{ zIndex: ADVANCED_BEACON_DEPTH_Z - 15 }}
+          >
+            {/* Sharp vertical cyan-white spire & halo peeking from behind the Beacon's rear wall */}
             <div
-              key={`pylon-${idx}`}
               className="absolute -translate-x-1/2 -translate-y-1/2"
-              style={{ left: `${py.x}%`, top: `${py.y}%` }}
+              style={{ left: `${rear.x}%`, top: `${rear.y}%` }}
             >
               <div
-                className="h-12 w-7 rounded-full mix-blend-screen blur-md"
+                className="h-14 w-3.5 mix-blend-screen"
                 style={{
+                  clipPath: 'polygon(50% 0%, 100% 24%, 86% 100%, 14% 100%, 0% 24%)',
                   background:
-                    'radial-gradient(circle, rgba(254,240,138,0.95) 0%, rgba(244,63,94,0.85) 48%, transparent 78%)',
-                  transform: `scale(${0.92 + Math.sin((isAeonEvent ? aeonT : sim.elapsedSec) * 6 + idx) * 0.14})`,
+                    'linear-gradient(to top, rgba(56,189,248,0.85) 0%, rgba(165,243,252,0.98) 55%, rgba(255,255,255,1) 100%)',
+                  filter: 'drop-shadow(0 0 6px rgba(56,189,248,0.95))',
+                  transform: `scale(${pulse})`,
                 }}
               />
-              <div className="absolute left-1/2 top-1/2 h-5 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-100/90 mix-blend-screen blur-[1.5px]" />
+              {/* Crisp 4-point star flare peeking above the rear crystal tip */}
+              <div
+                className="absolute left-1/2 top-0 h-5 w-5 -translate-x-1/2 -translate-y-1/2 mix-blend-screen"
+                style={{
+                  background:
+                    'radial-gradient(circle, rgba(255,255,255,1) 0%, rgba(125,211,252,0.9) 32%, transparent 70%)',
+                  clipPath:
+                    'polygon(50% 0%, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0% 50%, 42% 42%)',
+                }}
+              />
             </div>
-          ))}
+            {/* Crisp rear energy tether arcing from the hidden 4th pylon into the Beacon armillary orb */}
+            <svg
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
+              className="absolute inset-0 h-full w-full"
+            >
+              <line
+                x1={rear.x}
+                y1={rear.tipY}
+                x2={ADVANCED_BEACON_ORB.x}
+                y2={ADVANCED_BEACON_ORB.y}
+                stroke="rgba(56,189,248,0.65)"
+                strokeWidth="0.48"
+                strokeLinecap="round"
+              />
+              <line
+                x1={rear.x}
+                y1={rear.tipY}
+                x2={ADVANCED_BEACON_ORB.x}
+                y2={ADVANCED_BEACON_ORB.y}
+                stroke="rgba(255,255,255,0.95)"
+                strokeWidth="0.18"
+                strokeDasharray="1.8 1.2"
+                strokeDashoffset={-animClock * 16}
+                strokeLinecap="round"
+              />
+            </svg>
+          </div>
+        );
+      })()}
+
+      {/* ADVANCED TIER: Sharpened Front 3 Crystal Pylons + Arcane Energy Tethers + Beacon Armillary Core (Waves 1 -> 4) */}
+      {showBeaconPowerEffects && litPylonsCount > 0 && (
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{ zIndex: ADVANCED_BEACON_DEPTH_Z + 25 }}
+        >
+          {/* Crisp SVG Arcane Power Conduits feeding from each lit front pylon into the Armillary Orb */}
+          <svg
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            className="absolute inset-0 h-full w-full"
+          >
+            {ADVANCED_PYLON_POSITIONS.slice(0, Math.min(3, litPylonsCount)).map((py, idx) => (
+              <g key={`pylon-tether-${idx}`}>
+                <line
+                  x1={py.x}
+                  y1={py.tipY}
+                  x2={ADVANCED_BEACON_ORB.x}
+                  y2={ADVANCED_BEACON_ORB.y}
+                  stroke="rgba(56,189,248,0.52)"
+                  strokeWidth="0.45"
+                  strokeLinecap="round"
+                />
+                <line
+                  x1={py.x}
+                  y1={py.tipY}
+                  x2={ADVANCED_BEACON_ORB.x}
+                  y2={ADVANCED_BEACON_ORB.y}
+                  stroke="rgba(224,242,254,0.96)"
+                  strokeWidth="0.16"
+                  strokeDasharray="1.6 1.2"
+                  strokeDashoffset={-animClock * 15 - idx * 2}
+                  strokeLinecap="round"
+                />
+              </g>
+            ))}
+          </svg>
+
+          {/* Sharpened Crystalline Facet Overlays locked precisely onto each visible Crystal Pylon */}
+          {ADVANCED_PYLON_POSITIONS.slice(0, Math.min(3, litPylonsCount)).map((py, idx) => {
+            const pulse = 0.94 + Math.sin(animClock * 6 + idx * 1.4) * 0.08;
+            return (
+              <div
+                key={`pylon-crystal-${idx}`}
+                className="absolute -translate-x-1/2 -translate-y-1/2"
+                style={{ left: `${py.x}%`, top: `${py.y}%` }}
+              >
+                {/* Crisp faceted crystal illumination aligned directly over the stone obelisk crystal */}
+                <div
+                  className="h-9 sm:h-11 w-2.5 sm:w-3 mix-blend-screen"
+                  style={{
+                    clipPath: 'polygon(50% 0%, 100% 24%, 92% 100%, 8% 100%, 0% 24%)',
+                    background:
+                      'linear-gradient(to top, rgba(14,165,233,0.75) 0%, rgba(125,211,252,0.95) 52%, rgba(255,255,255,1) 100%)',
+                    filter: 'drop-shadow(0 0 5px rgba(56,189,248,0.95))',
+                    transform: `scale(${pulse})`,
+                  }}
+                />
+                {/* Razor-sharp inner white crystal ridge */}
+                <div
+                  className="absolute left-1/2 top-[12%] h-[76%] w-[2px] -translate-x-1/2 bg-white/95"
+                  style={{ boxShadow: '0 0 4px 1px rgba(186,230,253,0.95)' }}
+                />
+                {/* Crisp 4-point star flare perched right on the crystal apex */}
+                <div
+                  className="absolute left-1/2 top-0 h-5 w-5 -translate-x-1/2 -translate-y-1/2 mix-blend-screen"
+                  style={{
+                    background:
+                      'radial-gradient(circle, rgba(255,255,255,1) 0%, rgba(56,189,248,0.92) 35%, transparent 72%)',
+                    clipPath:
+                      'polygon(50% 0%, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0% 50%, 42% 42%)',
+                    transform: `translate(-50%, -50%) scale(${0.85 + Math.sin(animClock * 8 + idx) * 0.2})`,
+                  }}
+                />
+              </div>
+            );
+          })}
+
+          {/* Sharpened Beacon Armillary Core — charges brighter with each lit pylon (1/4 -> 4/4) */}
+          <div
+            className="absolute -translate-x-1/2 -translate-y-1/2"
+            style={{ left: `${ADVANCED_BEACON_ORB.x}%`, top: `${ADVANCED_BEACON_ORB.y}%` }}
+          >
+            <div
+              className="rounded-full mix-blend-screen"
+              style={{
+                width: `${14 + litPylonsCount * 5}px`,
+                height: `${14 + litPylonsCount * 5}px`,
+                background:
+                  'radial-gradient(circle, rgba(255,255,255,1) 0%, rgba(125,211,252,0.95) 38%, rgba(56,189,248,0.55) 68%, transparent 100%)',
+                boxShadow: `0 0 ${8 + litPylonsCount * 5}px rgba(56,189,248,0.95)`,
+                transform: `scale(${0.92 + Math.sin(animClock * 7.5) * 0.12})`,
+              }}
+            />
+            <div
+              className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 mix-blend-screen"
+              style={{
+                width: `${18 + litPylonsCount * 6}px`,
+                height: `${18 + litPylonsCount * 6}px`,
+                background:
+                  'radial-gradient(circle, rgba(255,255,255,1) 0%, rgba(254,240,138,0.85) 34%, transparent 72%)',
+                clipPath:
+                  'polygon(50% 0%, 56% 44%, 100% 50%, 56% 56%, 50% 100%, 44% 56%, 0% 50%, 44% 44%)',
+              }}
+            />
+          </div>
         </div>
       )}
 
@@ -787,38 +976,78 @@ export function LoopingLabyrinthStage({
       {/* ── ADVANCED TIER WAVE 5 EPIC AEON PARADOX EVENT OVERLAY (Beacon -> Galactic Descent -> Freeze -> God-Killing Upgrade -> Portal Shatter) ── */}
       {isAeonEvent && (
         <div className="absolute inset-0 z-[980] overflow-hidden">
-          {/* STAGE 1 (0.0s .. 3.0s): BEACON SKY BEAM + RED DOOM ALERT ("An impending doom is coming") */}
-          {aeonT < 3.0 && (
-            <>
-              {/* Blazing Crimson-Gold Beacon Signal Beam shooting straight into the Blood-Moon Sky */}
-              <div
-                className="pointer-events-none absolute bottom-[38%] left-[60.4%] -translate-x-1/2 mix-blend-screen"
-                style={{
-                  width: `${28 + Math.min(1, aeonT / 1.2) * 34}px`,
-                  height: `${Math.min(1, aeonT / 0.7) * 75}%`,
-                  background:
-                    'linear-gradient(to top, rgba(254,240,138,0.98) 0%, rgba(244,63,94,0.92) 45%, rgba(225,29,72,0.5) 85%, transparent 100%)',
-                  boxShadow: '0 0 36px 10px rgba(244,63,94,0.85)',
-                }}
-              />
-              {/* Pulsing Red Signal Vignette around screen edges */}
-              <div
-                className="pointer-events-none absolute inset-0"
-                style={{
-                  boxShadow: 'inset 0 0 90px 28px rgba(220,38,38,0.75)',
-                  opacity: 0.55 + Math.abs(Math.sin(aeonT * 7)) * 0.45,
-                }}
-              />
-              <div className="pointer-events-none absolute left-1/2 top-[22%] -translate-x-1/2 rounded-sm border-2 border-rose-500 bg-rose-950/95 px-6 py-2.5 text-center shadow-[0_0_40px_rgba(244,63,94,0.9)]">
-                <div className="text-[10px] font-black uppercase tracking-[0.3em] text-amber-300">
-                  ALL 4 PYLONS IGNITED · BEACON SIGNAL LOCKED
+          {/* STAGE 1 (0.0s .. 3.0s): EMBEDDED BEACON SUMMON BEAM SHOOTING TO THE TOP OF THE SCREEN + RED DOOM ALERT */}
+          {aeonT < 3.0 && (() => {
+            const beamReveal = Math.min(1, aeonT / 0.55);
+            const beamPulse = 0.96 + Math.sin(aeonT * 14) * 0.05;
+            return (
+              <>
+                {/* Razor-sharp inner celestial beam shaft piercing from the armillary orb straight through the top edge of the screen */}
+                <div
+                  className="pointer-events-none absolute top-0 -translate-x-1/2 mix-blend-screen"
+                  style={{
+                    left: `${ADVANCED_BEACON_ORB.x}%`,
+                    bottom: `${100 - ADVANCED_BEACON_ORB.y - 2}%`,
+                    width: '18px',
+                    clipPath: `inset(${(1 - beamReveal) * 100}% 0 0 0)`,
+                    background:
+                      'linear-gradient(to right, transparent 0%, rgba(125,211,252,0.85) 22%, rgba(255,255,255,1) 50%, rgba(125,211,252,0.85) 78%, transparent 100%)',
+                    boxShadow: '0 0 22px 4px rgba(56,189,248,0.85)',
+                  }}
+                />
+                {/* Embedded LIGHT OF THE BEACON (SUMMON) sprite — seamlessly anchored on the armillary orb & extending cleanly to top: 0 */}
+                <div
+                  className="pointer-events-none absolute top-0 -translate-x-1/2"
+                  style={{
+                    left: `${ADVANCED_BEACON_ORB.x}%`,
+                    bottom: `${100 - ADVANCED_BEACON_ORB.y - 4.5}%`,
+                    width: '21%',
+                    minWidth: '175px',
+                    clipPath: `inset(${(1 - beamReveal) * 100}% 0 0 0)`,
+                  }}
+                >
+                  <img
+                    src={LABYRINTH_ASSETS.beaconSummonBeam}
+                    alt="Light of the Beacon Summon Signal"
+                    className="h-full w-full object-fill mix-blend-screen"
+                    style={{
+                      filter:
+                        'contrast(1.16) saturate(1.22) brightness(1.08) drop-shadow(0 0 10px rgba(56,189,248,0.85))',
+                      transform: `scaleX(${beamPulse})`,
+                    }}
+                  />
                 </div>
-                <div className="mt-1 font-mono text-base sm:text-xl font-black uppercase tracking-wider text-rose-100">
-                  ⚠ AN IMPENDING DOOM IS COMING ⚠
+                {/* Sky-piercing crown flare right at the top border of the screen (y=0%) so it shoots cleanly into the galaxies */}
+                <div
+                  className="pointer-events-none absolute top-0 -translate-x-1/2 -translate-y-1/2 mix-blend-screen"
+                  style={{
+                    left: `${ADVANCED_BEACON_ORB.x}%`,
+                    width: '180px',
+                    height: '46px',
+                    opacity: beamReveal,
+                    background:
+                      'radial-gradient(ellipse at center, rgba(255,255,255,0.98) 0%, rgba(125,211,252,0.85) 38%, rgba(250,204,21,0.35) 68%, transparent 100%)',
+                  }}
+                />
+                {/* Pulsing Red Signal Vignette around screen edges */}
+                <div
+                  className="pointer-events-none absolute inset-0"
+                  style={{
+                    boxShadow: 'inset 0 0 90px 28px rgba(220,38,38,0.75)',
+                    opacity: 0.55 + Math.abs(Math.sin(aeonT * 7)) * 0.45,
+                  }}
+                />
+                <div className="pointer-events-none absolute left-[32%] top-[22%] -translate-x-1/2 rounded-sm border-2 border-rose-500 bg-rose-950/95 px-5 py-2 text-center shadow-[0_0_40px_rgba(244,63,94,0.9)]">
+                  <div className="text-[10px] font-black uppercase tracking-[0.28em] text-amber-300">
+                    ALL 4 PYLONS IGNITED · BEACON SIGNAL LOCKED
+                  </div>
+                  <div className="mt-1 font-mono text-sm sm:text-lg font-black uppercase tracking-wider text-rose-100">
+                    ⚠ AN IMPENDING DOOM IS COMING ⚠
+                  </div>
                 </div>
-              </div>
-            </>
-          )}
+              </>
+            );
+          })()}
 
           {/* STAGE 2 (3.0s .. 6.8s): AEON GALACTIC DESCENT CUTSCENE (Descending downwards from the galaxies!) */}
           {aeonT >= 3.0 && aeonT < 6.8 && (() => {

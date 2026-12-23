@@ -81,10 +81,14 @@ export const LABYRINTH_ASSETS = {
   sanctuaryAttacked: `${IMG}/bg-sanctuary-attacked.png`,
   sanctuaryRestored: `${IMG}/bg-sanctuary-restored.png`,
   sanctuaryDestroyed: `${IMG}/bg-sanctuary-destroyed.png`,
-  // Advanced Wave 5 Aeon Paradox Boss Sequence Maps & God-Killing Cannon Assets
+  // Advanced Wave 5 Aeon Paradox Boss Sequence Maps, Beacon Overlays & God-Killing Cannon Assets
   advancedAeonArrival: `${IMG}/bg-labyrinth-advanced-aeon-arrival.png`,
   advancedCrater: `${IMG}/bg-labyrinth-advanced-crater.png`,
   aeonDescent: `${IMG}/cutscene-aeon-descent.png`,
+  beaconSummonBeam: `${IMG}/vfx-beacon-summon-beam.png`,
+  beaconOverlayIntact: `${IMG}/overlay-advanced-beacon-intact.png`,
+  beaconOverlayCrater: `${IMG}/overlay-advanced-beacon-crater.png`,
+  beaconOverlayEden: `${IMG}/overlay-advanced-beacon-eden.png`,
   godCannonIdle: `${IMG}/prop-god-cannon.png`,
   godCannonFire: `${IMG}/prop-god-cannon-fire.png`,
   godBullet: `${IMG}/vfx-god-bullet.png`,
