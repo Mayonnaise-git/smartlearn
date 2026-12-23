@@ -45,6 +45,7 @@ interface RealmCardProps {
   unreadStudyCount?: number;
   footerRule?: string | null;
   worldModeOverride?: RealmWorldMode;
+  prereqLockMessage?: string | null;
 }
 
 type VisualRealmState = 'cursed' | 'purified' | 'sanctuary' | 'destroyed' | 'locked' | 'mystery';
@@ -522,11 +523,13 @@ export function RealmCard({
   unreadStudyCount = 0,
   footerRule = null,
   worldModeOverride = 'auto',
+  prereqLockMessage = null,
 }: RealmCardProps) {
   const isMysteryMode = worldModeOverride === 'mystery';
+  const isPrereqLocked = !isLocked && !isMysteryMode && Boolean(prereqLockMessage);
   const isCursedReplayMode = worldModeOverride === 'cursed' && !isLocked;
   const isPurifiedMode = worldModeOverride === 'purified' && !isLocked;
-  const effectiveLocked = isMysteryMode || isLocked;
+  const effectiveLocked = isMysteryMode || isLocked || isPrereqLocked;
 
   const isCompleted = !effectiveLocked && Boolean(savedProgress?.completed);
   const isDestroyed = !isMysteryMode && isLocked && accessMode === 'closed';
@@ -625,7 +628,7 @@ export function RealmCard({
           )}
           {visualState === 'mystery' && (
             <span className="inline-flex items-center gap-1 border border-purple-400/85 bg-purple-950/95 px-2 py-0.5 text-[8px] font-black uppercase tracking-wider text-purple-200 shadow-[0_0_10px_rgba(168,85,247,0.45)]">
-              <Lock size={10} className="text-fuchsia-300" /> ??? · SEALED
+              <Lock size={10} className="text-fuchsia-300" /> ???
             </span>
           )}
           {visualState === 'cursed' && (
@@ -648,26 +651,7 @@ export function RealmCard({
                     : 'OPEN · ENTRY'}
             </span>
           )}
-          {visualState === 'mystery' && (
-          <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-purple-950/20">
-            <div className="border-y border-purple-400/80 bg-[#0d0518]/90 px-4 py-1.5 text-center shadow-[0_0_20px_rgba(168,85,247,0.5)]">
-              <div className="flex items-center justify-center gap-1.5 text-purple-200">
-                <Lock size={11} className="text-fuchsia-300" />
-                <span
-                  className="text-[9.5px] font-black uppercase tracking-[0.22em]"
-                  style={{ fontFamily: "'Press Start 2P', monospace" }}
-                >
-                  ??? · SEALED
-                </span>
-              </div>
-              <p className="mt-0.5 font-mono text-[8px] font-bold uppercase tracking-widest text-purple-300/85">
-                {incantation.sealTitle} · INCANTATION ACTIVE
-              </p>
-            </div>
-          </div>
-        )}
-
-        {visualState === 'destroyed' && (
+          {visualState === 'destroyed' && (
             <span className="inline-flex items-center gap-1 border border-emerald-700/80 bg-stone-950/90 px-2 py-0.5 text-[8px] font-black uppercase tracking-wider text-emerald-300/90">
               <Skull size={10} /> RUINED · CLOSED
             </span>
@@ -703,21 +687,25 @@ export function RealmCard({
           </div>
         )}
 
-        {visualState === 'mystery' && (
-          <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-purple-950/20">
-            <div className="border-y border-purple-400/80 bg-[#0d0518]/90 px-4 py-1.5 text-center shadow-[0_0_20px_rgba(168,85,247,0.5)]">
-              <div className="flex items-center justify-center gap-1.5 text-purple-200">
-                <Lock size={11} className="text-fuchsia-300" />
-                <span
-                  className="text-[9.5px] font-black uppercase tracking-[0.22em]"
-                  style={{ fontFamily: "'Press Start 2P', monospace" }}
-                >
-                  ??? · SEALED
+        {isPrereqLocked && (
+          <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-black/50">
+            <div
+              className={`border-y-2 px-4 py-1.5 text-center shadow-xl ${
+                isCursedReplayMode
+                  ? 'border-rose-400/80 bg-[#1a070d]/95'
+                  : 'border-emerald-400/80 bg-[#081a13]/95'
+              }`}
+            >
+              <div
+                className={`flex items-center justify-center gap-1.5 ${
+                  isCursedReplayMode ? 'text-rose-200' : 'text-emerald-200'
+                }`}
+              >
+                <Lock size={11} />
+                <span className="text-[9.5px] font-black uppercase tracking-[0.16em]">
+                  {prereqLockMessage}
                 </span>
               </div>
-              <p className="mt-0.5 font-mono text-[8px] font-bold uppercase tracking-widest text-purple-300/85">
-                {incantation.sealTitle} · INCANTATION ACTIVE
-              </p>
             </div>
           </div>
         )}
@@ -958,6 +946,19 @@ export function RealmCard({
             >
               <Lock size={14} className="text-fuchsia-300" />
               <span>??? · INCANTATION LOCKED</span>
+            </button>
+          ) : isPrereqLocked ? (
+            <button
+              type="button"
+              disabled
+              className={`flex h-10 w-full cursor-not-allowed items-center justify-center gap-2 border-2 text-[11px] font-black uppercase tracking-wider ${
+                isCursedReplayMode
+                  ? 'border-rose-900/80 bg-rose-950/60 text-rose-300/85'
+                  : 'border-emerald-900/80 bg-emerald-950/60 text-emerald-300/85'
+              }`}
+            >
+              <Lock size={13} />
+              <span>{prereqLockMessage}</span>
             </button>
           ) : isLocked ? (
             <button

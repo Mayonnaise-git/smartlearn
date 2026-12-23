@@ -485,12 +485,6 @@ export default function GameRealmPage() {
       .filter((item) => {
         if (realmWorldMode === 'mystery') return true;
         if (onlyCurrentNeeds && !item.isCurrentLearningNeed) return false;
-        if (realmWorldMode === 'cursed' || realmWorldMode === 'purified') {
-          const hasClearedAnyTier = (['easy', 'intermediate', 'advanced'] as GameDifficultyTier[]).some(
-            (t) => item.tierCompleted[t]
-          );
-          return item.isRealmOpen && hasClearedAnyTier;
-        }
         return true;
       })
       .sort((a, b) => a.alignment.weekStart - b.alignment.weekStart);
@@ -1187,8 +1181,8 @@ export default function GameRealmPage() {
                           worldModeOverride="mystery"
                           accessMode={evaluation.accessMode}
                           opensWeek={evaluation.alignment.weekStart}
-                          scheduleTag={`??? · SEALED`}
-                          footerRule="Sealed behind an arcane code incantation. Complete all realms to uncover."
+                          scheduleTag={`${evaluation.alignment.termPeriod.toUpperCase()} W${evaluation.alignment.weekStart}–W${evaluation.alignment.weekEnd}`}
+                          footerRule="Bound by an arcane code incantation. Complete all realms to uncover."
                         />
                       </div>
                     );
@@ -1262,9 +1256,14 @@ export default function GameRealmPage() {
                   const realmEntranceMode: RealmAccessMode =
                     entrancePassModes[evaluation.topicId as Cp1TopicId] || 'auto';
                   const needsRealmEntrancePass =
+                    realmWorldMode === 'auto' &&
                     entrancePassLoaded &&
                     (realmEntranceMode === 'auto' || realmEntranceMode === 'open') &&
                     !realmEntranceDone;
+
+                  const needsEasyPrereq =
+                    (realmWorldMode === 'cursed' || realmWorldMode === 'purified') &&
+                    completedTiersCount === 0;
 
                   const openRealmEntrancePass = () =>
                     setActiveEntrancePass({
@@ -1399,9 +1398,9 @@ export default function GameRealmPage() {
                       </div>
 
                       {/* Mastery-Gated Difficulty Tier Switcher (Locked Height) */}
-                      <div className="grid h-[26px] grid-cols-3 gap-1">
+                      <div className={`grid h-[26px] grid-cols-3 gap-1 ${needsEasyPrereq ? 'opacity-50' : ''}`}>
                         {(['easy', 'intermediate', 'advanced'] as GameDifficultyTier[]).map((tier) => {
-                          const unlocked = evaluation.unlockedTiers.includes(tier);
+                          const unlocked = !needsEasyPrereq && evaluation.unlockedTiers.includes(tier);
                           const isSelected = activeTier === tier;
                           const label = tier === 'easy' ? 'Easy' : tier === 'intermediate' ? 'Interm.' : 'Advanced';
                           return (
@@ -1413,12 +1412,14 @@ export default function GameRealmPage() {
                                 setSelectedTierByTopic((prev) => ({ ...prev, [evaluation.topicId]: tier }))
                               }
                               title={
-                                unlocked
-                                  ? `Select ${getTierLabel(tier)}`
-                                  : evaluation.nextUnlockRule || 'Locked by mastery rules'
+                                needsEasyPrereq
+                                  ? 'Finish easy difficulty first'
+                                  : unlocked
+                                    ? `Select ${getTierLabel(tier)}`
+                                    : evaluation.nextUnlockRule || 'Locked by mastery rules'
                               }
                               className={`flex h-full items-center justify-center gap-1 border px-2 text-[9px] font-black uppercase tracking-wider transition ${
-                                isSelected
+                                isSelected && unlocked
                                   ? 'border-amber-400 bg-amber-400 text-amber-950'
                                   : unlocked
                                     ? 'border-emerald-700 bg-[#0e241b] text-emerald-200 hover:border-amber-400/70'
@@ -1439,21 +1440,24 @@ export default function GameRealmPage() {
                         studentDifficulty={tierRating}
                         onSelect={startRealm}
                         worldModeOverride={realmWorldMode}
+                        prereqLockMessage={needsEasyPrereq ? 'Finish easy difficulty first' : null}
                         accessMode={evaluation.accessMode}
                         opensWeek={evaluation.alignment.weekStart}
                         completedTiersCount={completedTiersCount}
                         allTiersCompleted={allTiersCompleted}
                         scheduleTag={`${evaluation.alignment.termPeriod.toUpperCase()} W${evaluation.alignment.weekStart}–W${evaluation.alignment.weekEnd}`}
                         footerRule={
-                          realmWorldMode === 'cursed'
-                            ? 'Global Cursed Mode active — replaying the original cursed realm.'
-                            : realmWorldMode === 'purified'
-                              ? 'Global Purified Mode active — exploring the purified Eden realm.'
-                              : evaluation.nextUnlockRule
-                                ? `Rule: ${evaluation.nextUnlockRule
-                                    .replace(' (or reach 85% composite mastery) to master this competency.', ' to master competency.')
-                                    .replace('Foundational (Easy)', 'Foundational')}`
-                                : 'All difficulty tiers unlocked for this realm.'
+                          needsEasyPrereq
+                            ? 'Switch to Auto mode and finish Easy difficulty first to unlock.'
+                            : realmWorldMode === 'cursed'
+                              ? 'Global Cursed Mode active — replaying the original cursed realm.'
+                              : realmWorldMode === 'purified'
+                                ? 'Global Purified Mode active — exploring the purified Eden realm.'
+                                : evaluation.nextUnlockRule
+                                  ? `Rule: ${evaluation.nextUnlockRule
+                                      .replace(' (or reach 85% composite mastery) to master this competency.', ' to master competency.')
+                                      .replace('Foundational (Easy)', 'Foundational')}`
+                                  : 'All difficulty tiers unlocked for this realm.'
                         }
                       />
                     </div>
