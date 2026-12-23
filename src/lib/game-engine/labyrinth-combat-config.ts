@@ -40,10 +40,10 @@ export interface LabyrinthSceneAnchors {
 
 export const LABYRINTH_SCENE_ANCHORS: Record<GameDifficultyTier, LabyrinthSceneAnchors> = {
   easy: {
-    cannonPos: { x: 19.4, y: 34.8 },
-    operatorPos: { x: 15.2, y: 34.8 },
-    muzzlePos: { x: 23.2, y: 30.8 },
-    aerialMuzzlePos: { x: 21.4, y: 25.5 },
+    cannonPos: { x: 20.8, y: 34.5 },
+    operatorPos: { x: 17.8, y: 34.4 },
+    muzzlePos: { x: 24.0, y: 31.5 },
+    aerialMuzzlePos: { x: 22.4, y: 27.0 },
     bastionPos: { x: 18.0, y: 50.0 },
     portalPos: { x: 92.0, y: 51.0 },
     gateAttackSlots: [
@@ -76,10 +76,10 @@ export const LABYRINTH_SCENE_ANCHORS: Record<GameDifficultyTier, LabyrinthSceneA
   },
 
   intermediate: {
-    cannonPos: { x: 19.4, y: 34.8 },
-    operatorPos: { x: 15.2, y: 34.8 },
-    muzzlePos: { x: 23.2, y: 30.8 },
-    aerialMuzzlePos: { x: 21.4, y: 25.5 },
+    cannonPos: { x: 20.8, y: 34.5 },
+    operatorPos: { x: 17.8, y: 34.4 },
+    muzzlePos: { x: 24.0, y: 31.5 },
+    aerialMuzzlePos: { x: 22.4, y: 27.0 },
     bastionPos: { x: 18.0, y: 50.0 },
     portalPos: { x: 92.0, y: 58.0 },
     gateAttackSlots: [
@@ -116,10 +116,10 @@ export const LABYRINTH_SCENE_ANCHORS: Record<GameDifficultyTier, LabyrinthSceneA
   },
 
   advanced: {
-    cannonPos: { x: 19.4, y: 34.8 },
-    operatorPos: { x: 15.2, y: 34.8 },
-    muzzlePos: { x: 23.2, y: 30.8 },
-    aerialMuzzlePos: { x: 21.4, y: 25.5 },
+    cannonPos: { x: 20.8, y: 34.5 },
+    operatorPos: { x: 17.8, y: 34.4 },
+    muzzlePos: { x: 24.0, y: 31.5 },
+    aerialMuzzlePos: { x: 22.4, y: 27.0 },
     bastionPos: { x: 18.0, y: 50.0 },
     portalPos: { x: 94.0, y: 55.5 },
     gateAttackSlots: [
