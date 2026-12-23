@@ -2157,10 +2157,10 @@ export function LoopingLabyrinthDefeatCutscene({
               );
             })()}
 
-            {/* FINAL BOSS DIRECTLY BEHIND PROFESSOR CHRONO (Center-Back, towering & hammering her barrier — Veydrak flies HUGE!) */}
+            {/* FINAL BOSS DIRECTLY BEHIND PROFESSOR CHRONO (Center-Back, towering & hammering her barrier — Veydrak flies COLOSSAL!) */}
             <div
               className={`pointer-events-none absolute left-1/2 z-15 flex -translate-x-1/2 flex-col items-center justify-end ${
-                isVeydrak ? 'bottom-[14%] h-[84%]' : 'bottom-[15%] h-[66%]'
+                isVeydrak ? 'bottom-[6%] h-[106%]' : 'bottom-[15%] h-[66%]'
               }`}
               style={{
                 transform: `translateX(-50%) scale(${phase === 'final_act' ? 0.96 : 1})`,
@@ -2170,11 +2170,11 @@ export function LoopingLabyrinthDefeatCutscene({
               {/* Crimson-Cyan / Violet Boss Aura Halo behind the Boss */}
               <div
                 className={`pointer-events-none absolute bottom-[16%] left-1/2 -translate-x-1/2 rounded-full mix-blend-screen blur-2xl ${
-                  isVeydrak ? 'h-56 w-72' : 'h-44 w-44'
+                  isVeydrak ? 'h-72 w-96' : 'h-44 w-44'
                 }`}
                 style={{
                   background: isVeydrak
-                    ? 'radial-gradient(circle, rgba(168,85,247,0.58) 0%, rgba(56,189,248,0.42) 52%, transparent 76%)'
+                    ? 'radial-gradient(circle, rgba(168,85,247,0.62) 0%, rgba(56,189,248,0.44) 52%, transparent 76%)'
                     : 'radial-gradient(circle, rgba(56,189,248,0.45) 0%, rgba(244,63,94,0.48) 52%, transparent 76%)',
                 }}
               />
@@ -2182,14 +2182,16 @@ export function LoopingLabyrinthDefeatCutscene({
                 src={bossBehindSprite}
                 alt={tierCfg.boss.name}
                 className={`relative z-10 w-auto origin-bottom object-contain ${
-                  isVeydrak ? 'h-[96%]' : 'h-[92%]'
+                  isVeydrak ? 'h-full' : 'h-[92%]'
                 }`}
                 style={{
-                  transform: `translateY(${(bossImpactHit ? 5 : 0) + veydrakHoverY}px) scale(${bossImpactHit ? 1.04 : 1})`,
+                  transform: `translateY(${(bossImpactHit ? 5 : 0) + veydrakHoverY}px) scale(${
+                    isVeydrak ? (bossImpactHit ? 1.26 : 1.2) : bossImpactHit ? 1.04 : 1
+                  })`,
                   filter: bossImpactHit
                     ? 'drop-shadow(0 0 24px rgba(56,189,248,0.95)) drop-shadow(0 10px 14px rgba(0,0,0,0.9)) brightness(1.12)'
                     : isVeydrak
-                      ? 'drop-shadow(0 0 22px rgba(168,85,247,0.85)) drop-shadow(0 10px 14px rgba(0,0,0,0.9))'
+                      ? 'drop-shadow(0 0 24px rgba(168,85,247,0.9)) drop-shadow(0 10px 14px rgba(0,0,0,0.9))'
                       : 'drop-shadow(0 0 18px rgba(244,63,94,0.75)) drop-shadow(0 10px 14px rgba(0,0,0,0.9))',
                 }}
               />
