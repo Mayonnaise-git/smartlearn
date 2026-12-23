@@ -534,6 +534,7 @@ export function LoopingLabyrinthGame({
       <LoopingLabyrinthIntroCutscene
         tier={tier}
         characterConfig={characterConfig}
+        isPurified={isAlreadyPurified}
         onStartBattle={() => {
           simRef.current = createLabyrinthSimState(tier);
           setPhase('playing');

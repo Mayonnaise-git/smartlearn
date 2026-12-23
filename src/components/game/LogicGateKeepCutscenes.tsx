@@ -84,17 +84,19 @@ export function LogicGateCutsceneBackdrop({
 interface LogicGateIntroCutsceneProps {
   tier: GameDifficultyTier;
   characterConfig: CharacterConfig;
+  isPurified?: boolean;
   onDone: () => void;
 }
 
 export function LogicGateIntroCutscene({
   tier,
   characterConfig,
+  isPurified = false,
   onDone,
 }: LogicGateIntroCutsceneProps) {
   const [step, setStep] = useState<0 | 1 | 2>(0);
   const tierInfo = LOGIC_GATE_TIERS[tier];
-  const settingId = settingIdForTier(tier);
+  const settingId = isPurified ? 'eden' : settingIdForTier(tier);
   const setting = LOGIC_GATE_SETTINGS[settingId];
 
   useEffect(() => {

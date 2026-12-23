@@ -138,10 +138,12 @@ const FEATHER_ALL_MASK: React.CSSProperties = {
 export function LoopingLabyrinthIntroCutscene({
   tier,
   characterConfig,
+  isPurified = false,
   onStartBattle,
 }: {
   tier: GameDifficultyTier;
   characterConfig: CharacterConfig;
+  isPurified?: boolean;
   onStartBattle: () => void;
 }) {
   const [beat, setBeat] = useState<0 | 1 | 2 | 3>(0);
@@ -162,7 +164,7 @@ export function LoopingLabyrinthIntroCutscene({
       line: 'Hero, take the Watchtower Chrono-Cannon! Wind the temporal crank, trace every C++ loop, and blast the horde before they breach our gates!',
     },
     {
-      tag: `${tierCfg.atmosphereName.toUpperCase()} · ENEMY VANGUARD`,
+      tag: `${isPurified ? 'PURIFIED EDEN' : tierCfg.atmosphereName.toUpperCase()} · ENEMY VANGUARD`,
       speaker: 'MASTER CHRONO · TACTICAL BRIEFING',
       line: `Scout report: ${tierCfg.enemies.map((e) => e.name).join(', ')} are pouring through the Rift! Watch their speed and armor—every correct loop answer unleashes a barrage!`,
     },
@@ -265,9 +267,15 @@ export function LoopingLabyrinthIntroCutscene({
           transform: `translate(${shakeX}px, ${shakeY}px)`,
         }}
       >
-        {/* Backdrop: Sanctuary Attacked (Beat 0-1) -> Tier Map (Beat 2-3) */}
+        {/* Backdrop: Sanctuary Attacked (Beat 0-1) -> Tier Map (Beat 2-3, Eden when purified) */}
         <img
-          src={beat >= 2 ? tierCfg.bgActive : LABYRINTH_ASSETS.sanctuaryAttacked}
+          src={
+            beat >= 2
+              ? isPurified
+                ? tierCfg.bgEden
+                : tierCfg.bgActive
+              : LABYRINTH_ASSETS.sanctuaryAttacked
+          }
           alt="Chrono Sanctuary Stage"
           className="h-full w-full object-cover transition-all duration-500"
           style={{

@@ -865,6 +865,7 @@ export function LogicGateKeepGame({
       <LogicGateIntroCutscene
         tier={tier}
         characterConfig={characterConfig}
+        isPurified={isAlreadyPurified}
         onDone={() => setPhase('playing')}
       />
     );
