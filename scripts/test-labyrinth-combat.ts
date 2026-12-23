@@ -154,9 +154,8 @@ function runMonteCarlo(
     const sim = createLabyrinthSimState(tier);
     const acc = accuracyMin + rng() * (accuracyMax - accuracyMin);
     let mainRemaining = cfg.questionBudget;
-    let missedCount = 0;
-    let inOvertime = false;
-    let overtimeRemaining = 0;
+    let inReserve = false;
+    let reserveRemaining = 0;
     let answerSeq = 0;
 
     // First question thinking time (6–10s) + 0.7s anti-mash
@@ -168,7 +167,18 @@ function runMonteCarlo(
       stepLabyrinthSimulation(sim, DT);
       if (sim.status !== 'running') break;
 
-      const hasQuestions = mainRemaining > 0 || (inOvertime && overtimeRemaining > 0);
+      const hasQuestions = mainRemaining > 0 || (inReserve && reserveRemaining > 0);
+      if (
+        !hasQuestions &&
+        sim.queuedShots.length === 0 &&
+        sim.projectiles.length === 0 &&
+        (sim.enemies.length > 0 || sim.pendingSpawns.length > 0)
+      ) {
+        // Out of all main + 5 reserve shells with enemies alive -> avatar flees (Defeat)
+        sim.status = 'defeat';
+        break;
+      }
+
       if (
         hasQuestions &&
         sim.elapsedSec >= nextAnswerAtSec &&
@@ -177,16 +187,18 @@ function runMonteCarlo(
         const isCorrect = rng() < acc;
         answerSeq++;
 
-        if (!inOvertime) {
+        let extraReloadSec = 0;
+        if (!inReserve) {
           mainRemaining--;
-          if (!isCorrect) missedCount++;
-          if (mainRemaining === 0 && missedCount > 0) {
-            inOvertime = true;
-            overtimeRemaining = missedCount;
+          if (mainRemaining === 0) {
+            // Avatar finds +5 extra uncredited reserve shells and reloads (2.1s)
+            inReserve = true;
+            reserveRemaining = cfg.extraReserveShots;
             overtimeUsed++;
+            extraReloadSec = 2.1;
           }
         } else {
-          overtimeRemaining--;
+          reserveRemaining--;
         }
 
         const res = triggerAnswerCannonAttack(sim, isCorrect, answerSeq, rng);
@@ -197,7 +209,7 @@ function runMonteCarlo(
 
         const thinkSec = 6 + rng() * 4;
         const postDelay = isCorrect ? 0.9 : cfg.wrongAnswerJamSec;
-        nextAnswerAtSec = sim.elapsedSec + postDelay + cfg.antiMashLockSec + thinkSec;
+        nextAnswerAtSec = sim.elapsedSec + postDelay + extraReloadSec + cfg.antiMashLockSec + thinkSec;
       }
     }
 

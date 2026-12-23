@@ -1039,6 +1039,45 @@ export function generateLabyrinthQuestionDeck(tier: GameDifficultyTier): LoopEnc
   return shuffleArray(pool).slice(0, targetCount).map(shuffleMcqOptions);
 }
 
+/**
+ * Generates the uncredited Emergency Reserve deck (+5 extra shells) once the main
+ * 10 / 15 / 20 credited questions are spent. Prioritizes missed questions first,
+ * then tops up to `count` (5) with freshly shuffled review questions from the tier pool.
+ */
+export function generateReserveQuestionDeck(
+  tier: GameDifficultyTier,
+  missedQuestions: LoopEncounterQuestion[],
+  count: number = 5
+): LoopEncounterQuestion[] {
+  const pool =
+    tier === 'easy'
+      ? EASY_QUESTIONS
+      : tier === 'intermediate'
+        ? INTERMEDIATE_QUESTIONS
+        : ADVANCED_QUESTIONS;
+
+  const chosen: LoopEncounterQuestion[] = [];
+  const usedIds = new Set<string>();
+
+  for (const q of shuffleArray(missedQuestions)) {
+    if (chosen.length >= count) break;
+    if (!usedIds.has(q.id)) {
+      usedIds.add(q.id);
+      chosen.push(shuffleMcqOptions(q));
+    }
+  }
+
+  for (const q of shuffleArray(pool)) {
+    if (chosen.length >= count) break;
+    if (!usedIds.has(q.id)) {
+      usedIds.add(q.id);
+      chosen.push(shuffleMcqOptions(q));
+    }
+  }
+
+  return chosen.slice(0, count);
+}
+
 export function generateLabyrinthRun(tier: GameDifficultyTier): GeneratedLabyrinthWave[] {
   const cfg = LABYRINTH_TIERS[tier];
   const deck = generateLabyrinthQuestionDeck(tier);

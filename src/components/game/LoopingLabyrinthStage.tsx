@@ -24,6 +24,12 @@ interface LoopingLabyrinthStageProps {
   cloLabel: string;
   speaker: string;
   dialogue: string;
+  /** True during the dramatic "+5 Extra Shells Found & Reloading" sequence */
+  reserveReloadActive?: boolean;
+  /** Remaining emergency reserve shells (1..5) when in reserve phase */
+  reserveShellsLeft?: number;
+  /** True when all reserve shells are spent and operator flees to face the inevitable */
+  isFleeing?: boolean;
 }
 
 export function LoopingLabyrinthStage({
@@ -34,6 +40,9 @@ export function LoopingLabyrinthStage({
   cloLabel,
   speaker,
   dialogue,
+  reserveReloadActive = false,
+  reserveShellsLeft = 0,
+  isFleeing = false,
 }: LoopingLabyrinthStageProps) {
   const anchors = LABYRINTH_SCENE_ANCHORS[sim.tier];
   const bastionHpPct = Math.max(0, Math.min(100, (sim.bastionHp / sim.bastionMaxHp) * 100));
@@ -211,22 +220,86 @@ export function LoopingLabyrinthStage({
         </div>
       )}
 
-      {/* Left Watchtower Rooftop: Swordless Cannon Operator Avatar (grounded at operatorPos) */}
+      {/* Left Watchtower Rooftop: Swordless Cannon Operator Avatar (reloads +5 reserve OR flees!) */}
       <div
-        className="pointer-events-none absolute -translate-x-1/2 -translate-y-full"
+        className="pointer-events-none absolute -translate-x-1/2 -translate-y-full transition-all duration-700"
         style={{
           left: `${anchors.operatorPos.x}%`,
           top: `${anchors.operatorPos.y}%`,
           zIndex: Math.round(anchors.operatorPos.y * 10) + 1,
+          transform: isFleeing
+            ? 'translate(-260%, -100%) scaleX(-1)'
+            : 'translate(-50%, -100%)',
+          opacity: isFleeing ? 0 : 1,
         }}
       >
         <CannonOperatorAvatar
           config={characterConfig}
-          state={sim.operatorState}
+          state={reserveReloadActive ? 'reloading' : sim.operatorState}
           cannonMode={sim.cannonMode}
           className="h-14 sm:h-16 w-auto"
         />
       </div>
+
+      {/* Dramatic In-Stage "+5 Extra Shells Found & Reloading" Visual Banner */}
+      {reserveReloadActive && (
+        <div className="pointer-events-none absolute left-1/2 top-[28%] z-[970] -translate-x-1/2 -translate-y-1/2">
+          <div className="flex flex-col items-center rounded-sm border-2 border-amber-400 bg-[#1a1204]/95 px-5 py-3 text-center shadow-[0_0_32px_rgba(251,191,36,0.65)]">
+            <span className="text-[10px] font-black uppercase tracking-widest text-amber-300">
+              EMERGENCY RESERVE FOUND!
+            </span>
+            <div className="mt-1 text-sm sm:text-base font-black text-amber-100">
+              Avatar Found +5 Extra Chrono-Shells &amp; Reloads the Cannon!
+            </div>
+            <div className="mt-2 flex items-center gap-1.5">
+              {[0, 1, 2, 3, 4].map((i) => (
+                <img
+                  key={i}
+                  src={LABYRINTH_ASSETS.vfxBolt}
+                  alt=""
+                  className="h-6 w-auto animate-pulse drop-shadow-[0_0_8px_rgba(250,204,21,0.95)]"
+                  style={{ animationDelay: `${i * 90}ms` }}
+                />
+              ))}
+            </div>
+            <span className="mt-1 text-[10px] font-mono text-amber-200/90">
+              Uncredited Last Stand · Eliminate the remaining monsters or flee!
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Dramatic In-Stage "Out of Ammo — Fleeing the Watchtower" Banner */}
+      {isFleeing && (
+        <div className="pointer-events-none absolute left-1/2 top-[30%] z-[975] -translate-x-1/2 -translate-y-1/2">
+          <div className="flex flex-col items-center rounded-sm border-2 border-rose-500 bg-[#1c060c]/95 px-5 py-3 text-center shadow-[0_0_32px_rgba(244,63,94,0.75)]">
+            <span className="text-[10px] font-black uppercase tracking-widest text-rose-400">
+              0 CHRONO-SHELLS REMAINING
+            </span>
+            <div className="mt-1 text-sm sm:text-base font-black text-rose-100">
+              Cannon Dry — Avatar Flees the Watchtower to Face the Inevitable...
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Compact Reserve Ammo Indicator floating over Watchtower when in Reserve Phase */}
+      {!reserveReloadActive && !isFleeing && reserveShellsLeft > 0 && (
+        <div
+          className="pointer-events-none absolute z-[955] -translate-x-1/2"
+          style={{ left: `${anchors.cannonPos.x}%`, top: `${anchors.cannonPos.y - 24}%` }}
+        >
+          <div className="flex items-center gap-1 rounded-sm border border-amber-400/90 bg-amber-950/92 px-2 py-0.5 text-[9px] font-black uppercase text-amber-200 shadow">
+            <span>RESERVE</span>
+            {Array.from({ length: reserveShellsLeft }).map((_, idx) => (
+              <span
+                key={idx}
+                className="inline-block h-2 w-1.5 rounded-[1px] bg-amber-300 shadow-[0_0_4px_rgba(250,204,21,0.9)]"
+              />
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Left Watchtower Rooftop: Grounded Chrono-Cannon (recoil + aerial upward elevation) */}
       <div

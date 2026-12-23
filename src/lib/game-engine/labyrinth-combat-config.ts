@@ -436,6 +436,8 @@ export function getEnemyCombatConfig(enemyId: string): EnemyCombatConfig {
 
 export interface TierCannonBalanceConfig {
   questionBudget: number;
+  /** Extra uncredited emergency reserve shells found after main budget is spent */
+  extraReserveShots: number;
   bastionMaxHp: number;
   directHitMin: number;
   directHitMax: number;
@@ -449,6 +451,7 @@ export interface TierCannonBalanceConfig {
 export const LABYRINTH_TIER_CANNON_CONFIG: Record<GameDifficultyTier, TierCannonBalanceConfig> = {
   easy: {
     questionBudget: 10,
+    extraReserveShots: 5,
     bastionMaxHp: 100,
     directHitMin: 8,
     directHitMax: 12,
@@ -460,6 +463,7 @@ export const LABYRINTH_TIER_CANNON_CONFIG: Record<GameDifficultyTier, TierCannon
   },
   intermediate: {
     questionBudget: 15,
+    extraReserveShots: 5,
     bastionMaxHp: 100,
     directHitMin: 11,
     directHitMax: 17,
@@ -471,6 +475,7 @@ export const LABYRINTH_TIER_CANNON_CONFIG: Record<GameDifficultyTier, TierCannon
   },
   advanced: {
     questionBudget: 20,
+    extraReserveShots: 5,
     bastionMaxHp: 100,
     directHitMin: 14,
     directHitMax: 22,

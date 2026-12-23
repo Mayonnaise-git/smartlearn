@@ -390,11 +390,13 @@ export function LoopingLabyrinthVictoryCutscene({
 export function LoopingLabyrinthDefeatCutscene({
   tier,
   reason,
+  outOfAmmo = false,
   onRetry,
   onExit,
 }: {
   tier: GameDifficultyTier;
   reason: 'hearts' | 'timeout' | 'anticheat';
+  outOfAmmo?: boolean;
   onRetry: () => void;
   onExit: () => void;
 }) {
@@ -476,9 +478,11 @@ export function LoopingLabyrinthDefeatCutscene({
         <div className="absolute inset-x-3 top-3 z-30 flex items-center justify-between">
           <span className="inline-flex items-center gap-1.5 rounded-sm border border-rose-500 bg-rose-950/90 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-rose-200">
             <ShieldAlert size={12} />{' '}
-            {reason === 'timeout'
-              ? 'TIME EXPIRED · INFINITE LOOP BREACH'
-              : `SANCTUARY BREACHED · ${tier.toUpperCase()} SWARM`}
+            {outOfAmmo
+              ? 'AMMO DEPLETED · FORCED TO FLEE'
+              : reason === 'timeout'
+                ? 'TIME EXPIRED · INFINITE LOOP BREACH'
+                : `SANCTUARY BREACHED · ${tier.toUpperCase()} SWARM`}
           </span>
         </div>
       </div>
@@ -489,8 +493,17 @@ export function LoopingLabyrinthDefeatCutscene({
             {tierCfg.boss.name.toUpperCase()} · {tier.toUpperCase()} TIER BREACH
           </div>
           <p className="mt-1 text-xs sm:text-sm text-rose-100">
-            The {tier} horde ({tierCfg.enemies.map((e) => e.name).join(', ')}) and{' '}
-            <strong>{tierCfg.boss.name}</strong> trampled the Chrono Sanctuary! Rewind and reinforce your C++ loop logic to hold the line.
+            {outOfAmmo ? (
+              <>
+                Even after loading the <strong>5 emergency reserve shells</strong>, your Chrono-Cannon ran dry and you were forced to flee the Watchtower—leaving{' '}
+                <strong>{tierCfg.boss.name}</strong> and the {tier} swarm to trample the Chrono Sanctuary!
+              </>
+            ) : (
+              <>
+                The {tier} horde ({tierCfg.enemies.map((e) => e.name).join(', ')}) and{' '}
+                <strong>{tierCfg.boss.name}</strong> trampled the Chrono Sanctuary! Rewind and reinforce your C++ loop logic to hold the line.
+              </>
+            )}
           </p>
         </div>
 

@@ -27,7 +27,7 @@ import {
   LABYRINTH_ASSETS,
   LABYRINTH_TIERS,
   generateLabyrinthQuestionDeck,
-  shuffleMcqOptions,
+  generateReserveQuestionDeck,
   type LoopEncounterQuestion,
 } from '@/lib/game-engine/looping-labyrinth-bank';
 import { LABYRINTH_TIER_CANNON_CONFIG } from '@/lib/game-engine/labyrinth-combat-config';
@@ -85,13 +85,16 @@ export function LoopingLabyrinthGame({
   const tierCfg = LABYRINTH_TIERS[tier];
   const tierBalance = LABYRINTH_TIER_CANNON_CONFIG[tier];
 
-  // Fixed 10 / 15 / 20 MCQ-only deck + Chrono-Echo Overtime queue (ONLY previously missed questions!)
+  // Fixed 10 / 15 / 20 CREDITED MCQ deck + 5 uncredited Emergency Reserve shells
   const [questionDeck, setQuestionDeck] = useState<LoopEncounterQuestion[]>(() =>
     generateLabyrinthQuestionDeck(tier)
   );
   const [questionIdx, setQuestionIdx] = useState(0);
-  const [isOvertime, setIsOvertime] = useState(false);
+  const [isReservePhase, setIsReservePhase] = useState(false);
+  const [reserveReloadActive, setReserveReloadActive] = useState(false);
   const [deckExhausted, setDeckExhausted] = useState(false);
+  const [isFleeing, setIsFleeing] = useState(false);
+  const [defeatOutOfAmmo, setDefeatOutOfAmmo] = useState(false);
   const missedQueueRef = useRef<LoopEncounterQuestion[]>([]);
 
   // Centralized Real-Time Tower Defense Simulation State
@@ -99,8 +102,9 @@ export function LoopingLabyrinthGame({
   const [renderTick, setRenderTick] = useState(0);
 
   const [phase, setPhase] = useState<GamePhase>('intro');
-  const [answeredCount, setAnsweredCount] = useState(0);
-  const [correctCount, setCorrectCount] = useState(0);
+  // ONLY the first 10 / 15 / 20 questions are credited toward student grading!
+  const [creditedAnswered, setCreditedAnswered] = useState(0);
+  const [creditedCorrect, setCreditedCorrect] = useState(0);
   const [streak, setStreak] = useState(0);
   const [bestStreak, setBestStreak] = useState(0);
   const [missedConcepts, setMissedConcepts] = useState<string[]>([]);
@@ -122,10 +126,15 @@ export function LoopingLabyrinthGame({
 
   const answerSeqRef = useRef(0);
   const completionSentRef = useRef(false);
+  const deckExhaustedRef = useRef(false);
+  const fleeingTriggeredRef = useRef(false);
   const nextQuestionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const antiMashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const reloadBannerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const fleeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const currentQuestion = !deckExhausted ? questionDeck[questionIdx] ?? null : null;
+  const currentQuestion =
+    !deckExhausted && !reserveReloadActive ? questionDeck[questionIdx] ?? null : null;
 
   // Apply 0.7s anti-mash lock whenever a new question appears during active gameplay
   useEffect(() => {
@@ -139,13 +148,15 @@ export function LoopingLabyrinthGame({
     antiMashTimerRef.current = setTimeout(() => {
       setAntiMashLocked(false);
     }, Math.round(tierBalance.antiMashLockSec * 1000));
-  }, [phase, questionIdx, isOvertime, currentQuestion, tierBalance.antiMashLockSec]);
+  }, [phase, questionIdx, isReservePhase, currentQuestion, tierBalance.antiMashLockSec]);
 
   // Clear pending timers on unmount
   useEffect(() => {
     return () => {
       if (nextQuestionTimerRef.current) clearTimeout(nextQuestionTimerRef.current);
       if (antiMashTimerRef.current) clearTimeout(antiMashTimerRef.current);
+      if (reloadBannerTimerRef.current) clearTimeout(reloadBannerTimerRef.current);
+      if (fleeTimerRef.current) clearTimeout(fleeTimerRef.current);
     };
   }, []);
 
@@ -192,8 +203,8 @@ export function LoopingLabyrinthGame({
         completionSentRef.current = true;
         playSfx('win');
         setPhase('victory_cutscene');
-        const total = Math.max(1, answeredCount);
-        void onComplete(Math.min(correctCount, total), total);
+        const creditedTotal = Math.max(1, Math.min(creditedAnswered, tierBalance.questionBudget));
+        void onComplete(Math.min(creditedCorrect, creditedTotal), creditedTotal);
         return;
       }
 
@@ -202,9 +213,34 @@ export function LoopingLabyrinthGame({
         playSfx('lose');
         setFailReason('hearts');
         setPhase('defeat_cutscene');
-        const total = Math.max(1, answeredCount);
-        void onFailed(Math.min(correctCount, total), total, 'hearts');
+        const creditedTotal = Math.max(1, Math.min(creditedAnswered, tierBalance.questionBudget));
+        void onFailed(Math.min(creditedCorrect, creditedTotal), creditedTotal, 'hearts');
         return;
+      }
+
+      // If all 10/15/20 main + 5 reserve shells are spent AND all shots have resolved,
+      // yet enemies remain alive -> Avatar flees the Watchtower & faces the inevitable defeat!
+      if (
+        deckExhaustedRef.current &&
+        !fleeingTriggeredRef.current &&
+        sim.queuedShots.length === 0 &&
+        sim.projectiles.length === 0 &&
+        (sim.enemies.length > 0 || sim.pendingSpawns.length > 0)
+      ) {
+        fleeingTriggeredRef.current = true;
+        setIsFleeing(true);
+        setDefeatOutOfAmmo(true);
+        playSfx('lose');
+        fleeTimerRef.current = setTimeout(() => {
+          if (!completionSentRef.current) {
+            completionSentRef.current = true;
+            simRef.current.status = 'defeat';
+            setFailReason('hearts');
+            setPhase('defeat_cutscene');
+            const creditedTotal = Math.max(1, Math.min(creditedAnswered, tierBalance.questionBudget));
+            void onFailed(Math.min(creditedCorrect, creditedTotal), creditedTotal, 'hearts');
+          }
+        }, 1800);
       }
 
       setRenderTick((t) => (t + 1) % 1000000);
@@ -213,7 +249,15 @@ export function LoopingLabyrinthGame({
 
     rafId = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(rafId);
-  }, [phase, playSfx, answeredCount, correctCount, onComplete, onFailed]);
+  }, [
+    phase,
+    playSfx,
+    creditedAnswered,
+    creditedCorrect,
+    tierBalance.questionBudget,
+    onComplete,
+    onFailed,
+  ]);
 
   // Whole-realm countdown timer
   useEffect(() => {
@@ -225,8 +269,8 @@ export function LoopingLabyrinthGame({
         playSfx('lose');
         setFailReason('timeout');
         setPhase('defeat_cutscene');
-        const total = Math.max(1, answeredCount);
-        void onFailed(Math.min(correctCount, total), total, 'timeout');
+        const creditedTotal = Math.max(1, Math.min(creditedAnswered, tierBalance.questionBudget));
+        void onFailed(Math.min(creditedCorrect, creditedTotal), creditedTotal, 'timeout');
       }
       return;
     }
@@ -234,7 +278,15 @@ export function LoopingLabyrinthGame({
       setRemainingSec((s) => (s !== null ? Math.max(0, s - 1) : null));
     }, 1000);
     return () => clearTimeout(id);
-  }, [phase, remainingSec, answeredCount, correctCount, onFailed, playSfx]);
+  }, [
+    phase,
+    remainingSec,
+    creditedAnswered,
+    creditedCorrect,
+    tierBalance.questionBudget,
+    onFailed,
+    playSfx,
+  ]);
 
   // ── Immediate MCQ Confirmation -> Fire on Correct OR Jam on Wrong ──────────
   const confirmAnswerAndFire = useCallback(
@@ -243,6 +295,7 @@ export function LoopingLabyrinthGame({
         answerLocked ||
         antiMashLocked ||
         deckExhausted ||
+        reserveReloadActive ||
         phase !== 'playing' ||
         !currentQuestion ||
         simRef.current.cannonJamTimerSec > 0
@@ -254,9 +307,15 @@ export function LoopingLabyrinthGame({
       setAnswerLocked(true);
       const seqId = ++answerSeqRef.current;
 
-      setAnsweredCount((c) => c + 1);
+      // Credit ONLY the first 10 / 15 / 20 main questions toward student score!
+      if (!isReservePhase) {
+        setCreditedAnswered((c) => c + 1);
+        if (isCorrect) {
+          setCreditedCorrect((c) => c + 1);
+        }
+      }
+
       if (isCorrect) {
-        setCorrectCount((c) => c + 1);
         setStreak((s) => {
           const next = s + 1;
           setBestStreak((b) => Math.max(b, next));
@@ -265,8 +324,7 @@ export function LoopingLabyrinthGame({
       } else {
         setStreak(0);
         playSfx('lose');
-        // Record missed question for limited Chrono-Echo Overtime (only on first pass)
-        if (!isOvertime) {
+        if (!isReservePhase) {
           missedQueueRef.current.push(currentQuestion);
         }
         setMissedConcepts((prev) =>
@@ -308,15 +366,29 @@ export function LoopingLabyrinthGame({
         const nextIdx = questionIdx + 1;
         if (nextIdx < questionDeck.length) {
           setQuestionIdx(nextIdx);
-        } else if (!isOvertime && missedQueueRef.current.length > 0) {
-          // Chrono-Echo Overtime: re-present ONLY previously missed questions (one retry pass)
-          const retryDeck = missedQueueRef.current.map(shuffleMcqOptions);
+        } else if (!isReservePhase) {
+          // Main 10/15/20 credited questions spent -> Avatar finds +5 extra reserve shells & reloads!
+          const reserveDeck = generateReserveQuestionDeck(
+            tier,
+            missedQueueRef.current,
+            tierBalance.extraReserveShots
+          );
           missedQueueRef.current = [];
-          setIsOvertime(true);
-          setQuestionDeck(retryDeck);
-          setQuestionIdx(0);
+          setIsReservePhase(true);
+          setReserveReloadActive(true);
+          simRef.current.operatorState = 'reloading';
+          simRef.current.operatorStateTimerSec = 2.1;
+          playSfx('boss');
+
+          if (reloadBannerTimerRef.current) clearTimeout(reloadBannerTimerRef.current);
+          reloadBannerTimerRef.current = setTimeout(() => {
+            setReserveReloadActive(false);
+            setQuestionDeck(reserveDeck);
+            setQuestionIdx(0);
+          }, 2100);
         } else {
-          // No unlimited overtime — question budget & missed retries exhausted
+          // All 5 extra reserve shells spent -> wait for in-flight shots, then flee if enemies survive!
+          deckExhaustedRef.current = true;
           setDeckExhausted(true);
         }
       }, advanceDelayMs);
@@ -325,11 +397,14 @@ export function LoopingLabyrinthGame({
       answerLocked,
       antiMashLocked,
       deckExhausted,
+      reserveReloadActive,
       phase,
       currentQuestion,
-      isOvertime,
+      isReservePhase,
       playSfx,
+      tier,
       tierBalance.wrongAnswerJamSec,
+      tierBalance.extraReserveShots,
       questionIdx,
       questionDeck.length,
     ]
@@ -340,6 +415,7 @@ export function LoopingLabyrinthGame({
     if (
       answerLocked ||
       antiMashLocked ||
+      reserveReloadActive ||
       !currentQuestion ||
       simRef.current.cannonJamTimerSec > 0
     ) {
@@ -362,16 +438,23 @@ export function LoopingLabyrinthGame({
   const handleRestart = () => {
     if (nextQuestionTimerRef.current) clearTimeout(nextQuestionTimerRef.current);
     if (antiMashTimerRef.current) clearTimeout(antiMashTimerRef.current);
+    if (reloadBannerTimerRef.current) clearTimeout(reloadBannerTimerRef.current);
+    if (fleeTimerRef.current) clearTimeout(fleeTimerRef.current);
     completionSentRef.current = false;
+    deckExhaustedRef.current = false;
+    fleeingTriggeredRef.current = false;
     answerSeqRef.current = 0;
     missedQueueRef.current = [];
     simRef.current = createLabyrinthSimState(tier);
     setQuestionDeck(generateLabyrinthQuestionDeck(tier));
     setQuestionIdx(0);
-    setIsOvertime(false);
+    setIsReservePhase(false);
+    setReserveReloadActive(false);
     setDeckExhausted(false);
-    setAnsweredCount(0);
-    setCorrectCount(0);
+    setIsFleeing(false);
+    setDefeatOutOfAmmo(false);
+    setCreditedAnswered(0);
+    setCreditedCorrect(0);
     setStreak(0);
     setBestStreak(0);
     setMissedConcepts([]);
@@ -416,7 +499,8 @@ export function LoopingLabyrinthGame({
 
   // ── PHASE 3B: VICTORY SUMMARY SCREEN ───────────────────────────────────────
   if (phase === 'victory') {
-    const accuracy = Math.round((correctCount / Math.max(1, answeredCount)) * 100);
+    const creditedTotal = Math.max(1, Math.min(creditedAnswered, tierBalance.questionBudget));
+    const accuracy = Math.round((creditedCorrect / creditedTotal) * 100);
     return (
       <div className="overflow-hidden rounded-sm border-2 border-emerald-400/90 bg-[#071512] shadow-[0_8px_0_#030b09]">
         <div className="relative aspect-[1820/520] w-full overflow-hidden">
@@ -500,6 +584,7 @@ export function LoopingLabyrinthGame({
       <LoopingLabyrinthDefeatCutscene
         tier={tier}
         reason={failReason}
+        outOfAmmo={defeatOutOfAmmo}
         onRetry={handleRestart}
         onExit={onExit}
       />
@@ -542,13 +627,13 @@ export function LoopingLabyrinthGame({
             <div className={REALM_UI_TOKENS.hudDivider} />
             <span
               className={`font-mono text-xs font-bold ${
-                isOvertime ? 'text-amber-300' : 'text-slate-200'
+                isReservePhase ? 'text-amber-300' : 'text-slate-200'
               }`}
             >
               {deckExhausted
-                ? 'CELLS DEPLETED'
-                : isOvertime
-                  ? `CHRONO-ECHO ${questionIdx + 1}/${questionDeck.length}`
+                ? '0 SHELLS LEFT'
+                : isReservePhase
+                  ? `RESERVE ${questionIdx + 1}/${tierBalance.extraReserveShots} (UNCREDITED)`
                   : `Q ${questionIdx + 1}/${tierBalance.questionBudget}`}
             </span>
             {streak >= 2 && (
@@ -598,18 +683,40 @@ export function LoopingLabyrinthGame({
           cloLabel={currentQuestion?.cloFocus || 'CP1-CLO3 · Iteration & Loops'}
           speaker={stageSpeaker}
           dialogue={stageDialogue}
+          reserveReloadActive={reserveReloadActive}
+          reserveShellsLeft={
+            isReservePhase && !deckExhausted
+              ? Math.max(0, questionDeck.length - questionIdx)
+              : 0
+          }
+          isFleeing={isFleeing}
         />
 
         {/* Answer-Driven MCQ-Only Cannon Control Terminal (NO Submit Button, Anti-Spam Jam) */}
-        {deckExhausted ? (
+        {reserveReloadActive ? (
           <div className={REALM_UI_TOKENS.terminalOuter}>
             <div className={`${REALM_UI_TOKENS.terminalInner} flex flex-col items-center justify-center py-6 text-center`}>
-              <AlertTriangle size={22} className="text-amber-400" />
-              <div className="mt-2 text-xs font-black uppercase tracking-wider text-amber-200">
-                Chrono-Cells Depleted — All Questions &amp; Missed Retries Exhausted
+              <div className="text-xs font-black uppercase tracking-widest text-amber-300">
+                EMERGENCY RESERVE · RELOADING +5 EXTRA CHRONO-SHELLS
+              </div>
+              <p className="mt-1 max-w-lg text-[11px] text-amber-100/90">
+                Your first {tierBalance.questionBudget} graded questions are locked in ({creditedCorrect}/{tierBalance.questionBudget} credited). Your avatar found 5 extra reserve shells—finish off the remaining monsters before they overrun the Sanctuary!
+              </p>
+            </div>
+          </div>
+        ) : deckExhausted ? (
+          <div className={REALM_UI_TOKENS.terminalOuter}>
+            <div className={`${REALM_UI_TOKENS.terminalInner} flex flex-col items-center justify-center py-6 text-center`}>
+              <AlertTriangle size={22} className="text-rose-400" />
+              <div className="mt-2 text-xs font-black uppercase tracking-wider text-rose-200">
+                {isFleeing
+                  ? '0 Shells Left — Fleeing the Watchtower...'
+                  : 'Final Reserve Shells Resolving...'}
               </div>
               <p className="mt-1 max-w-md text-[11px] text-slate-300">
-                Hold the line! Remaining shots are resolving while surviving enemies march on the Bastion.
+                {isFleeing
+                  ? 'The Chrono-Cannon is dry. Brace for the inevitable as the horde breaches the Sanctuary!'
+                  : 'Waiting for your final projectiles to strike—if any monsters survive, you will be forced to flee!'}
               </p>
             </div>
           </div>
@@ -621,8 +728,8 @@ export function LoopingLabyrinthGame({
                   <div className={REALM_UI_TOKENS.terminalTitle}>
                     <Code2 size={14} />
                     <span>
-                      {isOvertime
-                        ? 'CHRONO-ECHO OVERTIME (RETRY MISSED LOOP QUESTION)'
+                      {isReservePhase
+                        ? `EMERGENCY RESERVE SHELL ${questionIdx + 1}/${tierBalance.extraReserveShots} (UNCREDITED — FINISH THE WAVE!)`
                         : 'LOOP TARGETING CONSOLE (SELECT AN ANSWER TO FIRE IMMEDIATELY)'}
                     </span>
                     <span className="rounded-sm border border-cyan-600/60 bg-cyan-950/60 px-1.5 py-0.5 text-[9px] text-cyan-200">
