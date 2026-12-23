@@ -831,7 +831,15 @@ export function LoopingLabyrinthGame({
                 {showHint && (
                   <div className={REALM_UI_TOKENS.hintBanner}>
                     <Lightbulb size={13} className="mt-0.5 shrink-0 text-amber-300" />
-                    <span>{currentQuestion.hint}</span>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span>{currentQuestion.hint}</span>
+                      {/* TEMPORARY DEBUG: remove when user asks to revert */}
+                      {currentQuestion.options && typeof currentQuestion.correctIndex === 'number' && (
+                        <span className="rounded-sm border border-emerald-400/80 bg-emerald-950/90 px-1.5 py-0.5 font-mono text-[10px] font-black text-emerald-300">
+                          ANSWER: {String.fromCharCode(65 + currentQuestion.correctIndex)} ({currentQuestion.options[currentQuestion.correctIndex]})
+                        </span>
+                      )}
+                    </div>
                   </div>
                 )}
 

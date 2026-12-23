@@ -133,6 +133,179 @@ const FEATHER_ALL_MASK: React.CSSProperties = {
   maskImage: 'radial-gradient(ellipse 68% 68% at 50% 54%, black 42%, transparent 100%)',
 };
 
+const PORTAL_SWIRL_SPARKS = Array.from({ length: 14 }, (_, i) => ({
+  id: i,
+  baseAngle: (i / 14) * Math.PI * 2,
+  speed: 0.42 + (i % 4) * 0.11,
+  phase: (i * 0.19) % 1,
+  size: i % 3 === 0 ? 3 : 2,
+  color: i % 3 === 0 ? '#e9d5ff' : i % 3 === 1 ? '#67e8f9' : '#c084fc',
+}));
+
+/**
+ * Still, anchored Rift Portal with crisp spinning whirlpool core & outward-swirling particles.
+ * Never beats or floats like a heart — looks like an active dimensional vortex something is about to emerge from.
+ */
+function SpinningRiftPortal({
+  t,
+  sizeClass = 'h-36 sm:h-44 md:h-48',
+  outwardIntensity = 1,
+  blendScreen = false,
+}: {
+  t: number;
+  sizeClass?: string;
+  outwardIntensity?: number;
+  blendScreen?: boolean;
+}) {
+  return (
+    <div className="relative flex flex-col items-center justify-center">
+      {/* Grounded contact shadow */}
+      <div className="absolute -bottom-0.5 left-1/2 h-3 w-28 -translate-x-1/2 rounded-full bg-purple-950/90 blur-[2px]" />
+
+      {/* Still, anchored portal frame (zero scale beating / zero floating) */}
+      <div className="relative flex items-center justify-center">
+        <img
+          src={LABYRINTH_ASSETS.portal}
+          alt="Chrono-Rift Portal"
+          className={`relative z-10 ${sizeClass} w-auto origin-bottom ${blendScreen ? 'mix-blend-screen' : ''}`}
+          style={{
+            filter: 'drop-shadow(0 0 18px rgba(168,85,247,0.8)) contrast(1.08)',
+          }}
+        />
+
+        {/* Crisp Spinning Whirlpool Vortex overlay locked strictly inside the portal eye */}
+        <svg
+          viewBox="0 0 120 120"
+          className="pointer-events-none absolute left-1/2 top-1/2 z-20 h-[76%] w-[76%] -translate-x-1/2 -translate-y-1/2 mix-blend-screen"
+          style={{ imageRendering: 'crisp-edges' }}
+        >
+          {/* Outer counter-clockwise whirlpool spiral arms */}
+          <g transform={`rotate(${-t * 95} 60 60)`}>
+            <circle
+              cx="60"
+              cy="60"
+              r="42"
+              fill="none"
+              stroke="#c084fc"
+              strokeWidth="2.2"
+              strokeDasharray="18 14 8 14"
+              opacity="0.82"
+            />
+            <path
+              d="M60 18 A42 42 0 0 1 98 52 M60 102 A42 42 0 0 1 22 68"
+              fill="none"
+              stroke="#67e8f9"
+              strokeWidth="2"
+              strokeLinecap="square"
+              opacity="0.78"
+            />
+          </g>
+          {/* Mid clockwise high-speed whirlpool spiral */}
+          <g transform={`rotate(${t * 155} 60 60)`}>
+            <circle
+              cx="60"
+              cy="60"
+              r="29"
+              fill="none"
+              stroke="#67e8f9"
+              strokeWidth="2.2"
+              strokeDasharray="14 10 6 10"
+              opacity="0.9"
+            />
+            <path
+              d="M60 31 A29 29 0 0 1 88 58 M60 89 A29 29 0 0 1 32 62"
+              fill="none"
+              stroke="#f5d0fe"
+              strokeWidth="1.8"
+              strokeLinecap="square"
+              opacity="0.88"
+            />
+          </g>
+          {/* Tight inner vortex eye */}
+          <g transform={`rotate(${-t * 230} 60 60)`}>
+            <circle
+              cx="60"
+              cy="60"
+              r="16"
+              fill="none"
+              stroke="#ffffff"
+              strokeWidth="1.6"
+              strokeDasharray="7 6"
+              opacity="0.9"
+            />
+          </g>
+        </svg>
+
+        {/* Outward-swirling pixel-sharp energy particles spiraling out from the portal center */}
+        <div className="pointer-events-none absolute inset-0 z-30 overflow-visible">
+          {PORTAL_SWIRL_SPARKS.map((sp) => {
+            const p = (t * sp.speed + sp.phase) % 1;
+            const angle = sp.baseAngle + p * Math.PI * 1.45;
+            const radiusPct = (12 + p * 54) * outwardIntensity;
+            const xPct = 50 + Math.cos(angle) * radiusPct;
+            const yPct = 50 + Math.sin(angle) * radiusPct * 0.92;
+            const opacity = p < 0.15 ? p / 0.15 : Math.max(0, 1 - (p - 0.15) / 0.85);
+            return (
+              <span
+                key={`portal-sp-${sp.id}`}
+                className="absolute"
+                style={{
+                  left: `${xPct}%`,
+                  top: `${yPct}%`,
+                  width: `${sp.size}px`,
+                  height: `${sp.size}px`,
+                  backgroundColor: sp.color,
+                  opacity: opacity * 0.95,
+                  transform: 'translate(-50%, -50%)',
+                  boxShadow: `0 0 0 1px rgba(15,6,32,0.85), 0 0 6px ${sp.color}`,
+                  imageRendering: 'pixelated',
+                }}
+              />
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Individual protective arcane barrier cast by Master Chrono around a single person (civilian or hero).
+ */
+function IndividualChronoBarrier({
+  t,
+  phaseOffset = 0,
+  widthClass = 'w-20 sm:w-24',
+  heightClass = 'h-32 sm:h-40',
+}: {
+  t: number;
+  phaseOffset?: number;
+  widthClass?: string;
+  heightClass?: string;
+}) {
+  const shimmer = 0.78 + Math.sin(t * 5.2 + phaseOffset) * 0.14;
+  return (
+    <div
+      className={`pointer-events-none absolute bottom-0 left-1/2 z-30 -translate-x-1/2 rounded-t-full rounded-b-[40%] border-2 border-cyan-300/85 ${widthClass} ${heightClass}`}
+      style={{
+        opacity: shimmer,
+        background:
+          'radial-gradient(ellipse at 50% 35%, rgba(165,243,252,0.16) 0%, rgba(56,189,248,0.22) 65%, rgba(253,224,71,0.18) 100%)',
+        boxShadow:
+          '0 0 14px rgba(56,189,248,0.65), inset 0 0 12px rgba(165,243,252,0.45)',
+      }}
+    >
+      {/* Crisp inner arcane shield ring */}
+      <div className="absolute inset-1.5 rounded-t-full rounded-b-[38%] border border-amber-200/55" />
+      {/* Top crown rune glint */}
+      <div
+        className="absolute left-1/2 top-1 h-1.5 w-6 -translate-x-1/2 rounded-full bg-white/85"
+        style={{ boxShadow: '0 0 8px rgba(103,232,249,0.95)' }}
+      />
+    </div>
+  );
+}
+
 // ── 1. INTRO CUTSCENE: 4 CINEMATIC BEATS (SIEGE · CANNON · VANGUARD · EPIC BOSS) ──
 
 export function LoopingLabyrinthIntroCutscene({
@@ -243,20 +416,33 @@ export function LoopingLabyrinthIntroCutscene({
   const shakeX = shakeIntensity ? Math.sin(t * 95) * shakeIntensity : 0;
   const shakeY = shakeIntensity ? Math.cos(t * 110) * (shakeIntensity * 0.6) : 0;
 
-  // Beat 1: Live repeating Chrono-Cannon cycle:
-  // 0.00..0.52 = Hero actively WINDING/CRANKING the cannon (blue coil charge builds)
-  // 0.52..0.68 = FIRING + recoil + muzzle flash
-  // 0.52..0.92 = Chrono-Bolt streaks across Sanctuary into the Rift Portal
-  // 0.85..1.00 = Impact burst on the Rift Portal
-  const demoCycle = (t * 0.52) % 1;
-  const isWinding = beat === 1 && demoCycle < 0.52;
-  const chargePct = isWinding ? demoCycle / 0.52 : demoCycle < 0.68 ? 1 : 0;
-  const demoCannonRecoil = beat === 1 && demoCycle >= 0.52 && demoCycle < 0.68;
-  const demoBoltActive = beat === 1 && demoCycle >= 0.52 && demoCycle < 0.88;
+  // Beat 1: Choreographed Hero pushing Chrono-Cannon from leftmost edge -> Firing into spinning Rift Portal!
+  // 0.00s..2.35s: Hero pushes the Chrono-Cannon from left edge (-14%) into firing position (33%)
+  // 2.35s+      : Hero operates/winds the cannon and fires Chrono-Bolts into the Rift Portal
+  const pushDuration = 2.35;
+  const pushProgress = beat === 1 ? easeOutCubic(Math.min(1, beatT / pushDuration)) : 1;
+  const isPushingCannon = beat === 1 && beatT < pushDuration;
+  const cannonStationLeftPct = -14 + (33 - -14) * pushProgress;
+  const pushWheelBounceY = isPushingCannon ? Math.abs(Math.sin(beatT * 18)) * -2 : 0;
+
+  const postPushT = Math.max(0, beatT - pushDuration);
+  const demoCycle = (postPushT * 0.56) % 1;
+  const isWinding = beat === 1 && !isPushingCannon && demoCycle < 0.52;
+  const chargePct =
+    !isPushingCannon && beat === 1
+      ? isWinding
+        ? demoCycle / 0.52
+        : demoCycle < 0.68
+          ? 1
+          : 0
+      : 0;
+  const demoCannonRecoil = beat === 1 && !isPushingCannon && demoCycle >= 0.52 && demoCycle < 0.68;
+  const demoBoltActive = beat === 1 && !isPushingCannon && demoCycle >= 0.52 && demoCycle < 0.88;
   const demoBoltT = demoBoltActive ? (demoCycle - 0.52) / 0.36 : 0;
-  const demoBoltX = 51 + demoBoltT * 33;
-  const demoBoltY = 63 - Math.sin(Math.PI * demoBoltT) * 10;
-  const demoImpactT = beat === 1 && demoCycle >= 0.84 ? (demoCycle - 0.84) / 0.16 : -1;
+  const demoBoltX = 54 + demoBoltT * 29;
+  const demoBoltY = 63 - Math.sin(Math.PI * demoBoltT) * 9;
+  const demoImpactT =
+    beat === 1 && !isPushingCannon && demoCycle >= 0.84 ? (demoCycle - 0.84) / 0.16 : -1;
 
   return (
     <div className="overflow-hidden rounded-sm border-2 border-amber-500/80 bg-[#090d18] shadow-[0_8px_0_#04070e]">
@@ -427,93 +613,175 @@ export function LoopingLabyrinthIntroCutscene({
           </>
         )}
 
-        {/* Beat 0: Grounded Master Chrono + Seamless Towering Chrono-Rift Vortex */}
+        {/* Beat 0: Master Chrono shielding fleeing civilians with individual barriers + Still Whirlpool Rift Portal */}
         {beat === 0 && (
           <>
-            {/* Master Chrono standing firmly on the courtyard stones (zero floating!) */}
-            <div className="absolute bottom-[6%] left-[12%] z-30 flex flex-col items-center">
+            {/* Fleeing Sanctuary Civilians (same civilians from Victory Cutscene) escaping leftward behind Master Chrono,
+                each protected by their own individual Chrono Barrier! */}
+            {SANCTUARY_BYSTANDERS.map((civ, idx) => {
+              const fleeCycle = (beatT * 0.16 + idx * 0.26) % 1;
+              // Flee from center-right courtyard (58%) behind Master Chrono toward left sanctuary exit (-6%)
+              const fleeLeftPct = 58 - fleeCycle * 64;
+              const edgeFade =
+                fleeCycle < 0.12
+                  ? fleeCycle / 0.12
+                  : fleeCycle > 0.86
+                    ? (1 - fleeCycle) / 0.14
+                    : 1;
+              return (
+                <div
+                  key={`flee-${civ.id}`}
+                  className="pointer-events-none absolute z-20 flex flex-col items-center"
+                  style={{
+                    left: `${fleeLeftPct}%`,
+                    bottom: `${7 + (idx % 2) * 2.5}%`,
+                    transform: 'translateX(-50%)',
+                    opacity: edgeFade,
+                  }}
+                >
+                  <div className="relative flex flex-col items-center">
+                    <div className="absolute bottom-0.5 left-1/2 h-2.5 w-16 -translate-x-1/2 rounded-full bg-black/70 blur-[2px]" />
+                    <BattlePixelHero
+                      config={civ.config}
+                      pose="run"
+                      facing={-1}
+                      hasSword={false}
+                      scale={2.75}
+                      className="relative z-10"
+                    />
+                    {/* Individual protective Chrono Barrier wrapping this fleeing civilian */}
+                    <IndividualChronoBarrier
+                      t={t}
+                      phaseOffset={idx * 1.4}
+                      widthClass="w-16 sm:w-20"
+                      heightClass="h-28 sm:h-32"
+                    />
+                  </div>
+                </div>
+              );
+            })}
+
+            {/* Master Chrono standing firmly on the courtyard stones, casting protective barriers for fleeing civilians */}
+            <div className="absolute bottom-[6%] left-[22%] z-30 flex flex-col items-center">
               <div className="absolute -bottom-0.5 left-1/2 h-2.5 w-24 -translate-x-1/2 rounded-full bg-black/75 blur-[3px]" />
+              {/* Subtle protective barrier casting aura at her hands */}
+              <div
+                className="pointer-events-none absolute right-[6%] top-[28%] z-20 h-10 w-10 rounded-full mix-blend-screen blur-sm"
+                style={{
+                  background:
+                    'radial-gradient(circle, rgba(255,255,255,0.95) 0%, rgba(56,189,248,0.8) 52%, transparent 80%)',
+                  opacity: 0.7 + Math.sin(t * 6) * 0.2,
+                }}
+              />
               <img
-                src={LABYRINTH_ASSETS.masterChrono}
+                src={LABYRINTH_ASSETS.victoryChronoCast}
                 alt="Master Chrono"
                 className="relative z-10 h-32 sm:h-40 md:h-48 w-auto origin-bottom"
                 style={{
                   transform: `scaleY(${1 + Math.sin(t * 2.4) * 0.01})`,
-                  filter: 'drop-shadow(0 6px 9px rgba(0,0,0,0.85)) brightness(0.96) contrast(1.06)',
+                  filter: 'drop-shadow(0 6px 9px rgba(0,0,0,0.85)) drop-shadow(0 0 10px rgba(56,189,248,0.45))',
                 }}
               />
             </div>
 
-            {/* Towering Rift Vortex — feathered top so it merges into storm sky with ZERO cut edge! */}
-            <div className="pointer-events-none absolute bottom-[8%] right-[10%] z-20 flex flex-col items-center">
-              <div
-                className="absolute bottom-0 h-10 w-44 rounded-full bg-purple-600/45 blur-md"
-                style={{ transform: `scale(${0.92 + Math.sin(t * 5) * 0.1})` }}
-              />
-              <img
-                src={LABYRINTH_ASSETS.vfxPortalSurge}
-                alt="Chrono-Rift Surge"
-                className="h-44 sm:h-56 md:h-68 w-auto mix-blend-screen"
-                style={{
-                  ...FEATHER_TOP_MASK,
-                  transform: `scale(${0.96 + Math.sin(t * 4.8) * 0.05})`,
-                  transformOrigin: 'bottom center',
-                  filter: 'drop-shadow(0 0 24px rgba(168,85,247,0.9))',
-                }}
-              />
+            {/* Still, Anchored Chrono-Rift Portal with spinning whirlpool core & outward-swirling sharp particles */}
+            <div className="pointer-events-none absolute bottom-[7%] right-[9%] z-20 flex flex-col items-center">
+              <SpinningRiftPortal t={t} sizeClass="h-40 sm:h-48 md:h-52" outwardIntensity={1.15} />
             </div>
           </>
         )}
 
-        {/* Beat 1: Master Chrono + HERO DIRECTLY BEHIND & WINDING THE CHRONO-CANNON */}
+        {/* Beat 1: Master Chrono shielding ONLY the Hero while Hero pushes Chrono-Cannon from left edge & fires! */}
         {beat === 1 && (
           <>
-            {/* Master Chrono standing firmly on the courtyard stones */}
-            <div className="absolute bottom-[6%] left-[7%] z-30 flex flex-col items-center">
+            {/* Master Chrono standing firmly on the courtyard stones, projecting a barrier onto the Hero */}
+            <div className="absolute bottom-[6%] left-[6%] z-30 flex flex-col items-center">
               <div className="absolute -bottom-0.5 left-1/2 h-2.5 w-20 -translate-x-1/2 rounded-full bg-black/75 blur-[3px]" />
+              <div
+                className="pointer-events-none absolute right-[8%] top-[30%] z-20 h-9 w-9 rounded-full mix-blend-screen blur-sm"
+                style={{
+                  background:
+                    'radial-gradient(circle, rgba(255,255,255,0.92) 0%, rgba(56,189,248,0.75) 55%, transparent 80%)',
+                  opacity: 0.65 + Math.sin(t * 5.5) * 0.2,
+                }}
+              />
               <img
-                src={LABYRINTH_ASSETS.masterChrono}
+                src={LABYRINTH_ASSETS.victoryChronoCast}
                 alt="Master Chrono"
                 className="relative z-10 h-32 sm:h-40 md:h-44 w-auto origin-bottom"
                 style={{
                   transform: `scaleY(${1 + Math.sin(t * 2.4) * 0.01})`,
-                  filter: 'drop-shadow(0 6px 8px rgba(0,0,0,0.8))',
+                  filter: 'drop-shadow(0 6px 8px rgba(0,0,0,0.8)) drop-shadow(0 0 10px rgba(56,189,248,0.45))',
                 }}
               />
             </div>
 
-            {/* Unified Cannon Crew Station: Hero same height as Professor Chrono, hands ON the cannon's rear crank! */}
-            <div className="absolute bottom-[6%] left-[30%] z-30 flex items-end">
+            {/* Unified Cannon Crew Station: Hero pushes Chrono-Cannon from left edge (-14% -> 33%), then operates & fires! */}
+            <div
+              className="absolute bottom-[6%] z-30 flex items-end"
+              style={{ left: `${cannonStationLeftPct}%` }}
+            >
               {/* Shared floor shadow spanning both Hero boots & Cannon wheels */}
               <div
                 className="pointer-events-none absolute -bottom-1.5 left-3 right-2 h-4 rounded-full bg-black/75 blur-[3px]"
                 aria-hidden="true"
               />
 
-              {/* Hero Operator tucked directly behind the cannon breech, same height as Master Chrono! */}
+              {/* Hero Operator (protected by Master Chrono's individual barrier — ONLY around the Hero, NOT the cannon!) */}
               <div
                 className="relative z-30 -mr-7 sm:-mr-9 mb-0.5 origin-bottom transition-transform duration-100"
                 style={{
                   transform: `translateX(${demoCannonRecoil ? -6 : isWinding ? 2 : 0}px)`,
                 }}
               >
-                <CannonOperatorAvatar
-                  config={characterConfig}
-                  state={demoCannonRecoil ? 'firing' : 'operating'}
-                  className="h-32 sm:h-40 md:h-44 w-auto"
+                {isPushingCannon ? (
+                  <div className="relative flex items-end" style={{ transform: 'translateX(6px)' }}>
+                    <BattlePixelHero
+                      config={characterConfig}
+                      pose="walk"
+                      facing={1}
+                      hasSword={false}
+                      scale={3.05}
+                      className="relative z-10"
+                    />
+                  </div>
+                ) : (
+                  <CannonOperatorAvatar
+                    config={characterConfig}
+                    state={demoCannonRecoil ? 'firing' : 'operating'}
+                    className="relative z-10 h-32 sm:h-40 md:h-44 w-auto"
+                  />
+                )}
+                {/* Individual protective barrier tightly wrapping ONLY the Hero so cannon shots fire completely unobstructed */}
+                <IndividualChronoBarrier
+                  t={t}
+                  phaseOffset={0.6}
+                  widthClass="w-24 sm:w-28"
+                  heightClass="h-36 sm:h-44 md:h-48"
                 />
               </div>
 
-              {/* Chrono-Cannon scaled proportionally to match the full-height Hero Operator */}
+              {/* Chrono-Cannon (sits cleanly OUTSIDE the Hero's barrier so projectiles fire unobstructed!) */}
               <div
                 className="relative z-20 flex items-end"
                 style={{
-                  transform: `translateX(${demoCannonRecoil ? -8 : 0}px) rotate(${
+                  transform: `translate(${demoCannonRecoil ? -8 : 0}px, ${pushWheelBounceY}px) rotate(${
                     demoCannonRecoil ? -5 : isWinding ? Math.sin(t * 24) * 0.8 : 0
                   }deg)`,
                   transformOrigin: 'bottom center',
                 }}
               >
+                {/* Crisp wheel dust puffs while pushing the cannon across the courtyard */}
+                {isPushingCannon && (
+                  <div
+                    className="pointer-events-none absolute -bottom-1 left-[18%] h-3 w-3 rounded-sm bg-amber-200/75"
+                    style={{
+                      transform: `translateX(${-((beatT * 28) % 14)}px)`,
+                      opacity: 0.65,
+                      imageRendering: 'pixelated',
+                    }}
+                  />
+                )}
                 {/* Glowing cyan temporal charge pulsing at the breech while Hero winds the crank */}
                 {chargePct > 0.08 && (
                   <div
@@ -563,35 +831,23 @@ export function LoopingLabyrinthIntroCutscene({
               />
             )}
 
-            {/* Grounded Rift Portal on the Right */}
+            {/* Still, Grounded Rift Portal on the Right with outward-swirling sharp vortex & particles */}
             <div className="absolute bottom-[6%] right-[9%] z-20 flex flex-col items-center">
-              <div className="absolute -bottom-0.5 left-1/2 h-3 w-28 -translate-x-1/2 rounded-full bg-purple-950/85 blur-[3px]" />
-              <img
-                src={LABYRINTH_ASSETS.portal}
-                alt="Chrono-Rift Portal"
-                className="relative z-10 h-36 sm:h-44 md:h-48 w-auto origin-bottom"
-                style={{
-                  transform: `scale(${0.97 + Math.sin(t * 4.5) * 0.03})`,
-                  filter: 'drop-shadow(0 0 22px rgba(192,132,252,0.85))',
-                }}
-              />
+              <SpinningRiftPortal t={t} sizeClass="h-36 sm:h-44 md:h-48" outwardIntensity={1.1} />
             </div>
           </>
         )}
 
-        {/* Beat 2: SMOOTH STAGED ENEMY VANGUARD ENTRANCE (Emerge from Rift -> March In -> Showcase Attacks!) */}
+        {/* Beat 2: SMOOTH STAGED ENEMY VANGUARD ENTRANCE (Emerge from Spinning Rift -> March In -> Showcase Attacks!) */}
         {beat === 2 && (
           <>
-            {/* Active Rift Portal on the far right that monsters visibly emerge from */}
-            <div className="pointer-events-none absolute bottom-[12%] right-[2%] z-10 flex flex-col items-center opacity-85">
-              <img
-                src={LABYRINTH_ASSETS.portal}
-                alt=""
-                className="h-32 sm:h-40 w-auto mix-blend-screen"
-                style={{
-                  transform: `scale(${0.92 + Math.sin(beatT * 4.5) * 0.06})`,
-                  filter: 'drop-shadow(0 0 20px rgba(168,85,247,0.85))',
-                }}
+            {/* Still, Active Spinning Rift Portal on the far right (matching Beat 1's outward-swirling vortex!) */}
+            <div className="pointer-events-none absolute bottom-[12%] right-[2%] z-10 flex flex-col items-center opacity-95">
+              <SpinningRiftPortal
+                t={beatT}
+                sizeClass="h-32 sm:h-40 w-auto"
+                outwardIntensity={1.05}
+                blendScreen
               />
             </div>
 
@@ -609,7 +865,20 @@ export function LoopingLabyrinthIntroCutscene({
             {tierCfg.enemies.map((enemy, idx) => {
               const combat = getEnemyCombatConfig(enemy.id);
               const role = getEnemyRoleBadge(enemy.id);
-              const targetLeftPct = 15 + idx * 20;
+              const targetLeftPct =
+                tier === 'advanced'
+                  ? [13, 30, 51, 74][idx] ?? 15 + idx * 20
+                  : 15 + idx * 20;
+              // True lore-accurate Vanguard silhouette sizing:
+              // Chronosaur & Relic Devourer tower like Aion the Timekeeper; Riftstalker Scourge is a compact scorpion!
+              const vanguardHeightClass =
+                enemy.id === 'chronosaur'
+                  ? 'h-36 sm:h-44 md:h-52'
+                  : enemy.id === 'relic_devourer'
+                    ? 'h-32 sm:h-40 md:h-48'
+                    : enemy.id === 'riftstalker_scourge'
+                      ? 'h-11 sm:h-14 md:h-16'
+                      : 'h-20 sm:h-24 md:h-28';
               // Staggered emergence from the Rift Portal on the right (92% -> targetLeftPct)
               const spawnDelay = idx * 0.42;
               const travelDuration = 1.25;
@@ -666,13 +935,23 @@ export function LoopingLabyrinthIntroCutscene({
                     <div
                       className="absolute -bottom-0.5 left-1/2 h-2.5 w-16 -translate-x-1/2 rounded-full bg-black/70 blur-[2px]"
                       style={{
-                        transform: `translateX(-50%) scale(${isFlying ? 0.72 : isFloating ? 0.85 : 1})`,
+                        transform: `translateX(-50%) scale(${
+                          enemy.id === 'chronosaur' || enemy.id === 'relic_devourer'
+                            ? 1.5
+                            : enemy.id === 'riftstalker_scourge'
+                              ? 0.65
+                              : isFlying
+                                ? 0.72
+                                : isFloating
+                                  ? 0.85
+                                  : 1
+                        })`,
                       }}
                     />
                     <img
                       src={sprite}
                       alt={enemy.name}
-                      className="relative z-10 h-20 sm:h-24 md:h-28 w-auto origin-bottom drop-shadow-[0_6px_12px_rgba(0,0,0,0.9)]"
+                      className={`relative z-10 ${vanguardHeightClass} w-auto origin-bottom drop-shadow-[0_6px_12px_rgba(0,0,0,0.9)]`}
                       style={{
                         transform: `translate(${attackLungeX}px, ${bobY}px) scale(${
                           isAttackShowcase ? 1.06 : 1

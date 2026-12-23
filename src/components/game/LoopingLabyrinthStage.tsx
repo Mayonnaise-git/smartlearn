@@ -43,11 +43,13 @@ const ADVANCED_BEACON_ORB = { x: 61.76, y: 25.5 } as const;
 // Lower Lane enemies (y=76.5..85.0 -> z=765..850) march IN FRONT of it.
 const ADVANCED_BEACON_DEPTH_Z = 605;
 
+// Pixel-measured crystal gem bounds on bg-labyrinth-advanced.png (1024x288 object-covered into 1820x560)
+// Glow is embedded strictly inside each crystal gem facet area (never spilling onto the pedestal!)
 const ADVANCED_PYLON_POSITIONS = [
-  { x: 53.28, y: 54.5, tipY: 50.5, behindBeacon: false }, // Wave 1: Left Crystal Pylon
-  { x: 60.45, y: 62.8, tipY: 59.0, behindBeacon: false }, // Wave 2: Front-Center Crystal Pylon
-  { x: 70.78, y: 53.9, tipY: 50.0, behindBeacon: false }, // Wave 3: Right Crystal Pylon
-  { x: 63.23, y: 45.8, tipY: 41.5, behindBeacon: true },  // Wave 4: Hidden Rear Pylon behind the Beacon
+  { x: 53.31, y: 55.38, w: 0.72, h: 4.95, tipY: 53.0, behindBeacon: false }, // Wave 2: Left Crystal Gem
+  { x: 60.47, y: 63.37, w: 1.02, h: 6.95, tipY: 60.0, behindBeacon: false }, // Wave 3: Front-Center Crystal Gem
+  { x: 70.83, y: 54.69, w: 0.82, h: 5.65, tipY: 52.0, behindBeacon: false }, // Wave 4: Right Crystal Gem
+  { x: 62.6, y: 42.5, w: 0, h: 0, tipY: 41.5, behindBeacon: true },          // Wave 5: Hidden Rear Pylon behind Beacon (signal only!)
 ] as const;
 
 const CHRONO_CHEER_LINES = [
@@ -130,10 +132,12 @@ export function LoopingLabyrinthStage({
   const showGodCannon = sim.godCannonUnlocked || (isAeonEvent && aeonT >= 10.6);
   const showChronoSupport = sim.godCannonUnlocked || (isAeonEvent && aeonT >= 9.6);
   const showShatteredPortal = sim.portalShattered || (isAeonEvent && aeonT >= 13.2);
+  // Pylon charging starts on Wave 2:
+  // Wave 1 = 0/4 (dormant), Wave 2 = 1/4, Wave 3 = 2/4, Wave 4 = 3/4, Wave 5 / Aeon Event = 4/4 (ready to summon Aeon!)
   const litPylonsCount = isAdvanced
     ? isAeonEvent || sim.godCannonUnlocked
       ? 4
-      : Math.min(4, sim.currentWaveNumber)
+      : Math.max(0, Math.min(4, sim.currentWaveNumber - 1))
     : 0;
   const isShowingEdenOnAdvanced =
     isAdvanced && isPurified && !(isAeonEvent && aeonT >= 6.8) && !sim.godCannonUnlocked;
@@ -195,42 +199,15 @@ export function LoopingLabyrinthStage({
         />
       )}
 
-      {/* ADVANCED TIER: Hidden 4th Rear Pylon Powering Up BEHIND the Beacon (Wave 4+, occluded by Beacon overlay) */}
+      {/* ADVANCED TIER: Hidden 4th Rear Pylon Signal Rising BEHIND the Beacon (Wave 5 — pylon body itself stays unseen!) */}
       {showBeaconPowerEffects && litPylonsCount >= 4 && (() => {
         const rear = ADVANCED_PYLON_POSITIONS[3];
-        const pulse = 0.88 + Math.sin(animClock * 6.5 + 3) * 0.14;
         return (
           <div
             className="pointer-events-none absolute inset-0"
             style={{ zIndex: ADVANCED_BEACON_DEPTH_Z - 15 }}
           >
-            {/* Sharp vertical cyan-white spire & halo peeking from behind the Beacon's rear wall */}
-            <div
-              className="absolute -translate-x-1/2 -translate-y-1/2"
-              style={{ left: `${rear.x}%`, top: `${rear.y}%` }}
-            >
-              <div
-                className="h-14 w-3.5 mix-blend-screen"
-                style={{
-                  clipPath: 'polygon(50% 0%, 100% 24%, 86% 100%, 14% 100%, 0% 24%)',
-                  background:
-                    'linear-gradient(to top, rgba(56,189,248,0.85) 0%, rgba(165,243,252,0.98) 55%, rgba(255,255,255,1) 100%)',
-                  filter: 'drop-shadow(0 0 6px rgba(56,189,248,0.95))',
-                  transform: `scale(${pulse})`,
-                }}
-              />
-              {/* Crisp 4-point star flare peeking above the rear crystal tip */}
-              <div
-                className="absolute left-1/2 top-0 h-5 w-5 -translate-x-1/2 -translate-y-1/2 mix-blend-screen"
-                style={{
-                  background:
-                    'radial-gradient(circle, rgba(255,255,255,1) 0%, rgba(125,211,252,0.9) 32%, transparent 70%)',
-                  clipPath:
-                    'polygon(50% 0%, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0% 50%, 42% 42%)',
-                }}
-              />
-            </div>
-            {/* Crisp rear energy tether arcing from the hidden 4th pylon into the Beacon armillary orb */}
+            {/* Subtle arcane signal beam emerging cleanly from behind the Beacon tower into the armillary orb */}
             <svg
               viewBox="0 0 100 100"
               preserveAspectRatio="none"
@@ -241,8 +218,8 @@ export function LoopingLabyrinthStage({
                 y1={rear.tipY}
                 x2={ADVANCED_BEACON_ORB.x}
                 y2={ADVANCED_BEACON_ORB.y}
-                stroke="rgba(56,189,248,0.65)"
-                strokeWidth="0.48"
+                stroke="rgba(56,189,248,0.62)"
+                strokeWidth="0.46"
                 strokeLinecap="round"
               />
               <line
@@ -261,114 +238,177 @@ export function LoopingLabyrinthStage({
         );
       })()}
 
-      {/* ADVANCED TIER: Sharpened Front 3 Crystal Pylons + Arcane Energy Tethers + Beacon Armillary Core (Waves 1 -> 4) */}
-      {showBeaconPowerEffects && litPylonsCount > 0 && (
-        <div
-          className="pointer-events-none absolute inset-0"
-          style={{ zIndex: ADVANCED_BEACON_DEPTH_Z + 25 }}
-        >
-          {/* Crisp SVG Arcane Power Conduits feeding from each lit front pylon into the Armillary Orb */}
-          <svg
-            viewBox="0 0 100 100"
-            preserveAspectRatio="none"
-            className="absolute inset-0 h-full w-full"
-          >
-            {ADVANCED_PYLON_POSITIONS.slice(0, Math.min(3, litPylonsCount)).map((py, idx) => (
-              <g key={`pylon-tether-${idx}`}>
-                <line
-                  x1={py.x}
-                  y1={py.tipY}
-                  x2={ADVANCED_BEACON_ORB.x}
-                  y2={ADVANCED_BEACON_ORB.y}
-                  stroke="rgba(56,189,248,0.52)"
-                  strokeWidth="0.45"
-                  strokeLinecap="round"
-                />
-                <line
-                  x1={py.x}
-                  y1={py.tipY}
-                  x2={ADVANCED_BEACON_ORB.x}
-                  y2={ADVANCED_BEACON_ORB.y}
-                  stroke="rgba(224,242,254,0.96)"
-                  strokeWidth="0.16"
-                  strokeDasharray="1.6 1.2"
-                  strokeDashoffset={-animClock * 15 - idx * 2}
-                  strokeLinecap="round"
-                />
-              </g>
-            ))}
-          </svg>
-
-          {/* Sharpened Crystalline Facet Overlays locked precisely onto each visible Crystal Pylon */}
-          {ADVANCED_PYLON_POSITIONS.slice(0, Math.min(3, litPylonsCount)).map((py, idx) => {
-            const pulse = 0.94 + Math.sin(animClock * 6 + idx * 1.4) * 0.08;
-            return (
-              <div
-                key={`pylon-crystal-${idx}`}
-                className="absolute -translate-x-1/2 -translate-y-1/2"
-                style={{ left: `${py.x}%`, top: `${py.y}%` }}
-              >
-                {/* Crisp faceted crystal illumination aligned directly over the stone obelisk crystal */}
-                <div
-                  className="h-9 sm:h-11 w-2.5 sm:w-3 mix-blend-screen"
-                  style={{
-                    clipPath: 'polygon(50% 0%, 100% 24%, 92% 100%, 8% 100%, 0% 24%)',
-                    background:
-                      'linear-gradient(to top, rgba(14,165,233,0.75) 0%, rgba(125,211,252,0.95) 52%, rgba(255,255,255,1) 100%)',
-                    filter: 'drop-shadow(0 0 5px rgba(56,189,248,0.95))',
-                    transform: `scale(${pulse})`,
-                  }}
-                />
-                {/* Razor-sharp inner white crystal ridge */}
-                <div
-                  className="absolute left-1/2 top-[12%] h-[76%] w-[2px] -translate-x-1/2 bg-white/95"
-                  style={{ boxShadow: '0 0 4px 1px rgba(186,230,253,0.95)' }}
-                />
-                {/* Crisp 4-point star flare perched right on the crystal apex */}
-                <div
-                  className="absolute left-1/2 top-0 h-5 w-5 -translate-x-1/2 -translate-y-1/2 mix-blend-screen"
-                  style={{
-                    background:
-                      'radial-gradient(circle, rgba(255,255,255,1) 0%, rgba(56,189,248,0.92) 35%, transparent 72%)',
-                    clipPath:
-                      'polygon(50% 0%, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0% 50%, 42% 42%)',
-                    transform: `translate(-50%, -50%) scale(${0.85 + Math.sin(animClock * 8 + idx) * 0.2})`,
-                  }}
-                />
-              </div>
-            );
-          })}
-
-          {/* Sharpened Beacon Armillary Core — charges brighter with each lit pylon (1/4 -> 4/4) */}
+      {/* ADVANCED TIER: Tightly-Embedded Crystal Gem Illuminations + Living Beacon Armillary Core (Waves 2 -> 5) */}
+      {showBeaconPowerEffects && litPylonsCount > 0 && (() => {
+        const chargeRatio = litPylonsCount / 4; // 0.25 -> 0.50 -> 0.75 -> 1.00
+        const beaconBreath = 0.92 + Math.sin(animClock * (2.6 + litPylonsCount * 1.1)) * 0.1;
+        return (
           <div
-            className="absolute -translate-x-1/2 -translate-y-1/2"
-            style={{ left: `${ADVANCED_BEACON_ORB.x}%`, top: `${ADVANCED_BEACON_ORB.y}%` }}
+            className="pointer-events-none absolute inset-0"
+            style={{ zIndex: ADVANCED_BEACON_DEPTH_Z + 25 }}
           >
+            {/* Crisp SVG Arcane Power Conduits feeding from each lit crystal gem apex into the Armillary Orb */}
+            <svg
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
+              className="absolute inset-0 h-full w-full"
+            >
+              {ADVANCED_PYLON_POSITIONS.slice(0, Math.min(3, litPylonsCount)).map((py, idx) => (
+                <g key={`pylon-tether-${idx}`}>
+                  <line
+                    x1={py.x}
+                    y1={py.tipY}
+                    x2={ADVANCED_BEACON_ORB.x}
+                    y2={ADVANCED_BEACON_ORB.y}
+                    stroke="rgba(56,189,248,0.48)"
+                    strokeWidth="0.38"
+                    strokeLinecap="round"
+                  />
+                  <line
+                    x1={py.x}
+                    y1={py.tipY}
+                    x2={ADVANCED_BEACON_ORB.x}
+                    y2={ADVANCED_BEACON_ORB.y}
+                    stroke="rgba(224,242,254,0.95)"
+                    strokeWidth="0.14"
+                    strokeDasharray="1.5 1.2"
+                    strokeDashoffset={-animClock * 14 - idx * 2}
+                    strokeLinecap="round"
+                  />
+                </g>
+              ))}
+            </svg>
+
+            {/* Crystal Gem-Only Illumination locked precisely inside each pedestal's hexagonal crystal gem */}
+            {ADVANCED_PYLON_POSITIONS.slice(0, Math.min(3, litPylonsCount)).map((py, idx) => {
+              const pulse = 0.94 + Math.sin(animClock * 5.2 + idx * 1.4) * 0.08;
+              return (
+                <div
+                  key={`pylon-crystal-${idx}`}
+                  className="absolute -translate-x-1/2 -translate-y-1/2 transition-opacity duration-700"
+                  style={{
+                    left: `${py.x}%`,
+                    top: `${py.y}%`,
+                    width: `${py.w}%`,
+                    height: `${py.h}%`,
+                  }}
+                >
+                  {/* Faceted cyan-white crystal glow strictly bounded inside the stone gem polygon */}
+                  <div
+                    className="h-full w-full mix-blend-screen"
+                    style={{
+                      clipPath: 'polygon(50% 0%, 100% 28%, 94% 100%, 6% 100%, 0% 28%)',
+                      background:
+                        'linear-gradient(to top, rgba(14,165,233,0.82) 0%, rgba(125,211,252,0.96) 55%, rgba(255,255,255,1) 100%)',
+                      filter: 'drop-shadow(0 0 4px rgba(56,189,248,0.95))',
+                      transform: `scale(${pulse})`,
+                    }}
+                  />
+                  {/* Crisp inner crystal core ridge */}
+                  <div
+                    className="absolute left-1/2 top-[16%] h-[70%] w-[1.5px] -translate-x-1/2 bg-white/95"
+                    style={{ boxShadow: '0 0 3px rgba(186,230,253,0.95)' }}
+                  />
+                  {/* Compact 4-point star glint right at the gem's pointed tip */}
+                  <div
+                    className="absolute left-1/2 top-0 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 mix-blend-screen"
+                    style={{
+                      background:
+                        'radial-gradient(circle, rgba(255,255,255,1) 0%, rgba(56,189,248,0.92) 35%, transparent 72%)',
+                      clipPath:
+                        'polygon(50% 0%, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0% 50%, 42% 42%)',
+                      transform: `translate(-50%, -50%) scale(${0.82 + Math.sin(animClock * 7 + idx) * 0.18})`,
+                    }}
+                  />
+                </div>
+              );
+            })}
+
+            {/* Living Beacon Armillary Core — progressively awakens with each pylon (Wave 2 -> Wave 5) */}
             <div
-              className="rounded-full mix-blend-screen"
-              style={{
-                width: `${14 + litPylonsCount * 5}px`,
-                height: `${14 + litPylonsCount * 5}px`,
-                background:
-                  'radial-gradient(circle, rgba(255,255,255,1) 0%, rgba(125,211,252,0.95) 38%, rgba(56,189,248,0.55) 68%, transparent 100%)',
-                boxShadow: `0 0 ${8 + litPylonsCount * 5}px rgba(56,189,248,0.95)`,
-                transform: `scale(${0.92 + Math.sin(animClock * 7.5) * 0.12})`,
-              }}
-            />
-            <div
-              className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 mix-blend-screen"
-              style={{
-                width: `${18 + litPylonsCount * 6}px`,
-                height: `${18 + litPylonsCount * 6}px`,
-                background:
-                  'radial-gradient(circle, rgba(255,255,255,1) 0%, rgba(254,240,138,0.85) 34%, transparent 72%)',
-                clipPath:
-                  'polygon(50% 0%, 56% 44%, 100% 50%, 56% 56%, 50% 100%, 44% 56%, 0% 50%, 44% 44%)',
-              }}
-            />
+              className="absolute -translate-x-1/2 -translate-y-1/2 transition-all duration-1000"
+              style={{ left: `${ADVANCED_BEACON_ORB.x}%`, top: `${ADVANCED_BEACON_ORB.y}%` }}
+            >
+              {/* Soft outer atmospheric halo that expands and warms as more pylons feed it */}
+              <div
+                className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full mix-blend-screen transition-all duration-1000"
+                style={{
+                  width: `${26 + litPylonsCount * 16}px`,
+                  height: `${26 + litPylonsCount * 16}px`,
+                  opacity: 0.32 + chargeRatio * 0.62,
+                  background:
+                    litPylonsCount >= 3
+                      ? 'radial-gradient(circle, rgba(254,240,138,0.75) 0%, rgba(56,189,248,0.55) 42%, transparent 75%)'
+                      : 'radial-gradient(circle, rgba(165,243,252,0.7) 0%, rgba(56,189,248,0.42) 45%, transparent 75%)',
+                  transform: `translate(-50%, -50%) scale(${beaconBreath})`,
+                }}
+              />
+
+              {/* Rotating Living Armillary Energy Rings (speed & vibrancy scale with pylon count) */}
+              <svg
+                viewBox="0 0 80 80"
+                className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 mix-blend-screen transition-all duration-1000"
+                style={{
+                  width: `${28 + litPylonsCount * 11}px`,
+                  height: `${28 + litPylonsCount * 11}px`,
+                  opacity: 0.35 + chargeRatio * 0.65,
+                }}
+              >
+                <g transform={`rotate(${animClock * (22 + litPylonsCount * 24)} 40 40)`}>
+                  <circle
+                    cx="40"
+                    cy="40"
+                    r="30"
+                    fill="none"
+                    stroke={litPylonsCount >= 3 ? '#fef08a' : '#67e8f9'}
+                    strokeWidth="1.6"
+                    strokeDasharray="10 7 4 7"
+                  />
+                </g>
+                {litPylonsCount >= 2 && (
+                  <g transform={`rotate(${-animClock * (34 + litPylonsCount * 28)} 40 40)`}>
+                    <circle
+                      cx="40"
+                      cy="40"
+                      r="20"
+                      fill="none"
+                      stroke="#bae6fd"
+                      strokeWidth="1.5"
+                      strokeDasharray="8 6"
+                    />
+                  </g>
+                )}
+              </svg>
+
+              {/* Bright Breathing Core Orb */}
+              <div
+                className="relative rounded-full mix-blend-screen transition-all duration-1000"
+                style={{
+                  width: `${10 + litPylonsCount * 5}px`,
+                  height: `${10 + litPylonsCount * 5}px`,
+                  background:
+                    'radial-gradient(circle, rgba(255,255,255,1) 0%, rgba(125,211,252,0.96) 40%, rgba(56,189,248,0.58) 70%, transparent 100%)',
+                  boxShadow: `0 0 ${6 + litPylonsCount * 6}px rgba(56,189,248,0.95)`,
+                  transform: `scale(${beaconBreath})`,
+                }}
+              />
+              {/* Starlight Apex Cross */}
+              <div
+                className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 mix-blend-screen transition-all duration-1000"
+                style={{
+                  width: `${14 + litPylonsCount * 7}px`,
+                  height: `${14 + litPylonsCount * 7}px`,
+                  opacity: 0.45 + chargeRatio * 0.55,
+                  background:
+                    'radial-gradient(circle, rgba(255,255,255,1) 0%, rgba(254,240,138,0.9) 34%, transparent 72%)',
+                  clipPath:
+                    'polygon(50% 0%, 56% 44%, 100% 50%, 56% 56%, 50% 100%, 44% 56%, 0% 50%, 44% 44%)',
+                }}
+              />
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Top-Left Compact Dialogue & Last Cannon Roll Banner */}
       <div className="pointer-events-none absolute left-2.5 top-2 z-40 flex max-w-[38%] flex-col gap-1">
