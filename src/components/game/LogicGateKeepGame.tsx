@@ -158,7 +158,7 @@ export function LogicGateKeepGame({
   onExit,
 }: LogicGateKeepGameProps) {
   const tierConfig = LOGIC_GATE_TIERS[tier];
-  const activeSettingId: LogicGateSettingId = settingIdForTier(tier);
+  const activeSettingId: LogicGateSettingId = isAlreadyPurified ? 'eden' : settingIdForTier(tier);
   const activeSetting = LOGIC_GATE_SETTINGS[activeSettingId];
   const anchors = activeSetting.anchors;
 

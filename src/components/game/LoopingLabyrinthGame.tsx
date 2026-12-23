@@ -721,7 +721,7 @@ export function LoopingLabyrinthGame({
           tierCfg={tierCfg}
           sim={sim}
           characterConfig={characterConfig}
-          isPurified={isAlreadyPurified && sim.status === 'victory'}
+          isPurified={isAlreadyPurified}
           cloLabel={currentQuestion?.cloFocus || 'CP1-CLO3 · Iteration & Loops'}
           speaker={stageSpeaker}
           dialogue={stageDialogue}

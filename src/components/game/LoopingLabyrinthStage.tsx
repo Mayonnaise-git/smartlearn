@@ -147,17 +147,19 @@ export function LoopingLabyrinthStage({
         }}
       />
 
-      {/* Sunlit Eden Backdrop cross-fades in when purified */}
+      {/* Sunlit Eden Backdrop cross-fades in when purified (yields to Wave 5 Aeon Arrival/Crater on Advanced) */}
       <img
         src={tierCfg.bgEden}
         alt={`${tierCfg.realmLabel} (Purified Eden)`}
         className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 ${
-          isPurified ? 'opacity-100' : 'opacity-0'
+          isPurified && !(isAdvanced && ((isAeonEvent && aeonT >= 6.8) || sim.godCannonUnlocked))
+            ? 'opacity-100'
+            : 'opacity-0'
         }`}
       />
 
       {/* ADVANCED TIER: 4 Crystal Pylons Lighting Up Around the Central Beacon (Waves 1 -> 4) */}
-      {isAdvanced && !isPurified && !sim.godCannonUnlocked && (
+      {isAdvanced && !sim.godCannonUnlocked && (
         <div className="pointer-events-none absolute inset-0 z-15">
           {ADVANCED_PYLON_POSITIONS.slice(0, litPylonsCount).map((py, idx) => (
             <div
