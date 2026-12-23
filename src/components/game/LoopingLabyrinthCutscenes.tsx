@@ -454,18 +454,18 @@ export function LoopingLabyrinthIntroCutscene({
         {/* Beat 1: Master Chrono + HERO DIRECTLY BEHIND & WINDING THE CHRONO-CANNON */}
         {beat === 1 && (
           <>
-            {/* Master Chrono standing left */}
-            <div
-              className="absolute bottom-[9%] left-[7%] z-30 flex flex-col items-center"
-              style={{ transform: `translateY(${Math.sin(t * 3) * -2}px)` }}
-            >
+            {/* Master Chrono standing firmly on the courtyard stones */}
+            <div className="absolute bottom-[6%] left-[7%] z-30 flex flex-col items-center">
+              <div className="absolute -bottom-0.5 left-1/2 h-2.5 w-20 -translate-x-1/2 rounded-full bg-black/75 blur-[3px]" />
               <img
                 src={LABYRINTH_ASSETS.masterChrono}
                 alt="Master Chrono"
-                className="h-32 sm:h-40 md:h-44 w-auto"
-                style={{ filter: 'drop-shadow(0 8px 10px rgba(0,0,0,0.85))' }}
+                className="relative z-10 h-32 sm:h-40 md:h-44 w-auto origin-bottom"
+                style={{
+                  transform: `scaleY(${1 + Math.sin(t * 2.4) * 0.01})`,
+                  filter: 'drop-shadow(0 6px 8px rgba(0,0,0,0.8))',
+                }}
               />
-              <div className="-mt-2 h-3 w-22 rounded-full bg-black/70 blur-[3px]" />
             </div>
 
             {/* Unified Cannon Crew Station: Hero hands literally ON the cannon's rear crank! */}
@@ -926,7 +926,42 @@ export function LoopingLabyrinthIntroCutscene({
   );
 }
 
-// ── 2. VICTORY CUTSCENE: REAL TIME-REWIND SWEEP & SANCTUARY RESTORATION ──────
+// ── 2. VICTORY CUTSCENE: EMBEDDED TIME-REWIND & MAJESTIC RELIC PURIFICATION ──
+
+const VICTORY_WAVE_PARTICLES = Array.from({ length: 18 }, (_, i) => ({
+  id: i,
+  yBase: 8 + ((i * 37) % 82),
+  xJitter: ((i * 29) % 100) / 100 - 0.5,
+  size: i % 3 === 0 ? 3 : 2,
+  speed: 0.55 + ((i * 19) % 10) * 0.06,
+  phase: i * 0.71,
+  color: i % 3 === 0 ? '#fef08a' : i % 3 === 1 ? '#67e8f9' : '#ffffff',
+}));
+
+const VICTORY_AMBIENT_MOTES = Array.from({ length: 24 }, (_, i) => ({
+  id: i,
+  xPct: 6 + ((i * 41) % 88),
+  yOffset: (i * 0.17) % 1,
+  speed: 0.09 + ((i * 13) % 7) * 0.014,
+  swayAmp: 6 + ((i * 11) % 10),
+  swayFreq: 1.1 + ((i * 7) % 5) * 0.25,
+  size: i % 4 === 0 ? 3.5 : i % 2 === 0 ? 2.5 : 2,
+  phase: i * 1.13,
+  isCross: i % 5 === 0,
+  color: i % 3 === 0 ? '#fde68a' : i % 3 === 1 ? '#a5f3fc' : '#fffbeb',
+}));
+
+const RELIC_ORBIT_SPARKS = Array.from({ length: 14 }, (_, i) => ({
+  id: i,
+  angleOffset: (i / 14) * Math.PI * 2,
+  radiusX: 46 + (i % 3) * 18,
+  radiusY: 36 + ((i + 1) % 3) * 14,
+  speed: (i % 2 === 0 ? 1 : -1) * (0.45 + (i % 4) * 0.12),
+  size: i % 3 === 0 ? 3.5 : 2.2,
+  isCross: i % 3 === 0,
+  phase: i * 0.9,
+  color: i % 2 === 0 ? '#fef08a' : '#67e8f9',
+}));
 
 export function LoopingLabyrinthVictoryCutscene({
   tier,
@@ -938,10 +973,44 @@ export function LoopingLabyrinthVictoryCutscene({
   const t = useCutsceneClock();
   const tierCfg = LABYRINTH_TIERS[tier];
 
-  // 0.45s cast windup -> 3.6s smooth time-reversal sweep across the Sanctuary
-  const rewindPct = Math.max(0, Math.min(100, ((t - 0.45) / 3.6) * 100));
-  const isRestored = rewindPct >= 99;
-  const relicDropY = isRestored ? Math.min(20, -15 + (t - 4.05) * 45) : -30;
+  // 0.5s grounded cast windup -> 3.6s smooth eased time-reversal sweep across the Sanctuary
+  const rawSweep = Math.max(0, Math.min(1, (t - 0.5) / 3.6));
+  const easedSweep =
+    rawSweep < 0.5
+      ? 2 * rawSweep * rawSweep
+      : 1 - Math.pow(-2 * rawSweep + 2, 2) / 2;
+  const rewindPct = easedSweep * 100;
+  const isWaveActive = rewindPct > 0.5 && rewindPct < 99.5;
+  const isRestored = rewindPct >= 98.5;
+
+  // Smooth eased Relic descent once the reversal nears completion (starts at 3.85s)
+  const relicProgress = easeOutCubic((t - 3.85) / 1.35);
+  const relicTopPct = -16 + (26 - -16) * relicProgress;
+  const relicHoverPx = relicProgress >= 0.98 ? Math.sin((t - 5.2) * 2.4) * 3.5 : 0;
+  const relicReady = t >= 3.85;
+
+  // Gentle expanding purification pulse ring after the Relic arrives
+  const pulseCycle = relicProgress >= 0.95 ? ((t - 5.1) * 0.34) % 1 : -1;
+
+  // Soft dawn flash right as restoration completes
+  const dawnFlashOpacity =
+    t >= 3.9 && t <= 5.1 ? Math.sin(((t - 3.9) / 1.2) * Math.PI) * 0.32 : 0;
+
+  // Subtle rooted breathing for Master Chrono (feet stay 100% locked to the courtyard stones)
+  const castBreathY = 1 + Math.sin(t * 2.4) * 0.012;
+  const castGlow = isWaveActive ? 0.85 + Math.sin(t * 7) * 0.15 : 0.45 + Math.sin(t * 2.5) * 0.12;
+
+  // Soft feathered mask for the restored Sanctuary so there is zero hard sticker edge
+  const featherHalf = 3.8;
+  const maskSolidStop = Math.max(0, rewindPct - featherHalf);
+  const maskFadeStop = Math.min(100, rewindPct + featherHalf);
+  const restoredMaskStyle: React.CSSProperties =
+    rewindPct >= 99.5
+      ? {}
+      : {
+          WebkitMaskImage: `linear-gradient(to right, #000 0%, #000 ${maskSolidStop}%, transparent ${maskFadeStop}%)`,
+          maskImage: `linear-gradient(to right, #000 0%, #000 ${maskSolidStop}%, transparent ${maskFadeStop}%)`,
+        };
 
   return (
     <div className="overflow-hidden rounded-sm border-2 border-emerald-400/90 bg-[#071512] shadow-[0_8px_0_#030b09]">
@@ -953,100 +1022,375 @@ export function LoopingLabyrinthVictoryCutscene({
           className="absolute inset-0 h-full w-full object-cover"
         />
 
-        {/* Residual fire embers (screen-blended) vanish as the reversal wave passes */}
+        {/* Residual fire embers on the still-attacked right side vanish as the wave sweeps past */}
         {!isRestored && (
           <img
             src={LABYRINTH_ASSETS.vfxEmbers}
             alt=""
-            className="pointer-events-none absolute right-[12%] z-10 h-36 w-auto mix-blend-screen"
+            className="pointer-events-none absolute right-[10%] z-10 h-32 w-auto mix-blend-screen"
             style={{
-              bottom: `${((t * 24) % 35)}%`,
-              opacity: Math.max(0, 1 - rewindPct / 95),
+              bottom: `${(t * 22) % 34}%`,
+              opacity: Math.max(0, (1 - rewindPct / 92) * 0.7),
             }}
           />
         )}
 
-        {/* Rewind Reveal Layer: Pixel-Locked Restored Chrono Sanctuary sweeping left -> right */}
-        <div
-          className="absolute inset-0 overflow-hidden"
-          style={{
-            clipPath: `inset(0 ${Math.max(0, 100 - rewindPct)}% 0 0)`,
-          }}
-        >
+        {/* Rewind Reveal Layer: Restored Chrono Sanctuary melting smoothly over the attacked scene */}
+        <div className="absolute inset-0 overflow-hidden" style={restoredMaskStyle}>
           <img
             src={LABYRINTH_ASSETS.sanctuaryRestored}
             alt="Chrono Sanctuary Restored"
             className="h-full w-full object-cover"
           />
+          {/* Subtle warm sunlit shimmer trailing gently behind the reversal frontier */}
+          {isWaveActive && (
+            <div
+              className="pointer-events-none absolute inset-y-0 w-44 mix-blend-screen"
+              style={{
+                left: `${Math.max(0, rewindPct - 16)}%`,
+                background:
+                  'linear-gradient(to right, transparent 0%, rgba(253,224,71,0.16) 55%, rgba(103,232,249,0.28) 100%)',
+              }}
+            />
+          )}
         </div>
 
-        {/* Glowing Screen-Blended Reversal Wave Front riding the wipe edge */}
-        {rewindPct > 1 && rewindPct < 99.5 && (
+        {/* Embedded Atmospheric Reversal Wave Frontier (NO rectangular vignette sprites!) */}
+        {isWaveActive && (
           <div
-            className="pointer-events-none absolute inset-y-0 z-20 flex items-center"
+            className="pointer-events-none absolute inset-y-0 z-20"
             style={{ left: `${rewindPct}%`, transform: 'translateX(-50%)' }}
           >
-            <div className="h-full w-2 bg-gradient-to-b from-cyan-200 via-amber-200 to-emerald-300 shadow-[0_0_32px_12px_rgba(56,189,248,0.9)]" />
-            <img
-              src={LABYRINTH_ASSETS.victoryReversalWave}
-              alt=""
-              className="absolute -left-24 h-52 w-auto max-w-none mix-blend-screen"
-              style={{ transform: `scale(${0.95 + Math.sin(t * 10) * 0.08})` }}
+            {/* Soft atmospheric golden-cyan light curtain blended into the scenery */}
+            <div
+              className="absolute inset-y-0 left-1/2 w-28 -translate-x-1/2 mix-blend-screen"
+              style={{
+                background:
+                  'linear-gradient(to right, transparent 0%, rgba(253,224,71,0.22) 32%, rgba(165,243,252,0.52) 50%, rgba(56,189,248,0.2) 68%, transparent 100%)',
+                filter: 'blur(6px)',
+              }}
             />
-            <img
-              src={LABYRINTH_ASSETS.victoryRestoration}
-              alt=""
-              className="absolute -left-16 bottom-[12%] h-36 w-auto max-w-none mix-blend-screen opacity-90"
+            {/* Delicate luminous core filament tapered at top & bottom */}
+            <div
+              className="absolute inset-y-0 left-1/2 w-[3px] -translate-x-1/2 mix-blend-screen"
+              style={{
+                background:
+                  'linear-gradient(to bottom, transparent 0%, rgba(165,243,252,0.85) 18%, rgba(254,249,195,0.95) 50%, rgba(103,232,249,0.85) 82%, transparent 100%)',
+                boxShadow: '0 0 18px 4px rgba(103,232,249,0.65)',
+              }}
             />
-          </div>
-        )}
-
-        {/* Master Chrono Levitating & Casting Time-Reversal Spell */}
-        <div
-          className="absolute bottom-[8%] left-[7%] z-30 flex flex-col items-center"
-          style={{ transform: `translateY(${Math.sin(t * 3.5) * -5}px)` }}
-        >
-          <img
-            src={LABYRINTH_ASSETS.victoryChronoCast}
-            alt="Master Chrono Casting Time Reversal"
-            className="h-36 sm:h-44 w-auto drop-shadow-[0_0_24px_rgba(56,189,248,0.95)]"
-          />
-          <div className="mt-1 h-2.5 w-20 rounded-full bg-cyan-400/45 blur-[3px]" />
-        </div>
-
-        {/* Radiant Chrono Relic descending gently + screen-blended Purify Sparkles */}
-        {isRestored && (
-          <>
-            {[0, 1, 2].map((i) => {
-              const sp = (t * 0.42 + i * 0.33) % 1;
+            {/* Fine small temporal dust motes shedding right off the wave front */}
+            {VICTORY_WAVE_PARTICLES.map((p) => {
+              const drift = (t * p.speed + p.phase) % 1;
+              const yPct = (p.yBase - drift * 18 + 100) % 100;
+              const xPx = p.xJitter * 38 + Math.sin(t * 4 + p.phase) * 7;
+              const alpha = Math.sin(drift * Math.PI) * 0.9;
               return (
-                <img
-                  key={`sparkle-${i}`}
-                  src={LABYRINTH_ASSETS.vfxPurify}
-                  alt=""
-                  className="pointer-events-none absolute z-20 h-32 w-auto mix-blend-screen"
+                <span
+                  key={`wave-p-${p.id}`}
+                  className="absolute rounded-full mix-blend-screen"
                   style={{
-                    left: `${28 + i * 22}%`,
-                    bottom: `${10 + sp * 45}%`,
-                    opacity: Math.sin(sp * Math.PI) * 0.9,
+                    left: `calc(50% + ${xPx}px)`,
+                    top: `${yPct}%`,
+                    width: `${p.size}px`,
+                    height: `${p.size}px`,
+                    backgroundColor: p.color,
+                    opacity: alpha,
+                    boxShadow: `0 0 ${p.size * 2.5}px ${p.color}`,
                   }}
                 />
               );
             })}
+          </div>
+        )}
+
+        {/* Warm dawn light wash when restoration finishes */}
+        {dawnFlashOpacity > 0 && (
+          <div
+            className="pointer-events-none absolute inset-0 z-20 mix-blend-screen"
+            style={{
+              opacity: dawnFlashOpacity,
+              background:
+                'radial-gradient(circle at 50% 38%, rgba(254,249,195,0.9) 0%, rgba(165,243,252,0.45) 45%, transparent 78%)',
+            }}
+          />
+        )}
+
+        {/* Master Chrono: FIRMLY STANDING on the courtyard flagstones (zero floating!) */}
+        <div className="pointer-events-none absolute bottom-[5.5%] left-[7.5%] z-30 flex flex-col items-center">
+          {/* Flat perspective arcane casting sigil resting directly on the stone tiles */}
+          <div
+            className="absolute -bottom-1.5 left-1/2 h-5 w-28 -translate-x-1/2 rounded-full border border-cyan-300/60 mix-blend-screen"
+            style={{
+              opacity: castGlow * 0.65,
+              boxShadow: '0 0 14px rgba(103,232,249,0.45), inset 0 0 10px rgba(253,224,71,0.35)',
+              transform: `translateX(-50%) scale(${0.96 + Math.sin(t * 3) * 0.04})`,
+            }}
+          />
+          {/* Natural dark grounded contact shadow directly under Master Chrono's boots */}
+          <div className="absolute -bottom-0.5 left-1/2 h-2.5 w-20 -translate-x-1/2 rounded-full bg-black/75 blur-[3px]" />
+
+          {/* Subtle golden-cyan magic shimmer around his raised casting hand */}
+          <div
+            className="absolute right-[10%] top-[24%] h-10 w-10 rounded-full mix-blend-screen blur-md"
+            style={{
+              opacity: castGlow * 0.75,
+              background:
+                'radial-gradient(circle, rgba(254,249,195,0.9) 0%, rgba(56,189,248,0.55) 55%, transparent 80%)',
+            }}
+          />
+
+          <img
+            src={LABYRINTH_ASSETS.victoryChronoCast}
+            alt="Master Chrono Casting Time Reversal"
+            className="relative z-10 h-32 sm:h-40 md:h-44 w-auto origin-bottom"
+            style={{
+              transform: `scaleY(${castBreathY})`,
+              filter:
+                'drop-shadow(0 4px 8px rgba(0,0,0,0.75)) drop-shadow(0 0 12px rgba(56,189,248,0.45))',
+            }}
+          />
+        </div>
+
+        {/* Fine, Small Magical Purification Motes rising across the restored Sanctuary */}
+        {isRestored && (
+          <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden">
+            {VICTORY_AMBIENT_MOTES.map((m) => {
+              const cycle = (t * m.speed + m.yOffset) % 1;
+              const bottomPct = 4 + cycle * 88;
+              const swayPx = Math.sin(t * m.swayFreq + m.phase) * m.swayAmp;
+              const twinkle = 0.45 + 0.55 * Math.sin(t * 4.5 + m.phase);
+              const edgeFade = Math.sin(cycle * Math.PI);
+              const opacity = Math.min(1, edgeFade * twinkle * 0.92);
+
+              return (
+                <div
+                  key={`mote-${m.id}`}
+                  className="absolute mix-blend-screen"
+                  style={{
+                    left: `${m.xPct}%`,
+                    bottom: `${bottomPct}%`,
+                    transform: `translateX(${swayPx}px)`,
+                    opacity,
+                  }}
+                >
+                  {m.isCross ? (
+                    <div className="relative flex items-center justify-center">
+                      <span
+                        className="block rounded-full"
+                        style={{
+                          width: `${m.size * 2.2}px`,
+                          height: '1.5px',
+                          backgroundColor: m.color,
+                          boxShadow: `0 0 5px ${m.color}`,
+                        }}
+                      />
+                      <span
+                        className="absolute block rounded-full"
+                        style={{
+                          width: '1.5px',
+                          height: `${m.size * 2.2}px`,
+                          backgroundColor: m.color,
+                          boxShadow: `0 0 5px ${m.color}`,
+                        }}
+                      />
+                    </div>
+                  ) : (
+                    <span
+                      className="block rounded-full"
+                      style={{
+                        width: `${m.size}px`,
+                        height: `${m.size}px`,
+                        backgroundColor: m.color,
+                        boxShadow: `0 0 ${m.size * 2.4}px ${m.color}`,
+                      }}
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* MAJESTIC PURIFIED CHRONO RELIC with God-Rays, Arcane Clockwork Rings & Fine Orbiting Sparks */}
+        {relicReady && (
+          <div
+            className="pointer-events-none absolute left-1/2 z-30 flex items-center justify-center"
+            style={{
+              top: `${relicTopPct}%`,
+              transform: `translate(-50%, ${relicHoverPx}px)`,
+              opacity: Math.min(1, relicProgress * 1.4),
+            }}
+          >
+            {/* 1. Warm Golden-Cyan Celestial Bloom Aura */}
+            <div
+              className="absolute h-48 w-48 sm:h-56 sm:w-56 rounded-full mix-blend-screen blur-2xl"
+              style={{
+                background:
+                  'radial-gradient(circle, rgba(254,240,138,0.72) 0%, rgba(103,232,249,0.36) 44%, transparent 74%)',
+                transform: `scale(${0.92 + Math.sin(t * 2.4) * 0.08})`,
+              }}
+            />
+
+            {/* 2. Soft Rotating Sunlit God-Rays behind the Relic */}
+            <svg
+              viewBox="0 0 240 240"
+              className="absolute h-52 w-52 sm:h-64 sm:w-64 mix-blend-screen"
+              style={{
+                transform: `rotate(${t * 8}deg)`,
+                opacity: 0.55 * relicProgress,
+              }}
+            >
+              <defs>
+                <radialGradient id="relicRayGrad" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stopColor="#fef9c3" stopOpacity="0.9" />
+                  <stop offset="55%" stopColor="#fde047" stopOpacity="0.28" />
+                  <stop offset="100%" stopColor="#67e8f9" stopOpacity="0" />
+                </radialGradient>
+              </defs>
+              {[0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map((deg, idx) => (
+                <polygon
+                  key={`ray-${deg}`}
+                  points="120,120 113,10 127,10"
+                  fill="url(#relicRayGrad)"
+                  opacity={idx % 2 === 0 ? 0.65 : 0.35}
+                  transform={`rotate(${deg} 120 120)`}
+                />
+              ))}
+            </svg>
+
+            {/* 3. Counter-Rotating Delicate Arcane Clockwork Astrolabe Halo */}
+            <svg
+              viewBox="0 0 220 220"
+              className="absolute h-40 w-40 sm:h-48 sm:w-48 mix-blend-screen"
+              style={{ opacity: 0.8 * relicProgress }}
+            >
+              {/* Outer Golden Clockwork Ring */}
+              <g transform={`rotate(${t * 14} 110 110)`}>
+                <circle
+                  cx="110"
+                  cy="110"
+                  r="86"
+                  fill="none"
+                  stroke="#fde68a"
+                  strokeWidth="1.2"
+                  strokeDasharray="10 6 2 6"
+                  opacity="0.85"
+                />
+                {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => (
+                  <rect
+                    key={`tick-${deg}`}
+                    x="108.8"
+                    y="19"
+                    width="2.4"
+                    height="6"
+                    rx="1"
+                    fill="#fef08a"
+                    transform={`rotate(${deg} 110 110)`}
+                  />
+                ))}
+              </g>
+              {/* Inner Cyan Temporal Rune Ring */}
+              <g transform={`rotate(${-t * 22} 110 110)`}>
+                <circle
+                  cx="110"
+                  cy="110"
+                  r="64"
+                  fill="none"
+                  stroke="#67e8f9"
+                  strokeWidth="1"
+                  strokeDasharray="4 5"
+                  opacity="0.75"
+                />
+                {[0, 90, 180, 270].map((deg) => (
+                  <polygon
+                    key={`node-${deg}`}
+                    points="110,42 113,46 110,50 107,46"
+                    fill="#a5f3fc"
+                    transform={`rotate(${deg} 110 110)`}
+                  />
+                ))}
+              </g>
+            </svg>
+
+            {/* 4. Gentle Expanding Purification Wave Ring */}
+            {pulseCycle >= 0 && (
+              <div
+                className="absolute h-28 w-28 rounded-full border border-amber-200/80 mix-blend-screen"
+                style={{
+                  transform: `scale(${0.75 + pulseCycle * 1.65})`,
+                  opacity: Math.max(0, (1 - pulseCycle) * 0.65),
+                  boxShadow: '0 0 14px rgba(103,232,249,0.55)',
+                }}
+              />
+            )}
+
+            {/* 5. Fine Small Orbiting Relic Micro-Sparks (2px-3.5px) */}
+            {RELIC_ORBIT_SPARKS.map((sp) => {
+              const angle = sp.angleOffset + t * sp.speed;
+              const x = Math.cos(angle) * sp.radiusX;
+              const y = Math.sin(angle) * sp.radiusY;
+              const twinkle = 0.4 + 0.6 * Math.sin(t * 5.2 + sp.phase);
+              return (
+                <div
+                  key={`orb-${sp.id}`}
+                  className="absolute mix-blend-screen"
+                  style={{
+                    transform: `translate(${x}px, ${y}px)`,
+                    opacity: twinkle * relicProgress,
+                  }}
+                >
+                  {sp.isCross ? (
+                    <div className="relative flex items-center justify-center">
+                      <span
+                        className="block rounded-full"
+                        style={{
+                          width: `${sp.size * 2.2}px`,
+                          height: '1.5px',
+                          backgroundColor: sp.color,
+                          boxShadow: `0 0 6px ${sp.color}`,
+                        }}
+                      />
+                      <span
+                        className="absolute block rounded-full"
+                        style={{
+                          width: '1.5px',
+                          height: `${sp.size * 2.2}px`,
+                          backgroundColor: sp.color,
+                          boxShadow: `0 0 6px ${sp.color}`,
+                        }}
+                      />
+                    </div>
+                  ) : (
+                    <span
+                      className="block rounded-full"
+                      style={{
+                        width: `${sp.size}px`,
+                        height: `${sp.size}px`,
+                        backgroundColor: sp.color,
+                        boxShadow: `0 0 ${sp.size * 2.5}px ${sp.color}`,
+                      }}
+                    />
+                  )}
+                </div>
+              );
+            })}
+
+            {/* 6. The Purified Chrono Relic Hourglass */}
             <img
               src={LABYRINTH_ASSETS.relic}
               alt="Purified Chrono Relic"
-              className="absolute left-1/2 z-30 h-28 w-auto drop-shadow-[0_0_28px_rgba(250,204,21,0.95)]"
+              className="relative z-10 h-24 sm:h-28 w-auto"
               style={{
-                top: `${relicDropY + Math.sin(t * 3.2) * 2}%`,
-                transform: 'translateX(-50%)',
+                filter:
+                  'drop-shadow(0 0 18px rgba(253,224,71,0.92)) drop-shadow(0 0 34px rgba(103,232,249,0.55))',
               }}
             />
-          </>
+          </div>
         )}
 
         {/* Top Banner */}
-        <div className="absolute inset-x-3 top-3 z-30 flex items-center justify-between">
+        <div className="absolute inset-x-3 top-3 z-40 flex items-center justify-between">
           <span className="inline-flex items-center gap-1.5 rounded-sm border border-cyan-400/80 bg-[#061820]/90 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-cyan-200">
             <Sparkles size={12} />{' '}
             {isRestored
