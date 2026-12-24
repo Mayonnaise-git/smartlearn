@@ -1275,46 +1275,70 @@ export function LoopingLabyrinthStage({
                       style={{ filter: 'contrast(1.1) saturate(1.16)' }}
                     />
 
-                    {/* Luminous Cosmic Eye Ignition locked directly over Aeon's mask eye sockets */}
-                    {eyeGlowIntensity > 0.02 && (
-                      <>
-                        {[
-                          { left: 48.0, top: 21.8 },
-                          { left: 51.8, top: 21.8 },
-                        ].map((eye, idx) => (
-                          <div
-                            key={`aeon-eye-${idx}`}
-                            className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 mix-blend-screen"
-                            style={{
-                              left: `${eye.left}%`,
-                              top: `${eye.top}%`,
-                              opacity: eyeGlowIntensity,
-                            }}
-                          >
-                            {/* Bright cyan-white core eye spark matching Aeon's cosmic silhouette glow */}
-                            <div
-                              className="h-3 w-3 rounded-full"
-                              style={{
-                                background:
-                                  'radial-gradient(circle, #ffffff 0%, #67e8f9 45%, rgba(56,189,248,0) 78%)',
-                                boxShadow:
-                                  '0 0 12px 4px rgba(103,232,249,0.95), 0 0 24px 8px rgba(168,85,247,0.7)',
-                              }}
-                            />
-                            {/* Razor-sharp horizontal anamorphic eye flare */}
-                            <div
-                              className="absolute left-1/2 top-1/2 h-[2px] -translate-x-1/2 -translate-y-1/2"
-                              style={{
-                                width: `${22 + eyeGlowIntensity * 34}px`,
-                                background:
-                                  'linear-gradient(to right, transparent 0%, #67e8f9 30%, #ffffff 50%, #67e8f9 70%, transparent 100%)',
-                                boxShadow: '0 0 8px #67e8f9',
-                              }}
-                            />
-                          </div>
-                        ))}
-                      </>
-                    )}
+                    {/* 1:1 Pixel-Locked Pure-SVG Cosmic Eye Ignition aligned to Aeon's exact mask eye slits (413.6, 253) & (453.2, 248.9) */}
+                    {eyeGlowIntensity > 0.01 && (() => {
+                      const smoothEye = easeSmooth(eyeGlowIntensity);
+                      const livingPulse = 1 + Math.sin(aeonT * 3.2) * 0.06;
+                      return (
+                        <svg
+                          viewBox="0 0 864 1152"
+                          className="pointer-events-none absolute inset-0 h-full w-full mix-blend-screen"
+                          style={{ opacity: smoothEye }}
+                        >
+                          <defs>
+                            <radialGradient id="aeon-eye-aura" cx="50%" cy="50%" r="50%">
+                              <stop offset="0%" stopColor="#ffffff" stopOpacity="1" />
+                              <stop offset="28%" stopColor="#a5f3fc" stopOpacity="0.92" />
+                              <stop offset="62%" stopColor="#38bdf8" stopOpacity="0.45" />
+                              <stop offset="100%" stopColor="#a855f7" stopOpacity="0" />
+                            </radialGradient>
+                            <filter id="aeon-eye-blur" x="-60%" y="-60%" width="220%" height="220%">
+                              <feGaussianBlur stdDeviation="5" result="b" />
+                              <feMerge>
+                                <feMergeNode in="b" />
+                                <feMergeNode in="SourceGraphic" />
+                              </feMerge>
+                            </filter>
+                          </defs>
+
+                          {/* Left Mask Eye (413.6, 253) & Right Mask Eye (453.2, 248.9) */}
+                          {[
+                            { cx: 413.6, cy: 253.0, rot: 10 },
+                            { cx: 453.2, cy: 248.9, rot: -10 },
+                          ].map((eye, idx) => (
+                            <g key={`aeon-svg-eye-${idx}`}>
+                              {/* Soft ambient cosmic aura blooming naturally around the eye socket */}
+                              <circle
+                                cx={eye.cx}
+                                cy={eye.cy}
+                                r={28 * smoothEye * livingPulse}
+                                fill="url(#aeon-eye-aura)"
+                                opacity={0.78}
+                              />
+                              {/* Natural glowing almond eye slit matching Aeon's mask opening */}
+                              <ellipse
+                                cx={eye.cx}
+                                cy={eye.cy}
+                                rx={10.5 * livingPulse}
+                                ry={4.2 * smoothEye * livingPulse}
+                                transform={`rotate(${eye.rot} ${eye.cx} ${eye.cy})`}
+                                fill="#ffffff"
+                                filter="url(#aeon-eye-blur)"
+                              />
+                              {/* Subtle horizontal cosmic glint tapering softly to zero */}
+                              <ellipse
+                                cx={eye.cx}
+                                cy={eye.cy}
+                                rx={38 * smoothEye}
+                                ry={1.6}
+                                fill="url(#aeon-eye-aura)"
+                                opacity={0.62}
+                              />
+                            </g>
+                          ))}
+                        </svg>
+                      );
+                    })()}
                   </div>
                 </div>
 

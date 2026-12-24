@@ -143,9 +143,9 @@ const PORTAL_SWIRL_SPARKS = Array.from({ length: 18 }, (_, i) => ({
 }));
 
 /**
- * Still, anchored Rift Portal with a seamless, feathered liquid-energy whirlpool core,
- * curved Archimedean spiral tendrils, and smooth continuous outward-swirling sparks.
- * Zero flickering, zero harsh edges — movie-quality dimensional vortex shared across Intro & Stage.
+ * Still, anchored Rift Portal with a 100% pure-SVG liquid-energy whirlpool vortex.
+ * Zero div border-radius/box-shadow artifacts, zero flickering, smooth continuous natural swirl.
+ * Shared across Intro Beats 0–2 AND the live Gameplay Stage.
  */
 export function SpinningRiftPortal({
   t,
@@ -158,11 +158,15 @@ export function SpinningRiftPortal({
   outwardIntensity?: number;
   blendScreen?: boolean;
 }) {
+  const uid = React.useId().replace(/:/g, '');
+  const clipId = `portal-clip-${uid}`;
+  const coreGradId = `portal-core-${uid}`;
+  const swirlGradAId = `portal-swirl-a-${uid}`;
+  const swirlGradBId = `portal-swirl-b-${uid}`;
+  const glowFilterId = `portal-glow-${uid}`;
+
   return (
     <div className="relative flex flex-col items-center justify-center">
-      {/* Grounded contact shadow */}
-      <div className="absolute -bottom-0.5 left-1/2 h-3 w-24 -translate-x-1/2 rounded-full bg-purple-950/85 blur-[2px]" />
-
       {/* Still, anchored portal frame (zero scale beating / zero floating) */}
       <div className="relative flex items-center justify-center">
         <img
@@ -170,119 +174,148 @@ export function SpinningRiftPortal({
           alt="Chrono-Rift Portal"
           className={`relative z-10 ${sizeClass} w-auto origin-bottom ${blendScreen ? 'mix-blend-screen' : ''}`}
           style={{
-            filter: 'drop-shadow(0 0 16px rgba(139,92,246,0.75)) contrast(1.06)',
+            filter: 'drop-shadow(0 0 14px rgba(139,92,246,0.75))',
           }}
         />
 
-        {/* Seamlessly Feathered Liquid-Energy Whirlpool (ZERO hard rim or square halo!) */}
-        <div
-          className="pointer-events-none absolute left-1/2 top-1/2 z-20 h-[62%] w-[62%] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-full mix-blend-screen"
-          style={{
-            WebkitMaskImage:
-              'radial-gradient(circle at center, black 54%, rgba(0,0,0,0.65) 76%, transparent 100%)',
-            maskImage:
-              'radial-gradient(circle at center, black 54%, rgba(0,0,0,0.65) 76%, transparent 100%)',
-          }}
+        {/* 100% Pure-SVG Swirling Dimensional Whirlpool (ZERO div boxes or harsh seams!) */}
+        <svg
+          viewBox="0 0 200 200"
+          className="pointer-events-none absolute left-1/2 top-1/2 z-20 h-[76%] w-[76%] -translate-x-1/2 -translate-y-1/2 mix-blend-screen"
+          style={{ overflow: 'visible' }}
         >
-          {/* Layer 1: Smooth clockwise swirling deep violet-cyan nebula */}
-          <div
-            className="absolute -inset-[26%]"
-            style={{
-              background:
-                'conic-gradient(from 0deg, rgba(139,92,246,0.12) 0deg, rgba(168,85,247,0.72) 42deg, rgba(56,189,248,0.82) 78deg, rgba(15,6,34,0.15) 124deg, rgba(168,85,247,0.74) 172deg, rgba(103,232,249,0.78) 218deg, rgba(15,6,34,0.12) 272deg, rgba(192,132,252,0.72) 322deg, rgba(139,92,246,0.12) 360deg)',
-              transform: `rotate(${t * 118}deg)`,
-              willChange: 'transform',
-            }}
-          />
-          {/* Layer 2: Smooth counter-rotating cyan-violet depth tide */}
-          <div
-            className="absolute -inset-[22%] opacity-65"
-            style={{
-              background:
-                'conic-gradient(from 50deg, transparent 0deg, rgba(103,232,249,0.68) 32deg, transparent 70deg, rgba(192,132,252,0.52) 148deg, transparent 192deg, rgba(125,211,252,0.72) 256deg, transparent 308deg)',
-              transform: `rotate(${-t * 76}deg)`,
-              willChange: 'transform',
-            }}
-          />
-          {/* Layer 3: Continuous Curved Archimedean Spiral Tendrils */}
-          <svg
-            viewBox="0 0 120 120"
-            className="absolute inset-0 h-full w-full"
-            style={{ transform: `rotate(${t * 145}deg)`, willChange: 'transform' }}
-          >
-            <path
-              d="M60 60 C66 53, 76 54, 79 64 C83 77, 70 92, 52 91 C32 90, 21 71, 25 50"
-              fill="none"
-              stroke="#bae6fd"
-              strokeWidth="2.1"
-              strokeLinecap="round"
-              opacity="0.82"
-            />
-            <path
-              d="M60 60 C54 67, 44 66, 41 56 C37 43, 50 28, 68 29 C88 30, 99 49, 95 70"
-              fill="none"
-              stroke="#c084fc"
-              strokeWidth="2.1"
-              strokeLinecap="round"
-              opacity="0.82"
-            />
-            <path
-              d="M60 60 C67 64, 68 74, 59 79 C47 84, 33 73, 33 56 C33 38, 49 24, 70 26"
-              fill="none"
-              stroke="#67e8f9"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-              opacity="0.76"
-            />
-          </svg>
-          {/* Deep dark event-horizon center */}
-          <div
-            className="absolute left-1/2 top-1/2 h-[32%] w-[32%] -translate-x-1/2 -translate-y-1/2 rounded-full"
-            style={{
-              background:
-                'radial-gradient(circle, rgba(5,2,16,0.96) 0%, rgba(28,10,56,0.82) 56%, rgba(103,232,249,0.42) 82%, transparent 100%)',
-            }}
-          />
-        </div>
+          <defs>
+            <clipPath id={clipId}>
+              <circle cx="100" cy="100" r="72" />
+            </clipPath>
+            <radialGradient id={coreGradId} cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#090314" stopOpacity="0.95" />
+              <stop offset="30%" stopColor="#2e1065" stopOpacity="0.78" />
+              <stop offset="62%" stopColor="#7c3aed" stopOpacity="0.45" />
+              <stop offset="84%" stopColor="#38bdf8" stopOpacity="0.24" />
+              <stop offset="100%" stopColor="#38bdf8" stopOpacity="0" />
+            </radialGradient>
+            <linearGradient id={swirlGradAId} x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#e0f2fe" stopOpacity="0.9" />
+              <stop offset="50%" stopColor="#38bdf8" stopOpacity="0.7" />
+              <stop offset="100%" stopColor="#a855f7" stopOpacity="0" />
+            </linearGradient>
+            <linearGradient id={swirlGradBId} x1="100%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor="#f5d0fe" stopOpacity="0.88" />
+              <stop offset="55%" stopColor="#c084fc" stopOpacity="0.65" />
+              <stop offset="100%" stopColor="#38bdf8" stopOpacity="0" />
+            </linearGradient>
+            <filter id={glowFilterId} x="-25%" y="-25%" width="150%" height="150%">
+              <feGaussianBlur stdDeviation="2.2" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
 
-        {/* Smooth, Continuous Outward-Spiraling Energy Sparks (zero popping/flicker!) */}
-        <div className="pointer-events-none absolute inset-0 z-30 overflow-visible">
+          <g clipPath={`url(#${clipId})`}>
+            {/* Soft feathered depth vortex base */}
+            <circle cx="100" cy="100" r="72" fill={`url(#${coreGradId})`} />
+
+            {/* Outer slow counter-rotating violet energy currents */}
+            <g transform={`rotate(${-t * 58} 100 100)`} opacity="0.65">
+              <path
+                d="M100 100 C114 82, 144 82, 152 104 C161 130, 134 162, 98 160 C60 158, 36 124, 44 86"
+                fill="none"
+                stroke={`url(#${swirlGradBId})`}
+                strokeWidth="7"
+                strokeLinecap="round"
+              />
+              <path
+                d="M100 100 C86 118, 56 118, 48 96 C39 70, 66 38, 102 40 C140 42, 164 76, 156 114"
+                fill="none"
+                stroke={`url(#${swirlGradBId})`}
+                strokeWidth="7"
+                strokeLinecap="round"
+              />
+            </g>
+
+            {/* Primary mid-speed clockwise liquid cyan-violet spiral arms */}
+            <g transform={`rotate(${t * 102} 100 100)`} filter={`url(#${glowFilterId})`}>
+              <path
+                d="M100 100 C110 89, 128 90, 133 105 C139 124, 120 146, 94 145 C66 144, 48 118, 55 90"
+                fill="none"
+                stroke={`url(#${swirlGradAId})`}
+                strokeWidth="4.2"
+                strokeLinecap="round"
+              />
+              <path
+                d="M100 100 C90 111, 72 110, 67 95 C61 76, 80 54, 106 55 C134 56, 152 82, 145 110"
+                fill="none"
+                stroke={`url(#${swirlGradBId})`}
+                strokeWidth="4.2"
+                strokeLinecap="round"
+              />
+              <path
+                d="M100 100 C112 108, 114 126, 98 134 C78 143, 56 125, 57 98 C58 70, 84 50, 114 54"
+                fill="none"
+                stroke={`url(#${swirlGradAId})`}
+                strokeWidth="2.8"
+                strokeLinecap="round"
+                opacity="0.82"
+              />
+            </g>
+
+            {/* Fast inner spiral eye tendrils */}
+            <g transform={`rotate(${t * 155} 100 100)`} opacity="0.88">
+              <path
+                d="M100 100 C106 94, 116 95, 118 104 C121 114, 110 124, 97 123"
+                fill="none"
+                stroke="#e0f2fe"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+              />
+              <path
+                d="M100 100 C94 106, 84 105, 82 96 C79 86, 90 76, 103 77"
+                fill="none"
+                stroke="#f5d0fe"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+              />
+            </g>
+
+            {/* Smooth dark event-horizon center */}
+            <circle cx="100" cy="100" r="22" fill="#070212" opacity="0.88" />
+          </g>
+
+          {/* Smooth continuous outward-spiraling luminous wisps & sparks */}
           {PORTAL_SWIRL_SPARKS.map((sp) => {
             const p = (t * sp.speed + sp.phase) % 1;
-            const easedP = 1 - Math.pow(1 - p, 1.8);
-            const angle = sp.baseAngle + p * Math.PI * 1.55;
-            const radiusPct = (10 + easedP * 50) * outwardIntensity;
-            const xPct = 50 + Math.cos(angle) * radiusPct;
-            const yPct = 50 + Math.sin(angle) * radiusPct * 0.92;
-            const opacity = Math.sin(p * Math.PI) * 0.92;
-            const sparkScale = 0.55 + Math.sin(p * Math.PI) * 0.6;
+            const easedP = 1 - Math.pow(1 - p, 1.7);
+            const angle = sp.baseAngle + p * Math.PI * 1.45;
+            const r = (18 + easedP * 76) * outwardIntensity;
+            const cx = 100 + Math.cos(angle) * r;
+            const cy = 100 + Math.sin(angle) * r * 0.94;
+            const op = Math.sin(p * Math.PI) * 0.9;
+            const rad = (sp.size * 0.7) * (0.6 + Math.sin(p * Math.PI) * 0.55);
             return (
-              <span
+              <circle
                 key={`portal-sp-${sp.id}`}
-                className="absolute rounded-[1px]"
-                style={{
-                  left: `${xPct}%`,
-                  top: `${yPct}%`,
-                  width: `${sp.size}px`,
-                  height: `${sp.size}px`,
-                  backgroundColor: sp.color,
-                  opacity,
-                  transform: `translate(-50%, -50%) scale(${sparkScale})`,
-                  boxShadow: `0 0 0 1px rgba(15,6,32,0.85), 0 0 5px ${sp.color}`,
-                  imageRendering: 'pixelated',
-                }}
+                cx={cx}
+                cy={cy}
+                r={rad}
+                fill={sp.color}
+                opacity={op}
               />
             );
           })}
-        </div>
+        </svg>
       </div>
     </div>
   );
 }
 
 /**
- * Whole, intact spherical Chrono Barrier matching Master Chrono's barrier style from the Defeat Cutscene
- * with smooth elastic squash-and-stretch pop-in and zero flickering.
+ * 100% Pure-SVG Whole Spherical Chrono Barrier enclosing a single character.
+ * Zero div backgrounds or box-shadows (completely eliminates any square border artifact!),
+ * with 3D Fresnel glass dome shading, ground-contact energy ring, specular highlight,
+ * and smooth elastic squash-and-stretch pop-in matching Master Chrono's intact barrier.
  */
 function IndividualChronoBarrier({
   t,
@@ -295,67 +328,106 @@ function IndividualChronoBarrier({
   sizeClass?: string;
   appearProgress?: number;
 }) {
+  const uid = React.useId().replace(/:/g, '');
   if (appearProgress <= 0.01) return null;
   const clamped = Math.max(0, Math.min(1, appearProgress));
+  const eased = easeOutCubic(clamped);
   // Satisfying elastic squash-and-stretch settle when barrier materializes
-  const elasticPop =
-    clamped < 1
-      ? Math.sin(clamped * Math.PI) * 0.14
-      : 0;
-  const scaleX = (0.62 + easeOutCubic(clamped) * 0.38) + elasticPop;
-  const scaleY = (0.62 + easeOutCubic(clamped) * 0.38) - elasticPop * 0.7;
-  // Gentle continuous harmonic shimmer (never erratic flicker)
-  const shimmer = (0.86 + Math.sin(t * 2.8 + phaseOffset) * 0.07) * easeOutCubic(clamped);
+  const elastic = clamped < 1 ? Math.sin(clamped * Math.PI) * 0.12 : 0;
+  const scaleX = 0.65 + eased * 0.35 + elastic;
+  const scaleY = 0.65 + eased * 0.35 - elastic * 0.65;
+  // Smooth continuous harmonic breathing (zero flickering)
+  const opacity = (0.9 + Math.sin(t * 2.4 + phaseOffset) * 0.05) * eased;
+
+  const domeFillId = `barrier-fill-${uid}`;
+  const rimGlowId = `barrier-glow-${uid}`;
+
   return (
-    <div
-      className={`pointer-events-none absolute left-1/2 top-[52%] z-30 -translate-x-1/2 -translate-y-1/2 rounded-full ${sizeClass}`}
+    <svg
+      viewBox="0 0 200 210"
+      className={`pointer-events-none absolute left-1/2 top-[50%] z-30 -translate-x-1/2 -translate-y-1/2 ${sizeClass}`}
       style={{
-        opacity: shimmer,
+        opacity,
         transform: `translate(-50%, -50%) scale(${scaleX}, ${scaleY})`,
-        background:
-          'radial-gradient(circle at 38% 32%, rgba(255,255,255,0.22) 0%, rgba(165,243,252,0.14) 42%, rgba(56,189,248,0.26) 78%, rgba(103,232,249,0.5) 100%)',
-        boxShadow:
-          '0 0 15px rgba(56,189,248,0.62), inset 0 0 13px rgba(186,230,253,0.48)',
-        willChange: 'transform, opacity',
+        overflow: 'visible',
       }}
     >
-      {/* Matching Defeat-Cutscene intact circular arcane rim (zero cracks!) */}
-      <svg
-        viewBox="0 0 180 180"
-        className="h-full w-full mix-blend-screen"
-      >
+      <defs>
+        {/* True 3D Fresnel spherical dome gradient: transparent center so character stays crisp, luminous cyan-white rim */}
+        <radialGradient id={domeFillId} cx="46%" cy="42%" r="54%">
+          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.03" />
+          <stop offset="56%" stopColor="#67e8f9" stopOpacity="0.08" />
+          <stop offset="82%" stopColor="#38bdf8" stopOpacity="0.32" />
+          <stop offset="95%" stopColor="#a5f3fc" stopOpacity="0.68" />
+          <stop offset="100%" stopColor="#ffffff" stopOpacity="0.18" />
+        </radialGradient>
+        <filter id={rimGlowId} x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation="3.2" result="blur" />
+          <feMerge>
+            <feMergeNode in="blur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+      </defs>
+
+      {/* Ground-contact perspective energy ring anchoring the dome onto the courtyard stones */}
+      <ellipse
+        cx="100"
+        cy="182"
+        rx="64"
+        ry="12"
+        fill="rgba(56,189,248,0.16)"
+        stroke="#67e8f9"
+        strokeWidth="1.8"
+        opacity="0.72"
+      />
+
+      {/* Translucent 3D Spherical Energy Dome */}
+      <circle cx="100" cy="100" r="82" fill={`url(#${domeFillId})`} />
+
+      {/* Crisp Luminous Outer Barrier Rim (glowing intact sphere, matching Defeat Cutscene style) */}
+      <circle
+        cx="100"
+        cy="100"
+        r="82"
+        fill="none"
+        stroke="#7dd3fc"
+        strokeWidth="2.6"
+        filter={`url(#${rimGlowId})`}
+        opacity="0.92"
+      />
+
+      {/* Smoothly rotating delicate inner arcane runic meridian */}
+      <g transform={`rotate(${t * 20 + phaseOffset * 40} 100 100)`} opacity="0.78">
         <circle
-          cx="90"
-          cy="90"
-          r="84"
+          cx="100"
+          cy="100"
+          r="75"
           fill="none"
-          stroke="#67e8f9"
-          strokeWidth="2.4"
-          opacity="0.92"
+          stroke="#e0f2fe"
+          strokeWidth="1.4"
+          strokeDasharray="14 8 4 8"
         />
-        <g transform={`rotate(${t * 24 + phaseOffset * 40} 90 90)`}>
-          <circle
-            cx="90"
-            cy="90"
-            r="77"
-            fill="none"
-            stroke="#e0f2fe"
-            strokeWidth="1.6"
-            strokeDasharray="12 6 4 6"
-            opacity="0.86"
-          />
-        </g>
-        {/* Specular glass dome sheen arc */}
-        <path
-          d="M36 58 A62 62 0 0 1 82 26"
-          fill="none"
-          stroke="#ffffff"
-          strokeWidth="3.2"
-          strokeLinecap="round"
-          opacity="0.65"
-        />
-      </svg>
-    </div>
+      </g>
+
+      {/* Curved 3D glass specular highlight arcs (top-left & bottom-right bounce light) */}
+      <path
+        d="M42 66 A66 66 0 0 1 92 32"
+        fill="none"
+        stroke="#ffffff"
+        strokeWidth="3.6"
+        strokeLinecap="round"
+        opacity="0.72"
+      />
+      <path
+        d="M150 138 A64 64 0 0 1 118 164"
+        fill="none"
+        stroke="#bae6fd"
+        strokeWidth="2"
+        strokeLinecap="round"
+        opacity="0.48"
+      />
+    </svg>
   );
 }
 
@@ -934,11 +1006,11 @@ export function LoopingLabyrinthIntroCutscene({
                     className="relative z-10 h-24 sm:h-30 md:h-34 w-auto"
                   />
                 )}
-                {/* Whole spherical Chrono Barrier wrapping ONLY the Hero so cannon shots fire unobstructed */}
+                {/* Whole spherical Chrono Barrier tightly wrapping ONLY the Hero (never overlapping the cannon!) */}
                 <IndividualChronoBarrier
                   t={t}
                   phaseOffset={0.6}
-                  sizeClass="h-28 w-28 sm:h-32 sm:w-32 md:h-36 md:w-36"
+                  sizeClass="h-26 w-26 sm:h-30 sm:w-30 md:h-32 md:w-32"
                   appearProgress={heroBarrierAppear}
                 />
               </div>
