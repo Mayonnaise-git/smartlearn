@@ -135,16 +135,44 @@ export function LoopingLabyrinthStage({
   const showChronoSupport = sim.godCannonUnlocked || (isAeonEvent && aeonT >= 9.6);
   const showShatteredPortal = sim.portalShattered || (isAeonEvent && aeonT >= 13.2);
   const showCraterSmoke = isAdvanced && ((isAeonEvent && aeonT >= 13.0) || sim.godCannonUnlocked);
-  // Hero steps back during Professor Chrono's cannon upgrade (10.4s..12.15s) so VFX never overlap him, then steps back in & re-arms (12.15s..13.0s)!
+
+  // Pure smooth 60fps math interpolation (NO CSS transition conflict / zero flickering!)
+  // 10.2s..10.75s: Hero smoothly steps back leftward (-4.8%) so Professor Chrono's upgrade power never overlaps him
+  // 10.75s..12.10s: Hero watches safely from the side while the cannon squashes, absorbs the God-Killing Upgrade orb & transforms!
+  // 12.10s..12.85s: Hero steps smoothly forward & visibly mans + re-arms the newly upgraded God-Killing Chrono-Cannon!
+  const easeSmooth = (x: number) => {
+    const c = Math.max(0, Math.min(1, x));
+    return c < 0.5 ? 2 * c * c : 1 - Math.pow(-2 * c + 2, 2) / 2;
+  };
   const heroStepBackPct =
-    isAeonEvent && aeonT >= 10.4 && aeonT < 12.15
-      ? -4.0 * Math.min(1, (aeonT - 10.4) / 0.35)
-      : isAeonEvent && aeonT >= 12.15 && aeonT < 12.75
-        ? -4.0 * (1 - (aeonT - 12.15) / 0.6)
+    isAeonEvent && aeonT >= 10.2 && aeonT < 12.1
+      ? -4.8 * easeSmooth((aeonT - 10.2) / 0.55)
+      : isAeonEvent && aeonT >= 12.1 && aeonT < 12.85
+        ? -4.8 * (1 - easeSmooth((aeonT - 12.1) / 0.75))
         : 0;
-  const heroRearmingCannon = isAeonEvent && aeonT >= 12.15 && aeonT < 13.2;
+  const heroRearmingCannon = isAeonEvent && aeonT >= 12.1 && aeonT < 13.3;
   const showUpgradeOrb = isAeonEvent && aeonT >= 10.65 && aeonT < 12.15;
   const showChronoEnemyWipe = isAeonEvent && aeonT >= 9.6 && aeonT < 10.85;
+
+  // Satisfying squash-and-stretch physics on the Chrono-Cannon during the God-Killing transformation!
+  let cannonScaleX = 1;
+  let cannonScaleY = 1;
+  if (isAeonEvent && aeonT >= 10.9 && aeonT < 11.75) {
+    // Anticipation squash as the divine astrolabe energy compresses into the old cannon
+    const sq = easeSmooth((aeonT - 10.9) / 0.85);
+    cannonScaleX = 1 + sq * 0.14;
+    cannonScaleY = 1 - sq * 0.14;
+  } else if (isAeonEvent && aeonT >= 11.75 && aeonT < 12.35) {
+    // Elastic stretch-and-settle pop as the upgraded God-Killing Chrono-Cannon erupts into place!
+    const pop = (aeonT - 11.75) / 0.6;
+    const bounce = Math.sin(pop * Math.PI) * (1 - pop * 0.65);
+    cannonScaleX = 1 - bounce * 0.12;
+    cannonScaleY = 1 + bounce * 0.18;
+  }
+  // Shift the larger God-Killing Cannon slightly forward (+1.3%) so the Adventurer ALWAYS stands
+  // clearly visible right behind its golden breech manning the upgraded cannon!
+  const activeCannonX = anchors.cannonPos.x + (showGodCannon ? 1.3 : 0);
+  const activeOperatorX = anchors.operatorPos.x + (showGodCannon ? -0.35 : 0) + heroStepBackPct;
   // Pylon charging starts on Wave 2:
   // Wave 1 = 0/4 (dormant), Wave 2 = 1/4, Wave 3 = 2/4, Wave 4 = 3/4, Wave 5 / Aeon Event = 4/4 (ready to summon Aeon!)
   const litPylonsCount = isAdvanced
@@ -676,17 +704,21 @@ export function LoopingLabyrinthStage({
         </div>
       )}
 
-      {/* Left Watchtower Rooftop: Swordless Cannon Operator Avatar (steps back during cannon upgrade & re-arms cleanly!) */}
+      {/* Left Watchtower Rooftop: Swordless Cannon Operator Avatar — ALWAYS strictly in front of cannon breech (zIndex +12) so the Adventurer visibly mans the upgraded God-Killing Cannon! */}
       <div
-        className="pointer-events-none absolute -translate-x-1/2 -translate-y-full transition-all duration-300"
+        className="pointer-events-none absolute -translate-x-1/2 -translate-y-full"
         style={{
-          left: `${anchors.operatorPos.x + heroStepBackPct}%`,
+          left: `${activeOperatorX}%`,
           top: `${anchors.operatorPos.y}%`,
-          zIndex: Math.round(anchors.operatorPos.y * 10) + 3,
+          zIndex: Math.round(anchors.cannonPos.y * 10) + 12,
           transform: isFleeing
             ? 'translate(-260%, -100%) scaleX(-1)'
             : 'translate(-50%, -100%)',
           opacity: isFleeing ? 0 : 1,
+          transition: isFleeing ? 'transform 700ms ease-in, opacity 700ms ease-in' : undefined,
+          filter: showGodCannon
+            ? 'drop-shadow(0 0 6px rgba(253,224,71,0.55))'
+            : undefined,
         }}
       >
         <CannonOperatorAvatar
@@ -763,14 +795,16 @@ export function LoopingLabyrinthStage({
         </div>
       )}
 
-      {/* Left Watchtower Rooftop: Grounded Chrono-Cannon (recoil + aerial upward elevation) */}
+      {/* Left Watchtower Rooftop: Grounded Chrono-Cannon / Upgraded God-Killing Cannon (squash-and-stretch forge + recoil) */}
       <div
-        className="pointer-events-none absolute -translate-x-1/2 -translate-y-full transition-transform duration-100"
+        className="pointer-events-none absolute -translate-x-1/2 -translate-y-full origin-bottom"
         style={{
-          left: `${anchors.cannonPos.x}%`,
+          left: `${activeCannonX}%`,
           top: `${anchors.cannonPos.y}%`,
           zIndex: Math.round(anchors.cannonPos.y * 10) + 2,
-          transform: `translate(${isCannonFiring ? '-58%' : '-50%'}, -100%) rotate(${
+          transform: `translate(${isCannonFiring ? '-58%' : '-50%'}, -100%) scale(${
+            isCannonFiring ? cannonScaleX * 0.93 : cannonScaleX
+          }, ${isCannonFiring ? cannonScaleY * 1.07 : cannonScaleY}) rotate(${
             isAerialAim ? '-26deg' : isCannonFiring ? '-5deg' : '0deg'
           })`,
         }}
@@ -1417,7 +1451,7 @@ export function LoopingLabyrinthStage({
                       <line
                         x1={anchors.operatorPos.x - 4.0}
                         y1={anchors.operatorPos.y - 6}
-                        x2={anchors.cannonPos.x}
+                        x2={activeCannonX}
                         y2={anchors.cannonPos.y - 6}
                         stroke="rgba(253,224,71,0.75)"
                         strokeWidth="0.6"
@@ -1426,7 +1460,7 @@ export function LoopingLabyrinthStage({
                       <line
                         x1={anchors.operatorPos.x - 4.0}
                         y1={anchors.operatorPos.y - 6}
-                        x2={anchors.cannonPos.x}
+                        x2={activeCannonX}
                         y2={anchors.cannonPos.y - 6}
                         stroke="rgba(165,243,252,0.95)"
                         strokeWidth="0.22"
@@ -1440,7 +1474,7 @@ export function LoopingLabyrinthStage({
                     <div
                       className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
                       style={{
-                        left: `${anchors.cannonPos.x}%`,
+                        left: `${activeCannonX}%`,
                         top: `${anchors.cannonPos.y - 8}%`,
                         opacity: orbOpacity,
                         transform: `translate(-50%, -50%) scale(${orbScale})`,
@@ -1463,7 +1497,7 @@ export function LoopingLabyrinthStage({
                       <div
                         className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full mix-blend-screen blur-md"
                         style={{
-                          left: `${anchors.cannonPos.x}%`,
+                          left: `${activeCannonX}%`,
                           top: `${anchors.cannonPos.y - 7}%`,
                           width: '120px',
                           height: '120px',

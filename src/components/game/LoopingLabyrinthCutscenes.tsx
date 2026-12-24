@@ -143,9 +143,9 @@ const PORTAL_SWIRL_SPARKS = Array.from({ length: 18 }, (_, i) => ({
 }));
 
 /**
- * Still, anchored Rift Portal with a living liquid-energy conic whirlpool core,
- * curved Archimedean spiral tendrils, and pixel-sharp outward-swirling sparks.
- * Shared across Intro Beats 0–2 AND the live Gameplay Stage.
+ * Still, anchored Rift Portal with a seamless, feathered liquid-energy whirlpool core,
+ * curved Archimedean spiral tendrils, and smooth continuous outward-swirling sparks.
+ * Zero flickering, zero harsh edges — movie-quality dimensional vortex shared across Intro & Stage.
  */
 export function SpinningRiftPortal({
   t,
@@ -170,99 +170,105 @@ export function SpinningRiftPortal({
           alt="Chrono-Rift Portal"
           className={`relative z-10 ${sizeClass} w-auto origin-bottom ${blendScreen ? 'mix-blend-screen' : ''}`}
           style={{
-            filter: 'drop-shadow(0 0 18px rgba(168,85,247,0.82)) contrast(1.08)',
+            filter: 'drop-shadow(0 0 16px rgba(139,92,246,0.75)) contrast(1.06)',
           }}
         />
 
-        {/* Living Liquid-Energy Whirlpool clipped cleanly inside the circular portal opening */}
+        {/* Seamlessly Feathered Liquid-Energy Whirlpool (ZERO hard rim or square halo!) */}
         <div
-          className="pointer-events-none absolute left-1/2 top-1/2 z-20 h-[66%] w-[66%] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-full mix-blend-screen"
+          className="pointer-events-none absolute left-1/2 top-1/2 z-20 h-[62%] w-[62%] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-full mix-blend-screen"
           style={{
-            boxShadow: 'inset 0 0 14px rgba(10,4,28,0.9)',
+            WebkitMaskImage:
+              'radial-gradient(circle at center, black 54%, rgba(0,0,0,0.65) 76%, transparent 100%)',
+            maskImage:
+              'radial-gradient(circle at center, black 54%, rgba(0,0,0,0.65) 76%, transparent 100%)',
           }}
         >
-          {/* Layer 1: Primary clockwise swirling violet-cyan cosmic nebula */}
+          {/* Layer 1: Smooth clockwise swirling deep violet-cyan nebula */}
           <div
-            className="absolute -inset-[28%]"
+            className="absolute -inset-[26%]"
             style={{
               background:
-                'conic-gradient(from 0deg, rgba(168,85,247,0.08) 0deg, rgba(192,132,252,0.85) 38deg, rgba(56,189,248,0.92) 74deg, rgba(15,6,34,0.12) 118deg, rgba(168,85,247,0.8) 168deg, rgba(103,232,249,0.9) 215deg, rgba(15,6,34,0.1) 268deg, rgba(217,70,239,0.82) 318deg, rgba(168,85,247,0.08) 360deg)',
-              transform: `rotate(${t * 145}deg)`,
-              filter: 'contrast(1.22)',
+                'conic-gradient(from 0deg, rgba(139,92,246,0.12) 0deg, rgba(168,85,247,0.72) 42deg, rgba(56,189,248,0.82) 78deg, rgba(15,6,34,0.15) 124deg, rgba(168,85,247,0.74) 172deg, rgba(103,232,249,0.78) 218deg, rgba(15,6,34,0.12) 272deg, rgba(192,132,252,0.72) 322deg, rgba(139,92,246,0.12) 360deg)',
+              transform: `rotate(${t * 118}deg)`,
+              willChange: 'transform',
             }}
           />
-          {/* Layer 2: Counter-rotating cyan-magenta energy tide for believable swirling depth */}
+          {/* Layer 2: Smooth counter-rotating cyan-violet depth tide */}
           <div
-            className="absolute -inset-[24%] opacity-70"
+            className="absolute -inset-[22%] opacity-65"
             style={{
               background:
-                'conic-gradient(from 45deg, transparent 0deg, rgba(103,232,249,0.75) 28deg, transparent 66deg, rgba(244,114,182,0.55) 142deg, transparent 188deg, rgba(125,211,252,0.82) 252deg, transparent 305deg)',
-              transform: `rotate(${-t * 95}deg)`,
+                'conic-gradient(from 50deg, transparent 0deg, rgba(103,232,249,0.68) 32deg, transparent 70deg, rgba(192,132,252,0.52) 148deg, transparent 192deg, rgba(125,211,252,0.72) 256deg, transparent 308deg)',
+              transform: `rotate(${-t * 76}deg)`,
+              willChange: 'transform',
             }}
           />
-          {/* Layer 3: Sharp Curved Archimedean Spiral Tendrils pulling outward from the dark eye */}
+          {/* Layer 3: Continuous Curved Archimedean Spiral Tendrils */}
           <svg
             viewBox="0 0 120 120"
             className="absolute inset-0 h-full w-full"
-            style={{ transform: `rotate(${t * 185}deg)` }}
+            style={{ transform: `rotate(${t * 145}deg)`, willChange: 'transform' }}
           >
             <path
               d="M60 60 C66 53, 76 54, 79 64 C83 77, 70 92, 52 91 C32 90, 21 71, 25 50"
               fill="none"
-              stroke="#e0f2fe"
-              strokeWidth="2.4"
+              stroke="#bae6fd"
+              strokeWidth="2.1"
               strokeLinecap="round"
-              opacity="0.88"
+              opacity="0.82"
             />
             <path
               d="M60 60 C54 67, 44 66, 41 56 C37 43, 50 28, 68 29 C88 30, 99 49, 95 70"
               fill="none"
               stroke="#c084fc"
-              strokeWidth="2.4"
+              strokeWidth="2.1"
               strokeLinecap="round"
-              opacity="0.88"
+              opacity="0.82"
             />
             <path
               d="M60 60 C67 64, 68 74, 59 79 C47 84, 33 73, 33 56 C33 38, 49 24, 70 26"
               fill="none"
               stroke="#67e8f9"
-              strokeWidth="1.8"
+              strokeWidth="1.6"
               strokeLinecap="round"
-              opacity="0.82"
+              opacity="0.76"
             />
           </svg>
-          {/* Deep dark event-horizon center with crisp cyan rim */}
+          {/* Deep dark event-horizon center */}
           <div
-            className="absolute left-1/2 top-1/2 h-[30%] w-[30%] -translate-x-1/2 -translate-y-1/2 rounded-full"
+            className="absolute left-1/2 top-1/2 h-[32%] w-[32%] -translate-x-1/2 -translate-y-1/2 rounded-full"
             style={{
               background:
-                'radial-gradient(circle, rgba(5,2,16,0.96) 0%, rgba(28,10,56,0.85) 58%, rgba(103,232,249,0.55) 85%, transparent 100%)',
+                'radial-gradient(circle, rgba(5,2,16,0.96) 0%, rgba(28,10,56,0.82) 56%, rgba(103,232,249,0.42) 82%, transparent 100%)',
             }}
           />
         </div>
 
-        {/* Outward-swirling pixel-sharp energy particles spiraling out from the portal center */}
+        {/* Smooth, Continuous Outward-Spiraling Energy Sparks (zero popping/flicker!) */}
         <div className="pointer-events-none absolute inset-0 z-30 overflow-visible">
           {PORTAL_SWIRL_SPARKS.map((sp) => {
             const p = (t * sp.speed + sp.phase) % 1;
-            const angle = sp.baseAngle + p * Math.PI * 1.65;
-            const radiusPct = (10 + p * 56) * outwardIntensity;
+            const easedP = 1 - Math.pow(1 - p, 1.8);
+            const angle = sp.baseAngle + p * Math.PI * 1.55;
+            const radiusPct = (10 + easedP * 50) * outwardIntensity;
             const xPct = 50 + Math.cos(angle) * radiusPct;
             const yPct = 50 + Math.sin(angle) * radiusPct * 0.92;
-            const opacity = p < 0.14 ? p / 0.14 : Math.max(0, 1 - (p - 0.14) / 0.86);
+            const opacity = Math.sin(p * Math.PI) * 0.92;
+            const sparkScale = 0.55 + Math.sin(p * Math.PI) * 0.6;
             return (
               <span
                 key={`portal-sp-${sp.id}`}
-                className="absolute"
+                className="absolute rounded-[1px]"
                 style={{
                   left: `${xPct}%`,
                   top: `${yPct}%`,
                   width: `${sp.size}px`,
                   height: `${sp.size}px`,
                   backgroundColor: sp.color,
-                  opacity: opacity * 0.96,
-                  transform: 'translate(-50%, -50%)',
-                  boxShadow: `0 0 0 1px rgba(15,6,32,0.9), 0 0 5px ${sp.color}`,
+                  opacity,
+                  transform: `translate(-50%, -50%) scale(${sparkScale})`,
+                  boxShadow: `0 0 0 1px rgba(15,6,32,0.85), 0 0 5px ${sp.color}`,
                   imageRendering: 'pixelated',
                 }}
               />
@@ -276,7 +282,7 @@ export function SpinningRiftPortal({
 
 /**
  * Whole, intact spherical Chrono Barrier matching Master Chrono's barrier style from the Defeat Cutscene
- * (circular arcane force-field sphere with rotating runic rim — never a rectangle/box, never cracked!).
+ * with smooth elastic squash-and-stretch pop-in and zero flickering.
  */
 function IndividualChronoBarrier({
   t,
@@ -291,18 +297,26 @@ function IndividualChronoBarrier({
 }) {
   if (appearProgress <= 0.01) return null;
   const clamped = Math.max(0, Math.min(1, appearProgress));
-  const shimmer = (0.82 + Math.sin(t * 4.8 + phaseOffset) * 0.12) * clamped;
-  const scale = 0.55 + easeOutCubic(clamped) * 0.45;
+  // Satisfying elastic squash-and-stretch settle when barrier materializes
+  const elasticPop =
+    clamped < 1
+      ? Math.sin(clamped * Math.PI) * 0.14
+      : 0;
+  const scaleX = (0.62 + easeOutCubic(clamped) * 0.38) + elasticPop;
+  const scaleY = (0.62 + easeOutCubic(clamped) * 0.38) - elasticPop * 0.7;
+  // Gentle continuous harmonic shimmer (never erratic flicker)
+  const shimmer = (0.86 + Math.sin(t * 2.8 + phaseOffset) * 0.07) * easeOutCubic(clamped);
   return (
     <div
       className={`pointer-events-none absolute left-1/2 top-[52%] z-30 -translate-x-1/2 -translate-y-1/2 rounded-full ${sizeClass}`}
       style={{
         opacity: shimmer,
-        transform: `translate(-50%, -50%) scale(${scale})`,
+        transform: `translate(-50%, -50%) scale(${scaleX}, ${scaleY})`,
         background:
-          'radial-gradient(circle at 38% 32%, rgba(255,255,255,0.22) 0%, rgba(165,243,252,0.14) 42%, rgba(56,189,248,0.28) 78%, rgba(103,232,249,0.52) 100%)',
+          'radial-gradient(circle at 38% 32%, rgba(255,255,255,0.22) 0%, rgba(165,243,252,0.14) 42%, rgba(56,189,248,0.26) 78%, rgba(103,232,249,0.5) 100%)',
         boxShadow:
-          '0 0 16px rgba(56,189,248,0.65), inset 0 0 14px rgba(186,230,253,0.5)',
+          '0 0 15px rgba(56,189,248,0.62), inset 0 0 13px rgba(186,230,253,0.48)',
+        willChange: 'transform, opacity',
       }}
     >
       {/* Matching Defeat-Cutscene intact circular arcane rim (zero cracks!) */}
@@ -319,7 +333,7 @@ function IndividualChronoBarrier({
           strokeWidth="2.4"
           opacity="0.92"
         />
-        <g transform={`rotate(${t * 28 + phaseOffset * 40} 90 90)`}>
+        <g transform={`rotate(${t * 24 + phaseOffset * 40} 90 90)`}>
           <circle
             cx="90"
             cy="90"
@@ -328,7 +342,7 @@ function IndividualChronoBarrier({
             stroke="#e0f2fe"
             strokeWidth="1.6"
             strokeDasharray="12 6 4 6"
-            opacity="0.88"
+            opacity="0.86"
           />
         </g>
         {/* Specular glass dome sheen arc */}
@@ -892,7 +906,7 @@ export function LoopingLabyrinthIntroCutscene({
 
               {/* Hero Operator (protected by Master Chrono's WHOLE spherical barrier — ONLY around the Hero, NOT the cannon!) */}
               <div
-                className="relative z-30 -mr-5 sm:-mr-6 mb-0.5 origin-bottom transition-transform duration-100"
+                className="relative z-30 -mr-5 sm:-mr-6 mb-0.5 origin-bottom"
                 style={{
                   transform: `translateX(${demoCannonRecoil ? -5 : isWinding ? 2 : 0}px)`,
                 }}
@@ -929,11 +943,13 @@ export function LoopingLabyrinthIntroCutscene({
                 />
               </div>
 
-              {/* Chrono-Cannon (camera-accurate size + working spinning spoked wheel while pushed!) */}
+              {/* Chrono-Cannon (camera-accurate size + working spinning spoked wheel + recoil squash-and-stretch!) */}
               <div
                 className="relative z-20 flex items-end"
                 style={{
-                  transform: `translate(${demoCannonRecoil ? -7 : 0}px, ${pushWheelBounceY}px) rotate(${
+                  transform: `translate(${demoCannonRecoil ? -7 : 0}px, ${pushWheelBounceY}px) scale(${
+                    demoCannonRecoil ? 0.93 : 1
+                  }, ${demoCannonRecoil ? 1.08 : 1}) rotate(${
                     demoCannonRecoil ? -5 : isWinding ? Math.sin(t * 24) * 0.8 : 0
                   }deg)`,
                   transformOrigin: 'bottom center',
