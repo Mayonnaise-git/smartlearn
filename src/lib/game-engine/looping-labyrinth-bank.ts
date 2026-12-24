@@ -91,6 +91,7 @@ export const LABYRINTH_ASSETS = {
   beaconOverlayEden: `${IMG}/overlay-advanced-beacon-eden.png`,
   godCannonIdle: `${IMG}/prop-god-cannon.png`,
   godCannonFire: `${IMG}/prop-god-cannon-fire.png`,
+  godCannonUpgrade: `${IMG}/vfx-god-cannon-upgrade.png`,
   godBullet: `${IMG}/vfx-god-bullet.png`,
   godImpact: `${IMG}/vfx-god-impact.png`,
   cannonIdle: `${IMG}/prop-chrono-cannon.png`,

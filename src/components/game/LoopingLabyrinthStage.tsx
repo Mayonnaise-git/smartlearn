@@ -4,6 +4,7 @@ import React, { useEffect } from 'react';
 import { Shield, Skull, Sparkles } from 'lucide-react';
 import type { CharacterConfig } from '@/components/character/PixelCharacter';
 import { CannonOperatorAvatar } from '@/components/game/CannonOperatorAvatar';
+import { SpinningRiftPortal } from '@/components/game/LoopingLabyrinthCutscenes';
 import {
   LABYRINTH_ASSETS,
   type LabyrinthTierConfig,
@@ -98,6 +99,7 @@ export function LoopingLabyrinthStage({
       urls.add(LABYRINTH_ASSETS.beaconOverlayEden);
       urls.add(LABYRINTH_ASSETS.godCannonIdle);
       urls.add(LABYRINTH_ASSETS.godCannonFire);
+      urls.add(LABYRINTH_ASSETS.godCannonUpgrade);
       urls.add(LABYRINTH_ASSETS.godBullet);
       urls.add(LABYRINTH_ASSETS.godImpact);
     }
@@ -129,9 +131,20 @@ export function LoopingLabyrinthStage({
         : tierCfg.bgActive
     : tierCfg.bgActive;
 
-  const showGodCannon = sim.godCannonUnlocked || (isAeonEvent && aeonT >= 10.6);
+  const showGodCannon = sim.godCannonUnlocked || (isAeonEvent && aeonT >= 11.75);
   const showChronoSupport = sim.godCannonUnlocked || (isAeonEvent && aeonT >= 9.6);
   const showShatteredPortal = sim.portalShattered || (isAeonEvent && aeonT >= 13.2);
+  const showCraterSmoke = isAdvanced && ((isAeonEvent && aeonT >= 13.0) || sim.godCannonUnlocked);
+  // Hero steps back during Professor Chrono's cannon upgrade (10.4s..12.15s) so VFX never overlap him, then steps back in & re-arms (12.15s..13.0s)!
+  const heroStepBackPct =
+    isAeonEvent && aeonT >= 10.4 && aeonT < 12.15
+      ? -4.0 * Math.min(1, (aeonT - 10.4) / 0.35)
+      : isAeonEvent && aeonT >= 12.15 && aeonT < 12.75
+        ? -4.0 * (1 - (aeonT - 12.15) / 0.6)
+        : 0;
+  const heroRearmingCannon = isAeonEvent && aeonT >= 12.15 && aeonT < 13.2;
+  const showUpgradeOrb = isAeonEvent && aeonT >= 10.65 && aeonT < 12.15;
+  const showChronoEnemyWipe = isAeonEvent && aeonT >= 9.6 && aeonT < 10.85;
   // Pylon charging starts on Wave 2:
   // Wave 1 = 0/4 (dormant), Wave 2 = 1/4, Wave 3 = 2/4, Wave 4 = 3/4, Wave 5 / Aeon Event = 4/4 (ready to summon Aeon!)
   const litPylonsCount = isAdvanced
@@ -185,6 +198,71 @@ export function LoopingLabyrinthStage({
             : 'opacity-0'
         }`}
       />
+
+      {/* ADVANCED TIER CRATER: Natural, Sharpened Moving Smoke Plumes & Rising Ash over Aeon's Destruction Site */}
+      {showCraterSmoke && (
+        <div
+          className="pointer-events-none absolute inset-0 overflow-hidden"
+          style={{ zIndex: 180 }}
+        >
+          {[
+            { left: 53.5, top: 34, w: 'h-24 sm:h-28', speed: 0.14, phase: 0.0, drift: 14 },
+            { left: 58.2, top: 31, w: 'h-28 sm:h-32', speed: 0.11, phase: 0.36, drift: -10 },
+            { left: 62.5, top: 35, w: 'h-22 sm:h-26', speed: 0.16, phase: 0.68, drift: 12 },
+          ].map((plume, idx) => {
+            const cycle = (animClock * plume.speed + plume.phase) % 1;
+            const riseY = -cycle * 44;
+            const driftX = Math.sin(cycle * Math.PI * 1.4 + idx) * plume.drift;
+            const opacity =
+              cycle < 0.2
+                ? (cycle / 0.2) * 0.52
+                : Math.max(0, (1 - (cycle - 0.2) / 0.8) * 0.52);
+            const scale = 0.78 + cycle * 0.55;
+            return (
+              <img
+                key={`crater-smoke-${idx}`}
+                src={LABYRINTH_ASSETS.vfxSmoke}
+                alt=""
+                className={`absolute ${plume.w} w-auto`}
+                style={{
+                  left: `${plume.left}%`,
+                  top: `${plume.top}%`,
+                  transform: `translate(calc(-50% + ${driftX}px), calc(-50% + ${riseY}px)) scale(${scale})`,
+                  opacity,
+                  filter: 'contrast(1.22) brightness(0.76) saturate(0.85)',
+                  WebkitMaskImage:
+                    'radial-gradient(ellipse 68% 68% at 50% 52%, black 42%, transparent 100%)',
+                  maskImage:
+                    'radial-gradient(ellipse 68% 68% at 50% 52%, black 42%, transparent 100%)',
+                }}
+              />
+            );
+          })}
+          {/* Crisp rising hot ash & ember pixels drifting upward out of the crater */}
+          {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
+            const p = (animClock * (0.22 + (i % 3) * 0.06) + i * 0.17) % 1;
+            const xPct = 51 + ((i * 2.1) % 13) + Math.sin(animClock * 1.8 + i) * 0.6;
+            const yPct = 41 - p * 26;
+            const op = Math.sin(p * Math.PI) * 0.88;
+            return (
+              <span
+                key={`crater-ash-${i}`}
+                className="absolute"
+                style={{
+                  left: `${xPct}%`,
+                  top: `${yPct}%`,
+                  width: i % 3 === 0 ? '3px' : '2px',
+                  height: i % 3 === 0 ? '3px' : '2px',
+                  backgroundColor: i % 2 === 0 ? '#fb923c' : '#cbd5e1',
+                  opacity: op,
+                  boxShadow: i % 2 === 0 ? '0 0 4px #f97316' : '0 0 2px #0f172a',
+                  imageRendering: 'pixelated',
+                }}
+              />
+            );
+          })}
+        </div>
+      )}
 
       {/* ADVANCED TIER: Depth-Sorted Central Beacon Tower Overlay (Intact, Crater, and Broken Eden)
           Sits at zIndex=605 so Upper-Lane enemies (y=48.5..56.5 -> z=485..565) walk cleanly BEHIND the Beacon,
@@ -560,25 +638,21 @@ export function LoopingLabyrinthStage({
             zIndex: Math.round(anchors.portalPos.y * 10),
           }}
         >
-          <div
-            className="mx-auto mb-[-8px] h-2.5 w-20 rounded-full bg-purple-950/75 blur-[2px]"
-            aria-hidden="true"
-          />
-          <img
-            src={LABYRINTH_ASSETS.portal}
-            alt="Chrono-Rift Portal"
-            className="h-24 sm:h-28 w-auto drop-shadow-[0_0_18px_rgba(168,85,247,0.8)]"
+          <SpinningRiftPortal
+            t={animClock}
+            sizeClass="h-24 sm:h-28"
+            outwardIntensity={0.92}
           />
         </div>
       )}
 
-      {/* ADVANCED WAVE 5: Professor Chrono stays right beside the Hero on the Watchtower cheering & motivating (pure support!) */}
+      {/* ADVANCED WAVE 5: Professor Chrono sized down to exact Watchtower camera perspective, cheering & supporting */}
       {showChronoSupport && (
         <div
           className="pointer-events-none absolute -translate-x-1/2 -translate-y-full"
           style={{
-            left: `${anchors.operatorPos.x - 5.8}%`,
-            top: `${anchors.operatorPos.y + 0.5}%`,
+            left: `${anchors.operatorPos.x - 5.2}%`,
+            top: `${anchors.operatorPos.y + 0.3}%`,
             zIndex: Math.round(anchors.operatorPos.y * 10) + 1,
           }}
         >
@@ -588,27 +662,27 @@ export function LoopingLabyrinthStage({
             </div>
           )}
           <div className="relative flex flex-col items-center">
-            <div className="absolute -bottom-0.5 left-1/2 h-2 w-12 -translate-x-1/2 rounded-full bg-black/70 blur-[2px]" />
+            <div className="absolute -bottom-0.5 left-1/2 h-1.5 w-9 -translate-x-1/2 rounded-full bg-black/70 blur-[2px]" />
             <img
               src={
-                isAeonEvent && aeonT < 12.6
+                isAeonEvent && aeonT < 12.5
                   ? LABYRINTH_ASSETS.victoryChronoCast
                   : LABYRINTH_ASSETS.masterChrono
               }
               alt="Professor Chrono Supporting"
-              className="relative z-10 h-16 sm:h-20 w-auto origin-bottom drop-shadow-[0_0_10px_rgba(250,204,21,0.55)]"
+              className="relative z-10 h-12 sm:h-[54px] w-auto origin-bottom drop-shadow-[0_0_8px_rgba(250,204,21,0.55)]"
             />
           </div>
         </div>
       )}
 
-      {/* Left Watchtower Rooftop: Swordless Cannon Operator Avatar (reloads +5 reserve OR flees!) */}
+      {/* Left Watchtower Rooftop: Swordless Cannon Operator Avatar (steps back during cannon upgrade & re-arms cleanly!) */}
       <div
-        className="pointer-events-none absolute -translate-x-1/2 -translate-y-full transition-all duration-700"
+        className="pointer-events-none absolute -translate-x-1/2 -translate-y-full transition-all duration-300"
         style={{
-          left: `${anchors.operatorPos.x}%`,
+          left: `${anchors.operatorPos.x + heroStepBackPct}%`,
           top: `${anchors.operatorPos.y}%`,
-          zIndex: Math.round(anchors.operatorPos.y * 10) + 1,
+          zIndex: Math.round(anchors.operatorPos.y * 10) + 3,
           transform: isFleeing
             ? 'translate(-260%, -100%) scaleX(-1)'
             : 'translate(-50%, -100%)',
@@ -617,7 +691,13 @@ export function LoopingLabyrinthStage({
       >
         <CannonOperatorAvatar
           config={characterConfig}
-          state={reserveReloadActive ? 'reloading' : sim.operatorState}
+          state={
+            reserveReloadActive || heroRearmingCannon
+              ? 'reloading'
+              : showUpgradeOrb
+                ? 'idle'
+                : sim.operatorState
+          }
           cannonMode={sim.cannonMode}
           className="h-14 sm:h-16 w-auto"
         />
@@ -802,6 +882,12 @@ export function LoopingLabyrinthStage({
 
         const lungeX = isAttacking ? (isBoss ? -5 : -6) : 0;
         const flipX = enemy.facingDir === 'right' ? -1 : 1;
+        // During Wave 5 Professor Chrono's purge (9.6s..10.85s), remaining regular enemies visibly dissolve!
+        const chronoWipeProgress =
+          !isBoss && isAeonEvent && aeonT >= 9.75
+            ? Math.min(1, (aeonT - 9.75) / 0.85)
+            : 0;
+        if (!isBoss && isAeonEvent && aeonT >= 10.65) return null;
 
         return (
           <div
@@ -813,7 +899,9 @@ export function LoopingLabyrinthStage({
               height: `${enemy.combat.heightPct}%`,
               zIndex: Math.round(enemy.pos.y * 10) + (isBoss ? 5 : 0),
               transform: `translate(-50%, -100%)`,
-              opacity: isDying ? Math.max(0, enemy.deathTimerSec / 0.45) : 1,
+              opacity: isDying
+                ? Math.max(0, enemy.deathTimerSec / 0.45)
+                : Math.max(0, 1 - chronoWipeProgress),
             }}
           >
             {/* Compact Grounded HP Bar above monster (Boss also has the grand top banner) */}
@@ -1089,25 +1177,128 @@ export function LoopingLabyrinthStage({
             );
           })()}
 
-          {/* STAGE 2 (3.0s .. 6.8s): AEON GALACTIC DESCENT CUTSCENE (Descending downwards from the galaxies!) */}
+          {/* STAGE 2 (3.0s .. 6.8s): MOVIE-QUALITY AEON GALACTIC DESCENT (Full Face Reveal -> Eye Ignition -> Dramatic Descent) */}
           {aeonT >= 3.0 && aeonT < 6.8 && (() => {
-            const dT = Math.min(1, (aeonT - 3.0) / 3.8);
-            const panY = -12 + dT * 24;
+            const localT = aeonT - 3.0; // 0.0 .. 3.8s
+            // Beat A (0.0..1.2s): Framed cleanly on Aeon's FULL crowned head & upper torso (zero slicing!)
+            // Beat B (1.2..2.4s): Both of Aeon's eyes ignite in luminous cyan-white cosmic silhouette glow + horizontal flare
+            // Beat C (2.4..3.8s): Smooth dramatic downward camera pan from his glowing face straight down to the Blight Ring Beacon!
+            const descentPan =
+              localT < 2.35
+                ? 0
+                : Math.min(1, (localT - 2.35) / 1.35);
+            const easedPan =
+              descentPan < 0.5
+                ? 2 * descentPan * descentPan
+                : 1 - Math.pow(-2 * descentPan + 2, 2) / 2;
+            // Portrait image height is 210% of viewport so panning translateY(0% -> -52%) reveals
+            // TOP 0% (Full Crown + Face + Chest) smoothly down to BOTTOM 100% (Beacon + Watchtower)!
+            const imgTranslateYPct = -easedPan * 52;
+            const subtleZoom =
+              localT < 2.35 ? 1 + (localT / 2.35) * 0.06 : 1.06 - easedPan * 0.04;
+            const eyeGlowIntensity =
+              localT < 1.1
+                ? 0
+                : localT < 1.65
+                  ? (localT - 1.1) / 0.55
+                  : Math.max(0.45, 1 - easedPan * 0.6);
+            const impactFlash = localT > 3.45 ? Math.min(1, (localT - 3.45) / 0.35) : 0;
+
             return (
-              <div className="absolute inset-0 bg-[#05030c]">
+              <div className="absolute inset-0 overflow-hidden bg-[#05030c]">
+                {/* Full-width cosmic nebula flank fill so the portrait artwork blends seamlessly into ultrawide */}
                 <img
                   src={LABYRINTH_ASSETS.aeonDescent}
-                  alt="Aeon Paradox Descending from the Galaxies"
-                  className="h-[135%] w-full object-cover"
+                  alt=""
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 h-full w-full scale-125 object-cover opacity-55 blur-xl"
                   style={{
-                    transform: `translateY(${panY}%) scale(${1.08 - dT * 0.06})`,
-                    filter: 'contrast(1.08) saturate(1.15)',
+                    objectPosition: `50% ${14 + easedPan * 72}%`,
+                    filter: 'brightness(0.55) saturate(1.3)',
                   }}
                 />
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#07040e]/85 via-transparent to-[#07040e]/55" />
-                <div className="pointer-events-none absolute inset-x-0 bottom-5 flex flex-col items-center text-center">
+
+                {/* Center Movie-Quality Portrait Frame — Full Crown, Face & Eyes 100% Uncut! */}
+                <div
+                  className="absolute inset-y-0 left-1/2 w-[56%] min-w-[300px] max-w-[540px] -translate-x-1/2 overflow-hidden"
+                  style={{
+                    WebkitMaskImage:
+                      'linear-gradient(to right, transparent 0%, black 14%, black 86%, transparent 100%)',
+                    maskImage:
+                      'linear-gradient(to right, transparent 0%, black 14%, black 86%, transparent 100%)',
+                  }}
+                >
+                  <div
+                    className="relative w-full origin-top"
+                    style={{
+                      transform: `translateY(${imgTranslateYPct}%) scale(${subtleZoom})`,
+                    }}
+                  >
+                    <img
+                      src={LABYRINTH_ASSETS.aeonDescent}
+                      alt="Aeon Paradox Descending from the Galaxies"
+                      className="block h-auto w-full"
+                      style={{ filter: 'contrast(1.1) saturate(1.16)' }}
+                    />
+
+                    {/* Luminous Cosmic Eye Ignition locked directly over Aeon's mask eye sockets */}
+                    {eyeGlowIntensity > 0.02 && (
+                      <>
+                        {[
+                          { left: 48.0, top: 21.8 },
+                          { left: 51.8, top: 21.8 },
+                        ].map((eye, idx) => (
+                          <div
+                            key={`aeon-eye-${idx}`}
+                            className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 mix-blend-screen"
+                            style={{
+                              left: `${eye.left}%`,
+                              top: `${eye.top}%`,
+                              opacity: eyeGlowIntensity,
+                            }}
+                          >
+                            {/* Bright cyan-white core eye spark matching Aeon's cosmic silhouette glow */}
+                            <div
+                              className="h-3 w-3 rounded-full"
+                              style={{
+                                background:
+                                  'radial-gradient(circle, #ffffff 0%, #67e8f9 45%, rgba(56,189,248,0) 78%)',
+                                boxShadow:
+                                  '0 0 12px 4px rgba(103,232,249,0.95), 0 0 24px 8px rgba(168,85,247,0.7)',
+                              }}
+                            />
+                            {/* Razor-sharp horizontal anamorphic eye flare */}
+                            <div
+                              className="absolute left-1/2 top-1/2 h-[2px] -translate-x-1/2 -translate-y-1/2"
+                              style={{
+                                width: `${22 + eyeGlowIntensity * 34}px`,
+                                background:
+                                  'linear-gradient(to right, transparent 0%, #67e8f9 30%, #ffffff 50%, #67e8f9 70%, transparent 100%)',
+                                boxShadow: '0 0 8px #67e8f9',
+                              }}
+                            />
+                          </div>
+                        ))}
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {/* Dramatic cinematic vignette & descent flash */}
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#07040e]/85 via-transparent to-[#07040e]/50" />
+                {impactFlash > 0 && (
+                  <div
+                    className="pointer-events-none absolute inset-0 bg-cyan-100 mix-blend-screen"
+                    style={{ opacity: impactFlash * 0.72 }}
+                  />
+                )}
+                <div className="pointer-events-none absolute inset-x-0 bottom-4 flex flex-col items-center text-center">
                   <span className="rounded-sm border border-purple-400/80 bg-purple-950/90 px-3 py-0.5 text-[10px] font-black uppercase tracking-[0.28em] text-purple-200">
-                    COSMIC ENTITY · SIGNAL ANSWERED
+                    {localT < 1.2
+                      ? 'COSMIC ENTITY · SIGNAL ANSWERED'
+                      : localT < 2.4
+                        ? 'GAZE OF THE ETERNAL PARADOX'
+                        : 'DESCENDING INTO THE BLIGHT RING'}
                   </span>
                   <h3 className="mt-1 font-mono text-xl sm:text-3xl font-black uppercase tracking-wider text-amber-100 drop-shadow-[0_0_24px_rgba(168,85,247,0.95)]">
                     AEON PARADOX DESCENDS
@@ -1131,21 +1322,179 @@ export function LoopingLabyrinthStage({
             </div>
           )}
 
-          {/* STAGE 4 (9.6s .. 13.0s): PROFESSOR CHRONO UNFREEZES TIME, CLEARS HORDE & FORGES GOD-KILLING CANNON */}
+          {/* STAGE 4 (9.6s .. 13.0s): PROFESSOR CHRONO VISIBLY WIPES REMAINING ENEMIES -> HERO STEPS BACK -> GOD-KILLING CANNON UPGRADE ORB -> HERO RE-ARMS */}
           {aeonT >= 9.6 && aeonT < 13.0 && (
             <>
-              {aeonT < 10.6 && (
+              {/* 4A (9.6s..10.85s): Professor Chrono unleashes radiant Chrono Purge beams wiping every remaining enemy! */}
+              {showChronoEnemyWipe && (
+                <>
+                  <svg
+                    viewBox="0 0 100 100"
+                    preserveAspectRatio="none"
+                    className="pointer-events-none absolute inset-0 h-full w-full"
+                  >
+                    {sim.enemies
+                      .filter((e) => !e.spec.isBoss && e.state !== 'dead')
+                      .map((enemy, idx) => {
+                        const beamOp = Math.sin(
+                          Math.min(1, (aeonT - 9.6) / 1.15) * Math.PI
+                        );
+                        return (
+                          <g key={`chrono-wipe-beam-${enemy.uid}`}>
+                            <line
+                              x1={anchors.operatorPos.x - 4.2}
+                              y1={anchors.operatorPos.y - 6}
+                              x2={enemy.pos.x}
+                              y2={enemy.pos.y - 5}
+                              stroke="rgba(253,224,71,0.82)"
+                              strokeWidth="0.65"
+                              opacity={beamOp}
+                            />
+                            <line
+                              x1={anchors.operatorPos.x - 4.2}
+                              y1={anchors.operatorPos.y - 6}
+                              x2={enemy.pos.x}
+                              y2={enemy.pos.y - 5}
+                              stroke="rgba(255,255,255,0.98)"
+                              strokeWidth="0.22"
+                              strokeDasharray="2.2 1.1"
+                              strokeDashoffset={-aeonT * 24 - idx * 3}
+                              opacity={beamOp}
+                            />
+                          </g>
+                        );
+                      })}
+                  </svg>
+                  {/* Radiant purification burst on every enemy being wiped */}
+                  {sim.enemies
+                    .filter((e) => !e.spec.isBoss && e.state !== 'dead')
+                    .map((enemy) => {
+                      const burstT = Math.max(0, Math.min(1, (aeonT - 9.75) / 0.85));
+                      return (
+                        <img
+                          key={`chrono-wipe-burst-${enemy.uid}`}
+                          src={LABYRINTH_ASSETS.vfxImpact}
+                          alt=""
+                          className="pointer-events-none absolute h-20 w-auto -translate-x-1/2 -translate-y-1/2 mix-blend-screen"
+                          style={{
+                            left: `${enemy.pos.x}%`,
+                            top: `${enemy.pos.y - 5}%`,
+                            opacity: Math.sin(burstT * Math.PI),
+                            transform: `translate(-50%, -50%) scale(${0.7 + burstT * 0.9})`,
+                            filter: 'drop-shadow(0 0 14px rgba(253,224,71,0.95))',
+                          }}
+                        />
+                      );
+                    })}
+                </>
+              )}
+
+              {/* 4B (10.65s..12.15s): GOD-KILLING CANNON UPGRADE SPRITE spinning & converging right over the Chrono-Cannon! */}
+              {showUpgradeOrb && (() => {
+                const uT = Math.min(1, (aeonT - 10.65) / 1.5);
+                const orbScale =
+                  uT < 0.72
+                    ? 0.45 + (uT / 0.72) * 0.7
+                    : 1.15 - ((uT - 0.72) / 0.28) * 0.55;
+                const orbOpacity =
+                  uT < 0.15
+                    ? uT / 0.15
+                    : uT > 0.82
+                      ? Math.max(0, (1 - uT) / 0.18)
+                      : 1;
+                const forgeFlash =
+                  aeonT >= 11.6 && aeonT < 12.15
+                    ? Math.sin(((aeonT - 11.6) / 0.55) * Math.PI)
+                    : 0;
+                return (
+                  <>
+                    {/* Golden arcane conduit channel from Professor Chrono's hands into the Chrono-Cannon */}
+                    <svg
+                      viewBox="0 0 100 100"
+                      preserveAspectRatio="none"
+                      className="pointer-events-none absolute inset-0 h-full w-full"
+                    >
+                      <line
+                        x1={anchors.operatorPos.x - 4.0}
+                        y1={anchors.operatorPos.y - 6}
+                        x2={anchors.cannonPos.x}
+                        y2={anchors.cannonPos.y - 6}
+                        stroke="rgba(253,224,71,0.75)"
+                        strokeWidth="0.6"
+                        opacity={orbOpacity}
+                      />
+                      <line
+                        x1={anchors.operatorPos.x - 4.0}
+                        y1={anchors.operatorPos.y - 6}
+                        x2={anchors.cannonPos.x}
+                        y2={anchors.cannonPos.y - 6}
+                        stroke="rgba(165,243,252,0.95)"
+                        strokeWidth="0.22"
+                        strokeDasharray="1.8 1"
+                        strokeDashoffset={-aeonT * 22}
+                        opacity={orbOpacity}
+                      />
+                    </svg>
+
+                    {/* Extracted Transparent GOD-KILLING CANNON UPGRADE Astrolabe-Gear Sprite */}
+                    <div
+                      className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
+                      style={{
+                        left: `${anchors.cannonPos.x}%`,
+                        top: `${anchors.cannonPos.y - 8}%`,
+                        opacity: orbOpacity,
+                        transform: `translate(-50%, -50%) scale(${orbScale})`,
+                      }}
+                    >
+                      <img
+                        src={LABYRINTH_ASSETS.godCannonUpgrade}
+                        alt="God-Killing Cannon Upgrade"
+                        className="h-24 sm:h-30 w-auto"
+                        style={{
+                          transform: `rotate(${uT * 220}deg)`,
+                          filter:
+                            'drop-shadow(0 0 16px rgba(250,204,21,0.95)) drop-shadow(0 0 28px rgba(56,189,248,0.8)) contrast(1.12)',
+                        }}
+                      />
+                    </div>
+
+                    {/* Crisp golden-white forge transformation flash right as the God-Killing Cannon locks in */}
+                    {forgeFlash > 0 && (
+                      <div
+                        className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full mix-blend-screen blur-md"
+                        style={{
+                          left: `${anchors.cannonPos.x}%`,
+                          top: `${anchors.cannonPos.y - 7}%`,
+                          width: '120px',
+                          height: '120px',
+                          opacity: forgeFlash * 0.95,
+                          background:
+                            'radial-gradient(circle, rgba(255,255,255,1) 0%, rgba(253,224,71,0.9) 42%, transparent 78%)',
+                        }}
+                      />
+                    )}
+                  </>
+                );
+              })()}
+
+              {aeonT < 10.2 && (
                 <div
                   className="pointer-events-none absolute inset-0 bg-amber-100 mix-blend-screen"
-                  style={{ opacity: Math.max(0, 1 - (aeonT - 9.6) / 1.0) * 0.75 }}
+                  style={{ opacity: Math.max(0, 1 - (aeonT - 9.6) / 0.6) * 0.55 }}
                 />
               )}
-              <div className="pointer-events-none absolute left-1/2 top-[18%] -translate-x-1/2 rounded-sm border-2 border-amber-400 bg-[#1a1204]/95 px-5 py-2.5 text-center shadow-[0_0_34px_rgba(251,191,36,0.85)]">
+              <div className="pointer-events-none absolute left-1/2 top-[16%] -translate-x-1/2 rounded-sm border-2 border-amber-400 bg-[#1a1204]/95 px-5 py-2 text-center shadow-[0_0_34px_rgba(251,191,36,0.85)]">
                 <div className="text-[10px] font-black uppercase tracking-[0.26em] text-amber-300">
-                  PROFESSOR CHRONO · DIVINE UPGRADE
+                  {aeonT < 10.75
+                    ? 'PROFESSOR CHRONO · HORDE PURGED!'
+                    : aeonT < 12.15
+                      ? 'PROFESSOR CHRONO · FORGING DIVINE ARTILLERY'
+                      : 'CHAMPION RE-ARMING GOD-KILLING CANNON!'}
                 </div>
                 <div className="mt-0.5 font-mono text-sm sm:text-base font-black text-amber-100">
-                  GOD-KILLING CHRONO-CANNON &amp; BULLETS UNLOCKED!
+                  {aeonT < 10.75
+                    ? 'TIME UNLOCKED — REMAINING MONSTERS WIPED!'
+                    : 'GOD-KILLING CHRONO-CANNON & BULLETS UNLOCKED!'}
                 </div>
               </div>
             </>
