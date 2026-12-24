@@ -83,6 +83,7 @@ export const LABYRINTH_ASSETS = {
   sanctuaryDestroyed: `${IMG}/bg-sanctuary-destroyed.png`,
   // Advanced Wave 5 Aeon Paradox Boss Sequence Maps, Beacon Overlays & God-Killing Cannon Assets
   advancedAeonArrival: `${IMG}/bg-labyrinth-advanced-aeon-arrival.png`,
+  colossalAeonOverlay: `${IMG}/overlay-colossal-aeon.png`,
   advancedCrater: `${IMG}/bg-labyrinth-advanced-crater.png`,
   aeonDescent: `${IMG}/cutscene-aeon-descent.png`,
   beaconSummonBeam: `${IMG}/vfx-beacon-summon-beam.png`,
@@ -97,6 +98,7 @@ export const LABYRINTH_ASSETS = {
   cannonIdle: `${IMG}/prop-chrono-cannon.png`,
   cannonFire: `${IMG}/prop-chrono-cannon-fire.png`,
   portal: `${IMG}/prop-chrono-portal.png`,
+  portalBroken: `${IMG}/prop-chrono-portal-broken.png`,
   relic: `${IMG}/prop-chrono-relic.png`,
   masterChrono: `${IMG}/npc-master-chrono.png`,
   // Front-facing Aion sprites (for Defeat Cutscene behind Professor Chrono)

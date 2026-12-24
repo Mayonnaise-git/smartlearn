@@ -4,7 +4,10 @@ import React, { useEffect } from 'react';
 import { Shield, Skull, Sparkles } from 'lucide-react';
 import type { CharacterConfig } from '@/components/character/PixelCharacter';
 import { CannonOperatorAvatar } from '@/components/game/CannonOperatorAvatar';
-import { SpinningRiftPortal } from '@/components/game/LoopingLabyrinthCutscenes';
+import {
+  IndividualChronoBarrier,
+  SpinningRiftPortal,
+} from '@/components/game/LoopingLabyrinthCutscenes';
 import {
   LABYRINTH_ASSETS,
   type LabyrinthTierConfig,
@@ -91,8 +94,10 @@ export function LoopingLabyrinthStage({
     }
     if (sim.tier === 'advanced') {
       urls.add(LABYRINTH_ASSETS.advancedAeonArrival);
+      urls.add(LABYRINTH_ASSETS.colossalAeonOverlay);
       urls.add(LABYRINTH_ASSETS.advancedCrater);
       urls.add(LABYRINTH_ASSETS.aeonDescent);
+      urls.add(LABYRINTH_ASSETS.portalBroken);
       urls.add(LABYRINTH_ASSETS.beaconSummonBeam);
       urls.add(LABYRINTH_ASSETS.beaconOverlayIntact);
       urls.add(LABYRINTH_ASSETS.beaconOverlayCrater);
@@ -132,9 +137,20 @@ export function LoopingLabyrinthStage({
     : tierCfg.bgActive;
 
   const showGodCannon = sim.godCannonUnlocked || (isAeonEvent && aeonT >= 11.75);
-  const showChronoSupport = sim.godCannonUnlocked || (isAeonEvent && aeonT >= 9.6);
+  // Professor Chrono steps into the frozen world at 8.1s inside her intact Chrono Barrier (unaffected by Time Stop!)
+  const showChronoSupport = sim.godCannonUnlocked || (isAeonEvent && aeonT >= 8.1);
   const showShatteredPortal = sim.portalShattered || (isAeonEvent && aeonT >= 13.2);
   const showCraterSmoke = isAdvanced && ((isAeonEvent && aeonT >= 13.0) || sim.godCannonUnlocked);
+
+  // True Inverted-Color Time Stop (7.2s .. 9.6s): everything in the map inverts & freezes EXCEPT Colossal Aeon & shielded Professor Chrono!
+  const isTimeStopped = isAdvanced && isAeonEvent && aeonT >= 7.2 && aeonT < 9.6;
+  const timeStopFilter = isTimeStopped
+    ? 'invert(1) hue-rotate(180deg) contrast(1.18) saturate(1.22)'
+    : undefined;
+  const chronoBarrierReleaseT =
+    isAeonEvent && aeonT >= 9.5 && aeonT < 10.15 ? (aeonT - 9.5) / 0.65 : -1;
+  const showChronoTimeStopBarrier =
+    isAdvanced && isAeonEvent && aeonT >= 8.1 && aeonT < 9.65;
 
   // Pure smooth 60fps math interpolation (NO CSS transition conflict / zero flickering!)
   // 10.2s..10.75s: Hero smoothly steps back leftward (-4.8%) so Professor Chrono's upgrade power never overlaps him
@@ -191,30 +207,41 @@ export function LoopingLabyrinthStage({
           ? LABYRINTH_ASSETS.beaconOverlayCrater
           : LABYRINTH_ASSETS.beaconOverlayIntact
     : null;
-  const animClock = isAeonEvent ? aeonT : sim.elapsedSec;
+  // Freeze animation clock dead still during Time Stop so the world visibly locks in place!
+  const animClock = isTimeStopped ? 7.2 : isAeonEvent ? aeonT : sim.elapsedSec;
   const showBeaconPowerEffects =
     isAdvanced && !sim.godCannonUnlocked && !(isAeonEvent && aeonT >= 3.0);
 
   return (
     <div
       className={`relative aspect-[1820/560] w-full overflow-hidden bg-[#0a101d] select-none transition-transform duration-75 ${
-        screenShake || (isAeonEvent && ((aeonT >= 6.8 && aeonT < 7.4) || (aeonT >= 13.0 && aeonT < 13.6)))
+        screenShake || (isAeonEvent && ((aeonT >= 6.8 && aeonT < 7.35) || (aeonT >= 13.0 && aeonT < 13.6)))
           ? 'translate-x-1 -translate-y-0.5'
           : ''
       }`}
     >
-      {/* Active Labyrinth Backdrop (Dusk / Dread / Blight -> Aeon Arrival -> Crater) */}
+      {/* Active Labyrinth Backdrop (inverts during Aeon's Time Stop!) */}
       <img
         src={activeBackdrop}
         alt={tierCfg.realmLabel}
         className="absolute inset-0 h-full w-full object-cover"
         style={{
-          filter:
-            isAeonEvent && aeonT >= 7.2 && aeonT < 9.6
-              ? 'saturate(0.35) hue-rotate(195deg) brightness(0.88) contrast(1.18)'
-              : undefined,
+          filter: timeStopFilter,
         }}
       />
+
+      {/* TIME STOP UNAFFECTED LAYER: Colossal Aeon stays in NORMAL un-inverted colors while the entire map around him is inverted! */}
+      {isTimeStopped && (
+        <img
+          src={LABYRINTH_ASSETS.colossalAeonOverlay}
+          alt="Colossal Aeon (Unaffected by Time Stop)"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+          style={{
+            zIndex: 420,
+            filter: 'drop-shadow(0 0 18px rgba(103,232,249,0.55))',
+          }}
+        />
+      )}
 
       {/* Sunlit Eden Backdrop cross-fades in when purified (yields to Wave 5 Aeon Arrival/Crater on Advanced) */}
       <img
@@ -645,16 +672,38 @@ export function LoopingLabyrinthStage({
             left: `${anchors.portalPos.x}%`,
             top: `${anchors.portalPos.y}%`,
             zIndex: Math.round(anchors.portalPos.y * 10),
+            filter: timeStopFilter,
           }}
         >
-          {/* Shattered Rift Portal rubble & dying temporal fracture */}
+          {/* Real Broken Portal built directly from the golden gear-ring & stone portal materials + dying temporal sparks */}
           <div className="relative flex flex-col items-center">
-            <div className="h-4 w-20 rounded-full bg-rose-950/75 blur-[3px]" />
             <img
-              src={LABYRINTH_ASSETS.vfxDebris}
-              alt="Shattered Rift Portal"
-              className="-mt-10 h-14 w-auto opacity-85 drop-shadow-[0_4px_8px_rgba(0,0,0,0.9)]"
+              src={LABYRINTH_ASSETS.portalBroken}
+              alt="Shattered Chrono-Rift Portal"
+              className="h-24 sm:h-28 w-auto drop-shadow-[0_4px_10px_rgba(0,0,0,0.92)]"
             />
+            {/* Subtle dying purple/cyan sparks drifting gently from the fractured ring */}
+            <svg
+              viewBox="0 0 120 120"
+              className="pointer-events-none absolute inset-0 h-full w-full mix-blend-screen"
+            >
+              {[0, 1, 2, 3, 4].map((i) => {
+                const p = (animClock * (0.34 + i * 0.07) + i * 0.21) % 1;
+                const sx = 34 + i * 13 + Math.sin(animClock * 2.1 + i) * 4;
+                const sy = 88 - p * 38;
+                const op = Math.sin(p * Math.PI) * 0.78;
+                return (
+                  <circle
+                    key={`broken-sp-${i}`}
+                    cx={sx}
+                    cy={sy}
+                    r={i % 2 === 0 ? 1.8 : 1.3}
+                    fill={i % 2 === 0 ? '#c084fc' : '#67e8f9'}
+                    opacity={op}
+                  />
+                );
+              })}
+            </svg>
           </div>
         </div>
       ) : (
@@ -664,6 +713,7 @@ export function LoopingLabyrinthStage({
             left: `${anchors.portalPos.x}%`,
             top: `${anchors.portalPos.y}%`,
             zIndex: Math.round(anchors.portalPos.y * 10),
+            filter: timeStopFilter,
           }}
         >
           <SpinningRiftPortal
@@ -674,14 +724,14 @@ export function LoopingLabyrinthStage({
         </div>
       )}
 
-      {/* ADVANCED WAVE 5: Professor Chrono sized down to exact Watchtower camera perspective, cheering & supporting */}
+      {/* ADVANCED WAVE 5: Professor Chrono (UNAFFECTED by Time Stop — appears inside her intact spherical Chrono Barrier, then releases it when Time Stop breaks!) */}
       {showChronoSupport && (
         <div
           className="pointer-events-none absolute -translate-x-1/2 -translate-y-full"
           style={{
             left: `${anchors.operatorPos.x - 5.2}%`,
             top: `${anchors.operatorPos.y + 0.3}%`,
-            zIndex: Math.round(anchors.operatorPos.y * 10) + 1,
+            zIndex: isTimeStopped ? 985 : Math.round(anchors.operatorPos.y * 10) + 1,
           }}
         >
           {!isAeonEvent && (
@@ -700,11 +750,49 @@ export function LoopingLabyrinthStage({
               alt="Professor Chrono Supporting"
               className="relative z-10 h-12 sm:h-[54px] w-auto origin-bottom drop-shadow-[0_0_8px_rgba(250,204,21,0.55)]"
             />
+            {/* Intact spherical Chrono Barrier proving Professor Chrono is unaffected by Aeon's Time Stop */}
+            {showChronoTimeStopBarrier && (
+              <IndividualChronoBarrier
+                t={aeonT}
+                phaseOffset={0.4}
+                sizeClass="h-18 w-18 sm:h-20 sm:w-20"
+                appearProgress={Math.min(1, (aeonT - 8.1) / 0.45)}
+              />
+            )}
+            {/* Smooth expanding release ring as Professor Chrono drops her barrier when Time Stop ends */}
+            {chronoBarrierReleaseT >= 0 && (
+              <svg
+                viewBox="0 0 120 120"
+                className="pointer-events-none absolute left-1/2 top-1/2 z-30 h-28 w-28 -translate-x-1/2 -translate-y-1/2 mix-blend-screen"
+                style={{
+                  opacity: Math.max(0, 1 - chronoBarrierReleaseT),
+                  transform: `translate(-50%, -50%) scale(${0.75 + chronoBarrierReleaseT * 1.45})`,
+                }}
+              >
+                <circle
+                  cx="60"
+                  cy="60"
+                  r="48"
+                  fill="none"
+                  stroke="#a5f3fc"
+                  strokeWidth="2.5"
+                />
+                <circle
+                  cx="60"
+                  cy="60"
+                  r="40"
+                  fill="none"
+                  stroke="#fde047"
+                  strokeWidth="1.5"
+                  strokeDasharray="10 6"
+                />
+              </svg>
+            )}
           </div>
         </div>
       )}
 
-      {/* Left Watchtower Rooftop: Swordless Cannon Operator Avatar — ALWAYS strictly in front of cannon breech (zIndex +12) so the Adventurer visibly mans the upgraded God-Killing Cannon! */}
+      {/* Left Watchtower Rooftop: Swordless Cannon Operator Avatar — ALWAYS strictly in front of cannon breech (zIndex +12), freezes & inverts during Time Stop */}
       <div
         className="pointer-events-none absolute -translate-x-1/2 -translate-y-full"
         style={{
@@ -716,9 +804,11 @@ export function LoopingLabyrinthStage({
             : 'translate(-50%, -100%)',
           opacity: isFleeing ? 0 : 1,
           transition: isFleeing ? 'transform 700ms ease-in, opacity 700ms ease-in' : undefined,
-          filter: showGodCannon
-            ? 'drop-shadow(0 0 6px rgba(253,224,71,0.55))'
-            : undefined,
+          filter: isTimeStopped
+            ? timeStopFilter
+            : showGodCannon
+              ? 'drop-shadow(0 0 6px rgba(253,224,71,0.55))'
+              : undefined,
         }}
       >
         <CannonOperatorAvatar
@@ -795,13 +885,14 @@ export function LoopingLabyrinthStage({
         </div>
       )}
 
-      {/* Left Watchtower Rooftop: Grounded Chrono-Cannon / Upgraded God-Killing Cannon (squash-and-stretch forge + recoil) */}
+      {/* Left Watchtower Rooftop: Grounded Chrono-Cannon / Upgraded God-Killing Cannon (squash-and-stretch forge + recoil + Time Stop inversion) */}
       <div
         className="pointer-events-none absolute -translate-x-1/2 -translate-y-full origin-bottom"
         style={{
           left: `${activeCannonX}%`,
           top: `${anchors.cannonPos.y}%`,
           zIndex: Math.round(anchors.cannonPos.y * 10) + 2,
+          filter: timeStopFilter,
           transform: `translate(${isCannonFiring ? '-58%' : '-50%'}, -100%) scale(${
             isCannonFiring ? cannonScaleX * 0.93 : cannonScaleX
           }, ${isCannonFiring ? cannonScaleY * 1.07 : cannonScaleY}) rotate(${
@@ -936,6 +1027,7 @@ export function LoopingLabyrinthStage({
               opacity: isDying
                 ? Math.max(0, enemy.deathTimerSec / 0.45)
                 : Math.max(0, 1 - chronoWipeProgress),
+              filter: timeStopFilter,
             }}
           >
             {/* Compact Grounded HP Bar above monster (Boss also has the grand top banner) */}
@@ -1211,173 +1303,265 @@ export function LoopingLabyrinthStage({
             );
           })()}
 
-          {/* STAGE 2 (3.0s .. 6.8s): MOVIE-QUALITY AEON GALACTIC DESCENT (Full Face Reveal -> Eye Ignition -> Dramatic Descent) */}
+          {/* STAGE 2 (3.0s .. 6.8s): MOVIE-QUALITY AEON GALACTIC DESCENT (Full Face -> Exact Eye Ignition -> Cosmic Vanish -> Eerie Pause -> Giant Aeon Impact!) */}
           {aeonT >= 3.0 && aeonT < 6.8 && (() => {
             const localT = aeonT - 3.0; // 0.0 .. 3.8s
-            // Beat A (0.0..1.2s): Framed cleanly on Aeon's FULL crowned head & upper torso (zero slicing!)
-            // Beat B (1.2..2.4s): Both of Aeon's eyes ignite in luminous cyan-white cosmic silhouette glow + horizontal flare
-            // Beat C (2.4..3.8s): Smooth dramatic downward camera pan from his glowing face straight down to the Blight Ring Beacon!
-            const descentPan =
-              localT < 2.35
-                ? 0
-                : Math.min(1, (localT - 2.35) / 1.35);
-            const easedPan =
-              descentPan < 0.5
-                ? 2 * descentPan * descentPan
-                : 1 - Math.pow(-2 * descentPan + 2, 2) / 2;
-            // Portrait image height is 210% of viewport so panning translateY(0% -> -52%) reveals
-            // TOP 0% (Full Crown + Face + Chest) smoothly down to BOTTOM 100% (Beacon + Watchtower)!
-            const imgTranslateYPct = -easedPan * 52;
-            const subtleZoom =
-              localT < 2.35 ? 1 + (localT / 2.35) * 0.06 : 1.06 - easedPan * 0.04;
+            // Beat A (0.00..0.95s): Full crowned head & upper torso reveal
+            // Beat B (0.95..2.05s): Exact mask eye sockets (420.5, 242.5) & (442.5, 242.5) ignite in cosmic cyan-white glow
+            // Beat C (2.05..3.05s): Aeon warps/ascends into a starlight flash and VANISHES from the cosmic rift!
+            // Beat D (3.05..3.80s): Tense 0.75s empty-sky suspense beat with dimensional ripples right before Giant Aeon slams onto the map!
             const eyeGlowIntensity =
-              localT < 1.1
+              localT < 0.9
                 ? 0
-                : localT < 1.65
-                  ? (localT - 1.1) / 0.55
-                  : Math.max(0.45, 1 - easedPan * 0.6);
-            const impactFlash = localT > 3.45 ? Math.min(1, (localT - 3.45) / 0.35) : 0;
+                : localT < 1.55
+                  ? (localT - 0.9) / 0.65
+                  : localT < 2.45
+                    ? 1
+                    : Math.max(0, 1 - (localT - 2.45) / 0.45);
+            const vanishT =
+              localT < 2.2 ? 0 : Math.min(1, (localT - 2.2) / 0.85);
+            const easedVanish = easeSmooth(vanishT);
+            const aeonVisibleOpacity = Math.max(0, 1 - easedVanish);
+            const warpFlashOpacity =
+              localT >= 2.55 && localT < 3.25
+                ? Math.sin(((localT - 2.55) / 0.7) * Math.PI)
+                : 0;
+            const isVanishedBeat = localT >= 3.05;
+            const suspenseProgress = isVanishedBeat ? (localT - 3.05) / 0.75 : 0;
+            const subtleZoom = 1 + Math.min(1, localT / 2.2) * 0.05;
 
             return (
               <div className="absolute inset-0 overflow-hidden bg-[#05030c]">
-                {/* Full-width cosmic nebula flank fill so the portrait artwork blends seamlessly into ultrawide */}
+                {/* Full-width cosmic nebula flank fill */}
                 <img
                   src={LABYRINTH_ASSETS.aeonDescent}
                   alt=""
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 h-full w-full scale-125 object-cover opacity-55 blur-xl"
+                  className="pointer-events-none absolute inset-0 h-full w-full scale-125 object-cover blur-xl"
                   style={{
-                    objectPosition: `50% ${14 + easedPan * 72}%`,
-                    filter: 'brightness(0.55) saturate(1.3)',
+                    objectPosition: '50% 18%',
+                    opacity: 0.52 * (1 - easedVanish * 0.65),
+                    filter: 'brightness(0.5) saturate(1.3)',
                   }}
                 />
 
-                {/* Center Movie-Quality Portrait Frame — Full Crown, Face & Eyes 100% Uncut! */}
-                <div
-                  className="absolute inset-y-0 left-1/2 w-[56%] min-w-[300px] max-w-[540px] -translate-x-1/2 overflow-hidden"
-                  style={{
-                    WebkitMaskImage:
-                      'linear-gradient(to right, transparent 0%, black 14%, black 86%, transparent 100%)',
-                    maskImage:
-                      'linear-gradient(to right, transparent 0%, black 14%, black 86%, transparent 100%)',
-                  }}
-                >
+                {/* Center Movie-Quality Portrait Frame — Full Crown & Face Uncut, then Warps/Vanishes cleanly! */}
+                {aeonVisibleOpacity > 0.01 && (
                   <div
-                    className="relative w-full origin-top"
+                    className="absolute inset-y-0 left-1/2 w-[56%] min-w-[300px] max-w-[540px] -translate-x-1/2 overflow-hidden"
                     style={{
-                      transform: `translateY(${imgTranslateYPct}%) scale(${subtleZoom})`,
+                      opacity: aeonVisibleOpacity,
+                      WebkitMaskImage:
+                        'linear-gradient(to right, transparent 0%, black 14%, black 86%, transparent 100%)',
+                      maskImage:
+                        'linear-gradient(to right, transparent 0%, black 14%, black 86%, transparent 100%)',
                     }}
                   >
-                    <img
-                      src={LABYRINTH_ASSETS.aeonDescent}
-                      alt="Aeon Paradox Descending from the Galaxies"
-                      className="block h-auto w-full"
-                      style={{ filter: 'contrast(1.1) saturate(1.16)' }}
-                    />
+                    <div
+                      className="relative w-full origin-top"
+                      style={{
+                        transform: `translateY(${-easedVanish * 14}%) scale(${subtleZoom + easedVanish * 0.08})`,
+                        filter:
+                          easedVanish > 0.1
+                            ? `brightness(${1 + easedVanish * 1.4})`
+                            : undefined,
+                      }}
+                    >
+                      <img
+                        src={LABYRINTH_ASSETS.aeonDescent}
+                        alt="Aeon Paradox Descending from the Galaxies"
+                        className="block h-auto w-full"
+                        style={{ filter: 'contrast(1.1) saturate(1.16)' }}
+                      />
 
-                    {/* 1:1 Pixel-Locked Pure-SVG Cosmic Eye Ignition aligned to Aeon's exact mask eye slits (413.6, 253) & (453.2, 248.9) */}
-                    {eyeGlowIntensity > 0.01 && (() => {
-                      const smoothEye = easeSmooth(eyeGlowIntensity);
-                      const livingPulse = 1 + Math.sin(aeonT * 3.2) * 0.06;
-                      return (
-                        <svg
-                          viewBox="0 0 864 1152"
-                          className="pointer-events-none absolute inset-0 h-full w-full mix-blend-screen"
-                          style={{ opacity: smoothEye }}
-                        >
-                          <defs>
-                            <radialGradient id="aeon-eye-aura" cx="50%" cy="50%" r="50%">
-                              <stop offset="0%" stopColor="#ffffff" stopOpacity="1" />
-                              <stop offset="28%" stopColor="#a5f3fc" stopOpacity="0.92" />
-                              <stop offset="62%" stopColor="#38bdf8" stopOpacity="0.45" />
-                              <stop offset="100%" stopColor="#a855f7" stopOpacity="0" />
-                            </radialGradient>
-                            <filter id="aeon-eye-blur" x="-60%" y="-60%" width="220%" height="220%">
-                              <feGaussianBlur stdDeviation="5" result="b" />
-                              <feMerge>
-                                <feMergeNode in="b" />
-                                <feMergeNode in="SourceGraphic" />
-                              </feMerge>
-                            </filter>
-                          </defs>
+                      {/* 1:1 Pixel-Locked Pure-SVG Cosmic Eye Ignition aligned to Aeon's EXACT verified mask eye sockets:
+                          Left Eye = (420.5, 242.5) [+30deg], Right Eye = (442.5, 242.5) [-30deg] */}
+                      {eyeGlowIntensity > 0.01 && (() => {
+                        const smoothEye = easeSmooth(eyeGlowIntensity);
+                        const livingPulse = 1 + Math.sin(aeonT * 3.0) * 0.05;
+                        return (
+                          <svg
+                            viewBox="0 0 864 1152"
+                            className="pointer-events-none absolute inset-0 h-full w-full mix-blend-screen"
+                            style={{ opacity: smoothEye }}
+                          >
+                            <defs>
+                              <radialGradient id="aeon-eye-aura" cx="50%" cy="50%" r="50%">
+                                <stop offset="0%" stopColor="#ffffff" stopOpacity="1" />
+                                <stop offset="30%" stopColor="#a5f3fc" stopOpacity="0.95" />
+                                <stop offset="65%" stopColor="#38bdf8" stopOpacity="0.45" />
+                                <stop offset="100%" stopColor="#a855f7" stopOpacity="0" />
+                              </radialGradient>
+                              <filter id="aeon-eye-blur" x="-60%" y="-60%" width="220%" height="220%">
+                                <feGaussianBlur stdDeviation="3.2" result="b" />
+                                <feMerge>
+                                  <feMergeNode in="b" />
+                                  <feMergeNode in="SourceGraphic" />
+                                </feMerge>
+                              </filter>
+                            </defs>
 
-                          {/* Left Mask Eye (413.6, 253) & Right Mask Eye (453.2, 248.9) */}
-                          {[
-                            { cx: 413.6, cy: 253.0, rot: 10 },
-                            { cx: 453.2, cy: 248.9, rot: -10 },
-                          ].map((eye, idx) => (
-                            <g key={`aeon-svg-eye-${idx}`}>
-                              {/* Soft ambient cosmic aura blooming naturally around the eye socket */}
-                              <circle
-                                cx={eye.cx}
-                                cy={eye.cy}
-                                r={28 * smoothEye * livingPulse}
-                                fill="url(#aeon-eye-aura)"
-                                opacity={0.78}
-                              />
-                              {/* Natural glowing almond eye slit matching Aeon's mask opening */}
-                              <ellipse
-                                cx={eye.cx}
-                                cy={eye.cy}
-                                rx={10.5 * livingPulse}
-                                ry={4.2 * smoothEye * livingPulse}
-                                transform={`rotate(${eye.rot} ${eye.cx} ${eye.cy})`}
-                                fill="#ffffff"
-                                filter="url(#aeon-eye-blur)"
-                              />
-                              {/* Subtle horizontal cosmic glint tapering softly to zero */}
-                              <ellipse
-                                cx={eye.cx}
-                                cy={eye.cy}
-                                rx={38 * smoothEye}
-                                ry={1.6}
-                                fill="url(#aeon-eye-aura)"
-                                opacity={0.62}
-                              />
-                            </g>
-                          ))}
-                        </svg>
-                      );
-                    })()}
+                            {[
+                              { cx: 420.5, cy: 242.5, rot: 28 },
+                              { cx: 442.5, cy: 242.5, rot: -28 },
+                            ].map((eye, idx) => (
+                              <g key={`aeon-svg-eye-${idx}`}>
+                                {/* Soft cosmic aura blooming inside the mask socket */}
+                                <circle
+                                  cx={eye.cx}
+                                  cy={eye.cy}
+                                  r={20 * smoothEye * livingPulse}
+                                  fill="url(#aeon-eye-aura)"
+                                  opacity={0.78}
+                                />
+                                {/* Exact almond-shaped glowing eye seated inside the dark socket */}
+                                <ellipse
+                                  cx={eye.cx}
+                                  cy={eye.cy}
+                                  rx={6.4 * livingPulse}
+                                  ry={3.1 * smoothEye * livingPulse}
+                                  transform={`rotate(${eye.rot} ${eye.cx} ${eye.cy})`}
+                                  fill="#ffffff"
+                                  filter="url(#aeon-eye-blur)"
+                                />
+                                {/* Subtle tapering cosmic glint */}
+                                <ellipse
+                                  cx={eye.cx}
+                                  cy={eye.cy}
+                                  rx={26 * smoothEye}
+                                  ry={1.3}
+                                  fill="url(#aeon-eye-aura)"
+                                  opacity={0.55}
+                                />
+                              </g>
+                            ))}
+                          </svg>
+                        );
+                      })()}
+                    </div>
                   </div>
-                </div>
+                )}
 
-                {/* Dramatic cinematic vignette & descent flash */}
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#07040e]/85 via-transparent to-[#07040e]/50" />
-                {impactFlash > 0 && (
+                {/* Starlight Warp Flash as Aeon vanishes from the galaxies */}
+                {warpFlashOpacity > 0 && (
                   <div
-                    className="pointer-events-none absolute inset-0 bg-cyan-100 mix-blend-screen"
-                    style={{ opacity: impactFlash * 0.72 }}
+                    className="pointer-events-none absolute inset-0 mix-blend-screen"
+                    style={{
+                      opacity: warpFlashOpacity * 0.85,
+                      background:
+                        'radial-gradient(circle at 50% 44%, rgba(255,255,255,0.98) 0%, rgba(103,232,249,0.7) 32%, rgba(168,85,247,0.25) 64%, transparent 100%)',
+                    }}
                   />
                 )}
+
+                {/* Beat D (3.05s..3.80s): Eerie Empty-Sky Suspense Beat right before Colossal Aeon slams into the map! */}
+                {isVanishedBeat && (
+                  <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                    <svg
+                      viewBox="0 0 240 240"
+                      className="h-64 w-64 mix-blend-screen"
+                      style={{
+                        opacity: Math.sin(suspenseProgress * Math.PI) * 0.8,
+                        transform: `scale(${0.6 + suspenseProgress * 1.4})`,
+                      }}
+                    >
+                      <circle
+                        cx="120"
+                        cy="120"
+                        r="85"
+                        fill="none"
+                        stroke="#67e8f9"
+                        strokeWidth="1.8"
+                        strokeDasharray="16 10"
+                      />
+                      <circle
+                        cx="120"
+                        cy="120"
+                        r="56"
+                        fill="none"
+                        stroke="#c084fc"
+                        strokeWidth="1.4"
+                      />
+                    </svg>
+                  </div>
+                )}
+
+                {/* Dramatic cinematic vignette */}
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#07040e]/85 via-transparent to-[#07040e]/50" />
                 <div className="pointer-events-none absolute inset-x-0 bottom-4 flex flex-col items-center text-center">
                   <span className="rounded-sm border border-purple-400/80 bg-purple-950/90 px-3 py-0.5 text-[10px] font-black uppercase tracking-[0.28em] text-purple-200">
-                    {localT < 1.2
+                    {localT < 0.95
                       ? 'COSMIC ENTITY · SIGNAL ANSWERED'
-                      : localT < 2.4
+                      : localT < 2.2
                         ? 'GAZE OF THE ETERNAL PARADOX'
-                        : 'DESCENDING INTO THE BLIGHT RING'}
+                        : isVanishedBeat
+                          ? 'SPACE-TIME FRACTURE IMMINENT...'
+                          : 'WARPING TOWARD THE BLIGHT RING'}
                   </span>
                   <h3 className="mt-1 font-mono text-xl sm:text-3xl font-black uppercase tracking-wider text-amber-100 drop-shadow-[0_0_24px_rgba(168,85,247,0.95)]">
-                    AEON PARADOX DESCENDS
+                    {isVanishedBeat ? 'HE IS HERE.' : 'AEON PARADOX DESCENDS'}
                   </h3>
                 </div>
               </div>
             );
           })()}
 
-          {/* STAGE 3 (6.8s .. 9.6s): COLOSSAL AEON ARRIVES & FREEZES TIME */}
+          {/* STAGE 3 (6.8s .. 9.6s): COLOSSAL AEON ARRIVES -> EXPANDING TIME STOP SHOCKWAVE -> INVERTED FROZEN WORLD (AEON & SHIELDED CHRONO UNAFFECTED!) */}
           {aeonT >= 6.8 && aeonT < 9.6 && (
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-              <div className="rounded-sm border-2 border-cyan-400/85 bg-[#061826]/90 px-5 py-2 text-center shadow-[0_0_32px_rgba(56,189,248,0.75)]">
-                <div className="text-[10px] font-black uppercase tracking-[0.26em] text-cyan-300">
-                  AEON PARADOX · TEMPORAL ABSOLUTE
-                </div>
-                <div className="mt-0.5 font-mono text-sm sm:text-base font-black text-white">
-                  &ldquo;TIME ITSELF BOWS TO MY INFINITE LOOP!&rdquo;
+            <>
+              {/* Dramatic Arrival Impact Flash (6.8s..7.2s) */}
+              {aeonT < 7.25 && (
+                <div
+                  className="pointer-events-none absolute inset-0 bg-white mix-blend-screen"
+                  style={{ opacity: Math.max(0, 1 - (aeonT - 6.8) / 0.45) * 0.72 }}
+                />
+              )}
+              {/* Expanding Spherical Time-Stop Shockwave bursting outward from Colossal Aeon at 7.2s..8.0s */}
+              {aeonT >= 7.2 && aeonT < 8.1 && (() => {
+                const swT = (aeonT - 7.2) / 0.9;
+                return (
+                  <svg
+                    viewBox="0 0 400 200"
+                    className="pointer-events-none absolute inset-0 h-full w-full mix-blend-screen"
+                    style={{ opacity: Math.max(0, 1 - swT) }}
+                  >
+                    <circle
+                      cx="200"
+                      cy="65"
+                      r={20 + easeSmooth(swT) * 280}
+                      fill="none"
+                      stroke="#ffffff"
+                      strokeWidth={6 * (1 - swT) + 1}
+                    />
+                    <circle
+                      cx="200"
+                      cy="65"
+                      r={12 + easeSmooth(swT) * 230}
+                      fill="none"
+                      stroke="#67e8f9"
+                      strokeWidth={3 * (1 - swT) + 0.5}
+                      strokeDasharray="18 10"
+                    />
+                  </svg>
+                );
+              })()}
+              <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center">
+                <div className="rounded-sm border-2 border-cyan-400/90 bg-[#061826]/92 px-5 py-2 text-center shadow-[0_0_32px_rgba(56,189,248,0.75)]">
+                  <div className="text-[10px] font-black uppercase tracking-[0.26em] text-cyan-300">
+                    {aeonT < 7.2
+                      ? 'COLOSSAL AEON PARADOX · ARRIVAL'
+                      : aeonT < 8.1
+                        ? 'TEMPORAL STASIS · TIME STOPPED!'
+                        : 'PROFESSOR CHRONO · BARRIER RESISTING TIME STOP!'}
+                  </div>
+                  <div className="mt-0.5 font-mono text-sm sm:text-base font-black text-white">
+                    {aeonT < 8.1
+                      ? '“TIME ITSELF BOWS TO MY INFINITE LOOP!”'
+                      : '“My Chrono Barrier holds—I won’t let you freeze our Champion!”'}
+                  </div>
                 </div>
               </div>
-            </div>
+            </>
           )}
 
           {/* STAGE 4 (9.6s .. 13.0s): PROFESSOR CHRONO VISIBLY WIPES REMAINING ENEMIES -> HERO STEPS BACK -> GOD-KILLING CANNON UPGRADE ORB -> HERO RE-ARMS */}

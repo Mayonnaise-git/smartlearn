@@ -317,7 +317,7 @@ export function SpinningRiftPortal({
  * with 3D Fresnel glass dome shading, ground-contact energy ring, specular highlight,
  * and smooth elastic squash-and-stretch pop-in matching Master Chrono's intact barrier.
  */
-function IndividualChronoBarrier({
+export function IndividualChronoBarrier({
   t,
   phaseOffset = 0,
   sizeClass = 'h-24 w-24 sm:h-28 sm:w-28',
@@ -873,11 +873,11 @@ export function LoopingLabyrinthIntroCutscene({
                         scale={2.45}
                         className="relative z-10"
                       />
-                      {/* Whole intact spherical Chrono Barrier (matching Defeat Cutscene style) */}
+                      {/* Whole intact spherical Chrono Barrier enclosing the ENTIRE student body from head to boots! */}
                       <IndividualChronoBarrier
                         t={t}
                         phaseOffset={idx * 1.3}
-                        sizeClass="h-24 w-24 sm:h-28 sm:w-28"
+                        sizeClass="h-36 w-36 sm:h-40 sm:w-40"
                         appearProgress={barrierAppear}
                       />
                     </div>
