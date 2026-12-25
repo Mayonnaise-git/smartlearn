@@ -303,6 +303,45 @@ class PixelSfxEngine {
     }, pattern.tempoMs);
   }
 
+  playChiselStrike(pitchOffset = 0) {
+    // Crisp metallic chisel clink + stone chip tap
+    const base = 1480 + pitchOffset * 140;
+    this.tone(base, base * 0.72, 0.055, 'triangle', 0.08, 0);
+    this.tone(base * 1.45, base * 1.1, 0.04, 'square', 0.045, 0.01);
+    this.tone(240, 110, 0.05, 'sawtooth', 0.04, 0);
+  }
+
+  playStoneScrape() {
+    this.tone(360, 220, 0.07, 'sawtooth', 0.035, 0);
+    this.tone(520, 310, 0.06, 'triangle', 0.03, 0.02);
+  }
+
+  playSocketLockIn() {
+    // Resonant metallic snap + harmonic arcane chime
+    this.tone(180, 95, 0.09, 'square', 0.09, 0);
+    this.tone(523.25, 523.25, 0.14, 'triangle', 0.09, 0.05);
+    this.tone(659.25, 659.25, 0.16, 'triangle', 0.09, 0.12);
+    this.tone(1046.5, 1046.5, 0.28, 'sine', 0.1, 0.19);
+  }
+
+  playRuneCrack() {
+    // Jagged stone fracture + dark scorch fizzle
+    this.tone(320, 90, 0.12, 'sawtooth', 0.11, 0);
+    this.tone(190, 58, 0.22, 'square', 0.1, 0.07);
+    this.tone(110, 42, 0.26, 'sawtooth', 0.08, 0.15);
+  }
+
+  playEdenPurify() {
+    // Shattering iron chains + celestial golden-emerald major-9th chord
+    this.tone(920, 180, 0.14, 'sawtooth', 0.1, 0);
+    this.tone(1320, 260, 0.12, 'square', 0.07, 0.06);
+    const notes = [523.25, 659.25, 783.99, 987.77, 1174.66, 1567.98];
+    notes.forEach((freq, i) => {
+      this.tone(freq, freq, 0.42, 'triangle', 0.085, 0.12 + i * 0.065);
+      this.tone(freq * 2, freq * 2, 0.28, 'sine', 0.035, 0.15 + i * 0.065);
+    });
+  }
+
   stopBgm() {
     if (this.bgmTimer !== null && typeof window !== 'undefined') {
       window.clearInterval(this.bgmTimer);

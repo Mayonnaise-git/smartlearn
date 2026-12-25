@@ -59,6 +59,7 @@ import {
   type LogicGateShiftMeta,
 } from '@/components/game/LogicGateKeepGame';
 import { LoopingLabyrinthGame } from '@/components/game/LoopingLabyrinthGame';
+import { FunctionForgeGame } from '@/components/game/FunctionForgeGame';
 import { recordLogicGateTelemetry } from '@/lib/game-engine/logic-gate-telemetry';
 import { EntrancePassGame } from '@/components/game/EntrancePassGame';
 import {
@@ -1648,6 +1649,37 @@ export default function GameRealmPage() {
           }
           timerSeconds={resolveRealmTimerSeconds(
             topicEvaluationMap.get('cp1_loops')?.alignment,
+            activeScenario.difficultyTier
+          )}
+          onComplete={handleCustomRealmComplete}
+          onFailed={handleCustomRealmFailed}
+          onExit={handleExitToHub}
+        />
+      ) : activeScenario.topicId === 'cp1_functions' ? (
+        /* ─────────────────────────────────────────────────────────────────── */
+        /* VIEW B-4: REALM 04 — FUNCTION FORGE POV RUNESMITH EXPERIENCE        */
+        /* ─────────────────────────────────────────────────────────────────── */
+        <FunctionForgeGame
+          key={`${activeScenario.id}-${realmWorldMode}`}
+          tier={activeScenario.difficultyTier}
+          characterConfig={characterConfig}
+          characterReady={characterReady}
+          isAlreadyPurified={
+            realmWorldMode === 'cursed'
+              ? false
+              : realmWorldMode === 'purified'
+                ? true
+                : Boolean(
+                    realmProgress[
+                      getDifficultyProgressKey(
+                        activeScenario.id,
+                        ratingForDifficultyTier(activeScenario.difficultyTier)
+                      )
+                    ]?.completed
+                  )
+          }
+          timerSeconds={resolveRealmTimerSeconds(
+            topicEvaluationMap.get('cp1_functions')?.alignment,
             activeScenario.difficultyTier
           )}
           onComplete={handleCustomRealmComplete}
