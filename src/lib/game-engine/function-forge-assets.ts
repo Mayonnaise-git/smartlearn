@@ -51,6 +51,7 @@ export const FORGE_STATIC_ASSETS = {
   handRightEmbed: '/images/function-forge/hands/right-embed.png',
   handSmith: '/images/function-forge/hands/smith-hand.png',
   handSmithGrip: '/images/function-forge/hands/smith-grip.png',
+  handSmithForearm: '/images/function-forge/hands/smith-forearm.png',
   handSmithGrip1: '/images/function-forge/hands/smith-grip-1.png',
   handSmithGrip2: '/images/function-forge/hands/smith-grip-2.png',
   handSmithGrip3: '/images/function-forge/hands/smith-grip-3.png',
