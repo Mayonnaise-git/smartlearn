@@ -46,6 +46,9 @@ export interface WeaponAsset {
 export const FORGE_STATIC_ASSETS = {
   workbenchBg: '/images/function-forge/workbench-bg.png',
   workbenchBgChestOpen: '/images/function-forge/workbench-bg-chest-open.png',
+  chestBaseOpen: '/images/function-forge/chest-base-open.png',
+  chestLidOpen: '/images/function-forge/chest-lid-open.png',
+  chestLidClosed: '/images/function-forge/chest-lid-closed.png',
   handLeftSteady: '/images/function-forge/hands/left-steady.png',
   handLeftGrip: '/images/function-forge/hands/left-grip.png',
   handRightChisel: '/images/function-forge/hands/right-chisel.png',

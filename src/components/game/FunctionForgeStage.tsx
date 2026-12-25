@@ -245,6 +245,9 @@ export function FunctionForgeStage({
     const urls = [
       FORGE_STATIC_ASSETS.workbenchBg,
       FORGE_STATIC_ASSETS.workbenchBgChestOpen,
+      FORGE_STATIC_ASSETS.chestBaseOpen,
+      FORGE_STATIC_ASSETS.chestLidOpen,
+      FORGE_STATIC_ASSETS.chestLidClosed,
       FORGE_STATIC_ASSETS.handLeftSteady,
       FORGE_STATIC_ASSETS.handLeftGrip,
       FORGE_STATIC_ASSETS.handRightChisel,
@@ -480,66 +483,117 @@ export function FunctionForgeStage({
         ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
         ctx.translate(shakeX, shakeY);
 
-        // 1. Workbench POV Background (100% pixel-locked chest base — ONLY the hinged lid smoothly opens & closes!)
+        // 1. Workbench POV Background (100% pixel-locked scenery — NEVER darkens or shifts background color!)
+        // During socketed stowage, ONLY the hinged chest lid animates with a smooth elastic jelly squash-and-stretch!
         const bgClosedImg = getImage(FORGE_STATIC_ASSETS.workbenchBg);
         const bgOpenImg = getImage(FORGE_STATIC_ASSETS.workbenchBgChestOpen);
-        let chestOpenT = 0;
-        let chestGlowStrength = 0;
-        if (animState === 'socketed') {
-          if (elapsedMs >= 160 && elapsedMs < 420) {
-            // Smooth upward hinge-open swing (260ms)
-            chestOpenT = smootherstep((elapsedMs - 160) / 260);
-            chestGlowStrength = chestOpenT;
-          } else if (elapsedMs >= 420 && elapsedMs < 1620) {
-            chestOpenT = 1;
-            chestGlowStrength = 0.72 + 0.28 * Math.sin(now * 0.008);
-          } else if (elapsedMs >= 1620 && elapsedMs < 1860) {
-            // Smooth gravity hinge-close swing (240ms)
-            const ct = clamp01((elapsedMs - 1620) / 240);
-            chestOpenT = 1 - ct * ct * ct;
-            chestGlowStrength = chestOpenT * 0.85;
-          }
-        }
+        const chestBaseOpenImg = getImage(FORGE_STATIC_ASSETS.chestBaseOpen);
+        const chestLidOpenImg = getImage(FORGE_STATIC_ASSETS.chestLidOpen);
+        const chestLidClosedImg = getImage(FORGE_STATIC_ASSETS.chestLidClosed);
 
         let bgDrawX = 0;
         let bgDrawY = 0;
         let bgDrawW = CANVAS_W;
         let bgDrawH = CANVAS_H;
+        let bgScale = 1;
         if (bgClosedImg) {
-          const scale = Math.max(CANVAS_W / bgClosedImg.naturalWidth, CANVAS_H / bgClosedImg.naturalHeight);
-          bgDrawW = bgClosedImg.naturalWidth * scale;
-          bgDrawH = bgClosedImg.naturalHeight * scale;
+          bgScale = Math.max(CANVAS_W / bgClosedImg.naturalWidth, CANVAS_H / bgClosedImg.naturalHeight);
+          bgDrawW = bgClosedImg.naturalWidth * bgScale;
+          bgDrawH = bgClosedImg.naturalHeight * bgScale;
           bgDrawX = (CANVAS_W - bgDrawW) / 2;
           bgDrawY = Math.min(0, (CANVAS_H - bgDrawH) * 0.9);
           ctx.drawImage(bgClosedImg, bgDrawX, bgDrawY, bgDrawW, bgDrawH);
 
-          // Smooth, distortion-free lid transition (zero horizontal slicing line across the isometric brass rim!)
-          if (chestOpenT > 0.01 && bgOpenImg) {
-            ctx.save();
-            ctx.globalAlpha = chestOpenT;
-            ctx.drawImage(bgOpenImg, bgDrawX, bgDrawY, bgDrawW, bgDrawH);
-            ctx.restore();
-          }
+          // Smooth elastic jelly chest open & close (0% background darkening, 0% scenery color wash!)
+          if (animState === 'socketed' && elapsedMs >= 140 && elapsedMs < 1960 && chestBaseOpenImg) {
+            // Chest cutout origin in workbench-bg.png is (0, 140), size (440, 340)
+            const patchX = bgDrawX;
+            const patchY = bgDrawY + 140 * bgScale;
+            const patchW = 440 * bgScale;
+            const patchH = 340 * bgScale;
 
-          // Warm golden interior light spilling gently upward out of the open chest!
-          if (chestGlowStrength > 0.02) {
-            ctx.save();
-            ctx.globalCompositeOperation = 'lighter';
-            ctx.globalAlpha = chestGlowStrength * 0.42;
-            const cg = ctx.createRadialGradient(
-              CHEST_OPENING_X,
-              CHEST_OPENING_Y + 10,
-              6,
-              CHEST_OPENING_X,
-              CHEST_OPENING_Y - 12,
-              115
-            );
-            cg.addColorStop(0, '#fef08a');
-            cg.addColorStop(0.45, '#f59e0b66');
-            cg.addColorStop(1, 'rgba(0,0,0,0)');
-            ctx.fillStyle = cg;
-            ctx.fillRect(CHEST_OPENING_X - 120, CHEST_OPENING_Y - 130, 240, 200);
-            ctx.restore();
+            // Back hinge pivot in workbench coords: (185, 326) -> local (185, 186) inside 440x340 patch
+            const hingeCanvasX = bgDrawX + 185 * bgScale;
+            const hingeCanvasY = bgDrawY + 326 * bgScale;
+            // Closed lid rim pivot in workbench coords: (235, 376)
+            const closedPivotX = bgDrawX + 235 * bgScale;
+            const closedPivotY = bgDrawY + 376 * bgScale;
+
+            // Draw pixel-identical open chest base (same wall, same table, same base — reveals dark hollow interior)
+            ctx.drawImage(chestBaseOpenImg, patchX, patchY, patchW, patchH);
+
+            if (elapsedMs < 220 && chestLidClosedImg) {
+              // Phase 1: Soft anticipation jelly dip before popping open
+              const u = clamp01((elapsedMs - 140) / 80);
+              const dip = Math.sin(u * Math.PI * 0.5);
+              const sx = 1 + 0.035 * dip;
+              const sy = 1 - 0.11 * dip;
+              ctx.save();
+              ctx.translate(closedPivotX, closedPivotY);
+              ctx.scale(sx, sy);
+              ctx.drawImage(
+                chestLidClosedImg,
+                patchX - closedPivotX,
+                patchY - closedPivotY,
+                patchW,
+                patchH
+              );
+              ctx.restore();
+            } else if (elapsedMs < 500 && chestLidOpenImg) {
+              // Phase 2: Juicy damped elastic jelly spring opening from the back hinge!
+              const u = clamp01((elapsedMs - 220) / 280);
+              const spring = 1 - Math.exp(-6.2 * u) * Math.cos(u * Math.PI * 2.5);
+              const sy = Math.max(0.08, 0.12 + 0.88 * spring);
+              const overshoot = sy - 1;
+              const sx = 1 - overshoot * 0.42;
+              ctx.save();
+              ctx.translate(hingeCanvasX, hingeCanvasY);
+              ctx.scale(sx, sy);
+              ctx.drawImage(
+                chestLidOpenImg,
+                patchX - hingeCanvasX,
+                patchY - hingeCanvasY,
+                patchW,
+                patchH
+              );
+              ctx.restore();
+            } else if (elapsedMs < 1600 && chestLidOpenImg) {
+              // Phase 3: Cleanly open at rest while weapon tucks inside
+              ctx.drawImage(chestLidOpenImg, patchX, patchY, patchW, patchH);
+            } else if (elapsedMs < 1760 && chestLidOpenImg) {
+              // Phase 4: Smooth gravity-eased jelly swing shut into the back hinge
+              const u = clamp01((elapsedMs - 1600) / 160);
+              const sy = Math.max(0.02, 1 - u * u * u + Math.sin(u * Math.PI) * 0.06);
+              const sx = 1 + (1 - sy) * 0.04;
+              ctx.save();
+              ctx.translate(hingeCanvasX, hingeCanvasY);
+              ctx.scale(sx, sy);
+              ctx.drawImage(
+                chestLidOpenImg,
+                patchX - hingeCanvasX,
+                patchY - hingeCanvasY,
+                patchW,
+                patchH
+              );
+              ctx.restore();
+            } else if (chestLidClosedImg) {
+              // Phase 5: Soft elastic jelly squash-and-settle as the lid latches shut!
+              const u = clamp01((elapsedMs - 1760) / 200);
+              const bounce = Math.exp(-5.5 * u) * Math.sin(u * Math.PI * 2.5);
+              const sy = 1 - 0.12 * Math.exp(-6 * u) * Math.cos(u * Math.PI * 2.5) + 0.03 * bounce;
+              const sx = 1 + (1 - sy) * 0.48;
+              ctx.save();
+              ctx.translate(closedPivotX, closedPivotY);
+              ctx.scale(sx, sy);
+              ctx.drawImage(
+                chestLidClosedImg,
+                patchX - closedPivotX,
+                patchY - closedPivotY,
+                patchW,
+                patchH
+              );
+              ctx.restore();
+            }
           }
         } else {
           ctx.fillStyle = '#141923';
