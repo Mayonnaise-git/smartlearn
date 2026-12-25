@@ -89,7 +89,7 @@ export function FunctionForgeGame({
   const [showHint, setShowHint] = useState(false);
   const [answerLocked, setAnswerLocked] = useState(false);
   const [hoverIntensity, setHoverIntensity] = useState(0);
-  const [stageAnim, setStageAnim] = useState<ForgeStageAnimState>('idle');
+  const [stageAnim, setStageAnim] = useState<ForgeStageAnimState>('entering');
   const [feedback, setFeedback] = useState<{
     isCorrect: boolean;
     message: string;
@@ -142,7 +142,7 @@ export function FunctionForgeGame({
     setShowHint(false);
     setAnswerLocked(false);
     setHoverIntensity(0);
-    setStageAnim('idle');
+    setStageAnim('entering');
     setFeedback(null);
     setPhase('playing');
   }, [tier, timerSeconds]);
@@ -180,6 +180,10 @@ export function FunctionForgeGame({
       });
     }
   };
+
+  const handleEnterComplete = useCallback(() => {
+    setStageAnim((prev) => (prev === 'entering' ? 'idle' : prev));
+  }, []);
 
   const handleCarveComplete = useCallback(() => {
     setStageAnim('embedding');
@@ -232,7 +236,7 @@ export function FunctionForgeGame({
     setShowHint(false);
     setAnswerLocked(false);
     setHoverIntensity(0);
-    setStageAnim('idle');
+    setStageAnim('entering');
     setFeedback(null);
   };
 
@@ -242,7 +246,10 @@ export function FunctionForgeGame({
         tier={tier}
         characterConfig={characterConfig}
         isAlreadyPurified={isAlreadyPurified}
-        onStart={() => setPhase('playing')}
+        onStart={() => {
+          setStageAnim('entering');
+          setPhase('playing');
+        }}
         onExit={onExit}
       />
     );
@@ -379,6 +386,7 @@ export function FunctionForgeGame({
           animState={stageAnim}
           hoverIntensity={hoverIntensity}
           smithDialogue={smithDialogue}
+          onEnterComplete={handleEnterComplete}
           onCarveComplete={handleCarveComplete}
           onEmbedComplete={handleEmbedComplete}
           onPurifyComplete={handlePurifyComplete}

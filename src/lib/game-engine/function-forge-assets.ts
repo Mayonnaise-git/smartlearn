@@ -35,6 +35,7 @@ export const FORGE_STATIC_ASSETS = {
   handRightChisel: '/images/function-forge/hands/right-chisel.png',
   handRightCarve: '/images/function-forge/hands/right-carve.png',
   handRightEmbed: '/images/function-forge/hands/right-embed.png',
+  handSmith: '/images/function-forge/hands/smith-hand.png',
   vfxChiselSparks: '/images/function-forge/vfx/chisel-sparks.png',
   vfxSocketIgnition: '/images/function-forge/vfx/socket-ignition.png',
   vfxRuneCrack: '/images/function-forge/vfx/rune-crack.png',
