@@ -216,7 +216,7 @@ export function FunctionForgeGame({
     }
   }, [hearts, correctCount, orders.length, onFailed]);
 
-  const handleAdvanceOrder = () => {
+  const handleAdvanceOrder = useCallback(() => {
     if (hearts <= 0) {
       if (!completedRef.current) {
         completedRef.current = true;
@@ -244,7 +244,16 @@ export function FunctionForgeGame({
     setHoverIntensity(0);
     setStageAnim('entering');
     setFeedback(null);
-  };
+  }, [hearts, correctCount, orders.length, onFailed, orderIdx, onComplete]);
+
+  // Auto-advance seamlessly to the next weapon after the chest stowage + Runesmith thumbs-up finishes!
+  useEffect(() => {
+    if (phase !== 'playing' || stageAnim !== 'socketed') return;
+    const timer = window.setTimeout(() => {
+      handleAdvanceOrder();
+    }, 2050);
+    return () => window.clearTimeout(timer);
+  }, [phase, stageAnim, handleAdvanceOrder]);
 
   if (phase === 'intro') {
     return (
@@ -291,22 +300,21 @@ export function FunctionForgeGame({
   const canProceed =
     answerLocked && !isAnimationBusy && (stageAnim === 'socketed' || stageAnim === 'cracked');
 
-  const elemMeta = FORGE_ELEMENTS[currentOrder.element];
   const smithDialogue =
     stageAnim === 'entering' && currentOrder.isRareBlackRune
-      ? 'HOLD EVERYTHING! A twilight crow just brought you a RARE BLACK VOID RUNE!'
+      ? 'HOLD EVERYTHING! A twilight crow just brought you a RARE BLACK RUNE!'
       : stageAnim === 'carving'
-        ? `Steady hand! Etching ${currentOrder.glyph.symbol} right into that ${elemMeta.label} rune!`
+        ? `Steady hand! Etching ${currentOrder.glyph.symbol} right into Rune #${String(currentOrder.stoneId).padStart(2, '0')}!`
         : stageAnim === 'embedding'
-          ? `Seat that ${elemMeta.label} rune cleanly inside the ${currentOrder.weaponName} socket!`
+          ? `Seat that rune cleanly inside the ${currentOrder.weaponName} socket!`
           : stageAnim === 'purifying'
             ? 'BY THE ANVIL—THE CHAINS ARE SHATTERING! EDEN LIGHT RISES!'
             : stageAnim === 'socketed'
               ? currentOrder.isEdenCursedFinale
                 ? `${currentOrder.cleansedWeaponName} gleams pure! Masterful C++ function craft!`
-                : `Awakened! ${currentOrder.weaponName} surges with ${elemMeta.label} power!`
+                : `Masterwork! ${currentOrder.weaponName} is socketed and stowed cleanly!`
               : stageAnim === 'cracked'
-                ? 'Watch that syntax! Check the trace below before the next strike.'
+                ? 'Watch that syntax! Review the explanation below, then click I Understand.'
                 : currentOrder.question.smithLine;
 
   return (
@@ -530,19 +538,17 @@ export function FunctionForgeGame({
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      disabled={!canProceed}
-                      onClick={handleAdvanceOrder}
-                      className={REALM_UI_TOKENS.primaryCtaBtn}
-                    >
-                      {isAnimationBusy
-                        ? 'Forging...'
-                        : orderIdx + 1 >= orders.length
-                          ? 'Complete Forge'
-                          : 'Next Weapon'}
-                      {!isAnimationBusy && <ArrowRight size={13} />}
-                    </button>
+                    {!feedback.isCorrect && (
+                      <button
+                        type="button"
+                        disabled={!canProceed}
+                        onClick={handleAdvanceOrder}
+                        className={REALM_UI_TOKENS.primaryCtaBtn}
+                      >
+                        I Understand
+                        <ArrowRight size={13} />
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
