@@ -11,6 +11,7 @@ import type { GameDifficultyTier } from './types';
 import {
   FORGE_GLYPH_BY_ID,
   FORGE_WEAPON_TYPES,
+  type ForgeElement,
   type ForgeStoneRealm,
   type ForgeVisualTier,
   type ForgeWeaponType,
@@ -143,6 +144,8 @@ export interface GeneratedForgeOrder {
   cleansedWeaponName?: string;
   stoneId: number;
   stoneRealm: ForgeStoneRealm;
+  element: ForgeElement;
+  isRareBlackRune: boolean;
   glyph: GlyphAsset;
   isEdenCursedFinale: boolean;
 }
@@ -869,9 +872,12 @@ export function generateFunctionForgeRun(tier: GameDifficultyTier): GeneratedFor
 
   // Shuffle all 30 stone IDs so every order gets a unique random stone shape
   const stonePool = shuffleArray(Array.from({ length: 30 }, (_, i) => i + 1));
+  const standardElements: ForgeElement[] = ['ice', 'fire', 'nature', 'wind'];
 
   let prevWeapon: ForgeWeaponType | null = null;
   let prevGlyphId: string | null = null;
+  let prevElement: ForgeElement | null = null;
+  let blackCount = 0;
 
   return orderedQuestions.map((q, idx) => {
     const isEdenCursedFinale = tier === 'advanced' && idx === orderedQuestions.length - 1;
@@ -880,6 +886,19 @@ export function generateFunctionForgeRun(tier: GameDifficultyTier): GeneratedFor
     const weaponChoices = FORGE_WEAPON_TYPES.filter((w) => w !== prevWeapon);
     const weaponType = weaponChoices[Math.floor(Math.random() * weaponChoices.length)];
     prevWeapon = weaponType;
+
+    // Roll elemental rune color: small rare chance (~9%) for BLACK (Crow delivery cutscene!),
+    // otherwise random among BLUE (Ice), RED (Fire), GREEN (Nature), WHITE (Wind) without back-to-back repeats
+    let element: ForgeElement;
+    if (!isEdenCursedFinale && prevElement !== 'black' && blackCount < 2 && Math.random() < 0.09) {
+      element = 'black';
+      blackCount += 1;
+    } else {
+      const elemChoices = standardElements.filter((e) => e !== prevElement);
+      element = elemChoices[Math.floor(Math.random() * elemChoices.length)];
+    }
+    prevElement = element;
+    const isRareBlackRune = element === 'black';
 
     // Pick random glyph from this question's authentic candidate glyphs (filtered to difficulty pool)
     const validCandidates = q.candidateGlyphIds.filter(
@@ -914,6 +933,8 @@ export function generateFunctionForgeRun(tier: GameDifficultyTier): GeneratedFor
         : undefined,
       stoneId: stonePool[idx % stonePool.length],
       stoneRealm,
+      element,
+      isRareBlackRune,
       glyph,
       isEdenCursedFinale,
     };

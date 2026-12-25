@@ -23,6 +23,9 @@ import {
   RealmTopHudBar,
 } from '@/components/game/RealmUiStandard';
 import {
+  FORGE_ELEMENTS,
+} from '@/lib/game-engine/function-forge-assets';
+import {
   FORGE_TIERS,
   generateFunctionForgeRun,
   type GeneratedForgeOrder,
@@ -288,20 +291,23 @@ export function FunctionForgeGame({
   const canProceed =
     answerLocked && !isAnimationBusy && (stageAnim === 'socketed' || stageAnim === 'cracked');
 
+  const elemMeta = FORGE_ELEMENTS[currentOrder.element];
   const smithDialogue =
-    stageAnim === 'carving'
-      ? `Steady hand! Etching ${currentOrder.glyph.symbol} right along the arcane grain!`
-      : stageAnim === 'embedding'
-        ? `Now seat that rune cleanly inside the ${currentOrder.weaponName} socket!`
-        : stageAnim === 'purifying'
-          ? 'BY THE ANVIL—THE CHAINS ARE SHATTERING! EDEN LIGHT RISES!'
-          : stageAnim === 'socketed'
-            ? currentOrder.isEdenCursedFinale
-              ? `${currentOrder.cleansedWeaponName} gleams pure! Masterful C++ function craft!`
-              : `Locked in! ${currentOrder.weaponName} hums with your ${currentOrder.glyph.symbol} rune!`
-            : stageAnim === 'cracked'
-              ? 'Watch that syntax! Check the trace below before the next strike.'
-              : currentOrder.question.smithLine;
+    stageAnim === 'entering' && currentOrder.isRareBlackRune
+      ? 'HOLD EVERYTHING! A twilight crow just brought you a RARE BLACK VOID RUNE!'
+      : stageAnim === 'carving'
+        ? `Steady hand! Etching ${currentOrder.glyph.symbol} right into that ${elemMeta.label} rune!`
+        : stageAnim === 'embedding'
+          ? `Seat that ${elemMeta.label} rune cleanly inside the ${currentOrder.weaponName} socket!`
+          : stageAnim === 'purifying'
+            ? 'BY THE ANVIL—THE CHAINS ARE SHATTERING! EDEN LIGHT RISES!'
+            : stageAnim === 'socketed'
+              ? currentOrder.isEdenCursedFinale
+                ? `${currentOrder.cleansedWeaponName} gleams pure! Masterful C++ function craft!`
+                : `Awakened! ${currentOrder.weaponName} surges with ${elemMeta.label} power!`
+              : stageAnim === 'cracked'
+                ? 'Watch that syntax! Check the trace below before the next strike.'
+                : currentOrder.question.smithLine;
 
   return (
     <div className={REALM_UI_TOKENS.rootStack}>

@@ -316,6 +316,19 @@ class PixelSfxEngine {
     this.tone(520, 310, 0.06, 'triangle', 0.03, 0.02);
   }
 
+  playWeaponSetDown() {
+    // Grounded heavy metallic/wood thud when Master Runesmith lays a weapon flat on the mat
+    this.tone(135, 58, 0.09, 'triangle', 0.11, 0);
+    this.tone(240, 110, 0.06, 'square', 0.045, 0.01);
+  }
+
+  playCrowCaw() {
+    // Raspy retro RPG crow "KAW!" (harsh descending sawtooth/square dual formant)
+    this.tone(680, 420, 0.16, 'sawtooth', 0.09, 0);
+    this.tone(510, 310, 0.18, 'square', 0.06, 0.02);
+    this.tone(760, 460, 0.12, 'sawtooth', 0.05, 0.04);
+  }
+
   playSocketLockIn() {
     // Resonant metallic snap + harmonic arcane chime
     this.tone(180, 95, 0.09, 'square', 0.09, 0);

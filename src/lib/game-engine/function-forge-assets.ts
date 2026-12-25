@@ -4,6 +4,20 @@
 export type ForgeWeaponType = 'sword' | 'bow' | 'staff' | 'dagger' | 'axe';
 export type ForgeVisualTier = 'dusk' | 'dread' | 'blight' | 'eden_cursed' | 'eden_cleansed';
 export type ForgeStoneRealm = 'dusk' | 'dread' | 'blight' | 'eden';
+export type ForgeElement = 'ice' | 'fire' | 'nature' | 'wind' | 'black';
+
+export interface ForgeElementMeta {
+  id: ForgeElement;
+  label: string;
+  colorLabel: string;
+  core: string;
+  glow: string;
+  groove: string;
+  weaponTint: string;
+  vfxSrc: string;
+  badgeClass: string;
+  particleColors: [string, string, string];
+}
 
 export interface StoneGeometry {
   id: number;
@@ -36,15 +50,92 @@ export const FORGE_STATIC_ASSETS = {
   handRightCarve: '/images/function-forge/hands/right-carve.png',
   handRightEmbed: '/images/function-forge/hands/right-embed.png',
   handSmith: '/images/function-forge/hands/smith-hand.png',
+  handSmithGrip: '/images/function-forge/hands/smith-grip.png',
+  crowFlyIn: '/images/function-forge/crow/fly-in.png',
+  crowPerchCaw: '/images/function-forge/crow/perch-caw.png',
+  crowTakeoffCaw: '/images/function-forge/crow/takeoff-caw.png',
+  crowFlyOut: '/images/function-forge/crow/fly-out.png',
   vfxChiselSparks: '/images/function-forge/vfx/chisel-sparks.png',
   vfxSocketIgnition: '/images/function-forge/vfx/socket-ignition.png',
   vfxRuneCrack: '/images/function-forge/vfx/rune-crack.png',
   vfxEdenPurify: '/images/function-forge/vfx/eden-purify.png',
+  vfxElemIce: '/images/function-forge/vfx/elem-ice.png',
+  vfxElemFire: '/images/function-forge/vfx/elem-fire.png',
+  vfxElemNature: '/images/function-forge/vfx/elem-nature.png',
+  vfxElemWind: '/images/function-forge/vfx/elem-wind.png',
+  vfxElemBlack: '/images/function-forge/vfx/elem-black.png',
   professorIcon: '/images/prof-smith-icon.png',
   professorCard: '/images/prof-smith-card.png',
   realmCursedThumb: '/images/realms/function-forge-cursed.png',
   realmPurifiedThumb: '/images/realms/function-forge-purified.png',
 } as const;
+
+export const FORGE_ELEMENTS: Record<ForgeElement, ForgeElementMeta> = {
+  ice: {
+    id: 'ice',
+    label: 'ICE',
+    colorLabel: 'BLUE',
+    core: '#f0f9ff',
+    glow: '#38bdf8',
+    groove: '#082f49',
+    weaponTint: 'rgba(56, 189, 248, 0.36)',
+    vfxSrc: FORGE_STATIC_ASSETS.vfxElemIce,
+    badgeClass: 'border-sky-400/80 bg-sky-950/85 text-sky-200',
+    particleColors: ['#e0f2fe', '#38bdf8', '#7dd3fc'],
+  },
+  fire: {
+    id: 'fire',
+    label: 'FIRE',
+    colorLabel: 'RED',
+    core: '#fff7ed',
+    glow: '#f97316',
+    groove: '#450a0a',
+    weaponTint: 'rgba(239, 68, 68, 0.36)',
+    vfxSrc: FORGE_STATIC_ASSETS.vfxElemFire,
+    badgeClass: 'border-red-500/80 bg-red-950/85 text-red-200',
+    particleColors: ['#fef08a', '#f97316', '#ef4444'],
+  },
+  nature: {
+    id: 'nature',
+    label: 'NATURE',
+    colorLabel: 'GREEN',
+    core: '#ecfdf5',
+    glow: '#22c55e',
+    groove: '#052e16',
+    weaponTint: 'rgba(34, 197, 94, 0.34)',
+    vfxSrc: FORGE_STATIC_ASSETS.vfxElemNature,
+    badgeClass: 'border-emerald-400/80 bg-emerald-950/85 text-emerald-200',
+    particleColors: ['#d9f99d', '#4ade80', '#10b981'],
+  },
+  wind: {
+    id: 'wind',
+    label: 'WIND',
+    colorLabel: 'WHITE',
+    core: '#ffffff',
+    glow: '#e2e8f0',
+    groove: '#1e293b',
+    weaponTint: 'rgba(226, 232, 240, 0.32)',
+    vfxSrc: FORGE_STATIC_ASSETS.vfxElemWind,
+    badgeClass: 'border-slate-300/80 bg-slate-900/85 text-white',
+    particleColors: ['#ffffff', '#e2e8f0', '#cbd5e1'],
+  },
+  black: {
+    id: 'black',
+    label: 'VOID',
+    colorLabel: 'RARE BLACK',
+    core: '#f5f3ff',
+    glow: '#a855f7',
+    groove: '#09040f',
+    weaponTint: 'rgba(88, 28, 135, 0.44)',
+    vfxSrc: FORGE_STATIC_ASSETS.vfxElemBlack,
+    badgeClass: 'border-purple-400 bg-[#0d0618]/95 text-purple-200',
+    particleColors: ['#1e1b2e', '#a855f7', '#e9d5ff'],
+  },
+};
+
+export function getForgeElementStoneSrc(element: ForgeElement, stoneId: number): string {
+  return `/images/function-forge/stones/${element}/stone-${String(stoneId).padStart(2, '0')}.png`;
+}
 
 export const FORGE_STONES: StoneGeometry[] = [
   {
