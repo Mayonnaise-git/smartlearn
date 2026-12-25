@@ -9,6 +9,7 @@ import {
 } from '@/components/character/PixelCharacter';
 import { FORGE_STATIC_ASSETS } from '@/lib/game-engine/function-forge-assets';
 import { FORGE_TIERS } from '@/lib/game-engine/function-forge-bank';
+import { FunctionForgeCinematicCamera } from '@/components/game/FunctionForgeCinematicCamera';
 
 interface IntroProps {
   tier: GameDifficultyTier;
@@ -171,40 +172,31 @@ export function FunctionForgeVictoryScreen({
   const cfg = FORGE_TIERS[tier];
 
   return (
-    <div className="relative overflow-hidden rounded-sm border-2 border-emerald-400/85 bg-[#071512] shadow-[0_8px_0_#030908]">
-      <img
-        src={FORGE_STATIC_ASSETS.workbenchBg}
-        alt=""
-        aria-hidden="true"
-        className="absolute inset-0 h-full w-full object-cover opacity-25"
-        style={{ imageRendering: 'pixelated' }}
-      />
-      <div className="absolute inset-0 bg-gradient-to-b from-emerald-950/75 via-[#071512]/88 to-[#040c0a]/96" />
-
-      <div className="relative z-10 p-6 sm:p-8 text-center">
-        <div className="mx-auto flex items-center justify-center gap-4">
+    <FunctionForgeCinematicCamera outcome="victory">
+      <div className="w-full max-w-xl rounded-sm border-2 border-emerald-400/90 bg-[#06120f]/86 p-4 sm:p-6 text-center shadow-[0_12px_36px_rgba(0,0,0,0.75)] backdrop-blur-[3px]">
+        <div className="mx-auto flex items-center justify-center gap-3">
           <img
             src={FORGE_STATIC_ASSETS.professorCard}
             alt="Master Runesmith"
-            className="hidden sm:block h-20 w-20 rounded-sm border-2 border-amber-400/85 bg-[#1a100a] object-cover shadow-[0_0_18px_rgba(251,191,36,0.35)]"
+            className="hidden sm:block h-16 w-16 rounded-sm border-2 border-amber-400/90 bg-[#1a100a] object-cover shadow-[0_0_16px_rgba(251,191,36,0.35)]"
             style={{ imageRendering: 'pixelated' }}
           />
-          <div className="flex h-16 w-16 items-center justify-center rounded-sm border-2 border-amber-300 bg-amber-950/90 text-amber-300 shadow-[0_0_24px_rgba(251,191,36,0.4)]">
-            <Trophy size={32} />
+          <div className="flex h-14 w-14 items-center justify-center rounded-sm border-2 border-amber-300 bg-amber-950/90 text-amber-300 shadow-[0_0_20px_rgba(251,191,36,0.4)]">
+            <Trophy size={26} />
           </div>
         </div>
 
-        <p className="mt-3 text-[10px] font-black uppercase tracking-[0.25em] text-emerald-300">
+        <p className="mt-2.5 text-[10px] font-black uppercase tracking-[0.25em] text-emerald-300">
           {isAlreadyPurified ? `EDEN FORGE · ${tier.toUpperCase()}` : cfg.realmLabel} · COMPLETE
         </p>
-        <h2 className="mt-1 text-2xl sm:text-3xl font-black uppercase text-amber-100 drop-shadow">
+        <h2 className="mt-1 text-xl sm:text-2xl font-black uppercase text-amber-100 drop-shadow">
           {isAlreadyPurified ? 'Eden Arsenal Purified & Forge Mastered!' : 'Function Forge Mastered!'}
         </h2>
-        <p className="mx-auto mt-2 max-w-xl text-xs sm:text-sm text-emerald-100/85">
+        <p className="mx-auto mt-1.5 max-w-md text-xs text-emerald-100/85">
           Master Runesmith salutes your craftsmanship! Every carved C++ rune locked cleanly into its socket and stowed safely in the chest.
         </p>
 
-        <div className="mt-4 flex justify-center gap-2.5 text-3xl text-amber-300">
+        <div className="mt-2.5 flex justify-center gap-2 text-2xl text-amber-300">
           {[1, 2, 3].map((s) => (
             <span
               key={s}
@@ -219,41 +211,41 @@ export function FunctionForgeVictoryScreen({
           ))}
         </div>
 
-        <div className="mx-auto mt-5 grid max-w-lg grid-cols-3 gap-3">
-          <div className="rounded-sm border border-emerald-500/70 bg-emerald-950/65 p-3 backdrop-blur-xs">
-            <div className="text-xl font-black text-emerald-200">
+        <div className="mx-auto mt-3.5 grid max-w-md grid-cols-3 gap-2.5">
+          <div className="rounded-sm border border-emerald-500/70 bg-emerald-950/75 p-2.5">
+            <div className="text-lg font-black text-emerald-200">
               {correctCount}/{totalOrders}
             </div>
-            <div className="text-[10px] font-bold uppercase text-emerald-300/80">Runes Forged</div>
+            <div className="text-[9px] font-bold uppercase text-emerald-300/85">Runes Forged</div>
           </div>
-          <div className="rounded-sm border border-amber-500/70 bg-amber-950/55 p-3 backdrop-blur-xs">
-            <div className="text-xl font-black text-amber-200">{pct}%</div>
-            <div className="text-[10px] font-bold uppercase text-amber-300/80">Accuracy</div>
+          <div className="rounded-sm border border-amber-500/70 bg-amber-950/65 p-2.5">
+            <div className="text-lg font-black text-amber-200">{pct}%</div>
+            <div className="text-[9px] font-bold uppercase text-amber-300/85">Accuracy</div>
           </div>
-          <div className="rounded-sm border border-sky-500/70 bg-sky-950/55 p-3 backdrop-blur-xs">
-            <div className="text-xl font-black text-sky-200">{bestStreak}</div>
-            <div className="text-[10px] font-bold uppercase text-sky-300/80">Best Streak</div>
+          <div className="rounded-sm border border-sky-500/70 bg-sky-950/65 p-2.5">
+            <div className="text-lg font-black text-sky-200">{bestStreak}</div>
+            <div className="text-[9px] font-bold uppercase text-sky-300/85">Best Streak</div>
           </div>
         </div>
 
-        <div className="mt-6 flex flex-wrap justify-center gap-3">
+        <div className="mt-4 flex flex-wrap justify-center gap-2.5">
           <button
             type="button"
             onClick={onRestart}
-            className="inline-flex items-center gap-1.5 rounded-sm border-2 border-amber-300 bg-amber-400 px-5 py-2.5 text-xs font-black uppercase text-amber-950 shadow-[0_3px_0_#78350f] hover:bg-amber-300 transition"
+            className="inline-flex items-center gap-1.5 rounded-sm border-2 border-amber-300 bg-amber-400 px-4 py-2 text-xs font-black uppercase text-amber-950 shadow-[0_3px_0_#78350f] hover:bg-amber-300 transition"
           >
             <RotateCcw size={14} /> Forge Again
           </button>
           <button
             type="button"
             onClick={onExit}
-            className="inline-flex items-center gap-1.5 rounded-sm border border-emerald-400/80 bg-emerald-950/90 px-5 py-2.5 text-xs font-black uppercase text-emerald-100 hover:bg-emerald-900 transition"
+            className="inline-flex items-center gap-1.5 rounded-sm border border-emerald-400/80 bg-emerald-950/90 px-4 py-2 text-xs font-black uppercase text-emerald-100 hover:bg-emerald-900 transition"
           >
             Return to Realms
           </button>
         </div>
       </div>
-    </div>
+    </FunctionForgeCinematicCamera>
   );
 }
 
@@ -273,62 +265,53 @@ export function FunctionForgeDefeatScreen({
   onExit,
 }: DefeatProps) {
   return (
-    <div className="relative overflow-hidden rounded-sm border-2 border-rose-500/85 bg-[#17090d] shadow-[0_8px_0_#070204]">
-      <img
-        src={FORGE_STATIC_ASSETS.workbenchBg}
-        alt=""
-        aria-hidden="true"
-        className="absolute inset-0 h-full w-full object-cover opacity-20 grayscale-[35%]"
-        style={{ imageRendering: 'pixelated' }}
-      />
-      <div className="absolute inset-0 bg-gradient-to-b from-rose-950/75 via-[#17090d]/88 to-[#0b0406]/96" />
-
-      <div className="relative z-10 p-6 sm:p-8 text-center">
-        <div className="mx-auto flex items-center justify-center gap-4">
+    <FunctionForgeCinematicCamera outcome="defeat">
+      <div className="w-full max-w-lg rounded-sm border-2 border-rose-500/90 bg-[#15080c]/88 p-4 sm:p-6 text-center shadow-[0_12px_36px_rgba(0,0,0,0.8)] backdrop-blur-[3px]">
+        <div className="mx-auto flex items-center justify-center gap-3">
           <img
             src={FORGE_STATIC_ASSETS.professorCard}
             alt="Master Runesmith"
-            className="hidden sm:block h-20 w-20 rounded-sm border-2 border-rose-500/80 bg-[#1a0c0c] object-cover shadow-lg"
+            className="hidden sm:block h-16 w-16 rounded-sm border-2 border-rose-500/80 bg-[#1a0c0c] object-cover shadow-lg"
             style={{ imageRendering: 'pixelated' }}
           />
-          <div className="flex h-16 w-16 items-center justify-center rounded-sm border-2 border-rose-400 bg-rose-950/90 text-rose-300 shadow-[0_0_20px_rgba(244,63,94,0.35)]">
-            {reason === 'timeout' ? <Flame size={30} /> : <ShieldAlert size={30} />}
+          <div className="flex h-14 w-14 items-center justify-center rounded-sm border-2 border-rose-400 bg-rose-950/90 text-rose-300 shadow-[0_0_20px_rgba(244,63,94,0.35)]">
+            {reason === 'timeout' ? <Flame size={26} /> : <ShieldAlert size={26} />}
           </div>
         </div>
 
-        <h2 className="mt-4 text-2xl sm:text-3xl font-black uppercase text-rose-200 drop-shadow">
+        <h2 className="mt-3 text-xl sm:text-2xl font-black uppercase text-rose-200 drop-shadow">
           {reason === 'timeout' ? 'Forge Fire Extinguished' : 'Too Many Cracked Runes'}
         </h2>
-        <p className="mx-auto mt-2 max-w-lg text-xs sm:text-sm text-rose-100/85">
+        <p className="mx-auto mt-1.5 max-w-md text-xs text-rose-100/85">
           {reason === 'timeout'
             ? 'The forge timer ran out before all runes were socketed. Reheat the anvil and try again!'
             : '"Even the finest steel cracks before it holds an edge. Review your C++ function syntax and strike again!"'}
         </p>
 
-        <div className="mx-auto mt-5 max-w-xs rounded-sm border border-rose-700/80 bg-rose-950/65 p-3 backdrop-blur-xs">
-          <div className="text-2xl font-black text-rose-100">
+        <div className="mx-auto mt-3.5 max-w-xs rounded-sm border border-rose-700/80 bg-rose-950/75 p-2.5">
+          <div className="text-xl font-black text-rose-100">
             {correctCount}/{totalOrders}
           </div>
-          <div className="text-[10px] font-bold uppercase text-rose-300/80">Weapons Forged Before Defeat</div>
+          <div className="text-[9px] font-bold uppercase text-rose-300/85">Weapons Forged Before Defeat</div>
         </div>
 
-        <div className="mt-6 flex flex-wrap justify-center gap-3">
+        <div className="mt-4 flex flex-wrap justify-center gap-2.5">
           <button
             type="button"
             onClick={onRestart}
-            className="inline-flex items-center gap-1.5 rounded-sm border-2 border-amber-300 bg-amber-400 px-5 py-2.5 text-xs font-black uppercase text-amber-950 shadow-[0_3px_0_#78350f] hover:bg-amber-300 transition"
+            className="inline-flex items-center gap-1.5 rounded-sm border-2 border-amber-300 bg-amber-400 px-4 py-2 text-xs font-black uppercase text-amber-950 shadow-[0_3px_0_#78350f] hover:bg-amber-300 transition"
           >
             <RotateCcw size={14} /> Retry Forge
           </button>
           <button
             type="button"
             onClick={onExit}
-            className="inline-flex items-center gap-1.5 rounded-sm border border-slate-500 bg-slate-900/90 px-5 py-2.5 text-xs font-black uppercase text-slate-200 hover:border-amber-400 transition"
+            className="inline-flex items-center gap-1.5 rounded-sm border border-slate-500 bg-slate-900/90 px-4 py-2 text-xs font-black uppercase text-slate-200 hover:border-amber-400 transition"
           >
             Back to Realms
           </button>
         </div>
       </div>
-    </div>
+    </FunctionForgeCinematicCamera>
   );
 }

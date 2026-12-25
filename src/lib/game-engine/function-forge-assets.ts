@@ -82,6 +82,63 @@ export const FORGE_STATIC_ASSETS = {
   realmPurifiedThumb: '/images/realms/function-forge-easy-purified.png',
 } as const;
 
+export type WorkshopCameraPhase = 'pov' | 'pullback' | 'reveal' | 'establishing';
+
+export interface WorkshopCameraFrameAsset {
+  id: string;
+  index: number;
+  src: string;
+  width: number;
+  height: number;
+  phase: WorkshopCameraPhase;
+  label: string;
+}
+
+/**
+ * Ordered 16-frame 16:9 (336x189) continuous workshop camera manifest:
+ * Moves smoothly from the exact first-person workbench POV (00) around the
+ * Runesmith's forge (01-13) into the wide symmetrical establishing shot (15)
+ * with the workbench anchored in the foreground.
+ */
+export const FORGE_WORKSHOP_CAMERA_FRAMES: readonly WorkshopCameraFrameAsset[] = [
+  { id: 'workshop_cam_00', index: 0, src: '/images/function-forge/cinematic/workshop-cam-00.png', width: 336, height: 189, phase: 'pov', label: 'First-person workbench POV' },
+  { id: 'workshop_cam_01', index: 1, src: '/images/function-forge/cinematic/workshop-cam-01.png', width: 336, height: 189, phase: 'pov', label: 'Subtle workbench pullback' },
+  { id: 'workshop_cam_02', index: 2, src: '/images/function-forge/cinematic/workshop-cam-02.png', width: 336, height: 189, phase: 'pullback', label: 'Detaching from carving mat' },
+  { id: 'workshop_cam_03', index: 3, src: '/images/function-forge/cinematic/workshop-cam-03.png', width: 336, height: 189, phase: 'pullback', label: 'Revealing right workbench barrels' },
+  { id: 'workshop_cam_04', index: 4, src: '/images/function-forge/cinematic/workshop-cam-04.png', width: 336, height: 189, phase: 'pullback', label: 'Tool wall & oak cabinet' },
+  { id: 'workshop_cam_05', index: 5, src: '/images/function-forge/cinematic/workshop-cam-05.png', width: 336, height: 189, phase: 'pullback', label: 'Workshop cabinets & grindstone' },
+  { id: 'workshop_cam_06', index: 6, src: '/images/function-forge/cinematic/workshop-cam-06.png', width: 336, height: 189, phase: 'pullback', label: 'Smith apron rack & hearth edge' },
+  { id: 'workshop_cam_07', index: 7, src: '/images/function-forge/cinematic/workshop-cam-07.png', width: 336, height: 189, phase: 'pullback', label: 'Roaring forge fireplace & anvil' },
+  { id: 'workshop_cam_08', index: 8, src: '/images/function-forge/cinematic/workshop-cam-08.png', width: 336, height: 189, phase: 'pullback', label: 'Fireplace, anvil & chandelier' },
+  { id: 'workshop_cam_09', index: 9, src: '/images/function-forge/cinematic/workshop-cam-09.png', width: 336, height: 189, phase: 'pullback', label: 'Anvil stump & arched doorway' },
+  { id: 'workshop_cam_10', index: 10, src: '/images/function-forge/cinematic/workshop-cam-10.png', width: 336, height: 189, phase: 'pullback', label: 'Forge hall & workshop entrance' },
+  { id: 'workshop_cam_11', index: 11, src: '/images/function-forge/cinematic/workshop-cam-11.png', width: 336, height: 189, phase: 'pullback', label: 'Entrance & weapon rack reveal' },
+  { id: 'workshop_cam_12', index: 12, src: '/images/function-forge/cinematic/workshop-cam-12.png', width: 336, height: 189, phase: 'pullback', label: 'Weapon displays & reagent shelves' },
+  { id: 'workshop_cam_13', index: 13, src: '/images/function-forge/cinematic/workshop-cam-13.png', width: 336, height: 189, phase: 'reveal', label: 'Pulling back past workbench edge' },
+  { id: 'workshop_cam_14', index: 14, src: '/images/function-forge/cinematic/workshop-cam-14.png', width: 336, height: 189, phase: 'reveal', label: 'Widening into full workshop hall' },
+  { id: 'workshop_cam_15', index: 15, src: '/images/function-forge/cinematic/workshop-cam-15.png', width: 336, height: 189, phase: 'establishing', label: 'Full Runesmith workshop establishing shot' },
+] as const;
+
+let workshopFramesPreloaded = false;
+const workshopImageCache = new Map<string, HTMLImageElement>();
+
+/** Preloads all 16 workshop camera frames into memory without blocking gameplay */
+export function preloadWorkshopCameraFrames(): Map<string, HTMLImageElement> {
+  if (typeof window === 'undefined') return workshopImageCache;
+  if (!workshopFramesPreloaded) {
+    workshopFramesPreloaded = true;
+    for (const frame of FORGE_WORKSHOP_CAMERA_FRAMES) {
+      if (!workshopImageCache.has(frame.src)) {
+        const img = new Image();
+        img.decoding = 'async';
+        img.src = frame.src;
+        workshopImageCache.set(frame.src, img);
+      }
+    }
+  }
+  return workshopImageCache;
+}
+
 export const FORGE_ELEMENTS: Record<ForgeElement, ForgeElementMeta> = {
   ice: {
     id: 'ice',
