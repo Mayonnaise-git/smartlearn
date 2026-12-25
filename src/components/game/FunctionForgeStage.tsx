@@ -733,6 +733,7 @@ export function FunctionForgeStage({
           );
           ctx.restore();
         } else if (smithPhase === 'open_release' && smithOpenImg) {
+          // Open palm-up LEFT hand cleanly underneath/behind the resting weapon handle as it lifts away!
           const hx = gripX - SMITH_OPEN_W * SMITH_OPEN_AX;
           const hy = gripY - SMITH_OPEN_H * SMITH_OPEN_AY;
           drawSilhouetteContactShadow(
@@ -746,18 +747,9 @@ export function FunctionForgeStage({
             16,
             gripAngle
           );
-          // Draw upper/back fingers of original open hand behind weapon handle while separating
           ctx.save();
           ctx.translate(gripX, gripY);
           if (gripAngle !== 0) ctx.rotate(gripAngle);
-          ctx.beginPath();
-          ctx.rect(
-            -SMITH_OPEN_W * SMITH_OPEN_AX,
-            -SMITH_OPEN_H * SMITH_OPEN_AY,
-            SMITH_OPEN_W,
-            SMITH_OPEN_H * 0.56
-          );
-          ctx.clip();
           ctx.drawImage(
             smithOpenImg,
             -SMITH_OPEN_W * SMITH_OPEN_AX,
@@ -897,19 +889,17 @@ export function FunctionForgeStage({
           }
         }
 
-        // LAYER 3 (IN FRONT OF WEAPON): Exact original leather fingers & thumb clipped directly from
-        // smith-grip.png / smith-hand.png so the weapon handle visibly passes THROUGH the original hand!
+        // LAYER 3 (IN FRONT OF WEAPON): Curled front fingers & opposing thumb of the LEFT hand wrap OVER the handle!
         if (smithPhase === 'grip' && smithGripImg) {
           ctx.save();
           ctx.translate(gripX, gripY);
           if (gripAngle !== 0) ctx.rotate(gripAngle);
-          // Clip ONLY the curled thumb & front fingers region of smith-grip.png directly OVER the weapon handle
           ctx.beginPath();
           ctx.rect(
-            -SMITH_GRIP_W * 0.11,
-            -SMITH_GRIP_H * 0.14,
-            SMITH_GRIP_W * 0.21,
-            SMITH_GRIP_H * 0.30
+            -SMITH_GRIP_W * 0.12,
+            -SMITH_GRIP_H * 0.18,
+            SMITH_GRIP_W * 0.22,
+            SMITH_GRIP_H * 0.34
           );
           ctx.clip();
           ctx.drawImage(
@@ -918,27 +908,6 @@ export function FunctionForgeStage({
             -SMITH_GRIP_H * SMITH_GRIP_AY,
             SMITH_GRIP_W,
             SMITH_GRIP_H
-          );
-          ctx.restore();
-        } else if (smithPhase === 'open_release' && smithOpenImg) {
-          // Draw lower/front thumb & palm of original open hand in front as it separates cleanly
-          ctx.save();
-          ctx.translate(gripX, gripY);
-          if (gripAngle !== 0) ctx.rotate(gripAngle);
-          ctx.beginPath();
-          ctx.rect(
-            -SMITH_OPEN_W * SMITH_OPEN_AX,
-            0,
-            SMITH_OPEN_W,
-            SMITH_OPEN_H * 0.46
-          );
-          ctx.clip();
-          ctx.drawImage(
-            smithOpenImg,
-            -SMITH_OPEN_W * SMITH_OPEN_AX,
-            -SMITH_OPEN_H * SMITH_OPEN_AY,
-            SMITH_OPEN_W,
-            SMITH_OPEN_H
           );
           ctx.restore();
         } else if (smithPhase === 'retract' && smithOpenImg) {
