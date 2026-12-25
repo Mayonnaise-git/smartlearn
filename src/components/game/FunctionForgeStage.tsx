@@ -107,21 +107,18 @@ const LEFT_STEADY_DRAW_H = 331;
 const LEFT_STEADY_IDLE_X = 334;
 const LEFT_STEADY_IDLE_Y = 266;
 
-// Master Runesmith 3-Frame Grip -> Half-Open -> Open Release Arm (unified 0.66x scale, extended forearm past right edge!)
-const SMITH_F1_W = 597;
-const SMITH_F1_H = 119;
-const SMITH_F1_AX = 0.11;
-const SMITH_F1_AY = 0.48;
+// Master Runesmith UNSTRETCHED exact-aspect arm sprites:
+// smith-grip.png (1114x561 -> 735x370) & smith-hand.png (1225x561 -> 808x370)
+// Right edge extends naturally past x=1365 so ZERO torso cut-off and ZERO stretching!
+const SMITH_GRIP_W = 735;
+const SMITH_GRIP_H = 370;
+const SMITH_GRIP_AX = 0.115;
+const SMITH_GRIP_AY = 0.55;
 
-const SMITH_F2_W = 598;
-const SMITH_F2_H = 224;
-const SMITH_F2_AX = 0.145;
-const SMITH_F2_AY = 0.27;
-
-const SMITH_F3_W = 599;
-const SMITH_F3_H = 255;
-const SMITH_F3_AX = 0.145;
-const SMITH_F3_AY = 0.30;
+const SMITH_OPEN_W = 808;
+const SMITH_OPEN_H = 370;
+const SMITH_OPEN_AX = 0.165;
+const SMITH_OPEN_AY = 0.56;
 
 // 5-stop retro RPG elemental steel palettes for TRUE pixel-level weapon transformation
 // Stops: [dark outline, deep shadow, mid metallic body, bright blade edge, specular highlight]
@@ -328,9 +325,8 @@ export function FunctionForgeStage({
       FORGE_STATIC_ASSETS.handLeftSteady,
       FORGE_STATIC_ASSETS.handRightChisel,
       FORGE_STATIC_ASSETS.handRightEmbed,
-      FORGE_STATIC_ASSETS.handSmithGrip1,
-      FORGE_STATIC_ASSETS.handSmithGrip2,
-      FORGE_STATIC_ASSETS.handSmithGrip3,
+      FORGE_STATIC_ASSETS.handSmith,
+      FORGE_STATIC_ASSETS.handSmithGrip,
       FORGE_STATIC_ASSETS.crowFlyIn,
       FORGE_STATIC_ASSETS.crowPerchCaw,
       FORGE_STATIC_ASSETS.crowTakeoffCaw,
@@ -641,12 +637,67 @@ export function FunctionForgeStage({
           elemTransformWave = smootherstep((elapsedMs - 840) / 340);
         }
 
-        const smithF1Img = getImage(FORGE_STATIC_ASSETS.handSmithGrip1);
-        const smithF2Img = getImage(FORGE_STATIC_ASSETS.handSmithGrip2);
-        const smithF3Img = getImage(FORGE_STATIC_ASSETS.handSmithGrip3);
+        const smithGripImg = getImage(FORGE_STATIC_ASSETS.handSmithGrip);
+        const smithOpenImg = getImage(FORGE_STATIC_ASSETS.handSmith);
         const handleNorm = WEAPON_HANDLE_GRIP[order.weaponType];
         const handleWorldX = wX + wDrawW * handleNorm.x;
         const handleWorldY = wY + wDrawH * handleNorm.y;
+
+        // Layer 1 (BEHIND weapon handle): When Master Runesmith is carrying or releasing the weapon,
+        // draw the back/upper half of his leather hand & forearm BEHIND the weapon handle so the handle sits INSIDE his palm!
+        if (animState === 'entering' && smithDeliversWeapon && elapsedMs < 1800) {
+          if (elapsedMs <= 1040 && smithGripImg) {
+            // Back palm + upper knuckles + forearm behind the handle
+            const hx = handleWorldX - SMITH_GRIP_W * SMITH_GRIP_AX;
+            const hy = handleWorldY - SMITH_GRIP_H * SMITH_GRIP_AY;
+            drawSilhouetteContactShadow(
+              ctx,
+              smithGripImg,
+              hx,
+              hy,
+              SMITH_GRIP_W,
+              SMITH_GRIP_H,
+              false,
+              10 + weaponLift,
+              weaponTilt * 0.5
+            );
+            ctx.save();
+            ctx.translate(handleWorldX, handleWorldY);
+            if (weaponTilt !== 0) ctx.rotate(weaponTilt * 0.5);
+            ctx.drawImage(
+              smithGripImg,
+              -SMITH_GRIP_W * SMITH_GRIP_AX,
+              -SMITH_GRIP_H * SMITH_GRIP_AY,
+              SMITH_GRIP_W,
+              SMITH_GRIP_H
+            );
+            ctx.restore();
+          } else if (elapsedMs <= 1260 && smithOpenImg) {
+            // Open hand releasing: back fingers stay behind handle as thumb/palm separates cleanly
+            const relT = smootherstep((elapsedMs - 1040) / 220);
+            const dx = relT * 16;
+            const dy = -relT * 16;
+            const hx = handleWorldX + dx - SMITH_OPEN_W * SMITH_OPEN_AX;
+            const hy = handleWorldY + dy - SMITH_OPEN_H * SMITH_OPEN_AY;
+            drawSilhouetteContactShadow(
+              ctx,
+              smithOpenImg,
+              hx,
+              hy,
+              SMITH_OPEN_W,
+              SMITH_OPEN_H,
+              false,
+              12 + relT * 14
+            );
+            ctx.save();
+            // Clip upper/back fingers behind the handle while palm lifts away
+            ctx.beginPath();
+            ctx.rect(hx, hy, SMITH_OPEN_W, SMITH_OPEN_H * 0.58);
+            ctx.clip();
+            ctx.drawImage(smithOpenImg, hx, hy, SMITH_OPEN_W, SMITH_OPEN_H);
+            ctx.restore();
+          }
+        }
 
         // Subtle cursed shadow aura if Eden Cursed weapon not yet purified
         if (order.isEdenCursedFinale && !showCleansed) {
@@ -777,82 +828,61 @@ export function FunctionForgeStage({
           }
         }
 
-        // Master Runesmith smooth 3-frame physical grip -> uncurl -> open separation & retract (ZERO torso cutoff!)
-        //   0..1040ms: Frame 1 (firm grip carrying weapon & lowering straight vertically down onto mat)
-        //   1040..1220ms: Frame 2 (fingers gradually uncurl & thumb releases pressure while weapon stays stationary)
-        //   1220..1420ms: Frame 3 (full open hand separates cleanly up & away from handle)
-        //   1420..1860ms: Frame 3 (smooth retraction off-screen right)
-        if (animState === 'entering' && smithDeliversWeapon && elapsedMs < 1880) {
-          if (elapsedMs <= 1040 && smithF1Img) {
-            const hx = handleWorldX - SMITH_F1_W * SMITH_F1_AX;
-            const hy = handleWorldY - SMITH_F1_H * SMITH_F1_AY;
-            drawSilhouetteContactShadow(
-              ctx,
-              smithF1Img,
-              hx,
-              hy,
-              SMITH_F1_W,
-              SMITH_F1_H,
-              false,
-              10 + weaponLift,
-              weaponTilt * 0.5
-            );
+        // Layer 2 (IN FRONT OF weapon handle): Curled front fingers & opposing thumb wrap OVER the weapon handle
+        // so the handle is physically sandwiched INSIDE Master Runesmith's palm & fingers (100% original unstretched art)!
+        if (animState === 'entering' && smithDeliversWeapon && elapsedMs < 1800) {
+          if (elapsedMs <= 1040 && smithGripImg) {
+            // Front curled fingers & thumb wrapping OVER the front of the handle
             ctx.save();
             ctx.translate(handleWorldX, handleWorldY);
             if (weaponTilt !== 0) ctx.rotate(weaponTilt * 0.5);
+            ctx.beginPath();
+            ctx.rect(
+              -SMITH_GRIP_W * SMITH_GRIP_AX,
+              -SMITH_GRIP_H * 0.08,
+              SMITH_GRIP_W * 0.28,
+              SMITH_GRIP_H * 0.42
+            );
+            ctx.clip();
             ctx.drawImage(
-              smithF1Img,
-              -SMITH_F1_W * SMITH_F1_AX,
-              -SMITH_F1_H * SMITH_F1_AY,
-              SMITH_F1_W,
-              SMITH_F1_H
+              smithGripImg,
+              -SMITH_GRIP_W * SMITH_GRIP_AX,
+              -SMITH_GRIP_H * SMITH_GRIP_AY,
+              SMITH_GRIP_W,
+              SMITH_GRIP_H
             );
             ctx.restore();
-          } else if (elapsedMs <= 1220 && smithF2Img) {
-            const relT = smootherstep((elapsedMs - 1040) / 180);
-            const dx = relT * 8;
-            const dy = -relT * 8;
-            const hx = handleWorldX + dx - SMITH_F2_W * SMITH_F2_AX;
-            const hy = handleWorldY + dy - SMITH_F2_H * SMITH_F2_AY;
+          } else if (elapsedMs <= 1260 && smithOpenImg) {
+            // Front thumb & lower palm lifting cleanly off the front of the handle
+            const relT = smootherstep((elapsedMs - 1040) / 220);
+            const dx = relT * 16;
+            const dy = -relT * 16;
+            const hx = handleWorldX + dx - SMITH_OPEN_W * SMITH_OPEN_AX;
+            const hy = handleWorldY + dy - SMITH_OPEN_H * SMITH_OPEN_AY;
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(hx, hy + SMITH_OPEN_H * 0.56, SMITH_OPEN_W, SMITH_OPEN_H * 0.44);
+            ctx.clip();
+            ctx.drawImage(smithOpenImg, hx, hy, SMITH_OPEN_W, SMITH_OPEN_H);
+            ctx.restore();
+          } else if (smithOpenImg) {
+            // Smooth retraction off-screen right once fully separated from the weapon
+            const wt = smootherstep((elapsedMs - 1260) / 520);
+            const dx = 16 + wt * (CANVAS_W - handleWorldX + 260);
+            const dy = -16 - wt * 14;
+            const hx = handleWorldX + dx - SMITH_OPEN_W * SMITH_OPEN_AX;
+            const hy = handleWorldY + dy - SMITH_OPEN_H * SMITH_OPEN_AY;
             drawSilhouetteContactShadow(
               ctx,
-              smithF2Img,
+              smithOpenImg,
               hx,
               hy,
-              SMITH_F2_W,
-              SMITH_F2_H,
+              SMITH_OPEN_W,
+              SMITH_OPEN_H,
               false,
-              12 + relT * 8
+              26
             );
-            ctx.drawImage(smithF2Img, hx, hy, SMITH_F2_W, SMITH_F2_H);
-          } else if (smithF3Img) {
-            let dx = 8;
-            let dy = -8;
-            let armLift = 20;
-            if (elapsedMs <= 1420) {
-              const sepT = smootherstep((elapsedMs - 1220) / 200);
-              dx = 8 + sepT * 20;
-              dy = -8 - sepT * 18;
-              armLift = 20 + sepT * 12;
-            } else {
-              const wt = smootherstep((elapsedMs - 1420) / 460);
-              dx = 28 + wt * (CANVAS_W - handleWorldX + 260);
-              dy = -26 - wt * 14;
-              armLift = 32;
-            }
-            const hx = handleWorldX + dx - SMITH_F3_W * SMITH_F3_AX;
-            const hy = handleWorldY + dy - SMITH_F3_H * SMITH_F3_AY;
-            drawSilhouetteContactShadow(
-              ctx,
-              smithF3Img,
-              hx,
-              hy,
-              SMITH_F3_W,
-              SMITH_F3_H,
-              false,
-              armLift
-            );
-            ctx.drawImage(smithF3Img, hx, hy, SMITH_F3_W, SMITH_F3_H);
+            ctx.drawImage(smithOpenImg, hx, hy, SMITH_OPEN_W, SMITH_OPEN_H);
           }
         }
 
