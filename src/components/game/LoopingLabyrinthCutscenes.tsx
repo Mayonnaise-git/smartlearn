@@ -742,32 +742,23 @@ export function LoopingLabyrinthIntroCutscene({
                 );
               })}
 
-              {/* Real Pixel-Art Portal Spawn Rift Flare erupting before the spinning Rift Portal locks in */}
-              {beatT < 1.15 && (
-                <img
-                  src={LABYRINTH_ASSETS.portalSpawnFlare}
-                  alt=""
-                  aria-hidden="true"
-                  className="pointer-events-none absolute bottom-[6%] right-[8%] z-25 h-44 sm:h-52 md:h-56 w-auto mix-blend-screen"
-                  style={{
-                    opacity: Math.sin((beatT / 1.15) * Math.PI),
-                    transform: `scale(${0.65 + (beatT / 1.15) * 0.55})`,
-                  }}
-                />
-              )}
-
-              {/* Still, Anchored Chrono-Rift Portal tearing open on the right with real pixel-art whirlpool disc */}
+              {/* Beat 0: Keep the crackling Portal Spawn Rift tearing open continuously in Scene 1
+                  (the full Rift Portal doesn't materialize until Beat 1 so Beat 0 -> Beat 1 connects as one continuous scene!) */}
               <div
-                className="pointer-events-none absolute bottom-[7%] right-[9%] z-20 flex flex-col items-center"
+                className="pointer-events-none absolute bottom-[6%] right-[8%] z-20 flex items-center justify-center"
                 style={{
-                  transform: `scale(${portalOpenScale})`,
-                  opacity: Math.min(1, Math.max(0, (beatT - 0.25) / 0.55)),
+                  opacity: Math.min(1, beatT / 0.55),
+                  transform: `scale(${0.65 + portalOpenScale * 0.35})`,
                 }}
               >
-                <SpinningRiftPortal
-                  t={t}
-                  sizeClass="h-40 sm:h-48 md:h-52"
-                  outwardIntensity={1.15}
+                <img
+                  src={LABYRINTH_ASSETS.portalSpawnFlare}
+                  alt="Chrono-Rift Tearing Open"
+                  className="h-44 sm:h-52 md:h-56 w-auto mix-blend-screen"
+                  style={{
+                    filter: 'contrast(1.14) saturate(1.18) drop-shadow(0 0 22px rgba(168,85,247,0.9))',
+                    transform: `rotate(${Math.sin(t * 2.1) * 3.5}deg)`,
+                  }}
                 />
               </div>
             </>
@@ -995,10 +986,39 @@ export function LoopingLabyrinthIntroCutscene({
               />
             )}
 
-            {/* Still, Grounded Rift Portal on the Right with living whirlpool & outward-swirling sharp sparks */}
-            <div className="absolute bottom-[6%] right-[9%] z-20 flex flex-col items-center">
-              <SpinningRiftPortal t={t} sizeClass="h-36 sm:h-44 md:h-48" outwardIntensity={1.1} />
-            </div>
+            {/* Continuous Beat 0 -> Beat 1 Transition:
+                The Portal Spawn Rift stays crackling for 1.35s, then smoothly erupts into the full SpinningRiftPortal! */}
+            {beatT < 1.55 && (
+              <div
+                className="pointer-events-none absolute bottom-[6%] right-[8%] z-25 flex items-center justify-center"
+                style={{
+                  opacity: beatT < 1.05 ? 1 : Math.max(0, 1 - (beatT - 1.05) / 0.5),
+                  transform: `scale(${beatT < 1.05 ? 1 + (beatT / 1.05) * 0.12 : 1.12 + ((beatT - 1.05) / 0.5) * 0.28})`,
+                }}
+              >
+                <img
+                  src={LABYRINTH_ASSETS.portalSpawnFlare}
+                  alt="Rift Materializing into Portal"
+                  className="h-44 sm:h-52 md:h-56 w-auto mix-blend-screen"
+                  style={{
+                    filter: 'contrast(1.16) saturate(1.2) drop-shadow(0 0 24px rgba(168,85,247,0.95))',
+                  }}
+                />
+              </div>
+            )}
+
+            {/* Still, Grounded Rift Portal materializing cleanly out of the Spawn Rift at 0.95s..1.45s */}
+            {beatT >= 0.9 && (
+              <div
+                className="absolute bottom-[6%] right-[9%] z-20 flex flex-col items-center"
+                style={{
+                  opacity: Math.min(1, (beatT - 0.9) / 0.5),
+                  transform: `scale(${0.72 + easeOutCubic(Math.min(1, (beatT - 0.9) / 0.55)) * 0.28})`,
+                }}
+              >
+                <SpinningRiftPortal t={t} sizeClass="h-36 sm:h-44 md:h-48" outwardIntensity={1.1} />
+              </div>
+            )}
           </>
         )}
 

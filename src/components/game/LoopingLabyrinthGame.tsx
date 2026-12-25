@@ -182,7 +182,7 @@ export function LoopingLabyrinthGame({
     [sfxEnabled]
   );
 
-  // ── Advanced Tier Wave 5 Epic Aeon Paradox Arrival Sequence (15.2s cinematic) ──
+  // ── Advanced Tier Wave 5 Epic Aeon Paradox Arrival Sequence (22.5s movie-quality cinematic) ──
   const finishAeonEvent = useCallback(() => {
     resolveAeonArrivalEvent(simRef.current);
     setAeonEventSec(null);
@@ -196,24 +196,24 @@ export function LoopingLabyrinthGame({
     const tick = (now: number) => {
       const sec = (now - start) / 1000;
       if (sfxEnabled) {
-        if (sec >= 0.1 && !aeonSfxFiredRef.current.doom) {
+        if (sec >= 0.15 && !aeonSfxFiredRef.current.doom) {
           aeonSfxFiredRef.current.doom = true;
           pixelSfx.playBossWarning();
         }
-        if (sec >= 6.8 && !aeonSfxFiredRef.current.freeze) {
+        if (sec >= 11.2 && !aeonSfxFiredRef.current.freeze) {
           aeonSfxFiredRef.current.freeze = true;
           pixelSfx.playShieldBreak();
         }
-        if (sec >= 9.6 && !aeonSfxFiredRef.current.upgrade) {
+        if (sec >= 14.8 && !aeonSfxFiredRef.current.upgrade) {
           aeonSfxFiredRef.current.upgrade = true;
           pixelSfx.playSanctuaryRestoreChord();
         }
-        if (sec >= 13.0 && !aeonSfxFiredRef.current.shatter) {
+        if (sec >= 20.3 && !aeonSfxFiredRef.current.shatter) {
           aeonSfxFiredRef.current.shatter = true;
           pixelSfx.playCriticalSlash();
         }
       }
-      if (sec >= 15.2) {
+      if (sec >= 22.5) {
         finishAeonEvent();
         return;
       }
@@ -742,26 +742,30 @@ export function LoopingLabyrinthGame({
           <div className={REALM_UI_TOKENS.terminalOuter}>
             <div className={`${REALM_UI_TOKENS.terminalInner} flex flex-col items-center justify-center py-6 text-center`}>
               <div className="text-xs font-black uppercase tracking-widest text-rose-300">
-                {aeonEventSec < 3.0
+                {aeonEventSec < 3.6
                   ? '⚠ ALL 4 PYLONS IGNITED · BEACON SIGNAL TRANSMITTED ⚠'
-                  : aeonEventSec < 6.8
-                    ? 'COSMIC INTERVENTION · AEON PARADOX DESCENDS FROM THE GALAXIES'
-                    : aeonEventSec < 9.6
-                      ? 'TEMPORAL STASIS · AEON PARADOX FREEZES THE LABYRINTH'
-                      : aeonEventSec < 13.0
-                        ? 'PROFESSOR CHRONO INTERVENES · GOD-KILLING CHRONO-CANNON FORGED!'
-                        : 'AEON DEMIGOD FORM · RIFT PORTAL SHATTERED!'}
+                  : aeonEventSec < 5.8
+                    ? 'A COSMIC PRESENCE STIRS BEYOND THE INFINITE LOOP...'
+                    : aeonEventSec < 10.4
+                      ? 'COSMIC INTERVENTION · AEON PARADOX ANSWERS THE CALL'
+                      : aeonEventSec < 14.8
+                        ? 'TEMPORAL STASIS · AEON PARADOX DEVOURS TIME ITSELF'
+                        : aeonEventSec < 18.4
+                          ? 'PROFESSOR CHRONO INTERVENES · GOD-KILLING CHRONO-CANNON FORGED!'
+                          : 'AEON DEMIGOD FORM · RIFT PORTAL SHATTERED!'}
               </div>
               <p className="mt-1.5 max-w-2xl text-xs text-slate-200">
-                {aeonEventSec < 3.0
+                {aeonEventSec < 3.6
                   ? 'All four crystal pylons around the central Beacon have lit up—an impending doom signal shoots straight into the blood-moon sky!'
-                  : aeonEventSec < 6.8
-                    ? 'Answering the Beacon’s call, Aeon Paradox descends from the galaxies above the Blight Ring...'
-                    : aeonEventSec < 9.6
-                      ? 'Colossal Aeon grips the Watchtower ramparts and freezes time across the entire Sanctuary!'
-                      : aeonEventSec < 13.0
-                        ? 'Professor Chrono shatters the time freeze, wipes out the remaining horde, and channels her last strength to upgrade your Chrono-Cannon into the God-Killing Cannon!'
-                        : 'Aeon compresses into his Demigod Form and teleports onto the spawn pad, shattering the Rift Portal itself! Prepare for the final showdown!'}
+                  : aeonEventSec < 5.8
+                    ? 'The heavens tear open above the Blight Ring as an ancient celestial entity awakens...'
+                    : aeonEventSec < 10.4
+                      ? 'Answering the Beacon’s call, Aeon Paradox fixes his gaze upon the Sanctuary and warps toward the earth...'
+                      : aeonEventSec < 14.8
+                        ? 'Colossal Aeon grips the Watchtower ramparts and unleashes an expanding Time Stop—only Professor Chrono’s barrier resists!'
+                        : aeonEventSec < 18.4
+                          ? 'Professor Chrono shatters the Time Stop, purges the remaining horde, and channels her strength to forge the God-Killing Chrono-Cannon!'
+                          : 'Colossal Aeon condenses his cosmic mass into his Demigod Form and teleports onto the Rift Portal, shattering it on impact!'}
               </p>
             </div>
           </div>
