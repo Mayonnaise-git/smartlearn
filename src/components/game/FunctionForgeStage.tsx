@@ -107,17 +107,21 @@ const LEFT_STEADY_DRAW_H = 331;
 const LEFT_STEADY_IDLE_X = 334;
 const LEFT_STEADY_IDLE_Y = 266;
 
-// Master Runesmith Open Release Arm (1225x561) & Closed-Fist Gripping Arm (1114x561)
-// Proportioned accurately to burly blacksmith hand scale vs. weapon handles (torso stays cleanly off-screen right!)
-const SMITH_OPEN_DRAW_W = 660;
-const SMITH_OPEN_DRAW_H = 302;
-const SMITH_OPEN_ANCHOR_X = 0.14;
-const SMITH_OPEN_ANCHOR_Y = 0.53;
+// Master Runesmith 3-Frame Grip -> Half-Open -> Open Release Arm (unified 0.66x scale, extended forearm past right edge!)
+const SMITH_F1_W = 597;
+const SMITH_F1_H = 119;
+const SMITH_F1_AX = 0.11;
+const SMITH_F1_AY = 0.48;
 
-const SMITH_GRIP_DRAW_W = 600;
-const SMITH_GRIP_DRAW_H = 302;
-const SMITH_GRIP_ANCHOR_X = 0.115;
-const SMITH_GRIP_ANCHOR_Y = 0.53;
+const SMITH_F2_W = 598;
+const SMITH_F2_H = 224;
+const SMITH_F2_AX = 0.145;
+const SMITH_F2_AY = 0.27;
+
+const SMITH_F3_W = 599;
+const SMITH_F3_H = 255;
+const SMITH_F3_AX = 0.145;
+const SMITH_F3_AY = 0.30;
 
 // 5-stop retro RPG elemental steel palettes for TRUE pixel-level weapon transformation
 // Stops: [dark outline, deep shadow, mid metallic body, bright blade edge, specular highlight]
@@ -324,8 +328,9 @@ export function FunctionForgeStage({
       FORGE_STATIC_ASSETS.handLeftSteady,
       FORGE_STATIC_ASSETS.handRightChisel,
       FORGE_STATIC_ASSETS.handRightEmbed,
-      FORGE_STATIC_ASSETS.handSmith,
-      FORGE_STATIC_ASSETS.handSmithGrip,
+      FORGE_STATIC_ASSETS.handSmithGrip1,
+      FORGE_STATIC_ASSETS.handSmithGrip2,
+      FORGE_STATIC_ASSETS.handSmithGrip3,
       FORGE_STATIC_ASSETS.crowFlyIn,
       FORGE_STATIC_ASSETS.crowPerchCaw,
       FORGE_STATIC_ASSETS.crowTakeoffCaw,
@@ -636,8 +641,9 @@ export function FunctionForgeStage({
           elemTransformWave = smootherstep((elapsedMs - 840) / 340);
         }
 
-        const smithOpenImg = getImage(FORGE_STATIC_ASSETS.handSmith);
-        const smithGripImg = getImage(FORGE_STATIC_ASSETS.handSmithGrip);
+        const smithF1Img = getImage(FORGE_STATIC_ASSETS.handSmithGrip1);
+        const smithF2Img = getImage(FORGE_STATIC_ASSETS.handSmithGrip2);
+        const smithF3Img = getImage(FORGE_STATIC_ASSETS.handSmithGrip3);
         const handleNorm = WEAPON_HANDLE_GRIP[order.weaponType];
         const handleWorldX = wX + wDrawW * handleNorm.x;
         const handleWorldY = wY + wDrawH * handleNorm.y;
@@ -771,21 +777,22 @@ export function FunctionForgeStage({
           }
         }
 
-        // Master Runesmith single-hand clean 2-pose delivery (ZERO double hands!):
-        //   0..1040ms: CLOSED FIST (smith-grip.png ALONE) wrapped cleanly over the weapon's handle as he carries & lowers it straight down onto the mat
-        //   1040..1260ms: OPEN HAND (smith-hand.png ALONE) opens off the handle and lifts up cleanly away from the weapon
-        //   1260..1760ms: Smooth withdrawal back off-screen right
-        if (animState === 'entering' && smithDeliversWeapon && elapsedMs < 1760) {
-          if (elapsedMs <= 1040 && smithGripImg) {
-            const hx = handleWorldX - SMITH_GRIP_DRAW_W * SMITH_GRIP_ANCHOR_X;
-            const hy = handleWorldY - SMITH_GRIP_DRAW_H * SMITH_GRIP_ANCHOR_Y;
+        // Master Runesmith smooth 3-frame physical grip -> uncurl -> open separation & retract (ZERO torso cutoff!)
+        //   0..1040ms: Frame 1 (firm grip carrying weapon & lowering straight vertically down onto mat)
+        //   1040..1220ms: Frame 2 (fingers gradually uncurl & thumb releases pressure while weapon stays stationary)
+        //   1220..1420ms: Frame 3 (full open hand separates cleanly up & away from handle)
+        //   1420..1860ms: Frame 3 (smooth retraction off-screen right)
+        if (animState === 'entering' && smithDeliversWeapon && elapsedMs < 1880) {
+          if (elapsedMs <= 1040 && smithF1Img) {
+            const hx = handleWorldX - SMITH_F1_W * SMITH_F1_AX;
+            const hy = handleWorldY - SMITH_F1_H * SMITH_F1_AY;
             drawSilhouetteContactShadow(
               ctx,
-              smithGripImg,
+              smithF1Img,
               hx,
               hy,
-              SMITH_GRIP_DRAW_W,
-              SMITH_GRIP_DRAW_H,
+              SMITH_F1_W,
+              SMITH_F1_H,
               false,
               10 + weaponLift,
               weaponTilt * 0.5
@@ -794,42 +801,58 @@ export function FunctionForgeStage({
             ctx.translate(handleWorldX, handleWorldY);
             if (weaponTilt !== 0) ctx.rotate(weaponTilt * 0.5);
             ctx.drawImage(
-              smithGripImg,
-              -SMITH_GRIP_DRAW_W * SMITH_GRIP_ANCHOR_X,
-              -SMITH_GRIP_DRAW_H * SMITH_GRIP_ANCHOR_Y,
-              SMITH_GRIP_DRAW_W,
-              SMITH_GRIP_DRAW_H
+              smithF1Img,
+              -SMITH_F1_W * SMITH_F1_AX,
+              -SMITH_F1_H * SMITH_F1_AY,
+              SMITH_F1_W,
+              SMITH_F1_H
             );
             ctx.restore();
-          } else if (elapsedMs > 1040 && smithOpenImg) {
-            let releaseDx = 0;
-            let releaseDy = 0;
-            let armLift = 12;
-            if (elapsedMs <= 1260) {
-              // Lift open hand cleanly straight UP & slightly right off the resting weapon handle
-              const relT = smootherstep((elapsedMs - 1040) / 220);
-              releaseDx = relT * 18;
-              releaseDy = -relT * 22;
-              armLift = 12 + relT * 16;
-            } else {
-              const wt = smootherstep((elapsedMs - 1260) / 500);
-              releaseDx = 18 + wt * (CANVAS_W - handleWorldX + 260);
-              releaseDy = -22 - wt * 12;
-              armLift = 28;
-            }
-            const hx = handleWorldX + releaseDx - SMITH_OPEN_DRAW_W * SMITH_OPEN_ANCHOR_X;
-            const hy = handleWorldY + releaseDy - SMITH_OPEN_DRAW_H * SMITH_OPEN_ANCHOR_Y;
+          } else if (elapsedMs <= 1220 && smithF2Img) {
+            const relT = smootherstep((elapsedMs - 1040) / 180);
+            const dx = relT * 8;
+            const dy = -relT * 8;
+            const hx = handleWorldX + dx - SMITH_F2_W * SMITH_F2_AX;
+            const hy = handleWorldY + dy - SMITH_F2_H * SMITH_F2_AY;
             drawSilhouetteContactShadow(
               ctx,
-              smithOpenImg,
+              smithF2Img,
               hx,
               hy,
-              SMITH_OPEN_DRAW_W,
-              SMITH_OPEN_DRAW_H,
+              SMITH_F2_W,
+              SMITH_F2_H,
+              false,
+              12 + relT * 8
+            );
+            ctx.drawImage(smithF2Img, hx, hy, SMITH_F2_W, SMITH_F2_H);
+          } else if (smithF3Img) {
+            let dx = 8;
+            let dy = -8;
+            let armLift = 20;
+            if (elapsedMs <= 1420) {
+              const sepT = smootherstep((elapsedMs - 1220) / 200);
+              dx = 8 + sepT * 20;
+              dy = -8 - sepT * 18;
+              armLift = 20 + sepT * 12;
+            } else {
+              const wt = smootherstep((elapsedMs - 1420) / 460);
+              dx = 28 + wt * (CANVAS_W - handleWorldX + 260);
+              dy = -26 - wt * 14;
+              armLift = 32;
+            }
+            const hx = handleWorldX + dx - SMITH_F3_W * SMITH_F3_AX;
+            const hy = handleWorldY + dy - SMITH_F3_H * SMITH_F3_AY;
+            drawSilhouetteContactShadow(
+              ctx,
+              smithF3Img,
+              hx,
+              hy,
+              SMITH_F3_W,
+              SMITH_F3_H,
               false,
               armLift
             );
-            ctx.drawImage(smithOpenImg, hx, hy, SMITH_OPEN_DRAW_W, SMITH_OPEN_DRAW_H);
+            ctx.drawImage(smithF3Img, hx, hy, SMITH_F3_W, SMITH_F3_H);
           }
         }
 
@@ -1368,13 +1391,14 @@ export function FunctionForgeStage({
             }
 
             if (chiselHandImg) {
-              const readyStart = pickDelay + 760;
-              const readyT = smootherstep((elapsedMs - readyStart) / 950);
+              // Wait politely lower-right until Master Runesmith's arm retracts clear of the mat so arms NEVER overlap!
+              const readyStart = smithDeliversWeapon ? 1480 : pickDelay + 760;
+              const readyT = smootherstep((elapsedMs - readyStart) / 920);
               const firstPt = sampleStroke(0.04);
               const readyTipX = glyphOriginX + firstPt.x * glyphBoxSize;
               const readyTipY = glyphOriginY + firstPt.y * glyphBoxSize;
-              const startTipX = STONE_MAT_X + 135;
-              const startTipY = STONE_MAT_Y + 46;
+              const startTipX = STONE_MAT_X + 260;
+              const startTipY = STONE_MAT_Y + 125;
               const tipX = startTipX + (readyTipX - startTipX) * readyT;
               const tipY = startTipY + (readyTipY - startTipY) * readyT;
               ctx.drawImage(
