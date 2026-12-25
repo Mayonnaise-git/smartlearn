@@ -1470,10 +1470,10 @@ export function LoopingLabyrinthBossDefeatCutscene({
   //                 teleports right beside the Relic and retrieves it!
   const relicDropT = t >= 9.0 ? easeOutCubic(Math.min(1, (t - 9.0) / 1.4)) : 0;
   const relicPickedUpT = t >= 13.8 ? easeOutCubic(Math.min(1, (t - 13.8) / 1.2)) : 0;
-  // Drops dead-center above the Chrono Relic Aura's golden ground ring (bossY - 3.5%) with a smooth hover once landed
+  // Drops and floats cleanly above the center of the Chrono Relic Aura's golden ring (bossY - 9.5%)
   const relicHoverY =
-    t >= 10.4 ? Math.sin((t - 10.4) * 2.8) * 0.45 * (1 - relicPickedUpT) : 0;
-  const relicTopPct = bossY - 19 + relicDropT * 15.5 + relicHoverY - relicPickedUpT * 6;
+    t >= 10.4 ? Math.sin((t - 10.4) * 2.8) * 0.55 * (1 - relicPickedUpT) : 0;
+  const relicTopPct = bossY - 22.5 + relicDropT * 13.0 + relicHoverY - relicPickedUpT * 4.5;
   const relicLeftPct = relicX + (chronoStandX - relicX) * relicPickedUpT * 0.72;
 
   const chronoOnWatchtower = isAdvanced && t < 11.95;
