@@ -42,14 +42,19 @@ interface FunctionForgeStageProps {
 interface SparkParticle {
   x: number;
   y: number;
+  prevX?: number;
+  prevY?: number;
   vx: number;
   vy: number;
   life: number;
   maxLife: number;
   size: number;
   color: string;
-  shape?: 'pixel' | 'star' | 'diamond';
+  shape?: 'pixel' | 'neon_spark' | 'neon_mote' | 'neon_glint';
   gravity?: number;
+  drag?: number;
+  swayPhase?: number;
+  swayAmp?: number;
 }
 
 const CANVAS_W = 1365;
@@ -149,6 +154,7 @@ export function FunctionForgeStage({
 }: FunctionForgeStageProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const imgCacheRef = useRef<Map<string, HTMLImageElement>>(new Map());
+  const glowSpriteCacheRef = useRef<Map<string, HTMLCanvasElement>>(new Map());
   const phaseStartRef = useRef<number>(performance.now());
   const phaseFiredRef = useRef<boolean>(false);
   const lastClinkIdxRef = useRef<number>(-1);
@@ -192,6 +198,27 @@ export function FunctionForgeStage({
     img.src = src;
     cache.set(src, img);
     return null;
+  };
+
+  // Cached luminous neon radial glow sprite (hot white core -> vivid neon halo -> smooth zero edge)
+  const getNeonGlowSprite = (color: string): HTMLCanvasElement => {
+    const cached = glowSpriteCacheRef.current.get(color);
+    if (cached) return cached;
+    const off = document.createElement('canvas');
+    off.width = 32;
+    off.height = 32;
+    const octx = off.getContext('2d');
+    if (octx) {
+      const grad = octx.createRadialGradient(16, 16, 0.5, 16, 16, 16);
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(0.22, color);
+      grad.addColorStop(0.55, `${color}66`);
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      octx.fillStyle = grad;
+      octx.fillRect(0, 0, 32, 32);
+    }
+    glowSpriteCacheRef.current.set(color, off);
+    return off;
   };
 
   // Resolve rune stone sprite: random elemental colors on Easy ONLY; designated tier colors on Intermediate & Advanced
@@ -1443,24 +1470,36 @@ export function FunctionForgeStage({
             if (lastClinkIdxRef.current < 99) {
               lastClinkIdxRef.current = 99;
               pixelSfx.playSocketLockIn();
-              // 48 razor-sharp 16-bit celebratory lock-in particles (pixel twinkle stars, diamonds & forge sparks!)
-              const rewardCols = ['#ffffff', '#fde047', '#fbbf24', elemMeta.glow];
-              for (let i = 0; i < 48; i += 1) {
-                const ang = (Math.PI * 2 * i) / 48 + (Math.random() - 0.5) * 0.16;
-                const isStar = i % 3 === 0;
-                const isDiamond = i % 3 === 1;
-                const spd = isStar ? 1.8 + Math.random() * 3.2 : 2.2 + Math.random() * 5.2;
+              // 56 silky luminous neon forge sparks, glowing motes & tapered star-glints bursting from the locked socket!
+              const neonPalette = order.isEdenCursedFinale
+                ? ['#6ee7b7', '#34d399', '#fde047', '#a7f3d0']
+                : ['#fde047', '#38bdf8', '#facc15', elemMeta.glow];
+              for (let i = 0; i < 56; i += 1) {
+                const ang = (Math.PI * 2 * i) / 56 + (Math.random() - 0.5) * 0.24;
+                const mode = i % 7;
+                const isGlint = mode === 0;
+                const isMote = mode === 1 || mode === 2;
+                const spd = isGlint
+                  ? 1.1 + Math.random() * 2.2
+                  : isMote
+                    ? 1.4 + Math.random() * 2.8
+                    : 2.8 + Math.random() * 5.2;
                 particlesRef.current.push({
                   x: socketCanvasX,
                   y: socketCanvasY,
+                  prevX: socketCanvasX,
+                  prevY: socketCanvasY,
                   vx: Math.cos(ang) * spd,
-                  vy: Math.sin(ang) * spd - (isStar ? 1.1 : 0.6),
+                  vy: Math.sin(ang) * spd - (isMote ? 1.1 : 0.4),
                   life: 0,
-                  maxLife: isStar ? 34 + Math.random() * 16 : 24 + Math.random() * 16,
-                  size: isStar ? 4 : isDiamond ? 3 : 2 + (i % 2),
-                  color: rewardCols[i % rewardCols.length],
-                  shape: isStar ? 'star' : isDiamond ? 'diamond' : 'pixel',
-                  gravity: isStar ? 0.03 : 0.09,
+                  maxLife: isMote ? 44 + Math.random() * 24 : isGlint ? 34 + Math.random() * 18 : 26 + Math.random() * 18,
+                  size: isGlint ? 12 + Math.random() * 8 : isMote ? 10 + Math.random() * 10 : 6 + Math.random() * 6,
+                  color: neonPalette[i % neonPalette.length],
+                  shape: isGlint ? 'neon_glint' : isMote ? 'neon_mote' : 'neon_spark',
+                  gravity: isMote ? -0.025 : isGlint ? -0.01 : 0.055,
+                  drag: isMote ? 0.955 : 0.935,
+                  swayPhase: Math.random() * Math.PI * 2,
+                  swayAmp: isMote ? 0.32 + Math.random() * 0.28 : 0,
                 });
               }
             }
@@ -1468,28 +1507,38 @@ export function FunctionForgeStage({
 
             drawCompositeRuneStone(socketCanvasX, socketCanvasY, socketPixelSize, 'full', 0, true);
 
-            // Razor-sharp dual expanding pixel shockwave rings (zero blur!)
-            const ring1R = Math.round(socketPixelSize * 0.45 + easeOutCubic(outT) * 74);
-            const ring2R = Math.round(socketPixelSize * 0.35 + easeOutCubic(outT) * 46);
+            // Luminous neon radial ignition bloom illuminating the socket & weapon (zero crude geometric rings!)
+            const bloomR = socketPixelSize * 1.4 + easeOutCubic(outT) * 96;
+            const bloomAlpha = Math.max(0, (1 - outT * 0.72) * 0.85);
             ctx.save();
-            ctx.globalAlpha = Math.max(0, 1 - outT);
-            ctx.strokeStyle = '#fde047';
-            ctx.lineWidth = 3;
-            ctx.beginPath();
-            ctx.arc(Math.round(socketCanvasX), Math.round(socketCanvasY), ring1R, 0, Math.PI * 2);
-            ctx.stroke();
-            ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.arc(Math.round(socketCanvasX), Math.round(socketCanvasY), ring2R, 0, Math.PI * 2);
-            ctx.stroke();
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.globalAlpha = bloomAlpha;
+            const bloomGrad = ctx.createRadialGradient(
+              socketCanvasX,
+              socketCanvasY,
+              2,
+              socketCanvasX,
+              socketCanvasY,
+              bloomR
+            );
+            bloomGrad.addColorStop(0, '#ffffff');
+            bloomGrad.addColorStop(0.24, order.isEdenCursedFinale ? '#6ee7b7' : '#fde047');
+            bloomGrad.addColorStop(0.58, `${elemMeta.glow}66`);
+            bloomGrad.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = bloomGrad;
+            ctx.fillRect(
+              socketCanvasX - bloomR,
+              socketCanvasY - bloomR,
+              bloomR * 2,
+              bloomR * 2
+            );
             ctx.restore();
 
             if (ignitionImg) {
-              const bSize = 56 + easeOutCubic((elapsedMs - 880) / 300) * 124;
+              const bSize = 54 + easeOutCubic((elapsedMs - 880) / 300) * 116;
               ctx.save();
               ctx.globalCompositeOperation = 'lighter';
-              ctx.globalAlpha = Math.max(0, 1 - outT * 0.78);
+              ctx.globalAlpha = Math.max(0, 1 - outT * 0.82);
               ctx.drawImage(
                 ignitionImg,
                 Math.round(socketCanvasX - bSize / 2),
@@ -1543,44 +1592,58 @@ export function FunctionForgeStage({
         } else if (animState === 'socketed') {
           drawCompositeRuneStone(socketCanvasX, socketCanvasY, socketPixelSize, 'full', 0, true);
 
-          // Continuous rewarding razor-sharp pixel twinkle stars & golden triumph motes rising from the locked rune!
-          if (now - lastElemPartRef.current > 70) {
+          // Soft ambient neon bloom breathing naturally from the locked rune socket onto the weapon
+          const pulse = 0.5 + 0.5 * Math.sin(now * 0.0055);
+          const ambR = socketPixelSize * (1.8 + 0.35 * pulse);
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = 0.42 + 0.22 * pulse;
+          const ambGrad = ctx.createRadialGradient(
+            socketCanvasX,
+            socketCanvasY,
+            2,
+            socketCanvasX,
+            socketCanvasY,
+            ambR
+          );
+          ambGrad.addColorStop(0, '#ffffff');
+          ambGrad.addColorStop(0.28, order.isEdenCursedFinale ? '#34d399' : '#fde047');
+          ambGrad.addColorStop(0.62, `${elemMeta.glow}55`);
+          ambGrad.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = ambGrad;
+          ctx.fillRect(socketCanvasX - ambR, socketCanvasY - ambR, ambR * 2, ambR * 2);
+          ctx.restore();
+
+          // Continuous silky rising neon fireflies & luminous star-glints drifting upward from the socket!
+          if (now - lastElemPartRef.current > 58) {
             lastElemPartRef.current = now;
-            const spread = socketPixelSize * 1.45;
-            const isStar = Math.random() < 0.55;
-            const rewardCols = ['#ffffff', '#fde047', '#fbbf24', elemMeta.glow];
+            const spread = socketPixelSize * 1.4;
+            const isGlint = Math.random() < 0.28;
+            const neonPalette = order.isEdenCursedFinale
+              ? ['#6ee7b7', '#34d399', '#fde047']
+              : ['#fde047', '#38bdf8', '#facc15', elemMeta.glow];
+            const px = socketCanvasX + (Math.random() - 0.5) * spread * 2;
+            const py = socketCanvasY + (Math.random() - 0.5) * spread * 0.7;
             particlesRef.current.push({
-              x: socketCanvasX + (Math.random() - 0.5) * spread * 2,
-              y: socketCanvasY + (Math.random() - 0.5) * spread * 0.9,
-              vx: (Math.random() - 0.5) * 0.75,
-              vy: -0.9 - Math.random() * 1.4,
+              x: px,
+              y: py,
+              prevX: px,
+              prevY: py,
+              vx: (Math.random() - 0.5) * 0.45,
+              vy: -0.65 - Math.random() * 1.15,
               life: 0,
-              maxLife: 24 + Math.random() * 16,
-              size: isStar ? 4 : 3,
-              color: rewardCols[Math.floor(Math.random() * rewardCols.length)],
-              shape: isStar ? 'star' : 'diamond',
-              gravity: -0.01,
+              maxLife: isGlint ? 32 + Math.random() * 16 : 44 + Math.random() * 24,
+              size: isGlint ? 11 + Math.random() * 7 : 8 + Math.random() * 10,
+              color: neonPalette[Math.floor(Math.random() * neonPalette.length)],
+              shape: isGlint ? 'neon_glint' : 'neon_mote',
+              gravity: -0.012,
+              drag: 0.98,
+              swayPhase: Math.random() * Math.PI * 2,
+              swayAmp: isGlint ? 0.12 : 0.35 + Math.random() * 0.25,
             });
           }
 
-          // Crisp pulsing lock-in ring around the socketed rune
-          const pulse = 0.5 + 0.5 * Math.sin(now * 0.008);
-          ctx.save();
-          ctx.strokeStyle = '#fde047';
-          ctx.globalAlpha = 0.55 + 0.4 * pulse;
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.arc(
-            Math.round(socketCanvasX),
-            Math.round(socketCanvasY),
-            Math.round(socketPixelSize * (0.56 + 0.06 * pulse)),
-            0,
-            Math.PI * 2
-          );
-          ctx.stroke();
-          ctx.restore();
-
-          // Crisp 16-bit pixel confirmation stamp floating above the socket ("✓ RUNE SOCKETED!")
+          // Crisp glowing confirmation stamp floating cleanly above the socket ("✓ RUNE SOCKETED!")
           const popT = easeOutCubic(Math.min(1, elapsedMs / 240));
           const stampText = order.isEdenCursedFinale ? '★ EDEN CLEANSED!' : '✓ RUNE SOCKETED!';
           const stampX = Math.round(socketCanvasX);
@@ -1593,11 +1656,14 @@ export function FunctionForgeStage({
           const by = Math.round(stampY - 13);
           const bw = tw + 20;
           const bh = 22;
-          ctx.fillStyle = order.isEdenCursedFinale ? '#052e16' : '#1c1917';
+          ctx.shadowColor = order.isEdenCursedFinale ? '#34d399' : '#fde047';
+          ctx.shadowBlur = 10;
+          ctx.fillStyle = order.isEdenCursedFinale ? 'rgba(5, 46, 22, 0.92)' : 'rgba(15, 23, 42, 0.92)';
           ctx.fillRect(bx, by, bw, bh);
           ctx.strokeStyle = order.isEdenCursedFinale ? '#34d399' : '#fde047';
           ctx.lineWidth = 2;
           ctx.strokeRect(bx + 1, by + 1, bw - 2, bh - 2);
+          ctx.shadowBlur = 0;
           ctx.fillStyle = order.isEdenCursedFinale ? '#6ee7b7' : '#fef08a';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
@@ -1650,41 +1716,89 @@ export function FunctionForgeStage({
           }
         }
 
-        // 4. Update & Render Razor-Sharp 16-Bit Pixel Sparks, Twinkle Stars & Reward Motes
+        // 4. Update & Render Luminous Neon Forge Particles, Velocity-Trailed Sparks & Glowing Motes
         const particles = particlesRef.current;
         for (let i = particles.length - 1; i >= 0; i -= 1) {
           const p = particles[i];
-          p.x += p.vx;
+          p.prevX = p.x;
+          p.prevY = p.y;
+          const sway = p.swayAmp ? Math.sin(p.life * 0.14 + (p.swayPhase ?? 0)) * p.swayAmp : 0;
+          p.x += p.vx + sway;
           p.y += p.vy;
+          if (p.drag) {
+            p.vx *= p.drag;
+            p.vy *= p.drag;
+          }
           p.vy += p.gravity ?? 0.08;
           p.life += 1;
           if (p.life >= p.maxLife) {
             particles.splice(i, 1);
             continue;
           }
-          const alpha = 1 - p.life / p.maxLife;
-          const rx = Math.round(p.x);
-          const ry = Math.round(p.y);
-          const rs = Math.max(2, Math.round(p.size));
+          const t = p.life / p.maxLife;
           ctx.save();
-          ctx.globalAlpha = alpha;
-          if (p.shape === 'star') {
-            // Razor-sharp 4-point pixel twinkle star with bright white core
-            const arm = Math.max(2, Math.round(rs * (0.65 + 0.35 * Math.sin(p.life * 0.5))));
-            ctx.fillStyle = p.color;
-            ctx.fillRect(rx - arm, ry, arm * 2 + 2, 2);
-            ctx.fillRect(rx, ry - arm, 2, arm * 2 + 2);
+          if (p.shape === 'neon_spark') {
+            const alpha = Math.pow(1 - t, 1.35);
+            const glowSprite = getNeonGlowSprite(p.color);
+            ctx.globalCompositeOperation = 'lighter';
+            // Silky velocity-aligned glowing spark trail
+            ctx.globalAlpha = alpha * 0.85;
+            ctx.strokeStyle = p.color;
+            ctx.lineWidth = Math.max(1.5, p.size * 0.28);
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(p.prevX - p.vx * 1.6, p.prevY - p.vy * 1.6);
+            ctx.lineTo(p.x, p.y);
+            ctx.stroke();
+            // Hot white core streak
+            ctx.globalAlpha = alpha;
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.25;
+            ctx.beginPath();
+            ctx.moveTo(p.prevX - p.vx * 0.8, p.prevY - p.vy * 0.8);
+            ctx.lineTo(p.x, p.y);
+            ctx.stroke();
+            // Glowing ember head
+            const gSize = p.size * (1.2 - t * 0.5);
+            ctx.drawImage(glowSprite, p.x - gSize / 2, p.y - gSize / 2, gSize, gSize);
+          } else if (p.shape === 'neon_mote') {
+            // Smooth fade-in and fade-out luminous firefly orb
+            const alpha = Math.sin(t * Math.PI) * 0.92;
+            const glowSprite = getNeonGlowSprite(p.color);
+            const gSize = p.size * (0.75 + 0.35 * Math.sin(p.life * 0.25 + (p.swayPhase ?? 0)));
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.globalAlpha = alpha;
+            ctx.drawImage(glowSprite, p.x - gSize / 2, p.y - gSize / 2, gSize, gSize);
+          } else if (p.shape === 'neon_glint') {
+            // Luminous tapered 4-point lens-flare twinkle (soft halo + delicate tapered white core)
+            const twinkle = Math.sin(t * Math.PI);
+            const glowSprite = getNeonGlowSprite(p.color);
+            const gSize = p.size * (0.85 + 0.35 * twinkle);
+            const arm = gSize * 0.72 * twinkle;
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.globalAlpha = twinkle * 0.9;
+            ctx.drawImage(glowSprite, p.x - gSize / 2, p.y - gSize / 2, gSize, gSize);
+            // Tapered diamond-flare arms (smooth, never boxy!)
             ctx.fillStyle = '#ffffff';
-            ctx.fillRect(rx, ry, 2, 2);
-          } else if (p.shape === 'diamond') {
-            ctx.fillStyle = p.color;
-            ctx.fillRect(rx, ry - 2, 2, 6);
-            ctx.fillRect(rx - 2, ry, 6, 2);
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(rx, ry, 2, 2);
+            ctx.globalAlpha = twinkle * 0.95;
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y - arm);
+            ctx.lineTo(p.x + 1.4, p.y);
+            ctx.lineTo(p.x, p.y + arm);
+            ctx.lineTo(p.x - 1.4, p.y);
+            ctx.closePath();
+            ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(p.x - arm, p.y);
+            ctx.lineTo(p.x, p.y + 1.4);
+            ctx.lineTo(p.x + arm, p.y);
+            ctx.lineTo(p.x, p.y - 1.4);
+            ctx.closePath();
+            ctx.fill();
           } else {
+            ctx.globalAlpha = 1 - t;
             ctx.fillStyle = p.color;
-            ctx.fillRect(rx, ry, rs, rs);
+            ctx.fillRect(Math.round(p.x), Math.round(p.y), Math.round(p.size), Math.round(p.size));
           }
           ctx.restore();
         }
