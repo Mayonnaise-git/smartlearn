@@ -584,11 +584,11 @@ export function FunctionForgeStage({
         }
 
         // Order #1: weapon is already resting flat on the mat;
-        // Order #2+: Organic, continuous 3-frame diagonal LEFT ARM weapon placement (pixel-locked 1256x717 sprites):
-        //   0..1180ms:   Single continuous carry-and-lower arc (horizontal deceleration overlaps smooth gravity descent -> grounded thud!)
-        //   1180..1300ms: Natural weight-transfer settle — weapon 100% stationary on mat while grip relaxes
-        //   1300..1580ms: Silky 110ms pixel-locked crossfade (grip -> release) as fingers uncurl & hand lifts cleanly off handle
-        //   1580..2200ms: Silky 110ms pixel-locked crossfade (release -> open) into smooth accelerating diagonal retraction
+        // Order #2+: Clean, 100%-opaque 3-frame diagonal LEFT ARM weapon placement (zero ghosting/alpha flicker!):
+        //   0..980ms:    Continuous smooth diagonal carry & lower onto the mat (smith-left-grip.png -> grounded thud!)
+        //   980..1120ms: Grounded weight-transfer pause (weapon 100% stationary on mat)
+        //   1120..1280ms: Crisp pixel-locked switch to curved release hand (smith-left-release.png) lifting slightly off handle
+        //   1280..1920ms: Crisp pixel-locked switch to open hand (smith-left-open.png) gliding smoothly off-screen upper-right
         const smithDeliversWeapon = order.orderNumber > 1;
         const handleNorm = WEAPON_HANDLE_GRIP[order.weaponType];
 
@@ -603,10 +603,7 @@ export function FunctionForgeStage({
         let weaponLift = 0;
         let weaponTilt = 0;
         let handShadowLift = 12;
-        let smithVisible = false;
-        let smithPrimaryImg: HTMLImageElement | null = null;
-        let smithBlendImg: HTMLImageElement | null = null;
-        let smithBlendAlpha = 0;
+        let smithImg: HTMLImageElement | null = null;
 
         let wCenterX = WEAPON_CENTER_X;
         let wCenterY = WEAPON_CENTER_Y;
@@ -615,22 +612,19 @@ export function FunctionForgeStage({
         const smithReleaseImg = getImage(FORGE_STATIC_ASSETS.handSmithRelease);
         const smithOpenImg = getImage(FORGE_STATIC_ASSETS.handSmith);
 
-        if (animState === 'entering' && smithDeliversWeapon && elapsedMs < 2220) {
-          smithVisible = true;
-          const startTravelX = CANVAS_W - WEAPON_CENTER_X + wDrawW * 0.48;
+        if (animState === 'entering' && smithDeliversWeapon && elapsedMs < 1940) {
+          const startTravelX = CANVAS_W - WEAPON_CENTER_X + wDrawW * 0.46;
 
-          if (elapsedMs < 1180) {
-            // Single continuous overlapping carry + lower arc (no velocity corners!)
-            const horizU = Math.min(1, elapsedMs / 940);
-            const horizEase = 1 - Math.pow(1 - horizU, 3); // Heavy natural ease-out into center
+          if (elapsedMs < 980) {
+            // Smooth continuous diagonal carry & lower arc (single fluid curve, zero corners)
+            const horizU = Math.min(1, elapsedMs / 820);
+            const horizEase = 1 - Math.pow(1 - horizU, 3);
             const dx = startTravelX * (1 - horizEase);
 
-            const vertU = Math.min(1, elapsedMs / 1180);
-            // Smooth S-curve descent: holds carried height during approach, then lowers gently with gravity
-            const liftFrac = 1 - smootherstep(Math.max(0, (vertU - 0.14) / 0.86));
-            weaponLift = 44 * liftFrac;
-            // Subtle natural wrist weight pitch that levels smoothly to 0 on mat contact
-            weaponTilt = -0.052 * (1 - horizEase) - 0.016 * liftFrac;
+            const vertU = Math.min(1, elapsedMs / 980);
+            const liftFrac = 1 - smootherstep(Math.max(0, (vertU - 0.12) / 0.88));
+            weaponLift = 42 * liftFrac;
+            weaponTilt = -0.045 * (1 - horizEase) - 0.012 * liftFrac;
 
             gripX = restHandleX + dx;
             gripY = restHandleY - weaponLift - dx * 0.12;
@@ -645,14 +639,14 @@ export function FunctionForgeStage({
             wCenterX = gripX + relX * cosA - relY * sinA;
             wCenterY = gripY + relX * sinA + relY * cosA;
 
-            smithPrimaryImg = smithGripImg;
+            smithImg = smithGripImg;
 
             if (vertU > 0.95 && !soundFlagsRef.current.weaponThud) {
               soundFlagsRef.current.weaponThud = true;
               pixelSfx.playWeaponSetDown();
             }
-          } else if (elapsedMs < 1300) {
-            // Natural weight-transfer pause: weapon is 100% stationary on the mat before hand lifts
+          } else if (elapsedMs < 1120) {
+            // Grounded weight-transfer pause: weapon is 100% stationary on the mat before hand lifts
             weaponLift = 0;
             weaponTilt = 0;
             wCenterX = WEAPON_CENTER_X;
@@ -661,55 +655,32 @@ export function FunctionForgeStage({
             gripY = restHandleY;
             gripAngle = 0;
             handShadowLift = 8;
-            smithPrimaryImg = smithGripImg;
-            // Begin gentle finger relaxation in the last 40ms of weight transfer
-            if (elapsedMs >= 1260 && smithReleaseImg) {
-              smithBlendImg = smithReleaseImg;
-              smithBlendAlpha = smootherstep((elapsedMs - 1260) / 110);
-            }
-          } else if (elapsedMs < 1580) {
-            // Smooth curved release & gentle separation off the stationary handle
-            const relT = smootherstep((elapsedMs - 1300) / 280);
+            smithImg = smithGripImg;
+          } else if (elapsedMs < 1280) {
+            // Crisp 100%-opaque curved release frame lifting gently off the stationary handle
+            const relT = smootherstep((elapsedMs - 1120) / 160);
             weaponLift = 0;
             weaponTilt = 0;
             wCenterX = WEAPON_CENTER_X;
             wCenterY = WEAPON_CENTER_Y;
-            gripX = restHandleX + relT * 22;
-            gripY = restHandleY - relT * 18;
-            gripAngle = relT * 0.028;
-            handShadowLift = 8 + relT * 14;
-
-            if (elapsedMs < 1370 && smithGripImg && smithReleaseImg) {
-              smithPrimaryImg = smithGripImg;
-              smithBlendImg = smithReleaseImg;
-              smithBlendAlpha = smootherstep((elapsedMs - 1260) / 110);
-            } else if (elapsedMs >= 1520 && smithReleaseImg && smithOpenImg) {
-              smithPrimaryImg = smithReleaseImg;
-              smithBlendImg = smithOpenImg;
-              smithBlendAlpha = smootherstep((elapsedMs - 1520) / 110);
-            } else {
-              smithPrimaryImg = smithReleaseImg || smithOpenImg;
-            }
+            gripX = restHandleX + relT * 16;
+            gripY = restHandleY - relT * 14;
+            gripAngle = relT * 0.022;
+            handShadowLift = 8 + relT * 12;
+            smithImg = smithReleaseImg || smithOpenImg;
           } else {
-            // Smooth accelerating diagonal retraction off-screen upper-right (weapon stays 100% stationary)
-            const rt = smootherstep((elapsedMs - 1580) / 620);
+            // Crisp 100%-opaque open hand gliding smoothly off-screen upper-right
+            const rt = smootherstep((elapsedMs - 1280) / 640);
             const retractX = rt * (CANVAS_W - restHandleX + 280);
             weaponLift = 0;
             weaponTilt = 0;
             wCenterX = WEAPON_CENTER_X;
             wCenterY = WEAPON_CENTER_Y;
-            gripX = restHandleX + 22 + retractX;
-            gripY = restHandleY - 18 - retractX * 0.36;
-            gripAngle = 0.028 + rt * 0.024;
-            handShadowLift = 22 + rt * 16;
-
-            if (elapsedMs < 1630 && smithReleaseImg && smithOpenImg) {
-              smithPrimaryImg = smithReleaseImg;
-              smithBlendImg = smithOpenImg;
-              smithBlendAlpha = smootherstep((elapsedMs - 1520) / 110);
-            } else {
-              smithPrimaryImg = smithOpenImg;
-            }
+            gripX = restHandleX + 16 + retractX;
+            gripY = restHandleY - 14 - retractX * 0.36;
+            gripAngle = 0.022 + rt * 0.02;
+            handShadowLift = 20 + rt * 16;
+            smithImg = smithOpenImg;
           }
         }
 
@@ -860,14 +831,13 @@ export function FunctionForgeStage({
           }
         }
 
-        // OVERHAND DIAGONAL LEFT ARM LAYER: Encloses the weapon handle from above (dorsal POV)
-        // Silky pixel-locked crossfade: smith-left-grip.png -> smith-left-release.png -> smith-left-open.png
-        if (smithVisible && smithPrimaryImg) {
+        // OVERHAND DIAGONAL LEFT ARM LAYER: 100% solid opaque pixel-locked frame (zero ghosting/flicker)
+        if (smithImg) {
           const hx = gripX - SMITH_LEFT_W * SMITH_LEFT_AX;
           const hy = gripY - SMITH_LEFT_H * SMITH_LEFT_AY;
           drawSilhouetteContactShadow(
             ctx,
-            smithPrimaryImg,
+            smithImg,
             hx,
             hy,
             SMITH_LEFT_W,
@@ -879,32 +849,13 @@ export function FunctionForgeStage({
           ctx.save();
           ctx.translate(gripX, gripY);
           if (gripAngle !== 0) ctx.rotate(gripAngle);
-          if (smithBlendImg && smithBlendAlpha > 0.01 && smithBlendAlpha < 0.99) {
-            ctx.globalAlpha = 1 - smithBlendAlpha;
-            ctx.drawImage(
-              smithPrimaryImg,
-              -SMITH_LEFT_W * SMITH_LEFT_AX,
-              -SMITH_LEFT_H * SMITH_LEFT_AY,
-              SMITH_LEFT_W,
-              SMITH_LEFT_H
-            );
-            ctx.globalAlpha = smithBlendAlpha;
-            ctx.drawImage(
-              smithBlendImg,
-              -SMITH_LEFT_W * SMITH_LEFT_AX,
-              -SMITH_LEFT_H * SMITH_LEFT_AY,
-              SMITH_LEFT_W,
-              SMITH_LEFT_H
-            );
-          } else {
-            ctx.drawImage(
-              smithPrimaryImg,
-              -SMITH_LEFT_W * SMITH_LEFT_AX,
-              -SMITH_LEFT_H * SMITH_LEFT_AY,
-              SMITH_LEFT_W,
-              SMITH_LEFT_H
-            );
-          }
+          ctx.drawImage(
+            smithImg,
+            -SMITH_LEFT_W * SMITH_LEFT_AX,
+            -SMITH_LEFT_H * SMITH_LEFT_AY,
+            SMITH_LEFT_W,
+            SMITH_LEFT_H
+          );
           ctx.restore();
         }
 
@@ -1398,20 +1349,30 @@ export function FunctionForgeStage({
             const pe = elapsedMs - pickDelay;
 
             if (pe < 0) {
-              // Rune stone is ALREADY visibly waiting in its true elemental color inside the crystal tray!
-              drawCompositeRuneStone(boxTarget.x + 2, boxTarget.y + 2, 46, 'none', 1);
+              // Empty hand waiting off-mat — nothing spawns on top of the gem box beforehand!
               drawLeftPinchHand(restStartX, restStartY, -0.04, 1);
-            } else if (pe < 520) {
-              // Stone sits visibly in the tray while left hand reaches right onto it
-              drawCompositeRuneStone(boxTarget.x + 2, boxTarget.y + 2, 46, 'none', 1);
-              const t = smootherstep(pe / 520);
+            } else if (pe < 480) {
+              // Empty hand reaches smoothly into the wooden gem box compartment
+              const t = smootherstep(pe / 480);
               const px = quadBezier(restStartX, 140, boxTarget.x, t);
-              const py = quadBezier(restStartY, 340, boxTarget.y, t);
+              const py = quadBezier(restStartY, 340, boxTarget.y + 4, t);
               drawLeftPinchHand(px, py, -0.04 - 0.06 * t, 1);
             } else if (pe < 660) {
-              // Hand pinches that exact elemental stone inside the tray
-              drawCompositeRuneStone(boxTarget.x + 2, boxTarget.y + 2, 46, 'none', 2);
-              drawLeftPinchHand(boxTarget.x, boxTarget.y, -0.1, 1);
+              // Hand dips into the gem box and pulls the rune stone out between its fingers
+              const grabT = smootherstep((pe - 480) / 180);
+              const dipY = Math.sin(grabT * Math.PI) * 5;
+              if (grabT > 0.35) {
+                const emergeT = smootherstep((grabT - 0.35) / 0.65);
+                const emergeSize = 26 + 20 * emergeT;
+                drawCompositeRuneStone(
+                  boxTarget.x + 2,
+                  boxTarget.y + 4 + dipY - emergeT * 4,
+                  emergeSize,
+                  'none',
+                  emergeT * 4
+                );
+              }
+              drawLeftPinchHand(boxTarget.x, boxTarget.y + 4 + dipY, -0.1, 1);
             } else if (pe < 1360) {
               // Carries that exact elemental stone smoothly onto the cutting mat
               const t = smootherstep((pe - 660) / 700);
