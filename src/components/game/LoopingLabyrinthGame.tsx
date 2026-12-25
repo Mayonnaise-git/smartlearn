@@ -40,6 +40,7 @@ import {
 } from '@/lib/game-engine/labyrinth-engine';
 import { LoopingLabyrinthStage } from '@/components/game/LoopingLabyrinthStage';
 import {
+  LoopingLabyrinthBossDefeatCutscene,
   LoopingLabyrinthDefeatCutscene,
   LoopingLabyrinthIntroCutscene,
   LoopingLabyrinthVictoryBackdrop,
@@ -64,6 +65,7 @@ interface LoopingLabyrinthGameProps {
 type GamePhase =
   | 'intro'
   | 'playing'
+  | 'boss_defeat_cutscene'
   | 'victory_cutscene'
   | 'victory'
   | 'defeat_cutscene';
@@ -255,7 +257,7 @@ export function LoopingLabyrinthGame({
       if (sim.status === 'victory' && !completionSentRef.current) {
         completionSentRef.current = true;
         playSfx('win');
-        setPhase('victory_cutscene');
+        setPhase('boss_defeat_cutscene');
         const creditedTotal = Math.max(1, Math.min(creditedAnswered, tierBalance.questionBudget));
         void onComplete(Math.min(creditedCorrect, creditedTotal), creditedTotal);
         return;
@@ -539,6 +541,18 @@ export function LoopingLabyrinthGame({
           simRef.current = createLabyrinthSimState(tier);
           setPhase('playing');
         }}
+      />
+    );
+  }
+
+  // ── PHASE 3A-0: POST-BOSS DEFEAT & MASTER CHRONO TIME RELIC RETRIEVAL CUTSCENE ──
+  if (phase === 'boss_defeat_cutscene') {
+    return (
+      <LoopingLabyrinthBossDefeatCutscene
+        tier={tier}
+        characterConfig={characterConfig}
+        sfxEnabled={sfxEnabled}
+        onContinue={() => setPhase('victory_cutscene')}
       />
     );
   }

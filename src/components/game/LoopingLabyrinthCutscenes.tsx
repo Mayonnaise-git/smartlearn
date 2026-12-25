@@ -1412,6 +1412,340 @@ export function LoopingLabyrinthIntroCutscene({
   );
 }
 
+// ── 1B. POST-BOSS DEFEAT & MASTER CHRONO TIME RELIC RETRIEVAL CUTSCENE (ALL 3 TIERS!) ──
+
+export function LoopingLabyrinthBossDefeatCutscene({
+  tier,
+  characterConfig,
+  sfxEnabled = true,
+  onContinue,
+}: {
+  tier: GameDifficultyTier;
+  characterConfig: CharacterConfig;
+  sfxEnabled?: boolean;
+  onContinue: () => void;
+}) {
+  const t = useCutsceneClock();
+  const tierCfg = LABYRINTH_TIERS[tier];
+  const isAdvanced = tier === 'advanced';
+  const sfxRef = useRef({ shatter: false, relic: false, teleport: false, done: false });
+
+  // Auto-advance seamlessly into the Sanctuary Restoration Victory Cutscene at 9.8s
+  useEffect(() => {
+    if (t >= 9.8 && !sfxRef.current.done) {
+      sfxRef.current.done = true;
+      onContinue();
+    }
+  }, [t, onContinue]);
+
+  useEffect(() => {
+    if (!sfxEnabled) return;
+    if (t >= 1.5 && !sfxRef.current.shatter) {
+      sfxRef.current.shatter = true;
+      pixelSfx.playShieldBreak();
+    }
+    if (t >= 4.2 && !sfxRef.current.relic) {
+      sfxRef.current.relic = true;
+      pixelSfx.playSanctuaryRestoreChord();
+    }
+    if (t >= 6.0 && !sfxRef.current.teleport) {
+      sfxRef.current.teleport = true;
+      pixelSfx.playCriticalSlash();
+    }
+  }, [t, sfxEnabled]);
+
+  // 3-Stage Dramatic Boss Fall -> Chrono Relic Drop -> Master Chrono Teleport & Retrieval
+  // 0.0s .. 4.3s: Boss Defeat Sequence (Advanced plays full 3-frame Aeon Cracking -> Shattering -> Dissolving!)
+  // 4.1s .. 6.2s: Chrono Time Relic drops from the defeated boss with radiant golden-cyan Relic Aura!
+  // 5.9s .. 9.8s: Master Chrono teleports (from Watchtower on Advanced, or into the arena on Easy/Interm.)
+  //               right in front of the dropped Time Relic and retrieves it!
+  const bossX = 62;
+  const bossY = 72;
+  const relicX = 62;
+  const relicDropT = t >= 4.0 ? easeOutCubic(Math.min(1, (t - 4.0) / 1.1)) : 0;
+  const relicPickedUpT = t >= 7.6 ? easeOutCubic(Math.min(1, (t - 7.6) / 1.0)) : 0;
+  const relicTopPct = 44 + relicDropT * 26 - relicPickedUpT * 10;
+  const relicLeftPct = relicX - relicPickedUpT * 9;
+
+  // Advanced: Chrono is already on the Watchtower (12.5%, 34.5%) until she teleports at 5.9s!
+  const chronoOnWatchtower = isAdvanced && t < 6.15;
+  const chronoDepartFlashT = isAdvanced && t >= 5.85 && t < 6.45 ? (t - 5.85) / 0.6 : -1;
+  const chronoArriveFlashT = t >= 6.0 && t < 6.7 ? (t - 6.0) / 0.7 : -1;
+  const chronoAtRelic = t >= 6.2;
+
+  // Smooth crossfade weights for Advanced Demigod Aeon's 3-frame death sequence (0.0s .. 4.3s)
+  const aeonW1 = isAdvanced ? Math.max(0, 1 - Math.abs(t - 0.75) / 0.95) : 0;
+  const aeonW2 = isAdvanced ? Math.max(0, 1 - Math.abs(t - 2.1) / 0.95) : 0;
+  const aeonW3 = isAdvanced ? Math.max(0, 1 - Math.abs(t - 3.4) / 0.95) : 0;
+
+  // Easy / Intermediate boss defeat dissolve
+  const regularBossOpacity = !isAdvanced ? Math.max(0, 1 - Math.max(0, (t - 1.2) / 2.6)) : 0;
+  const regularBossShakeX = !isAdvanced && t < 2.2 ? Math.sin(t * 48) * (1 - t / 2.2) * 6 : 0;
+
+  const bossShatterBurstT = t >= 1.5 && t < 2.65 ? (t - 1.5) / 1.15 : -1;
+  const backdrop = isAdvanced ? LABYRINTH_ASSETS.advancedCrater : tierCfg.bgActive;
+
+  const caption =
+    t < 4.1
+      ? {
+          speaker: isAdvanced
+            ? 'AEON, THE ETERNAL PARADOX · SHATTERING'
+            : `${tierCfg.boss.name.toUpperCase()} · VANQUISHED`,
+          line: isAdvanced
+            ? '“Impossible… even an infinite loop… can break… My cosmic form… unravels…”'
+            : `“No…! My cycle is broken! The Chrono Relic slips from my grasp…!”`,
+        }
+      : t < 6.2
+        ? {
+            speaker: 'CHRONO TIME RELIC · RECOVERED',
+            line: 'Out of the vanquished boss’s shattered core, the sacred Chrono Time Relic descends onto the Labyrinth stones!',
+          }
+        : {
+            speaker: 'PROFESSOR CHRONO · RETRIEVING THE RELIC',
+            line: isAdvanced
+              ? '“I’ve got the Chrono Relic! Come, Champion—let us return to the Sanctuary and rewind every scar Aeon left behind!”'
+              : '“I’ve arrived just in time to secure the Chrono Relic! Now let us return to the Sanctuary and reverse the siege!”',
+          };
+
+  return (
+    <div className="overflow-hidden rounded-sm border-2 border-amber-400/90 bg-[#090d18] shadow-[0_8px_0_#04070e]">
+      <div className="relative aspect-[1820/560] w-full overflow-hidden bg-[#0a101d] select-none">
+        {/* Actual Tier Battlefield Backdrop */}
+        <img
+          src={backdrop}
+          alt={tierCfg.realmLabel}
+          className="absolute inset-0 h-full w-full object-cover"
+          style={{ filter: 'brightness(0.86) contrast(1.06)' }}
+        />
+
+        {/* Shattered Portal on Advanced or Dying Portal on Easy/Interm */}
+        {isAdvanced && (
+          <img
+            src={LABYRINTH_ASSETS.portalBroken}
+            alt="Shattered Rift Portal"
+            className="pointer-events-none absolute -translate-x-1/2 -translate-y-full h-24 sm:h-28 w-auto opacity-90"
+            style={{ left: '94%', top: '55.5%' }}
+          />
+        )}
+
+        {/* Watchtower Hero & Cannon watching the boss fall */}
+        <div
+          className="pointer-events-none absolute -translate-x-1/2 -translate-y-full"
+          style={{ left: '17.6%', top: '34.4%', zIndex: 355 }}
+        >
+          <CannonOperatorAvatar
+            config={characterConfig}
+            state="idle"
+            className="h-15 sm:h-[66px] w-auto"
+          />
+        </div>
+        <div
+          className="pointer-events-none absolute -translate-x-1/2 -translate-y-full"
+          style={{ left: isAdvanced ? '21.9%' : '20.8%', top: '34.5%', zIndex: 345 }}
+        >
+          <img
+            src={isAdvanced ? LABYRINTH_ASSETS.godCannonIdle : LABYRINTH_ASSETS.cannonIdle}
+            alt="Chrono-Cannon"
+            className="h-14 sm:h-[74px] w-auto drop-shadow-[0_4px_8px_rgba(0,0,0,0.85)]"
+          />
+        </div>
+
+        {/* Advanced ONLY: Professor Chrono starts on the Watchtower, then teleports down in front of the Time Relic at 5.9s! */}
+        {chronoOnWatchtower && (
+          <div
+            className="pointer-events-none absolute -translate-x-1/2 -translate-y-full"
+            style={{ left: '12.6%', top: '34.7%', zIndex: 350 }}
+          >
+            <img
+              src={LABYRINTH_ASSETS.masterChrono}
+              alt="Professor Chrono on Watchtower"
+              className="h-13 sm:h-[58px] w-auto drop-shadow-[0_0_8px_rgba(250,204,21,0.55)]"
+            />
+          </div>
+        )}
+        {chronoDepartFlashT >= 0 && (
+          <img
+            src={LABYRINTH_ASSETS.cosmicTeleportFlash}
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 h-36 w-auto mix-blend-screen z-[450]"
+            style={{
+              left: '12.6%',
+              top: '28%',
+              opacity: Math.sin(chronoDepartFlashT * Math.PI),
+            }}
+          />
+        )}
+
+        {/* PHASE 1 (0.0s..4.3s): DRAMATIC BOSS DEATH SEQUENCE */}
+        {t < 4.4 && (
+          <div
+            className="pointer-events-none absolute flex items-end justify-center"
+            style={{
+              left: `${bossX}%`,
+              top: `${bossY}%`,
+              height: '46%',
+              transform: `translate(calc(-50% + ${regularBossShakeX}px), -100%)`,
+              zIndex: 520,
+            }}
+          >
+            {isAdvanced ? (
+              <div className="relative flex h-full w-64 items-end justify-center">
+                {[
+                  { src: LABYRINTH_ASSETS.aeonDeathFrames[0], op: aeonW1, screen: false },
+                  { src: LABYRINTH_ASSETS.aeonDeathFrames[1], op: aeonW2, screen: false },
+                  { src: LABYRINTH_ASSETS.aeonDeathFrames[2], op: aeonW3, screen: true },
+                ].map((frame, idx) =>
+                  frame.op > 0.02 ? (
+                    <img
+                      key={`aeon-death-stage-${idx}`}
+                      src={frame.src}
+                      alt="Aeon Paradox Defeated"
+                      className={`absolute bottom-0 h-full w-auto object-contain ${
+                        frame.screen ? 'mix-blend-screen' : ''
+                      }`}
+                      style={{
+                        opacity: frame.op,
+                        filter:
+                          'contrast(1.1) drop-shadow(0 0 18px rgba(103,232,249,0.75)) drop-shadow(0 6px 10px rgba(0,0,0,0.85))',
+                      }}
+                    />
+                  ) : null
+                )}
+              </div>
+            ) : (
+              <img
+                src={tierCfg.boss.sprite}
+                alt={tierCfg.boss.name}
+                className="h-full w-auto object-contain"
+                style={{
+                  opacity: regularBossOpacity,
+                  transform: `scale(${1 + (1 - regularBossOpacity) * 0.14})`,
+                  filter: `brightness(${1 + (1 - regularBossOpacity) * 1.6}) drop-shadow(0 0 20px rgba(103,232,249,0.85))`,
+                }}
+              />
+            )}
+          </div>
+        )}
+
+        {/* Boss Shatter Shockwave Burst */}
+        {bossShatterBurstT >= 0 && (
+          <img
+            src={LABYRINTH_ASSETS.portalShatterExplosion}
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 h-52 w-auto mix-blend-screen z-[540]"
+            style={{
+              left: `${bossX}%`,
+              top: `${bossY - 18}%`,
+              opacity: Math.sin(bossShatterBurstT * Math.PI) * 0.9,
+              transform: `translate(-50%, -50%) scale(${0.65 + bossShatterBurstT * 0.75})`,
+            }}
+          />
+        )}
+
+        {/* PHASE 2 (4.0s+): CHRONO TIME RELIC DROPS WITH RADIANT CHRONO RELIC AURA */}
+        {t >= 4.0 && (
+          <>
+            {/* Radiant Golden-Cyan Ground Pedestal Aura under the dropped Time Relic */}
+            <img
+              src={LABYRINTH_ASSETS.chronoRelicAura}
+              alt=""
+              aria-hidden="true"
+              className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 h-32 sm:h-40 w-auto mix-blend-screen z-[530]"
+              style={{
+                left: `${relicX}%`,
+                top: `${bossY - 4}%`,
+                opacity: Math.min(1, (t - 4.0) / 0.65) * (1 - relicPickedUpT * 0.65),
+              }}
+            />
+            {/* Glowing Chrono Time Relic descending onto the stones -> lifted into Master Chrono's hands! */}
+            <img
+              src={LABYRINTH_ASSETS.relic}
+              alt="Chrono Time Relic"
+              className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 h-16 sm:h-20 w-auto z-[560]"
+              style={{
+                left: `${relicLeftPct}%`,
+                top: `${relicTopPct + Math.sin(t * 3.2) * 1.2}%`,
+                opacity: Math.min(1, (t - 4.0) / 0.45),
+                transform: `translate(-50%, -50%) scale(${0.8 + relicDropT * 0.25 - relicPickedUpT * 0.2})`,
+                filter:
+                  'drop-shadow(0 0 18px rgba(253,224,71,0.95)) drop-shadow(0 0 28px rgba(103,232,249,0.75))',
+              }}
+            />
+          </>
+        )}
+
+        {/* PHASE 3 (6.0s+): MASTER CHRONO TELEPORTS IN FRONT OF THE DROPPED TIME RELIC & RETRIEVES IT! */}
+        {chronoArriveFlashT >= 0 && (
+          <img
+            src={LABYRINTH_ASSETS.cosmicTeleportFlash}
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none absolute -translate-x-1/2 -translate-y-full h-56 sm:h-64 w-auto mix-blend-screen z-[580]"
+            style={{
+              left: `${relicX - 12}%`,
+              top: `${bossY + 3}%`,
+              opacity: Math.sin(chronoArriveFlashT * Math.PI),
+            }}
+          />
+        )}
+        {chronoAtRelic && (
+          <div
+            className="pointer-events-none absolute -translate-x-1/2 -translate-y-full z-[555]"
+            style={{
+              left: `${relicX - 12}%`,
+              top: `${bossY + 2}%`,
+              opacity: Math.min(1, (t - 6.2) / 0.35),
+            }}
+          >
+            <img
+              src={
+                t < 7.4
+                  ? LABYRINTH_ASSETS.chronoIncantation
+                  : LABYRINTH_ASSETS.chronoCastBarrier
+              }
+              alt="Professor Chrono Retrieving Time Relic"
+              className="h-24 sm:h-28 w-auto origin-bottom"
+              style={{
+                filter:
+                  'drop-shadow(0 6px 10px rgba(0,0,0,0.85)) drop-shadow(0 0 14px rgba(253,224,71,0.55))',
+              }}
+            />
+          </div>
+        )}
+
+        {/* Top Bar Tag + Skip */}
+        <div className="absolute inset-x-3 top-3 z-[600] flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-sm border border-amber-400/80 bg-[#0b1220]/90 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-amber-300">
+            <Sparkles size={12} />
+            {t < 4.1
+              ? 'FINAL BOSS DEFEATED'
+              : t < 6.2
+                ? 'CHRONO TIME RELIC DROPPED'
+                : 'RELIC RETRIEVED · RETURNING TO SANCTUARY'}
+          </span>
+          <button
+            type="button"
+            onClick={onContinue}
+            className="inline-flex items-center gap-1 rounded-sm border border-amber-400/80 bg-slate-900/90 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-amber-200 hover:bg-amber-950 transition"
+          >
+            Continue <ArrowRight size={12} />
+          </button>
+        </div>
+      </div>
+
+      {/* Story Dialogue Footer */}
+      <div className="border-t-2 border-amber-500/40 bg-[#0d1424] px-4 py-3">
+        <div className="text-[10px] font-black uppercase tracking-widest text-amber-300">
+          {caption.speaker}
+        </div>
+        <p className="mt-1 text-xs sm:text-sm leading-relaxed text-slate-100">{caption.line}</p>
+      </div>
+    </div>
+  );
+}
+
 // ── 2. VICTORY CUTSCENE: EMBEDDED TIME-REWIND & MAJESTIC RELIC PURIFICATION ──
 
 const VICTORY_WAVE_PARTICLES = Array.from({ length: 18 }, (_, i) => ({

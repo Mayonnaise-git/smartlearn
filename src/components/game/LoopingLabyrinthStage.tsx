@@ -106,6 +106,10 @@ export function LoopingLabyrinthStage({
       urls.add(LABYRINTH_ASSETS.portalVortexDisc);
       urls.add(LABYRINTH_ASSETS.portalShatterExplosion);
       urls.add(LABYRINTH_ASSETS.beaconSummonBeam);
+      urls.add(LABYRINTH_ASSETS.beaconOrbAwakening);
+      urls.add(LABYRINTH_ASSETS.beaconOrbFull);
+      urls.add(LABYRINTH_ASSETS.pylonEnergyStream);
+      urls.add(LABYRINTH_ASSETS.chronoRelicAura);
       urls.add(LABYRINTH_ASSETS.beaconOverlayIntact);
       urls.add(LABYRINTH_ASSETS.beaconOverlayCrater);
       urls.add(LABYRINTH_ASSETS.beaconOverlayEden);
@@ -373,101 +377,71 @@ export function LoopingLabyrinthStage({
         />
       )}
 
-      {/* ADVANCED TIER: Hidden 4th Rear Pylon Signal Rising BEHIND the Beacon (Wave 5 — pylon body itself stays unseen!) */}
+      {/* ADVANCED TIER: Hidden 4th Rear Pylon Energy Stream Rising BEHIND the Beacon (Wave 5 — pylon body itself stays unseen!) */}
       {showBeaconPowerEffects && litPylonsCount >= 4 && (() => {
         const rear = ADVANCED_PYLON_POSITIONS[3];
+        const dx = (ADVANCED_BEACON_ORB.x - rear.x) * 18.2;
+        const dy = (ADVANCED_BEACON_ORB.y - rear.tipY) * 5.6;
+        const lenPctW = Math.sqrt(dx * dx + dy * dy) / 18.2;
+        const angleDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
         return (
           <div
             className="pointer-events-none absolute inset-0"
             style={{ zIndex: ADVANCED_BEACON_DEPTH_Z - 15 }}
           >
-            {/* Subtle arcane signal beam emerging cleanly from behind the Beacon tower into the armillary orb */}
-            <svg
-              viewBox="0 0 100 100"
-              preserveAspectRatio="none"
-              className="absolute inset-0 h-full w-full"
-            >
-              <line
-                x1={rear.x}
-                y1={rear.tipY}
-                x2={ADVANCED_BEACON_ORB.x}
-                y2={ADVANCED_BEACON_ORB.y}
-                stroke="rgba(56,189,248,0.62)"
-                strokeWidth="0.46"
-                strokeLinecap="round"
-              />
-              <line
-                x1={rear.x}
-                y1={rear.tipY}
-                x2={ADVANCED_BEACON_ORB.x}
-                y2={ADVANCED_BEACON_ORB.y}
-                stroke="rgba(255,255,255,0.95)"
-                strokeWidth="0.18"
-                strokeDasharray="1.8 1.2"
-                strokeDashoffset={-animClock * 16}
-                strokeLinecap="round"
-              />
-            </svg>
+            <img
+              src={LABYRINTH_ASSETS.pylonEnergyStream}
+              alt=""
+              aria-hidden="true"
+              className="absolute origin-left mix-blend-screen"
+              style={{
+                left: `${rear.x}%`,
+                top: `${rear.tipY}%`,
+                width: `${lenPctW}%`,
+                height: '30px',
+                transform: `translateY(-50%) rotate(${angleDeg}deg)`,
+                opacity: 0.88,
+                filter: 'contrast(1.16) saturate(1.18) drop-shadow(0 0 6px rgba(56,189,248,0.85))',
+              }}
+            />
           </div>
         );
       })()}
 
-      {/* ADVANCED TIER: Tightly-Embedded Crystal Gem Illuminations + Smooth Continuous Energy Flow (ZERO Heart-Beating!) */}
+      {/* ADVANCED TIER: Real Pixel-Art Pylon Energy Streams + Awakening/Full-Charge Beacon Orbs (Waves 2 -> 5) */}
       {showBeaconPowerEffects && litPylonsCount > 0 && (() => {
         const chargeRatio = litPylonsCount / 4; // 0.25 -> 0.50 -> 0.75 -> 1.00
+        const fullBlend = litPylonsCount >= 4 ? 1 : litPylonsCount === 3 ? 0.45 : 0;
         return (
           <div
             className="pointer-events-none absolute inset-0"
             style={{ zIndex: ADVANCED_BEACON_DEPTH_Z + 25 }}
           >
-            {/* Smooth Continuous Energy Streams + Gliding Luminous Energy Motes from each lit gem apex to the Beacon Orb */}
-            <svg
-              viewBox="0 0 100 100"
-              preserveAspectRatio="none"
-              className="absolute inset-0 h-full w-full"
-            >
-              {ADVANCED_PYLON_POSITIONS.slice(0, Math.min(3, litPylonsCount)).map((py, idx) => (
-                <g key={`pylon-tether-${idx}`}>
-                  {/* Smooth outer cyan beam */}
-                  <line
-                    x1={py.x}
-                    y1={py.tipY}
-                    x2={ADVANCED_BEACON_ORB.x}
-                    y2={ADVANCED_BEACON_ORB.y}
-                    stroke="rgba(56,189,248,0.42)"
-                    strokeWidth="0.46"
-                    strokeLinecap="round"
-                  />
-                  {/* Smooth continuous white-cyan inner filament (zero choppy dashing!) */}
-                  <line
-                    x1={py.x}
-                    y1={py.tipY}
-                    x2={ADVANCED_BEACON_ORB.x}
-                    y2={ADVANCED_BEACON_ORB.y}
-                    stroke="rgba(224,242,254,0.88)"
-                    strokeWidth="0.16"
-                    strokeLinecap="round"
-                  />
-                  {/* 3 Smoothly Gliding Energy Pulses flowing continuously from crystal gem up into the Beacon Orb */}
-                  {[0, 1, 2].map((m) => {
-                    const p = (animClock * 0.55 + idx * 0.23 + m / 3) % 1;
-                    const mx = py.x + (ADVANCED_BEACON_ORB.x - py.x) * p;
-                    const my = py.tipY + (ADVANCED_BEACON_ORB.y - py.tipY) * p;
-                    const op = Math.sin(p * Math.PI) * 0.95;
-                    return (
-                      <circle
-                        key={`mote-${idx}-${m}`}
-                        cx={mx}
-                        cy={my}
-                        r={0.42}
-                        fill="#ffffff"
-                        opacity={op}
-                      />
-                    );
-                  })}
-                </g>
-              ))}
-            </svg>
+            {/* Real Pixel-Art Arcane Energy Streams flowing smoothly from each lit crystal gem tip into the Beacon Orb */}
+            {ADVANCED_PYLON_POSITIONS.slice(0, Math.min(3, litPylonsCount)).map((py, idx) => {
+              const dx = (ADVANCED_BEACON_ORB.x - py.x) * 18.2;
+              const dy = (ADVANCED_BEACON_ORB.y - py.tipY) * 5.6;
+              const lenPctW = Math.sqrt(dx * dx + dy * dy) / 18.2;
+              const angleDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
+              return (
+                <img
+                  key={`pylon-stream-${idx}`}
+                  src={LABYRINTH_ASSETS.pylonEnergyStream}
+                  alt=""
+                  aria-hidden="true"
+                  className="pointer-events-none absolute origin-left mix-blend-screen transition-opacity duration-700"
+                  style={{
+                    left: `${py.x}%`,
+                    top: `${py.tipY}%`,
+                    width: `${lenPctW}%`,
+                    height: '26px',
+                    transform: `translateY(-50%) rotate(${angleDeg}deg)`,
+                    opacity: 0.92,
+                    filter: 'contrast(1.15) saturate(1.18) drop-shadow(0 0 6px rgba(56,189,248,0.85))',
+                  }}
+                />
+              );
+            })}
 
             {/* Steady, Razor-Sharp Crystal Gem-Only Illumination (NO beating/pulsing!) */}
             {ADVANCED_PYLON_POSITIONS.slice(0, Math.min(3, litPylonsCount)).map((py, idx) => (
@@ -497,55 +471,39 @@ export function LoopingLabyrinthStage({
               </div>
             ))}
 
-            {/* Smoothly Awakening Beacon Armillary Core (continuous smooth rotation & steady glow — ZERO heart-beating!) */}
+            {/* Real Pixel-Art Beacon Armillary Core: Smoothly transitions from Awakening (Waves 2-3) -> Full Charge (Waves 4-5) */}
             <div
               className="absolute -translate-x-1/2 -translate-y-1/2 transition-all duration-1000"
               style={{ left: `${ADVANCED_BEACON_ORB.x}%`, top: `${ADVANCED_BEACON_ORB.y}%` }}
             >
-              <svg
-                viewBox="0 0 100 100"
-                className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 mix-blend-screen transition-all duration-1000"
+              {/* Awakening Celestial Clockwork Orb (smoothly brightens & rotates gently) */}
+              <img
+                src={LABYRINTH_ASSETS.beaconOrbAwakening}
+                alt="Beacon Awakening"
+                className="pointer-events-none mix-blend-screen transition-all duration-1000"
                 style={{
-                  width: `${34 + litPylonsCount * 14}px`,
-                  height: `${34 + litPylonsCount * 14}px`,
+                  width: `${46 + litPylonsCount * 10}px`,
+                  height: 'auto',
+                  opacity: (0.62 + chargeRatio * 0.38) * (1 - fullBlend * 0.55),
+                  transform: `rotate(${animClock * 16}deg)`,
+                  filter: 'contrast(1.12) saturate(1.15)',
                 }}
-              >
-                <defs>
-                  <radialGradient id="beacon-smooth-core" cx="50%" cy="50%" r="50%">
-                    <stop offset="0%" stopColor="#ffffff" stopOpacity="1" />
-                    <stop offset="32%" stopColor="#a5f3fc" stopOpacity={0.7 + chargeRatio * 0.28} />
-                    <stop offset="68%" stopColor={litPylonsCount >= 3 ? '#fde047' : '#38bdf8'} stopOpacity={0.28 + chargeRatio * 0.35} />
-                    <stop offset="100%" stopColor="#38bdf8" stopOpacity="0" />
-                  </radialGradient>
-                </defs>
-                {/* Steady luminous core aura */}
-                <circle cx="50" cy="50" r="46" fill="url(#beacon-smooth-core)" />
-                {/* Smoothly rotating outer armillary ring */}
-                <g transform={`rotate(${animClock * (28 + litPylonsCount * 22)} 50 50)`} opacity={0.42 + chargeRatio * 0.55}>
-                  <circle
-                    cx="50"
-                    cy="50"
-                    r="34"
-                    fill="none"
-                    stroke={litPylonsCount >= 3 ? '#fef08a' : '#67e8f9'}
-                    strokeWidth="1.6"
-                    strokeDasharray="12 6 4 6"
-                  />
-                </g>
-                {litPylonsCount >= 2 && (
-                  <g transform={`rotate(${-animClock * (40 + litPylonsCount * 24)} 50 50)`} opacity={0.55 + chargeRatio * 0.4}>
-                    <circle
-                      cx="50"
-                      cy="50"
-                      r="22"
-                      fill="none"
-                      stroke="#e0f2fe"
-                      strokeWidth="1.4"
-                      strokeDasharray="9 5"
-                    />
-                  </g>
-                )}
-              </svg>
+              />
+              {/* Overcharged Full-Charge Beacon Orb crossfading in on Waves 4-5 */}
+              {fullBlend > 0 && (
+                <img
+                  src={LABYRINTH_ASSETS.beaconOrbFull}
+                  alt="Beacon Full Charge"
+                  className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 mix-blend-screen transition-all duration-1000"
+                  style={{
+                    width: `${68 + litPylonsCount * 9}px`,
+                    height: 'auto',
+                    opacity: fullBlend,
+                    transform: `translate(-50%, -50%) rotate(${-animClock * 20}deg)`,
+                    filter: 'contrast(1.14) saturate(1.18) drop-shadow(0 0 12px rgba(253,224,71,0.85))',
+                  }}
+                />
+              )}
             </div>
           </div>
         );
