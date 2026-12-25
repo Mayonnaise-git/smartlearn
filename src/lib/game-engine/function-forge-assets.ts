@@ -3607,41 +3607,41 @@ export const FORGE_WEAPONS: Record<ForgeVisualTier, Record<ForgeWeaponType, Weap
       "src": "/images/function-forge/weapons/dusk-sword.png",
       "width": 232,
       "height": 91,
-      "socketX": 0.31,
-      "socketY": 0.5,
-      "socketR": 0.08
+      "socketX": 0.322,
+      "socketY": 0.493,
+      "socketR": 0.115
     },
     "bow": {
       "src": "/images/function-forge/weapons/dusk-bow.png",
       "width": 234,
       "height": 69,
-      "socketX": 0.5,
-      "socketY": 0.3,
-      "socketR": 0.09
+      "socketX": 0.495,
+      "socketY": 0.295,
+      "socketR": 0.145
     },
     "staff": {
       "src": "/images/function-forge/weapons/dusk-staff.png",
       "width": 233,
       "height": 86,
-      "socketX": 0.84,
-      "socketY": 0.5,
-      "socketR": 0.11
+      "socketX": 0.849,
+      "socketY": 0.484,
+      "socketR": 0.14
     },
     "dagger": {
       "src": "/images/function-forge/weapons/dusk-dagger.png",
       "width": 205,
       "height": 83,
-      "socketX": 0.36,
-      "socketY": 0.5,
-      "socketR": 0.09
+      "socketX": 0.365,
+      "socketY": 0.495,
+      "socketR": 0.125
     },
     "axe": {
       "src": "/images/function-forge/weapons/dusk-axe.png",
       "width": 220,
       "height": 121,
-      "socketX": 0.76,
-      "socketY": 0.5,
-      "socketR": 0.09
+      "socketX": 0.835,
+      "socketY": 0.417,
+      "socketR": 0.095
     }
   },
   "dread": {
@@ -3649,40 +3649,40 @@ export const FORGE_WEAPONS: Record<ForgeVisualTier, Record<ForgeWeaponType, Weap
       "src": "/images/function-forge/weapons/dread-sword.png",
       "width": 235,
       "height": 90,
-      "socketX": 0.31,
-      "socketY": 0.5,
-      "socketR": 0.08
+      "socketX": 0.334,
+      "socketY": 0.497,
+      "socketR": 0.12
     },
     "bow": {
       "src": "/images/function-forge/weapons/dread-bow.png",
       "width": 265,
       "height": 85,
-      "socketX": 0.5,
-      "socketY": 0.36,
-      "socketR": 0.09
+      "socketX": 0.543,
+      "socketY": 0.401,
+      "socketR": 0.13
     },
     "staff": {
       "src": "/images/function-forge/weapons/dread-staff.png",
       "width": 243,
       "height": 103,
       "socketX": 0.83,
-      "socketY": 0.5,
-      "socketR": 0.11
+      "socketY": 0.494,
+      "socketR": 0.125
     },
     "dagger": {
       "src": "/images/function-forge/weapons/dread-dagger.png",
       "width": 259,
       "height": 89,
-      "socketX": 0.35,
-      "socketY": 0.5,
-      "socketR": 0.09
+      "socketX": 0.333,
+      "socketY": 0.497,
+      "socketR": 0.125
     },
     "axe": {
       "src": "/images/function-forge/weapons/dread-axe.png",
       "width": 232,
       "height": 133,
-      "socketX": 0.76,
-      "socketY": 0.5,
+      "socketX": 0.787,
+      "socketY": 0.495,
       "socketR": 0.09
     }
   },
@@ -3691,41 +3691,41 @@ export const FORGE_WEAPONS: Record<ForgeVisualTier, Record<ForgeWeaponType, Weap
       "src": "/images/function-forge/weapons/blight-sword.png",
       "width": 323,
       "height": 134,
-      "socketX": 0.33,
-      "socketY": 0.5,
-      "socketR": 0.09
+      "socketX": 0.331,
+      "socketY": 0.49,
+      "socketR": 0.105
     },
     "bow": {
       "src": "/images/function-forge/weapons/blight-bow.png",
       "width": 239,
       "height": 124,
-      "socketX": 0.5,
-      "socketY": 0.34,
-      "socketR": 0.09
+      "socketX": 0.496,
+      "socketY": 0.326,
+      "socketR": 0.115
     },
     "staff": {
       "src": "/images/function-forge/weapons/blight-staff.png",
       "width": 322,
       "height": 115,
-      "socketX": 0.74,
-      "socketY": 0.5,
-      "socketR": 0.11
+      "socketX": 0.762,
+      "socketY": 0.498,
+      "socketR": 0.135
     },
     "dagger": {
       "src": "/images/function-forge/weapons/blight-dagger.png",
       "width": 288,
       "height": 106,
-      "socketX": 0.35,
-      "socketY": 0.5,
-      "socketR": 0.09
+      "socketX": 0.347,
+      "socketY": 0.486,
+      "socketR": 0.12
     },
     "axe": {
       "src": "/images/function-forge/weapons/blight-axe.png",
       "width": 287,
       "height": 159,
-      "socketX": 0.68,
-      "socketY": 0.5,
-      "socketR": 0.09
+      "socketX": 0.753,
+      "socketY": 0.488,
+      "socketR": 0.088
     }
   },
   "eden_cursed": {
@@ -3733,40 +3733,40 @@ export const FORGE_WEAPONS: Record<ForgeVisualTier, Record<ForgeWeaponType, Weap
       "src": "/images/function-forge/weapons/eden_cursed-sword.png",
       "width": 332,
       "height": 109,
-      "socketX": 0.33,
-      "socketY": 0.5,
-      "socketR": 0.09
+      "socketX": 0.322,
+      "socketY": 0.495,
+      "socketR": 0.105
     },
     "bow": {
       "src": "/images/function-forge/weapons/eden_cursed-bow.png",
       "width": 237,
       "height": 140,
-      "socketX": 0.5,
-      "socketY": 0.35,
-      "socketR": 0.09
+      "socketX": 0.498,
+      "socketY": 0.322,
+      "socketR": 0.11
     },
     "staff": {
       "src": "/images/function-forge/weapons/eden_cursed-staff.png",
       "width": 313,
       "height": 115,
-      "socketX": 0.74,
-      "socketY": 0.5,
-      "socketR": 0.11
+      "socketX": 0.768,
+      "socketY": 0.468,
+      "socketR": 0.145
     },
     "dagger": {
       "src": "/images/function-forge/weapons/eden_cursed-dagger.png",
-      "width": 286,
-      "height": 235,
-      "socketX": 0.35,
+      "width": 278,
+      "height": 222,
+      "socketX": 0.335,
       "socketY": 0.5,
-      "socketR": 0.09
+      "socketR": 0.115
     },
     "axe": {
       "src": "/images/function-forge/weapons/eden_cursed-axe.png",
       "width": 290,
       "height": 186,
-      "socketX": 0.68,
-      "socketY": 0.5,
+      "socketX": 0.72,
+      "socketY": 0.495,
       "socketR": 0.09
     }
   },
@@ -3775,41 +3775,41 @@ export const FORGE_WEAPONS: Record<ForgeVisualTier, Record<ForgeWeaponType, Weap
       "src": "/images/function-forge/weapons/eden_cleansed-sword.png",
       "width": 277,
       "height": 116,
-      "socketX": 0.32,
-      "socketY": 0.5,
-      "socketR": 0.08
+      "socketX": 0.323,
+      "socketY": 0.494,
+      "socketR": 0.105
     },
     "bow": {
       "src": "/images/function-forge/weapons/eden_cleansed-bow.png",
       "width": 282,
       "height": 106,
-      "socketX": 0.5,
-      "socketY": 0.32,
-      "socketR": 0.09
+      "socketX": 0.499,
+      "socketY": 0.198,
+      "socketR": 0.115
     },
     "staff": {
       "src": "/images/function-forge/weapons/eden_cleansed-staff.png",
       "width": 281,
       "height": 121,
-      "socketX": 0.76,
-      "socketY": 0.5,
-      "socketR": 0.1
+      "socketX": 0.744,
+      "socketY": 0.501,
+      "socketR": 0.11
     },
     "dagger": {
       "src": "/images/function-forge/weapons/eden_cleansed-dagger.png",
       "width": 248,
       "height": 107,
-      "socketX": 0.34,
-      "socketY": 0.5,
-      "socketR": 0.09
+      "socketX": 0.371,
+      "socketY": 0.491,
+      "socketR": 0.115
     },
     "axe": {
       "src": "/images/function-forge/weapons/eden_cleansed-axe.png",
       "width": 271,
       "height": 144,
-      "socketX": 0.75,
-      "socketY": 0.5,
-      "socketR": 0.09
+      "socketX": 0.739,
+      "socketY": 0.497,
+      "socketR": 0.095
     }
   }
 };

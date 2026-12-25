@@ -28,6 +28,7 @@ interface FunctionForgeStageProps {
   order: GeneratedForgeOrder;
   animState: ForgeStageAnimState;
   hoverIntensity: number; // 0..1 subtle glow while hovering options
+  isFatalCrack?: boolean; // true ONLY when last life is lost (triggers full explosion)
   smithDialogue: string;
   onEnterComplete?: () => void;
   onCarveComplete?: () => void;
@@ -56,11 +57,11 @@ const WEAPON_CENTER_Y = 272;
 
 // Real-world physical weapon scaling (max size inside cutting mat without obstructing background props)
 const WEAPON_PHYSICAL_BOUNDS: Record<ForgeWeaponType, { maxW: number; maxH: number }> = {
-  staff: { maxW: 595, maxH: 132 }, // Longest weapon across the mat
-  axe: { maxW: 535, maxH: 158 }, // Massive war axe (true heavy battle axe, not a hatchet)
-  sword: { maxW: 515, maxH: 130 }, // Full knight's broadsword / greatsword
-  bow: { maxW: 480, maxH: 136 }, // Full recurve warbow
-  dagger: { maxW: 295, maxH: 94 }, // Compact real-world dagger
+  staff: { maxW: 595, maxH: 132 },
+  axe: { maxW: 535, maxH: 158 },
+  sword: { maxW: 515, maxH: 130 },
+  bow: { maxW: 480, maxH: 136 },
+  dagger: { maxW: 295, maxH: 94 },
 };
 
 const STONE_MAT_X = 682;
@@ -73,7 +74,7 @@ const RUNE_BOX_CRYSTAL_COMPARTMENTS = [
   { x: 142, y: 272 }, // Top-middle blue/amber crystals compartment
 ] as const;
 
-// Normalized anchor points on the new extended-sleeve hand sprites
+// Normalized anchor points on the extended-sleeve hand sprites
 const CHISEL_TIP_ANCHOR_X = 0.036;
 const CHISEL_TIP_ANCHOR_Y = 0.502;
 const CHISEL_DRAW_W = 356;
@@ -86,6 +87,8 @@ const PINCH_DRAW_H = 360;
 
 const LEFT_STEADY_DRAW_W = 316;
 const LEFT_STEADY_DRAW_H = 331;
+const LEFT_STEADY_IDLE_X = 334;
+const LEFT_STEADY_IDLE_Y = 266;
 
 const SMITH_GRIP_ANCHOR_X = 0.21;
 const SMITH_GRIP_ANCHOR_Y = 0.48;
@@ -99,18 +102,22 @@ const REALM_GLOW_COLORS: Record<string, { core: string; glow: string; groove: st
   eden: { core: '#ecfdf5', glow: '#34d399', groove: '#064e3b' },
 };
 
+function clamp01(v: number): number {
+  return Math.max(0, Math.min(1, v));
+}
+
 function easeOutCubic(t: number): number {
-  const c = Math.max(0, Math.min(1, t));
+  const c = clamp01(t);
   return 1 - Math.pow(1 - c, 3);
 }
 
 function easeInOutQuad(t: number): number {
-  const c = Math.max(0, Math.min(1, t));
+  const c = clamp01(t);
   return c < 0.5 ? 2 * c * c : 1 - Math.pow(-2 * c + 2, 2) / 2;
 }
 
 function easeInQuad(t: number): number {
-  const c = Math.max(0, Math.min(1, t));
+  const c = clamp01(t);
   return c * c;
 }
 
@@ -118,6 +125,7 @@ export function FunctionForgeStage({
   order,
   animState,
   hoverIntensity,
+  isFatalCrack = false,
   smithDialogue,
   onEnterComplete,
   onCarveComplete,
@@ -130,6 +138,7 @@ export function FunctionForgeStage({
   const phaseStartRef = useRef<number>(performance.now());
   const phaseFiredRef = useRef<boolean>(false);
   const lastClinkIdxRef = useRef<number>(-1);
+  const lastIdleDustRef = useRef<number>(0);
   const particlesRef = useRef<SparkParticle[]>([]);
 
   // Offscreen buffers for recessed glyph compositing, progressive stroke mask & flat contact shadows
@@ -200,7 +209,7 @@ export function FunctionForgeStage({
     phaseFiredRef.current = false;
     lastClinkIdxRef.current = -1;
 
-    if (animState === 'entering' || animState === 'idle' || animState === 'carving') {
+    if (animState === 'entering') {
       if (!maskCanvasRef.current) {
         const mc = document.createElement('canvas');
         mc.width = 96;
@@ -209,25 +218,48 @@ export function FunctionForgeStage({
       }
       const mctx = maskCanvasRef.current.getContext('2d');
       mctx?.clearRect(0, 0, 96, 96);
-    }
-
-    if (animState === 'entering') {
       pixelSfx.playStoneScrape();
+    } else if (animState === 'idle') {
+      if (!maskCanvasRef.current) {
+        const mc = document.createElement('canvas');
+        mc.width = 96;
+        mc.height = 96;
+        maskCanvasRef.current = mc;
+      }
     } else if (animState === 'cracked') {
       pixelSfx.playRuneCrack();
-      for (let i = 0; i < 18; i += 1) {
-        const ang = (Math.PI * 2 * i) / 18 + Math.random() * 0.3;
-        const spd = 1.4 + Math.random() * 3.2;
-        particlesRef.current.push({
-          x: STONE_MAT_X,
-          y: STONE_MAT_Y,
-          vx: Math.cos(ang) * spd,
-          vy: Math.sin(ang) * spd - 0.8,
-          life: 0,
-          maxLife: 26 + Math.random() * 18,
-          size: 3 + Math.random() * 4,
-          color: i % 3 === 0 ? '#ef4444' : i % 3 === 1 ? '#1e1b2e' : '#f97316',
-        });
+      if (isFatalCrack) {
+        // Full catastrophic rune explosion ONLY on last life lost!
+        for (let i = 0; i < 34; i += 1) {
+          const ang = (Math.PI * 2 * i) / 34 + Math.random() * 0.25;
+          const spd = 2.2 + Math.random() * 5.2;
+          particlesRef.current.push({
+            x: STONE_MAT_X,
+            y: STONE_MAT_Y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 1.6,
+            life: 0,
+            maxLife: 30 + Math.random() * 22,
+            size: 3.5 + Math.random() * 5,
+            color: i % 3 === 0 ? '#ef4444' : i % 3 === 1 ? '#1e1b2e' : '#f97316',
+          });
+        }
+      } else {
+        // Non-fatal: crisp stone chips falling from the clean split-in-half fracture
+        for (let i = 0; i < 12; i += 1) {
+          const ang = -Math.PI * 0.85 + Math.random() * Math.PI * 0.7;
+          const spd = 0.8 + Math.random() * 2.1;
+          particlesRef.current.push({
+            x: STONE_MAT_X + (Math.random() - 0.5) * 14,
+            y: STONE_MAT_Y + (Math.random() - 0.5) * 18,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 0.5,
+            life: 0,
+            maxLife: 22 + Math.random() * 14,
+            size: 2.5 + Math.random() * 3,
+            color: i % 2 === 0 ? '#94a3b8' : '#475569',
+          });
+        }
       }
     } else if (animState === 'purifying') {
       pixelSfx.playEdenPurify();
@@ -246,7 +278,7 @@ export function FunctionForgeStage({
         });
       }
     }
-  }, [animState, order.orderNumber]);
+  }, [animState, order.orderNumber, isFatalCrack]);
 
   useEffect(() => {
     let rafId = 0;
@@ -288,7 +320,7 @@ export function FunctionForgeStage({
       sctx.fillRect(0, 0, bw, bh);
       sctx.restore();
 
-      // Pass 1: Tight contact ambient-occlusion crease directly under the resting edges
+      // Pass 1: Tight contact ambient-occlusion crease directly under resting edges
       if (liftPx < 10) {
         ctx.save();
         ctx.globalAlpha = Math.max(0, 0.46 * (1 - liftPx / 10));
@@ -311,25 +343,30 @@ export function FunctionForgeStage({
         return;
       }
       const ctx = canvas.getContext('2d');
-      if (!ctx) return;
+      if (!ctx) {
+        rafId = requestAnimationFrame(render);
+        return;
+      }
 
-      const elapsedMs = now - phaseStartRef.current;
+      // Clamp elapsedMs >= 0 so rAF frame-start timestamps earlier than performance.now() NEVER produce negative indices!
+      const elapsedMs = Math.max(0, now - phaseStartRef.current);
       const stoneGeom = FORGE_STONES[order.stoneId - 1] || { id: 1, cx: 0.5, cy: 0.5, r: 0.32 };
       const palette = REALM_GLOW_COLORS[order.stoneRealm] || REALM_GLOW_COLORS.dusk;
 
-      // Screen shake on crack, socket press-in, or Eden purification
+      // Screen shake on crack/explosion, socket lock-in press, or Eden purification
       let shakeX = 0;
       let shakeY = 0;
-      if (animState === 'cracked' && elapsedMs < 420) {
-        const mag = (1 - elapsedMs / 420) * 7;
+      if (animState === 'cracked' && elapsedMs < (isFatalCrack ? 560 : 240)) {
+        const dur = isFatalCrack ? 560 : 240;
+        const mag = (1 - elapsedMs / dur) * (isFatalCrack ? 11 : 4.5);
         shakeX = (Math.random() - 0.5) * mag * 2;
         shakeY = (Math.random() - 0.5) * mag * 2;
       } else if (animState === 'purifying' && elapsedMs < 500) {
         const mag = (1 - elapsedMs / 500) * 8;
         shakeX = (Math.random() - 0.5) * mag * 2;
         shakeY = (Math.random() - 0.5) * mag * 2;
-      } else if (animState === 'embedding' && elapsedMs > 720 && elapsedMs < 860) {
-        const mag = (1 - (elapsedMs - 720) / 140) * 4.5;
+      } else if (animState === 'embedding' && elapsedMs > 820 && elapsedMs < 960) {
+        const mag = (1 - (elapsedMs - 820) / 140) * 4;
         shakeX = (Math.random() - 0.5) * mag * 2;
         shakeY = (Math.random() - 0.5) * mag * 2;
       }
@@ -390,14 +427,14 @@ export function FunctionForgeStage({
         wDrawH = Math.round(weaponImg.naturalHeight * scale);
       }
 
-      // Compute weapon entrance offset when Master Runesmith slides it in from the right edge
+      // Natural unhurried weapon slide-in from Master Runesmith on the right (0..860ms)
       let weaponOffsetX = 0;
       let weaponLift = 0;
       if (animState === 'entering') {
-        const slideT = easeOutCubic(Math.min(1, elapsedMs / 560));
-        const startOffset = CANVAS_W - WEAPON_CENTER_X + wDrawW * 0.58;
+        const slideT = easeOutCubic(elapsedMs / 860);
+        const startOffset = CANVAS_W - WEAPON_CENTER_X + wDrawW * 0.56;
         weaponOffsetX = startOffset * (1 - slideT);
-        weaponLift = Math.sin(Math.min(1, elapsedMs / 560) * Math.PI) * 5;
+        weaponLift = Math.sin(clamp01(elapsedMs / 860) * Math.PI) * 5;
       }
 
       const wCenterX = WEAPON_CENTER_X + weaponOffsetX;
@@ -409,9 +446,10 @@ export function FunctionForgeStage({
       const flippedSocketX = 1 - weaponMeta.socketX;
       const socketCanvasX = wX + wDrawW * flippedSocketX;
       const socketCanvasY = wY + wDrawH * weaponMeta.socketY;
+      // Snug physical fit inside the weapon's socket rim (~1.0x exact socket diameter!)
       const socketPixelSize = Math.max(
-        28,
-        Math.min(48, Math.round(wDrawH * weaponMeta.socketR * 3.2))
+        20,
+        Math.min(36, Math.round(wDrawH * weaponMeta.socketR * 2.05))
       );
 
       // Subtle cursed shadow aura if Eden Cursed weapon not yet purified
@@ -446,23 +484,23 @@ export function FunctionForgeStage({
         ctx.restore();
       }
 
-      // Empty socket pulsing guide ring (when weapon is resting on mat waiting for rune)
+      // Empty socket subtle pulsing guide ring (when weapon is resting on mat waiting for rune)
       if (animState === 'idle' || animState === 'carving' || animState === 'cracked') {
         const pulse = 0.45 + 0.55 * Math.sin(now * 0.005);
         ctx.save();
         ctx.strokeStyle = order.isEdenCursedFinale
           ? `rgba(52, 211, 153, ${0.35 + 0.45 * pulse})`
           : palette.glow;
-        ctx.globalAlpha = 0.35 + 0.35 * pulse;
-        ctx.lineWidth = 2;
-        ctx.setLineDash([4, 3]);
+        ctx.globalAlpha = 0.32 + 0.32 * pulse;
+        ctx.lineWidth = 1.75;
+        ctx.setLineDash([3, 3]);
         ctx.beginPath();
-        ctx.arc(socketCanvasX, socketCanvasY, socketPixelSize * 0.54, 0, Math.PI * 2);
+        ctx.arc(socketCanvasX, socketCanvasY, socketPixelSize * 0.56, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
       }
 
-      // Helper to render the Rune Stone + Recessed Chiseled Glyph with flat silhouette contact shadow
+      // Helper to render the Rune Stone + Recessed Chiseled Glyph
       const stoneImg = getImage(getForgeStoneSrc(order.stoneRealm, order.stoneId));
       const glyphImg = getImage(order.glyph.src);
 
@@ -471,7 +509,8 @@ export function FunctionForgeStage({
         cy: number,
         size: number,
         revealMode: 'none' | 'guide' | 'masked' | 'full',
-        shadowLift = 0
+        shadowLift = 0,
+        embeddedInSocket = false
       ) => {
         if (!stoneImg) return;
         const aspect = stoneImg.naturalWidth / Math.max(1, stoneImg.naturalHeight);
@@ -480,11 +519,25 @@ export function FunctionForgeStage({
         const sx = cx - sw / 2;
         const sy = cy - sh / 2;
 
-        // Grounded silhouette contact shadow under stone (tight when flat on mat, softer when lifted)
-        drawSilhouetteContactShadow(ctx, stoneImg, sx, sy, sw, sh, false, shadowLift);
+        if (embeddedInSocket) {
+          // Physically recessed inside the weapon's circular socket rim!
+          ctx.save();
+          // Dark recessed well
+          ctx.fillStyle = 'rgba(5, 3, 9, 0.72)';
+          ctx.beginPath();
+          ctx.arc(cx, cy, size * 0.52, 0, Math.PI * 2);
+          ctx.fill();
 
-        // Draw stone sprite
-        ctx.drawImage(stoneImg, sx, sy, sw, sh);
+          // Clip rune stone cleanly inside the socket well so it looks genuinely inlaid!
+          ctx.beginPath();
+          ctx.arc(cx, cy, size * 0.49, 0, Math.PI * 2);
+          ctx.clip();
+          ctx.drawImage(stoneImg, sx, sy, sw, sh);
+        } else {
+          // Grounded silhouette contact shadow under stone resting on mat
+          drawSilhouetteContactShadow(ctx, stoneImg, sx, sy, sw, sh, false, shadowLift);
+          ctx.drawImage(stoneImg, sx, sy, sw, sh);
+        }
 
         // Recessed glyph placement strictly inside stone's flat face geometry
         const gCenterX = sx + sw * stoneGeom.cx;
@@ -546,7 +599,7 @@ export function FunctionForgeStage({
 
               ctx.save();
               ctx.shadowColor = palette.glow;
-              ctx.shadowBlur = revealMode === 'full' ? 10 : 14;
+              ctx.shadowBlur = revealMode === 'full' ? 8 : 12;
               ctx.drawImage(gbuf, gCenterX - gSize / 2, gCenterY - gSize / 2, gSize, gSize);
 
               // 3) Crisp bright white-hot inner core
@@ -572,6 +625,77 @@ export function FunctionForgeStage({
             }
           }
         }
+
+        if (embeddedInSocket) {
+          // Inner metallic rim shadow around the socket edge so the stone looks genuinely seated INSIDE
+          const rimGrad = ctx.createRadialGradient(
+            cx,
+            cy,
+            size * 0.34,
+            cx,
+            cy,
+            size * 0.51
+          );
+          rimGrad.addColorStop(0, 'rgba(0,0,0,0)');
+          rimGrad.addColorStop(0.75, 'rgba(8,6,14,0.28)');
+          rimGrad.addColorStop(1, 'rgba(0,0,0,0.72)');
+          ctx.fillStyle = rimGrad;
+          ctx.beginPath();
+          ctx.arc(cx, cy, size * 0.51, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          // Subtle luminous rim highlight catching the desk lamp
+          ctx.save();
+          ctx.strokeStyle = palette.glow;
+          ctx.globalAlpha = 0.45;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(cx, cy, size * 0.5, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      };
+
+      // Helper to render the Rune Stone SPLIT CLEANLY IN HALF on a non-fatal wrong answer!
+      const drawSplitRuneStone = (cx: number, cy: number, size: number, splitT: number) => {
+        if (!stoneImg) return;
+        const sep = easeOutCubic(splitT) * 14;
+        const tilt = easeOutCubic(splitT) * 0.16;
+
+        // Left half of the broken stone
+        ctx.save();
+        ctx.translate(cx - sep, cy + sep * 0.15);
+        ctx.rotate(-tilt);
+        ctx.beginPath();
+        ctx.moveTo(-size, -size);
+        ctx.lineTo(2, -size);
+        ctx.lineTo(-4, -size * 0.18);
+        ctx.lineTo(5, size * 0.08);
+        ctx.lineTo(-3, size * 0.32);
+        ctx.lineTo(1, size);
+        ctx.lineTo(-size, size);
+        ctx.closePath();
+        ctx.clip();
+        drawCompositeRuneStone(0, 0, size, 'masked', 0, false);
+        ctx.restore();
+
+        // Right half of the broken stone
+        ctx.save();
+        ctx.translate(cx + sep, cy + sep * 0.25);
+        ctx.rotate(tilt * 1.1);
+        ctx.beginPath();
+        ctx.moveTo(2, -size);
+        ctx.lineTo(size, -size);
+        ctx.lineTo(size, size);
+        ctx.lineTo(1, size);
+        ctx.lineTo(-3, size * 0.32);
+        ctx.lineTo(5, size * 0.08);
+        ctx.lineTo(-4, -size * 0.18);
+        ctx.closePath();
+        ctx.clip();
+        drawCompositeRuneStone(0, 0, size, 'masked', 0, false);
+        ctx.restore();
       };
 
       // 3. Hands & Stage State Machine
@@ -584,10 +708,10 @@ export function FunctionForgeStage({
       const crackImg = getImage(FORGE_STATIC_ASSETS.vfxRuneCrack);
       const purifyImg = getImage(FORGE_STATIC_ASSETS.vfxEdenPurify);
 
-      // Helper to draw right-side pinching hand anchored at its exact thumb-index pinch point
-      const drawRightPinchHand = (pinchX: number, pinchY: number, rotRad = 0) => {
-        if (!embedHandImg) return;
+      const drawRightPinchHand = (pinchX: number, pinchY: number, rotRad = 0, alpha = 1) => {
+        if (!embedHandImg || alpha <= 0.01) return;
         ctx.save();
+        ctx.globalAlpha = alpha;
         ctx.translate(pinchX, pinchY);
         if (rotRad !== 0) ctx.rotate(rotRad);
         ctx.drawImage(
@@ -600,10 +724,10 @@ export function FunctionForgeStage({
         ctx.restore();
       };
 
-      // Helper to draw mirrored left-side pinching hand (for reaching into the left crystal rune box!)
-      const drawLeftPinchHand = (pinchX: number, pinchY: number, rotRad = 0) => {
-        if (!embedHandImg) return;
+      const drawLeftPinchHand = (pinchX: number, pinchY: number, rotRad = 0, alpha = 1) => {
+        if (!embedHandImg || alpha <= 0.01) return;
         ctx.save();
+        ctx.globalAlpha = alpha;
         ctx.translate(pinchX, pinchY);
         if (rotRad !== 0) ctx.rotate(rotRad);
         ctx.scale(-1, 1);
@@ -623,76 +747,125 @@ export function FunctionForgeStage({
         STONE_MAT_X - STONE_SIZE / 2 + STONE_SIZE * stoneGeom.cx - glyphBoxSize / 2;
       const glyphOriginY =
         STONE_MAT_Y - STONE_SIZE / 2 + STONE_SIZE * stoneGeom.cy - glyphBoxSize / 2;
+      const safePath = order.glyph.strokePath.length > 0 ? order.glyph.strokePath : [[0.5, 0.5]];
+
+      // Helper to sample a normalized point along safePath for t in [0, 1]
+      const sampleStroke = (tNorm: number): { x: number; y: number; idx0: number } => {
+        const clamped = clamp01(tNorm);
+        const exactIdx = clamped * (safePath.length - 1);
+        const idx0 = Math.max(0, Math.min(safePath.length - 1, Math.floor(exactIdx)));
+        const idx1 = Math.max(0, Math.min(safePath.length - 1, idx0 + 1));
+        const frac = exactIdx - idx0;
+        const p0 = safePath[idx0];
+        const p1 = safePath[idx1];
+        return {
+          x: p0[0] + (p1[0] - p0[0]) * frac,
+          y: p0[1] + (p1[1] - p0[1]) * frac,
+          idx0,
+        };
+      };
 
       if (animState === 'entering') {
-        const ENTER_DURATION = 1180;
+        // Natural, unhurried 2450ms sequence where NEITHER hand ever disappears!
+        const ENTER_DURATION = 2450;
         const boxTarget =
           RUNE_BOX_CRYSTAL_COMPARTMENTS[order.stoneId % RUNE_BOX_CRYSTAL_COMPARTMENTS.length];
 
-        // A) Master Runesmith's gloved hand sliding the weapon in from the right edge (0..860ms)
-        if (smithHandImg && elapsedMs < 900) {
+        // A) Master Runesmith's gloved hand slides weapon in naturally (0..860ms), pauses (860..1040ms), withdraws (1040..1500ms)
+        if (smithHandImg && elapsedMs < 1520) {
           const gripTargetX = wX + wDrawW * 0.78;
           const gripTargetY = wCenterY + 4;
           let withdrawOffset = 0;
-          if (elapsedMs > 560) {
-            const wt = easeInOutQuad((elapsedMs - 560) / 340);
-            withdrawOffset = wt * (CANVAS_W - gripTargetX + 160);
+          if (elapsedMs > 1040) {
+            const wt = easeInOutQuad((elapsedMs - 1040) / 460);
+            withdrawOffset = wt * (CANVAS_W - gripTargetX + 180);
           }
           const hx = gripTargetX + withdrawOffset - SMITH_DRAW_W * SMITH_GRIP_ANCHOR_X;
           const hy = gripTargetY - SMITH_DRAW_H * SMITH_GRIP_ANCHOR_Y;
           ctx.drawImage(smithHandImg, hx, hy, SMITH_DRAW_W, SMITH_DRAW_H);
         }
 
-        // B) Adventurer's LEFT pinching hand picking a raw rune stone strictly from the crystal compartments
-        if (elapsedMs >= 160) {
-          const pickElapsed = elapsedMs - 160;
-          if (pickElapsed < 280) {
-            // Reach from bottom-left into the glowing crystal compartment
-            const t = easeOutCubic(pickElapsed / 280);
-            const startX = -40;
-            const startY = CANVAS_H + 30;
-            const px = startX + (boxTarget.x - startX) * t;
-            const py = startY + (boxTarget.y - startY) * t;
-            // Subtle crystal sparkle at the compartment as fingers approach
+        // B) Right chisel hand ALWAYS stays present resting calmly at lower-right and glides smoothly into ready position
+        if (chiselHandImg) {
+          const readyT = easeOutCubic(clamp01((elapsedMs - 1200) / 1100));
+          const firstPt = sampleStroke(0);
+          const readyTipX = glyphOriginX + firstPt.x * glyphBoxSize;
+          const readyTipY = glyphOriginY + firstPt.y * glyphBoxSize;
+          const startTipX = STONE_MAT_X + 145;
+          const startTipY = STONE_MAT_Y + 62;
+          const tipX = startTipX + (readyTipX - startTipX) * readyT;
+          const tipY = startTipY + (readyTipY - startTipY) * readyT;
+          ctx.drawImage(
+            chiselHandImg,
+            tipX - CHISEL_DRAW_W * CHISEL_TIP_ANCHOR_X,
+            tipY - CHISEL_DRAW_H * CHISEL_TIP_ANCHOR_Y,
+            CHISEL_DRAW_W,
+            CHISEL_DRAW_H
+          );
+        }
+
+        // C) Left hand continuous choreography (ZERO disappearing!):
+        // 0..420ms: Rests at lower-left edge -> 420..980ms: Reaches to crystal compartment
+        // 980..1150ms: Pinches raw stone -> 1150..1880ms: Carries stone in smooth arc to center mat
+        // 1880..2020ms: Sets stone flat on mat -> 2020..2450ms: Smoothly settles back into left-steady pose!
+        const leftRestPinchX = 285;
+        const leftRestPinchY = 395;
+
+        if (elapsedMs < 420) {
+          const t = easeOutCubic(elapsedMs / 420);
+          const px = 210 + (leftRestPinchX - 210) * t;
+          const py = 445 + (leftRestPinchY - 445) * t;
+          drawLeftPinchHand(px, py, -0.06);
+        } else if (elapsedMs < 980) {
+          const t = easeInOutQuad((elapsedMs - 420) / 560);
+          const px = leftRestPinchX + (boxTarget.x - leftRestPinchX) * t;
+          const py = leftRestPinchY + (boxTarget.y - leftRestPinchY) * t - Math.sin(t * Math.PI) * 24;
+          // Subtle glow on the crystal compartment as hand reaches in
+          ctx.save();
+          ctx.strokeStyle = palette.glow;
+          ctx.globalAlpha = 0.45 * t;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(boxTarget.x, boxTarget.y, 14 + (1 - t) * 10, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+          drawLeftPinchHand(px, py, -0.1 * t);
+        } else if (elapsedMs < 1150) {
+          // Natural pause pinching the crystal out of the compartment
+          drawCompositeRuneStone(boxTarget.x + 4, boxTarget.y + 2, 44, 'none', 4);
+          drawLeftPinchHand(boxTarget.x, boxTarget.y, -0.1);
+        } else if (elapsedMs < 1880) {
+          // Smooth unhurried arc carrying the blank rune stone to the center cutting mat
+          const t = easeInOutQuad((elapsedMs - 1150) / 730);
+          const arcLift = Math.sin(t * Math.PI) * 46;
+          const curX = boxTarget.x + (STONE_MAT_X - boxTarget.x) * t;
+          const curY = boxTarget.y + (STONE_MAT_Y - boxTarget.y) * t - arcLift;
+          const curSize = 44 + (STONE_SIZE - 44) * t;
+          drawCompositeRuneStone(curX, curY, curSize, 'none', arcLift);
+          drawLeftPinchHand(curX - 6, curY - 4, -0.1 * (1 - t) + 0.06 * Math.sin(t * Math.PI));
+        } else if (elapsedMs < 2020) {
+          // Gently sets the stone flat down on the mat
+          drawCompositeRuneStone(STONE_MAT_X, STONE_MAT_Y, STONE_SIZE, 'guide', 0);
+          drawLeftPinchHand(STONE_MAT_X - 6, STONE_MAT_Y - 4, 0);
+        } else {
+          // Smoothly glides back from the stone directly into the left steadying hand position (continuous crossfade!)
+          const t = easeInOutQuad((elapsedMs - 2020) / 430);
+          drawCompositeRuneStone(STONE_MAT_X, STONE_MAT_Y, STONE_SIZE, 'guide', 0);
+
+          const targetPinchX = LEFT_STEADY_IDLE_X + 275;
+          const targetPinchY = LEFT_STEADY_IDLE_Y + 70;
+          const curPinchX = STONE_MAT_X - 6 + (targetPinchX - (STONE_MAT_X - 6)) * t;
+          const curPinchY = STONE_MAT_Y - 4 + (targetPinchY - (STONE_MAT_Y - 4)) * t;
+
+          // Crossfade from pinching hand to open steadying hand mid-glide so hand NEVER vanishes!
+          drawLeftPinchHand(curPinchX, curPinchY, 0, 1 - t);
+          if (leftHandImg) {
             ctx.save();
-            ctx.strokeStyle = palette.glow;
-            ctx.globalAlpha = 0.5 * t;
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.arc(boxTarget.x, boxTarget.y, 16 + (1 - t) * 10, 0, Math.PI * 2);
-            ctx.stroke();
+            ctx.globalAlpha = t;
+            const lx = LEFT_STEADY_IDLE_X + (1 - t) * 70;
+            const ly = LEFT_STEADY_IDLE_Y + (1 - t) * 14;
+            ctx.drawImage(leftHandImg, lx, ly, LEFT_STEADY_DRAW_W, LEFT_STEADY_DRAW_H);
             ctx.restore();
-            drawLeftPinchHand(px, py, -0.12 * (1 - t));
-          } else if (pickElapsed < 780) {
-            // Carry blank rune stone in a smooth arc from crystal compartment to center cutting mat!
-            const t = easeInOutQuad((pickElapsed - 280) / 500);
-            const arcLift = Math.sin(t * Math.PI) * 48;
-            const curX = boxTarget.x + (STONE_MAT_X - boxTarget.x) * t;
-            const curY = boxTarget.y + (STONE_MAT_Y - boxTarget.y) * t - arcLift;
-            const curSize = 44 + (STONE_SIZE - 44) * t;
-            drawCompositeRuneStone(curX, curY, curSize, 'none', arcLift);
-            drawLeftPinchHand(curX - 6, curY - 4, 0.08 * Math.sin(t * Math.PI));
-          } else {
-            // Stone rests on mat; pinching hand withdraws cleanly down-left as idle hands glide in
-            const t = easeOutCubic(Math.min(1, (pickElapsed - 780) / 240));
-            drawCompositeRuneStone(STONE_MAT_X, STONE_MAT_Y, STONE_SIZE, 'guide', 0);
-            const px = STONE_MAT_X - 6 - t * 240;
-            const py = STONE_MAT_Y - 4 + t * 180;
-            if (t < 0.95) {
-              drawLeftPinchHand(px, py, 0);
-            }
-            // Right chisel hand glides smoothly into ready position from bottom-right
-            if (chiselHandImg) {
-              const tipX = STONE_MAT_X + 26 + (1 - t) * 150;
-              const tipY = STONE_MAT_Y + 4 + (1 - t) * 120;
-              ctx.drawImage(
-                chiselHandImg,
-                tipX - CHISEL_DRAW_W * CHISEL_TIP_ANCHOR_X,
-                tipY - CHISEL_DRAW_H * CHISEL_TIP_ANCHOR_Y,
-                CHISEL_DRAW_W,
-                CHISEL_DRAW_H
-              );
-            }
           }
         }
 
@@ -701,56 +874,91 @@ export function FunctionForgeStage({
           callbacksRef.current.onEnterComplete?.();
         }
       } else if (animState === 'idle') {
-        drawCompositeRuneStone(STONE_MAT_X, STONE_MAT_Y, STONE_SIZE, 'guide', 0);
+        // Active work-in-progress carving while waiting for the player's answer!
+        // Chisel steadily etches along the first ~32% of the glyph's actual strokes back-and-forth
+        const cycle = (now % 3400) / 3400;
+        const pingPong = cycle < 0.5 ? cycle * 2 : (1 - cycle) * 2;
+        const previewProgress = 0.04 + easeInOutQuad(pingPong) * 0.28;
+        const pt = sampleStroke(previewProgress);
 
-        // Long-sleeved POV hands anchored naturally from the bottom edge of the screen
-        const breathe = Math.sin(now * 0.0028) * 2.5;
+        // Reveal partial work-in-progress groove up to ~32% on the stone!
+        if (maskCanvasRef.current) {
+          const mctx = maskCanvasRef.current.getContext('2d');
+          if (mctx) {
+            mctx.fillStyle = '#ffffff';
+            mctx.beginPath();
+            mctx.arc(pt.x * 96, pt.y * 96, 10, 0, Math.PI * 2);
+            mctx.fill();
+          }
+        }
+
+        const tipX = glyphOriginX + pt.x * glyphBoxSize;
+        const tipY = glyphOriginY + pt.y * glyphBoxSize;
+
+        // Subtle stone-dust sparks flicking from the chisel tip while sketching
+        if (now - lastIdleDustRef.current > 240) {
+          lastIdleDustRef.current = now;
+          particlesRef.current.push({
+            x: tipX,
+            y: tipY,
+            vx: (Math.random() - 0.5) * 1.4,
+            vy: -0.6 - Math.random() * 1.0,
+            life: 0,
+            maxLife: 16 + Math.random() * 10,
+            size: 2 + Math.random() * 1.5,
+            color: Math.random() > 0.4 ? '#fef08a' : palette.glow,
+          });
+        }
+
+        // Draw stone with faint blueprint guide + partial live chiseled groove
+        drawCompositeRuneStone(STONE_MAT_X, STONE_MAT_Y, STONE_SIZE, 'guide', 0);
+        drawCompositeRuneStone(STONE_MAT_X, STONE_MAT_Y, STONE_SIZE, 'masked', 0);
+
+        const breathe = Math.sin(now * 0.0028) * 2;
         if (leftHandImg) {
-          ctx.drawImage(leftHandImg, 326, 266 + breathe, LEFT_STEADY_DRAW_W, LEFT_STEADY_DRAW_H);
+          ctx.drawImage(
+            leftHandImg,
+            LEFT_STEADY_IDLE_X,
+            LEFT_STEADY_IDLE_Y + breathe,
+            LEFT_STEADY_DRAW_W,
+            LEFT_STEADY_DRAW_H
+          );
         }
         if (chiselHandImg) {
-          const tipTargetX = STONE_MAT_X + 26;
-          const tipTargetY = STONE_MAT_Y + 4 + breathe;
+          const microX = Math.sin(now * 0.04) * 1.1;
+          const microY = Math.cos(now * 0.05) * 1.1;
           ctx.drawImage(
             chiselHandImg,
-            tipTargetX - CHISEL_DRAW_W * CHISEL_TIP_ANCHOR_X,
-            tipTargetY - CHISEL_DRAW_H * CHISEL_TIP_ANCHOR_Y,
+            tipX - CHISEL_DRAW_W * CHISEL_TIP_ANCHOR_X + microX,
+            tipY - CHISEL_DRAW_H * CHISEL_TIP_ANCHOR_Y + microY,
             CHISEL_DRAW_W,
             CHISEL_DRAW_H
           );
         }
       } else if (animState === 'carving') {
-        const CARVE_DURATION = 1050;
-        const progress = Math.min(1, elapsedMs / CARVE_DURATION);
-        const path = order.glyph.strokePath.length > 0 ? order.glyph.strokePath : [[0.5, 0.5]];
-        const exactIdx = progress * (path.length - 1);
-        const idx0 = Math.floor(exactIdx);
-        const idx1 = Math.min(path.length - 1, idx0 + 1);
-        const frac = exactIdx - idx0;
-
-        const p0 = path[idx0];
-        const p1 = path[idx1];
-        const normX = p0[0] + (p1[0] - p0[0]) * frac;
-        const normY = p0[1] + (p1[1] - p0[1]) * frac;
+        // Player answered correctly! Finish carving 100% of the exact glyph strokes!
+        const CARVE_DURATION = 1150;
+        const progress = clamp01(elapsedMs / CARVE_DURATION);
+        const pt = sampleStroke(progress);
 
         if (maskCanvasRef.current) {
           const mctx = maskCanvasRef.current.getContext('2d');
           if (mctx) {
             mctx.fillStyle = '#ffffff';
-            for (let k = 0; k <= idx0; k += 1) {
-              const wp = path[k];
+            for (let k = 0; k <= pt.idx0; k += 1) {
+              const wp = safePath[k];
               mctx.beginPath();
               mctx.arc(wp[0] * 96, wp[1] * 96, 13, 0, Math.PI * 2);
               mctx.fill();
             }
             mctx.beginPath();
-            mctx.arc(normX * 96, normY * 96, 13, 0, Math.PI * 2);
+            mctx.arc(pt.x * 96, pt.y * 96, 13, 0, Math.PI * 2);
             mctx.fill();
           }
         }
 
-        const tipX = glyphOriginX + normX * glyphBoxSize;
-        const tipY = glyphOriginY + normY * glyphBoxSize;
+        const tipX = glyphOriginX + pt.x * glyphBoxSize;
+        const tipY = glyphOriginY + pt.y * glyphBoxSize;
 
         const clinkBucket = Math.floor(progress * 6);
         if (clinkBucket > lastClinkIdxRef.current && progress < 0.98) {
@@ -784,12 +992,16 @@ export function FunctionForgeStage({
           ctx.restore();
         }
 
-        // Left steadying hand holding stone firmly
         if (leftHandImg) {
-          ctx.drawImage(leftHandImg, 340, 268, LEFT_STEADY_DRAW_W, LEFT_STEADY_DRAW_H);
+          ctx.drawImage(
+            leftHandImg,
+            LEFT_STEADY_IDLE_X + 8,
+            LEFT_STEADY_IDLE_Y + 2,
+            LEFT_STEADY_DRAW_W,
+            LEFT_STEADY_DRAW_H
+          );
         }
 
-        // Right chisel hand tracking exact stroke tip with micro-vibration
         if (chiselHandImg) {
           const vibX = Math.sin(now * 0.09) * 1.8;
           const vibY = Math.cos(now * 0.11) * 1.8;
@@ -807,67 +1019,68 @@ export function FunctionForgeStage({
           callbacksRef.current.onCarveComplete?.();
         }
       } else if (animState === 'embedding') {
-        // Multi-stage tactile socket placement:
-        // 0..180ms: Pinch hand grabs carved stone on mat
-        // 180..620ms: Lift in arc & orient fingers directly above exact weapon socket
-        // 620..760ms: Press firmly DOWN into the socket slot with lock-in ignition!
-        // 760..980ms: Release stone seated inside socket and withdraw hand cleanly off bottom-right
-        const EMBED_DURATION = 980;
-        const progress = Math.min(1, elapsedMs / EMBED_DURATION);
+        // Tactile unhurried socket placement (1180ms) — left hand stays calmly anchored on the mat!
+        const EMBED_DURATION = 1180;
+        const progress = clamp01(elapsedMs / EMBED_DURATION);
 
-        if (elapsedMs < 180) {
-          const grabT = easeOutCubic(elapsedMs / 180);
+        // Keep left steadying hand naturally relaxing back slightly on the left side (never disappears!)
+        if (leftHandImg) {
+          const relaxT = easeOutCubic(Math.min(1, elapsedMs / 450));
+          ctx.drawImage(
+            leftHandImg,
+            LEFT_STEADY_IDLE_X - relaxT * 36,
+            LEFT_STEADY_IDLE_Y + relaxT * 28,
+            LEFT_STEADY_DRAW_W,
+            LEFT_STEADY_DRAW_H
+          );
+        }
+
+        if (elapsedMs < 240) {
+          // Right hand transitions smoothly to pinch the finished rune stone
+          const grabT = easeOutCubic(elapsedMs / 240);
           drawCompositeRuneStone(STONE_MAT_X, STONE_MAT_Y, STONE_SIZE, 'full', 0);
-          const px = STONE_MAT_X + 12 + (1 - grabT) * 150;
-          const py = STONE_MAT_Y + (1 - grabT) * 110;
+          const px = STONE_MAT_X + 10 + (1 - grabT) * 150;
+          const py = STONE_MAT_Y + (1 - grabT) * 105;
           drawRightPinchHand(px, py, 0.06 * (1 - grabT));
-        } else if (elapsedMs < 620) {
-          const moveT = easeInOutQuad((elapsedMs - 180) / 440);
-          const hoverSocketY = socketCanvasY - 16;
-          const arcLift = Math.sin(moveT * Math.PI) * 38 + moveT * 16;
+        } else if (elapsedMs < 720) {
+          // Lift stone in a natural arc & orient fingers directly above exact weapon socket
+          const moveT = easeInOutQuad((elapsedMs - 240) / 480);
+          const hoverSocketY = socketCanvasY - 18;
+          const arcLift = Math.sin(moveT * Math.PI) * 38 + moveT * 18;
           const curX = STONE_MAT_X + (socketCanvasX - STONE_MAT_X) * moveT;
-          const curY = STONE_MAT_Y + (hoverSocketY - STONE_MAT_Y) * moveT - Math.sin(moveT * Math.PI) * 32;
+          const curY =
+            STONE_MAT_Y + (hoverSocketY - STONE_MAT_Y) * moveT - Math.sin(moveT * Math.PI) * 30;
           const curSize = STONE_SIZE + (socketPixelSize - STONE_SIZE) * moveT;
 
-          drawCompositeRuneStone(curX, curY, curSize, 'full', arcLift);
-          // Rotate wrist slightly downward as hand aligns over the socket
-          drawRightPinchHand(curX + 6, curY - 2, -0.14 * moveT);
-        } else if (elapsedMs < 760) {
-          // Firm downward press into the exact socket slot!
-          const pressT = easeInQuad((elapsedMs - 620) / 140);
-          const curY = socketCanvasY - 16 * (1 - pressT);
-          const lift = 16 * (1 - pressT);
+          drawCompositeRuneStone(curX, curY, curSize, 'full', arcLift, false);
+          drawRightPinchHand(curX + 4, curY - 2, -0.14 * moveT);
+        } else if (elapsedMs < 880) {
+          // Firm downward press directly INTO the exact socket well!
+          const pressT = easeInQuad((elapsedMs - 720) / 160);
+          const curY = socketCanvasY - 18 * (1 - pressT);
+          const lift = 18 * (1 - pressT);
 
-          // Dark recessed socket bezel shadow
-          ctx.save();
-          ctx.fillStyle = `rgba(0, 0, 0, ${0.55 * pressT})`;
-          ctx.beginPath();
-          ctx.arc(socketCanvasX, socketCanvasY, socketPixelSize * 0.53, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
-
-          drawCompositeRuneStone(socketCanvasX, curY, socketPixelSize, 'full', lift);
-          drawRightPinchHand(socketCanvasX + 6, curY - 2, -0.14 + 0.06 * pressT);
+          drawCompositeRuneStone(
+            socketCanvasX,
+            curY,
+            socketPixelSize,
+            'full',
+            lift,
+            pressT > 0.72
+          );
+          drawRightPinchHand(socketCanvasX + 4, curY - 2, -0.14 + 0.06 * pressT);
         } else {
-          // Locked in! Trigger ignition shockwave & withdraw hand smoothly off bottom-right
+          // Physically inlaid inside the socket! Ignition shockwave + smooth hand withdrawal
           if (lastClinkIdxRef.current < 99) {
             lastClinkIdxRef.current = 99;
             pixelSfx.playSocketLockIn();
           }
-          const outT = easeOutCubic((elapsedMs - 760) / 220);
+          const outT = easeOutCubic((elapsedMs - 880) / 300);
 
-          ctx.save();
-          ctx.fillStyle = 'rgba(0, 0, 0, 0.52)';
-          ctx.beginPath();
-          ctx.arc(socketCanvasX, socketCanvasY, socketPixelSize * 0.53, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
+          drawCompositeRuneStone(socketCanvasX, socketCanvasY, socketPixelSize, 'full', 0, true);
 
-          drawCompositeRuneStone(socketCanvasX, socketCanvasY, socketPixelSize, 'full', 0);
-
-          // Ignition shockwave ring bursting from socket
           if (ignitionImg) {
-            const bSize = 68 + outT * 155;
+            const bSize = 62 + outT * 140;
             ctx.save();
             ctx.globalCompositeOperation = 'lighter';
             ctx.globalAlpha = Math.max(0, 1 - outT * 0.72);
@@ -881,9 +1094,8 @@ export function FunctionForgeStage({
             ctx.restore();
           }
 
-          // Hand withdraws cleanly down-right (sleeve stays connected to edge!)
-          const wx = socketCanvasX + 6 + outT * 260;
-          const wy = socketCanvasY - 2 + outT * 220;
+          const wx = socketCanvasX + 4 + outT * 270;
+          const wy = socketCanvasY - 2 + outT * 230;
           drawRightPinchHand(wx, wy, -0.08 + outT * 0.12);
         }
 
@@ -893,9 +1105,9 @@ export function FunctionForgeStage({
         }
       } else if (animState === 'purifying') {
         const PURIFY_DURATION = 1150;
-        const progress = Math.min(1, elapsedMs / PURIFY_DURATION);
+        const progress = clamp01(elapsedMs / PURIFY_DURATION);
 
-        drawCompositeRuneStone(socketCanvasX, socketCanvasY, socketPixelSize, 'full', 0);
+        drawCompositeRuneStone(socketCanvasX, socketCanvasY, socketPixelSize, 'full', 0, true);
 
         if (purifyImg) {
           const burstScale = 140 + easeOutCubic(progress) * 280;
@@ -923,42 +1135,53 @@ export function FunctionForgeStage({
           callbacksRef.current.onPurifyComplete?.();
         }
       } else if (animState === 'socketed') {
-        ctx.save();
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.52)';
-        ctx.beginPath();
-        ctx.arc(socketCanvasX, socketCanvasY, socketPixelSize * 0.53, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-
-        drawCompositeRuneStone(socketCanvasX, socketCanvasY, socketPixelSize, 'full', 0);
+        // Seated glowing rune stone physically inlaid inside the weapon's socket well!
+        drawCompositeRuneStone(socketCanvasX, socketCanvasY, socketPixelSize, 'full', 0, true);
 
         const pulse = 0.5 + 0.5 * Math.sin(now * 0.006);
         ctx.save();
         ctx.strokeStyle = palette.glow;
-        ctx.globalAlpha = 0.3 + 0.35 * pulse;
-        ctx.lineWidth = 2;
+        ctx.globalAlpha = 0.28 + 0.32 * pulse;
+        ctx.lineWidth = 1.75;
         ctx.beginPath();
-        ctx.arc(socketCanvasX, socketCanvasY, socketPixelSize * (0.58 + 0.08 * pulse), 0, Math.PI * 2);
+        ctx.arc(socketCanvasX, socketCanvasY, socketPixelSize * (0.54 + 0.06 * pulse), 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
       } else if (animState === 'cracked') {
-        const CRACK_DURATION = 860;
-        const progress = Math.min(1, elapsedMs / CRACK_DURATION);
+        const CRACK_DURATION = isFatalCrack ? 1050 : 880;
+        const progress = clamp01(elapsedMs / CRACK_DURATION);
 
-        drawCompositeRuneStone(STONE_MAT_X, STONE_MAT_Y, STONE_SIZE, 'guide', 0);
-
-        if (crackImg) {
-          const cSize = 115 + easeOutCubic(progress) * 45;
-          ctx.save();
-          ctx.globalAlpha = Math.max(0, 1 - progress * 0.55);
-          ctx.drawImage(crackImg, STONE_MAT_X - cSize / 2, STONE_MAT_Y - cSize / 2, cSize, cSize);
-          ctx.restore();
+        if (isFatalCrack) {
+          // LAST LIFE LOST: Full dramatic rune explosion!
+          if (progress < 0.35) {
+            drawSplitRuneStone(STONE_MAT_X, STONE_MAT_Y, STONE_SIZE, progress / 0.35);
+          }
+          if (crackImg) {
+            const cSize = 135 + easeOutCubic(progress) * 95;
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, 1 - progress * 0.55);
+            ctx.drawImage(crackImg, STONE_MAT_X - cSize / 2, STONE_MAT_Y - cSize / 2, cSize, cSize);
+            ctx.restore();
+          }
+        } else {
+          // NON-FATAL WRONG ANSWER: Cleanly cracks & splits the carved rune stone in half on the mat!
+          drawSplitRuneStone(STONE_MAT_X, STONE_MAT_Y, STONE_SIZE, Math.min(1, progress * 1.8));
         }
 
+        // Both hands recoil slightly without disappearing
+        const recoil = easeOutCubic(Math.min(1, progress * 1.4)) * (isFatalCrack ? 52 : 28);
+        if (leftHandImg) {
+          ctx.drawImage(
+            leftHandImg,
+            LEFT_STEADY_IDLE_X - recoil * 0.7,
+            LEFT_STEADY_IDLE_Y + recoil * 0.45,
+            LEFT_STEADY_DRAW_W,
+            LEFT_STEADY_DRAW_H
+          );
+        }
         if (chiselHandImg) {
-          const recoil = easeOutCubic(progress) * 32;
-          const tipX = STONE_MAT_X + 32 + recoil;
-          const tipY = STONE_MAT_Y + 2 - recoil * 0.3;
+          const tipX = STONE_MAT_X + 28 + recoil;
+          const tipY = STONE_MAT_Y + 4 + recoil * 0.35;
           ctx.drawImage(
             chiselHandImg,
             tipX - CHISEL_DRAW_W * CHISEL_TIP_ANCHOR_X,
@@ -1000,7 +1223,7 @@ export function FunctionForgeStage({
 
     rafId = requestAnimationFrame(render);
     return () => cancelAnimationFrame(rafId);
-  }, [order, animState, hoverIntensity]);
+  }, [order, animState, hoverIntensity, isFatalCrack]);
 
   const tierCfg = FORGE_TIERS[order.question.tier];
   const weaponTitle =
@@ -1028,7 +1251,7 @@ export function FunctionForgeStage({
         cloLabel={order.question.cloFocus}
       />
 
-      {/* Bottom-Left Weapon & Active Rune Tag (subtle physical workbench plaque) */}
+      {/* Bottom-Left Weapon & Active Rune Tag */}
       <div className="pointer-events-none absolute bottom-2 left-2.5 z-20 flex flex-wrap items-center gap-1.5">
         <span
           className={`rounded-sm border px-2 py-0.5 font-mono text-[10px] font-black uppercase tracking-wider shadow-md backdrop-blur-[2px] ${
@@ -1063,8 +1286,10 @@ export function FunctionForgeStage({
                   : animState === 'socketed'
                     ? 'RUNE EMBEDDED'
                     : animState === 'cracked'
-                      ? 'RUNE CRACKED!'
-                      : 'AWAITING CODE'}
+                      ? isFatalCrack
+                        ? 'RUNE SHATTERED!'
+                        : 'RUNE SPLIT IN HALF'
+                      : `CARVING ${order.glyph.symbol}...`}
         </span>
       </div>
     </div>

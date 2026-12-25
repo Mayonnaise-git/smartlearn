@@ -175,7 +175,10 @@ export function FunctionForgeGame({
       setStageAnim('cracked');
       setFeedback({
         isCorrect: false,
-        message: `Rune fracture! The ${currentOrder.glyph.symbol} etch cracked on the anvil.`,
+        message:
+          nextHearts <= 0
+            ? `Catastrophic rune overload! The ${currentOrder.glyph.symbol} rune shattered on the workbench!`
+            : `Slip of the chisel! Your ${currentOrder.glyph.symbol} rune split cleanly in half.`,
         explanation: currentOrder.question.explanation,
       });
     }
@@ -385,6 +388,7 @@ export function FunctionForgeGame({
           order={currentOrder}
           animState={stageAnim}
           hoverIntensity={hoverIntensity}
+          isFatalCrack={hearts <= 0}
           smithDialogue={smithDialogue}
           onEnterComplete={handleEnterComplete}
           onCarveComplete={handleCarveComplete}
