@@ -120,13 +120,10 @@ const LEFT_GRIP_DRAW_H = 336;
 const LEFT_GRIP_AX = 0.84;
 const LEFT_GRIP_AY = 0.20;
 
-// Open blue-steel & brass chest overlay calibrated directly over workbench-bg.png's left chest
-const CHEST_DRAW_W = 340;
-const CHEST_DRAW_H = 352;
-const CHEST_X = -48;
-const CHEST_Y = -58;
-const CHEST_OPENING_X = 148;
-const CHEST_OPENING_Y = 146;
+// Exact interior opening of the embedded left chest on workbench-bg-chest-open.png (1365x420 cover-fit)
+const CHEST_OPENING_X = 215;
+const CHEST_OPENING_Y = 176;
+const CHEST_FRONT_RIM_Y = 202;
 
 // Master Runesmith's pixel-locked 3-frame diagonal LEFT ARM (1256x717 at 0.61x natural unstretched scale):
 // smith-left-grip.png -> smith-left-release.png -> smith-left-open.png share the exact same crop box (0px forearm/bracer shift!).
@@ -247,7 +244,7 @@ export function FunctionForgeStage({
     const weaponSrc = FORGE_WEAPONS[order.weaponTier][order.weaponType].src;
     const urls = [
       FORGE_STATIC_ASSETS.workbenchBg,
-      FORGE_STATIC_ASSETS.chestOpen,
+      FORGE_STATIC_ASSETS.workbenchBgChestOpen,
       FORGE_STATIC_ASSETS.handLeftSteady,
       FORGE_STATIC_ASSETS.handLeftGrip,
       FORGE_STATIC_ASSETS.handRightChisel,
@@ -483,15 +480,22 @@ export function FunctionForgeStage({
         ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
         ctx.translate(shakeX, shakeY);
 
-        // 1. Workbench POV Background (ALWAYS keeps its true natural warm-lamp colors — never altered by Crow!)
-        const bgImg = getImage(FORGE_STATIC_ASSETS.workbenchBg);
-        if (bgImg) {
-          const scale = Math.max(CANVAS_W / bgImg.naturalWidth, CANVAS_H / bgImg.naturalHeight);
-          const drawW = bgImg.naturalWidth * scale;
-          const drawH = bgImg.naturalHeight * scale;
-          const dx = (CANVAS_W - drawW) / 2;
-          const dy = Math.min(0, (CANVAS_H - drawH) * 0.9);
-          ctx.drawImage(bgImg, dx, dy, drawW, drawH);
+        // 1. Workbench POV Background (embedded in-place open-chest background when stowing — zero double chest!)
+        const bgClosedImg = getImage(FORGE_STATIC_ASSETS.workbenchBg);
+        const bgOpenImg = getImage(FORGE_STATIC_ASSETS.workbenchBgChestOpen);
+        const showOpenChestBg = animState === 'socketed' && elapsedMs >= 220 && elapsedMs < 1660;
+        const activeBgImg = showOpenChestBg && bgOpenImg ? bgOpenImg : bgClosedImg;
+        let bgDrawX = 0;
+        let bgDrawY = 0;
+        let bgDrawW = CANVAS_W;
+        let bgDrawH = CANVAS_H;
+        if (activeBgImg) {
+          const scale = Math.max(CANVAS_W / activeBgImg.naturalWidth, CANVAS_H / activeBgImg.naturalHeight);
+          bgDrawW = activeBgImg.naturalWidth * scale;
+          bgDrawH = activeBgImg.naturalHeight * scale;
+          bgDrawX = (CANVAS_W - bgDrawW) / 2;
+          bgDrawY = Math.min(0, (CANVAS_H - bgDrawH) * 0.9);
+          ctx.drawImage(activeBgImg, bgDrawX, bgDrawY, bgDrawW, bgDrawH);
         } else {
           ctx.fillStyle = '#141923';
           ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
@@ -565,13 +569,11 @@ export function FunctionForgeStage({
         const smithThumbsUpImg = getImage(FORGE_STATIC_ASSETS.handSmithThumbsUp);
         const smithThumbsDownImg = getImage(FORGE_STATIC_ASSETS.handSmithThumbsDown);
         const leftGripImg = getImage(FORGE_STATIC_ASSETS.handLeftGrip);
-        const chestOpenImg = getImage(FORGE_STATIC_ASSETS.chestOpen);
 
-        // Chest stowage state when a weapon is successfully socketed (adventurer's left hand tucks it inside the left chest!)
+        // Chest stowage state when a weapon is successfully socketed (adventurer's left hand tucks it inside the embedded left chest!)
         let weaponScale = 1;
         let weaponAlpha = 1;
         let weaponHidden = false;
-        let isChestOpen = false;
         let stowHandVisible = false;
         let stowHandX = 0;
         let stowHandY = 0;
@@ -585,49 +587,44 @@ export function FunctionForgeStage({
           const handOffY = CANVAS_H + 110;
 
           if (elapsedMs < 380) {
-            // Brief celebration moment on the mat before stowing
-            isChestOpen = elapsedMs > 220;
+            // Brief celebration moment on the mat as the embedded chest lid opens
           } else if (elapsedMs < 720) {
-            // Chest opens & adventurer's left gripping hand reaches smoothly onto the finished weapon
-            isChestOpen = true;
+            // Adventurer's left gripping hand reaches smoothly onto the finished weapon
             stowHandVisible = true;
             const t = smootherstep((elapsedMs - 380) / 340);
             stowHandX = quadBezier(handOffX, 340, stowGripX, t);
             stowHandY = quadBezier(handOffY, 370, stowGripY, t);
             stowHandAngle = -0.18 * (1 - t);
           } else if (elapsedMs < 1380) {
-            // Adventurer's left hand lifts the finished weapon + locked rune stone and carries it up-left into the open chest!
-            isChestOpen = true;
+            // Adventurer's left hand lifts the finished weapon + locked rune stone and carries it up-left to the open chest!
             stowHandVisible = true;
             const t = smootherstep((elapsedMs - 720) / 660);
-            const ctrlX = (WEAPON_CENTER_X + CHEST_OPENING_X) * 0.5 - 40;
-            const ctrlY = Math.min(WEAPON_CENTER_Y, CHEST_OPENING_Y) - 68;
-            wCenterX = quadBezier(WEAPON_CENTER_X, ctrlX, CHEST_OPENING_X + 18, t);
-            wCenterY = quadBezier(WEAPON_CENTER_Y, ctrlY, CHEST_OPENING_Y - 12, t);
-            weaponScale = 1 - t * 0.58;
-            weaponTilt = -0.34 * t;
-            weaponLift = Math.sin(t * Math.PI) * 34;
+            const ctrlX = (WEAPON_CENTER_X + CHEST_OPENING_X) * 0.5 - 30;
+            const ctrlY = Math.min(WEAPON_CENTER_Y, CHEST_OPENING_Y) - 62;
+            wCenterX = quadBezier(WEAPON_CENTER_X, ctrlX, CHEST_OPENING_X + 12, t);
+            wCenterY = quadBezier(WEAPON_CENTER_Y, ctrlY, CHEST_OPENING_Y - 14, t);
+            weaponScale = 1 - t * 0.62;
+            weaponTilt = -0.32 * t;
+            weaponLift = Math.sin(t * Math.PI) * 32;
             stowHandX = wCenterX - wDrawW * 0.14 * weaponScale;
             stowHandY = wCenterY + 4 * weaponScale;
             stowHandAngle = weaponTilt * 0.65;
           } else if (elapsedMs < 1660) {
-            // Weapon slides smoothly DOWN inside the dark chest interior behind the front brass wall; hand releases & retracts
-            isChestOpen = true;
+            // Weapon slides smoothly DOWN inside the embedded chest interior behind the front brass wall; hand retracts
             tuckIntoChest = true;
             stowHandVisible = true;
             const t = smootherstep((elapsedMs - 1380) / 280);
-            wCenterX = CHEST_OPENING_X + 18 - t * 14;
-            wCenterY = CHEST_OPENING_Y - 12 + t * 54;
-            weaponScale = 0.42 * (1 - t * 0.35);
-            weaponTilt = -0.34 - t * 0.14;
-            weaponAlpha = Math.max(0, 1 - Math.max(0, (t - 0.55) / 0.45));
+            wCenterX = CHEST_OPENING_X + 12 - t * 10;
+            wCenterY = CHEST_OPENING_Y - 14 + t * 56;
+            weaponScale = 0.38 * (1 - t * 0.35);
+            weaponTilt = -0.32 - t * 0.14;
+            weaponAlpha = Math.max(0, 1 - Math.max(0, (t - 0.52) / 0.48));
             stowHandX = CHEST_OPENING_X - t * 110;
-            stowHandY = CHEST_OPENING_Y - 8 + t * 240;
+            stowHandY = CHEST_OPENING_Y - 8 + t * 230;
             stowHandAngle = -0.22 - t * 0.18;
           } else {
-            // Chest snapped shut with the finished weapon stowed safely inside!
+            // Embedded chest lid snapped shut with the finished weapon stowed safely inside!
             weaponHidden = true;
-            isChestOpen = false;
             if (lastClinkIdxRef.current < 150) {
               lastClinkIdxRef.current = 150;
               pixelSfx.playWeaponSetDown();
@@ -636,7 +633,7 @@ export function FunctionForgeStage({
                 : ['#fde047', '#38bdf8', elemMeta.glow];
               for (let i = 0; i < 18; i += 1) {
                 const px = CHEST_OPENING_X + (Math.random() - 0.5) * 90;
-                const py = CHEST_OPENING_Y + (Math.random() - 0.5) * 18;
+                const py = CHEST_OPENING_Y + (Math.random() - 0.5) * 16;
                 particlesRef.current.push({
                   x: px,
                   y: py,
@@ -747,11 +744,6 @@ export function FunctionForgeStage({
           10,
           Math.min(44, Math.round(scaledH * weaponMeta.socketR * 2.05))
         );
-
-        // Open Chest Overlay (drawn behind the weapon so the weapon can slide inside!)
-        if (isChestOpen && chestOpenImg) {
-          ctx.drawImage(chestOpenImg, CHEST_X, CHEST_Y, CHEST_DRAW_W, CHEST_DRAW_H);
-        }
 
         // Subtle cursed shadow aura if Eden Cursed weapon not yet purified
         if (order.isEdenCursedFinale && !showCleansed && !weaponHidden) {
@@ -1776,24 +1768,15 @@ export function FunctionForgeStage({
             }
           }
 
-          // Front wall of the open chest drawn OVER the tucking weapon so it visibly slides INSIDE the chest!
-          if (tuckIntoChest && chestOpenImg) {
-            const frontStartRatio = 0.58;
-            const sy = Math.round(chestOpenImg.naturalHeight * frontStartRatio);
-            const sh = chestOpenImg.naturalHeight - sy;
-            const dy = CHEST_Y + Math.round(CHEST_DRAW_H * frontStartRatio);
-            const dh = CHEST_DRAW_H - Math.round(CHEST_DRAW_H * frontStartRatio);
-            ctx.drawImage(
-              chestOpenImg,
-              0,
-              sy,
-              chestOpenImg.naturalWidth,
-              sh,
-              CHEST_X,
-              dy,
-              CHEST_DRAW_W,
-              dh
-            );
+          // Exact front brass wall & gem box from the embedded workbench drawn OVER the tucking weapon
+          // so it visibly slides INSIDE the real workbench chest (zero floating sprite overlay!)
+          if (tuckIntoChest && bgOpenImg) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(0, CHEST_FRONT_RIM_Y, 410, CANVAS_H - CHEST_FRONT_RIM_Y);
+            ctx.clip();
+            ctx.drawImage(bgOpenImg, bgDrawX, bgDrawY, bgDrawW, bgDrawH);
+            ctx.restore();
           }
 
           // Adventurer's left gripping hand carrying & tucking the finished weapon into the chest!
