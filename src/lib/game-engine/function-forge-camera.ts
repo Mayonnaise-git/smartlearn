@@ -2,8 +2,9 @@
  * State-controlled 2D Cinematic Camera Engine for Realm 04: Function Forge
  *
  * Drives both VICTORY and DEFEAT workshop pullback transitions through a
- * single continuous, delta-time-interpolated camera rig with strict 16:9
- * uniform scaling and zero empty-edge boundary clamping.
+ * single continuous, delta-time-interpolated camera rig that retains the
+ * exact panoramic `aspect-[1820/560]` (1365x420) stage viewport while using
+ * uniform cover-fit scaling (zero stretching, zero empty gaps, zero sawtooth hitch).
  */
 
 import {
@@ -29,11 +30,16 @@ export interface WorkshopCameraState {
   frameIndexB: number;
   /** Smooth fractional blend [0..1] between frameIndexA and frameIndexB */
   frameBlend: number;
-  /** Uniform camera scale (>= 1.0 so viewport never exposes empty gaps) */
+  /** Uniform camera zoom multiplier (>= 1.0 so viewport never exposes empty gaps) */
   zoom: number;
-  /** Normalized horizontal/vertical camera pan offset in [-1..1] of safe slack */
+  /**
+   * Vertical cover-fit alignment [0 = top of workshop, 1 = bottom workbench].
+   * Starts at 0.88 (matching FunctionForgeStage's exact workbench POV framing)
+   * and smoothly tilts upward to 0.48 to reveal the full workshop + chandelier!
+   */
+  alignY: number;
+  /** Normalized horizontal pan offset in [-1..1] of safe horizontal slack */
   panNormX: number;
-  panNormY: number;
   /** Instantaneous normalized camera velocity for subtle depth parallax */
   velocityX: number;
   velocityY: number;
@@ -51,21 +57,21 @@ export interface ClampedCameraRect {
 const FRAME_COUNT = FORGE_WORKSHOP_CAMERA_FRAMES.length;
 const LAST_FRAME_IDX = FRAME_COUNT - 1;
 
-/** Default cinematic transition duration (ms) for both Victory and Defeat */
-export const DEFAULT_CAMERA_DURATION_MS = 3400;
+/** Smooth, crisp cinematic duration (ms) for both Victory and Defeat */
+export const DEFAULT_CAMERA_DURATION_MS = 2900;
 
 function clamp01(v: number): number {
   return Math.max(0, Math.min(1, v));
 }
 
-function easeInOutCubic(t: number): number {
+function easeInOutSine(t: number): number {
   const c = clamp01(t);
-  return c < 0.5 ? 4 * c * c * c : 1 - Math.pow(-2 * c + 2, 3) / 2;
+  return -(Math.cos(Math.PI * c) - 1) / 2;
 }
 
-function easeOutQuart(t: number): number {
+function easeOutCubic(t: number): number {
   const c = clamp01(t);
-  return 1 - Math.pow(1 - c, 4);
+  return 1 - Math.pow(1 - c, 3);
 }
 
 function smootherstep(t: number): number {
@@ -73,7 +79,7 @@ function smootherstep(t: number): number {
   return c * c * c * (c * (c * 6 - 15) + 10);
 }
 
-/** Initializes a fresh camera state at the exact first-person workbench POV */
+/** Initializes a fresh camera state matching FunctionForgeStage's exact workbench POV */
 export function createWorkshopCamera(
   outcome: ForgeCinematicOutcome,
   durationMs = DEFAULT_CAMERA_DURATION_MS
@@ -91,9 +97,9 @@ export function createWorkshopCamera(
     frameIndexA: 0,
     frameIndexB: 0,
     frameBlend: 0,
-    zoom: 1.07,
+    zoom: 1.06,
+    alignY: 0.88,
     panNormX: 0,
-    panNormY: 0.18,
     velocityX: 0,
     velocityY: 0,
     ambientMs: 0,
@@ -114,9 +120,9 @@ export function startWorkshopCameraTransition(
   state.frameIndexA = 0;
   state.frameIndexB = 0;
   state.frameBlend = 0;
-  state.zoom = 1.07;
+  state.zoom = 1.06;
+  state.alignY = 0.88;
   state.panNormX = 0;
-  state.panNormY = 0.18;
   state.velocityX = 0;
   state.velocityY = 0;
   return state;
@@ -136,8 +142,8 @@ export function skipWorkshopCameraToEnd(
   state.frameIndexB = LAST_FRAME_IDX;
   state.frameBlend = 0;
   state.zoom = 1;
+  state.alignY = 0.48;
   state.panNormX = 0;
-  state.panNormY = 0;
   state.velocityX = 0;
   state.velocityY = 0;
   state.settled = true;
@@ -152,6 +158,8 @@ export function cancelWorkshopCamera(state: WorkshopCameraState): void {
 
 /**
  * Advances the camera state by `dtMs` (clamped for frame-rate independence).
+ * Uses a single continuous monotonic ease across all 16 frames (zero sawtooth resets!)
+ * paired with a smooth physical upward tilt (`alignY: 0.88 -> 0.48`) and pullback (`zoom: 1.06 -> 1.00`).
  * Returns `true` on the exact frame the camera finishes settling.
  */
 export function stepWorkshopCamera(
@@ -170,47 +178,36 @@ export function stepWorkshopCamera(
   }
 
   const prevFrameFloat = state.frameFloat;
+  const prevAlignY = state.alignY;
   state.elapsedMs = Math.min(state.durationMs, state.elapsedMs + safeDt);
   const p = clamp01(state.elapsedMs / state.durationMs);
   state.progress = p;
 
-  // 4-phase physical camera choreography:
-  //   Phase A (0.00..0.14): Initial POV hold & gentle detachment pullback
-  //   Phase B (0.14..0.74): Smooth continuous workshop pan & pullback (frames 0 -> 13)
-  //   Phase C (0.74..0.92): Tilt-up & wide reveal into symmetrical workshop (frames 13 -> 15)
-  //   Phase D (0.92..1.00): Gentle ease-out settle onto the final establishing shot
-  if (p < 0.14) {
-    const u = smootherstep(p / 0.14);
+  // Determine cinematic phase for semantic state tracking
+  if (p < 0.12) {
     state.phase = 'pov';
-    state.frameFloat = u * 0.65;
-    state.zoom = 1.07 - 0.03 * u;
-    state.panNormX = 0.12 * u;
-    state.panNormY = 0.18 * (1 - u * 0.5);
-  } else if (p < 0.74) {
-    const u = easeInOutCubic((p - 0.14) / 0.60);
+  } else if (p < 0.76) {
     state.phase = 'pullback';
-    state.frameFloat = 0.65 + u * 12.35; // 0.65 -> 13.0
-    // Maintain slight uniform zoom slack (1.04) for smooth sub-frame pan continuity
-    state.zoom = 1.04;
-    const subFrac = state.frameFloat - Math.floor(state.frameFloat);
-    // Subtle forward-pan drift within each frame interval that resets seamlessly at blend midpoint
-    state.panNormX = (subFrac - 0.5) * 0.42;
-    state.panNormY = 0.09 * (1 - u) - 0.08 * u;
   } else if (p < 0.92) {
-    const u = smootherstep((p - 0.74) / 0.18);
     state.phase = 'reveal';
-    state.frameFloat = 13.0 + u * (LAST_FRAME_IDX - 13.0); // 13.0 -> 15.0
-    state.zoom = 1.04 - 0.025 * u;
-    state.panNormX = 0.15 * (1 - u);
-    state.panNormY = -0.08 * (1 - u);
   } else {
-    const u = easeOutQuart((p - 0.92) / 0.08);
     state.phase = 'establishing';
-    state.frameFloat = LAST_FRAME_IDX;
-    state.zoom = 1.015 * (1 - u) + 1.0 * u;
-    state.panNormX = 0;
-    state.panNormY = 0;
   }
+
+  // Single silky continuous curve across all 16 frames (zero per-frame sawtooth hitch!)
+  const travelT = easeInOutSine(clamp01((p - 0.04) / 0.88));
+  state.frameFloat = travelT * LAST_FRAME_IDX;
+
+  // Smooth continuous pullback zoom (1.06 -> 1.00) with gentle ease-out settle
+  const zoomT = easeOutCubic(p);
+  state.zoom = 1.06 - 0.06 * zoomT;
+
+  // Smooth physical upward camera tilt from workbench POV (0.88) to centered wide workshop (0.48)
+  const tiltT = smootherstep(clamp01((p - 0.08) / 0.86));
+  state.alignY = 0.88 - 0.40 * tiltT;
+
+  // Zero periodic sawtooth resets — gentle single arc horizontal drift that settles to 0
+  state.panNormX = Math.sin(p * Math.PI) * 0.25;
 
   const idxA = Math.max(0, Math.min(LAST_FRAME_IDX, Math.floor(state.frameFloat)));
   const idxB = Math.max(0, Math.min(LAST_FRAME_IDX, idxA + 1));
@@ -218,12 +215,12 @@ export function stepWorkshopCamera(
 
   state.frameIndexA = idxA;
   state.frameIndexB = idxB;
-  // Smooth S-curve inter-frame blend keeps pixel art crisp while removing flipbook pop
   state.frameBlend = idxA === idxB ? 0 : smootherstep(rawFrac);
 
   const deltaFrame = state.frameFloat - prevFrameFloat;
+  const deltaAlign = state.alignY - prevAlignY;
   state.velocityX = safeDt > 0 ? (deltaFrame / safeDt) * 16.67 : 0;
-  state.velocityY = state.phase === 'reveal' ? -0.15 : 0;
+  state.velocityY = safeDt > 0 ? (deltaAlign / safeDt) * 16.67 : 0;
 
   if (p >= 1) {
     state.settled = true;
@@ -233,8 +230,8 @@ export function stepWorkshopCamera(
     state.frameIndexB = LAST_FRAME_IDX;
     state.frameBlend = 0;
     state.zoom = 1;
+    state.alignY = 0.48;
     state.panNormX = 0;
-    state.panNormY = 0;
     state.velocityX = 0;
     state.velocityY = 0;
     return true;
@@ -244,27 +241,37 @@ export function stepWorkshopCamera(
 }
 
 /**
- * Computes integer-snapped, uniform-scaled draw bounds strictly clamped inside
- * the canvas so zero empty gaps or aspect-ratio distortions can ever appear.
+ * Computes uniform cover-fit draw bounds inside the panoramic `aspect-[1820/560]` canvas.
+ * Preserves the exact original 16:9 aspect ratio of every workshop frame (scaleX === scaleY)
+ * while strictly clamping boundaries so zero empty gaps can ever appear.
  */
 export function clampCameraViewport(
+  imgW: number,
+  imgH: number,
   zoom: number,
   panNormX: number,
-  panNormY: number,
+  alignY: number,
   canvasW: number,
   canvasH: number
 ): ClampedCameraRect {
   const safeZoom = Math.max(1, zoom);
-  const drawW = Math.round(canvasW * safeZoom);
-  const drawH = Math.round(canvasH * safeZoom);
-  const maxSlackX = Math.max(0, (drawW - canvasW) / 2);
-  const maxSlackY = Math.max(0, (drawH - canvasH) / 2);
+  const coverScale = Math.max(canvasW / Math.max(1, imgW), canvasH / Math.max(1, imgH)) * safeZoom;
+  const drawW = Math.round(imgW * coverScale);
+  const drawH = Math.round(imgH * coverScale);
 
-  const clampedPanX = Math.max(-1, Math.min(1, panNormX)) * maxSlackX;
-  const clampedPanY = Math.max(-1, Math.min(1, panNormY)) * maxSlackY;
+  const slackX = Math.max(0, drawW - canvasW);
+  const slackY = Math.max(0, drawH - canvasH);
 
-  const drawX = Math.round((canvasW - drawW) / 2 - clampedPanX);
-  const drawY = Math.round((canvasH - drawH) / 2 - clampedPanY);
+  const clampedPanNormX = Math.max(-1, Math.min(1, panNormX));
+  const clampedAlignY = clamp01(alignY);
 
-  return { drawX, drawY, drawW, drawH };
+  const drawX = Math.round(-(slackX / 2) - clampedPanNormX * (slackX / 2));
+  const drawY = Math.round(-slackY * clampedAlignY);
+
+  return {
+    drawX: Math.min(0, Math.max(canvasW - drawW, drawX)),
+    drawY: Math.min(0, Math.max(canvasH - drawH, drawY)),
+    drawW,
+    drawH,
+  };
 }
