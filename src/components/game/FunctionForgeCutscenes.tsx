@@ -35,7 +35,7 @@ export function FunctionForgeIntroCutscene({
 
   return (
     <div className="relative overflow-hidden rounded-sm border-2 border-amber-500/80 bg-[#0b1220] shadow-[0_8px_0_#05080f]">
-      <div className="relative aspect-[16/9] w-full overflow-hidden">
+      <div className="relative aspect-[1820/560] min-h-[300px] w-full overflow-hidden">
         <img
           src={FORGE_STATIC_ASSETS.workbenchBg}
           alt="Function Forge Workbench"

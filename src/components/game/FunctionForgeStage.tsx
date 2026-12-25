@@ -44,18 +44,18 @@ interface SparkParticle {
   color: string;
 }
 
-const CANVAS_W = 960;
-const CANVAS_H = 540;
+const CANVAS_W = 1365;
+const CANVAS_H = 420;
 
-// Workbench mat zones (calibrated to workbench-bg.png cutting mat)
-const WEAPON_CENTER_X = 486;
-const WEAPON_CENTER_Y = 342;
-const WEAPON_MAX_W = 390;
-const WEAPON_MAX_H = 112;
+// Workbench mat zones (calibrated to panoramic 1493x640 workbench-bg.png cover-fit at 1820/560 ratio)
+const WEAPON_CENTER_X = 682;
+const WEAPON_CENTER_Y = 264;
+const WEAPON_MAX_W = 370;
+const WEAPON_MAX_H = 84;
 
-const STONE_MAT_X = 486;
-const STONE_MAT_Y = 446;
-const STONE_SIZE = 96;
+const STONE_MAT_X = 682;
+const STONE_MAT_Y = 356;
+const STONE_SIZE = 76;
 
 // Chisel tip anchor on right-chisel.png (normalized 0..1)
 const CHISEL_TIP_ANCHOR_X = 0.11;
@@ -244,17 +244,23 @@ export function FunctionForgeStage({
       ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
       ctx.translate(shakeX, shakeY);
 
-      // 1. Workbench POV Background
+      // 1. Workbench POV Background (panoramic cover-fit anchored to workbench mat with zero distortion)
       const bgImg = getImage(FORGE_STATIC_ASSETS.workbenchBg);
       if (bgImg) {
-        ctx.drawImage(bgImg, 0, 0, CANVAS_W, CANVAS_H);
+        const scale = Math.max(CANVAS_W / bgImg.naturalWidth, CANVAS_H / bgImg.naturalHeight);
+        const drawW = bgImg.naturalWidth * scale;
+        const drawH = bgImg.naturalHeight * scale;
+        const dx = (CANVAS_W - drawW) / 2;
+        // Anchor near bottom (~90%) so the entire cutting mat + tools + lamp + window stay cleanly framed
+        const dy = Math.min(0, (CANVAS_H - drawH) * 0.9);
+        ctx.drawImage(bgImg, dx, dy, drawW, drawH);
       } else {
         ctx.fillStyle = '#141923';
         ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
       }
 
       // Subtle atmospheric realm tint wash on the workbench (warm lamp stays natural!)
-      const washGrad = ctx.createRadialGradient(260, 120, 40, 480, 320, 560);
+      const washGrad = ctx.createRadialGradient(340, 80, 40, 682, 260, 720);
       if (order.isEdenCursedFinale && animState !== 'socketed') {
         washGrad.addColorStop(0, 'rgba(255, 220, 140, 0.08)');
         washGrad.addColorStop(0.55, 'rgba(88, 28, 135, 0.12)');
@@ -489,16 +495,16 @@ export function FunctionForgeStage({
       if (animState === 'idle') {
         drawCompositeRuneStone(STONE_MAT_X, STONE_MAT_Y, STONE_SIZE, 'guide', 0);
 
-        // Subtle breathing motion for POV hands
-        const breathe = Math.sin(now * 0.0028) * 3;
+        // Subtle breathing motion for POV hands (sleeves anchored flush to bottom edge!)
+        const breathe = Math.sin(now * 0.0028) * 2.5;
         if (leftHandImg) {
-          ctx.drawImage(leftHandImg, 210, 355 + breathe, 225, 160);
+          ctx.drawImage(leftHandImg, 402, 266 + breathe, 244, 168);
         }
         if (chiselHandImg) {
-          const hw = 250;
-          const hh = 210;
+          const hw = 304;
+          const hh = 254;
           const tipTargetX = STONE_MAT_X + 26;
-          const tipTargetY = STONE_MAT_Y - 10 + breathe;
+          const tipTargetY = STONE_MAT_Y + 2 + breathe;
           ctx.drawImage(
             chiselHandImg,
             tipTargetX - hw * CHISEL_TIP_ANCHOR_X,
@@ -577,15 +583,15 @@ export function FunctionForgeStage({
           ctx.restore();
         }
 
-        // Left steadying hand holding stone firmly
+        // Left steadying hand holding stone firmly (sleeve flush to bottom edge)
         if (leftHandImg) {
-          ctx.drawImage(leftHandImg, 224, 358, 225, 160);
+          ctx.drawImage(leftHandImg, 414, 268, 244, 168);
         }
 
-        // Right chisel hand tracking exact stroke tip with micro-vibration
+        // Right chisel hand tracking exact stroke tip with micro-vibration (sleeve flush to bottom edge)
         if (chiselHandImg) {
-          const hw = 250;
-          const hh = 210;
+          const hw = 304;
+          const hh = 254;
           const vibX = Math.sin(now * 0.09) * 1.8;
           const vibY = Math.cos(now * 0.11) * 1.8;
           ctx.drawImage(
@@ -727,7 +733,7 @@ export function FunctionForgeStage({
         // Recoiling chisel hand
         if (chiselHandImg) {
           const recoil = easeOutCubic(progress) * 28;
-          ctx.drawImage(chiselHandImg, STONE_MAT_X + 24 + recoil, STONE_MAT_Y - 140 - recoil * 0.4, 240, 200);
+          ctx.drawImage(chiselHandImg, STONE_MAT_X + 20 + recoil, 178 - recoil * 0.35, 304, 254);
         }
 
         if (progress >= 1 && !phaseFiredRef.current) {
@@ -771,7 +777,7 @@ export function FunctionForgeStage({
       : order.weaponName;
 
   return (
-    <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#0b1220] select-none">
+    <div className="relative aspect-[1820/560] w-full overflow-hidden bg-[#0b1220] select-none">
       <canvas
         ref={canvasRef}
         width={CANVAS_W}
