@@ -206,16 +206,16 @@ export function LoopingLabyrinthGame({
           aeonSfxFiredRef.current.freeze = true;
           pixelSfx.playShieldBreak();
         }
-        if (sec >= 14.8 && !aeonSfxFiredRef.current.upgrade) {
+        if (sec >= 16.8 && !aeonSfxFiredRef.current.upgrade) {
           aeonSfxFiredRef.current.upgrade = true;
           pixelSfx.playSanctuaryRestoreChord();
         }
-        if (sec >= 20.3 && !aeonSfxFiredRef.current.shatter) {
+        if (sec >= 22.3 && !aeonSfxFiredRef.current.shatter) {
           aeonSfxFiredRef.current.shatter = true;
           pixelSfx.playCriticalSlash();
         }
       }
-      if (sec >= 22.5) {
+      if (sec >= 24.5) {
         finishAeonEvent();
         return;
       }
@@ -551,6 +551,7 @@ export function LoopingLabyrinthGame({
       <LoopingLabyrinthBossDefeatCutscene
         tier={tier}
         characterConfig={characterConfig}
+        bossDeathPos={sim.lastBossPos}
         sfxEnabled={sfxEnabled}
         onContinue={() => setPhase('victory_cutscene')}
       />
@@ -762,9 +763,9 @@ export function LoopingLabyrinthGame({
                     ? 'A COSMIC PRESENCE STIRS BEYOND THE INFINITE LOOP...'
                     : aeonEventSec < 10.4
                       ? 'COSMIC INTERVENTION · AEON PARADOX ANSWERS THE CALL'
-                      : aeonEventSec < 14.8
+                      : aeonEventSec < 16.8
                         ? 'TEMPORAL STASIS · AEON PARADOX DEVOURS TIME ITSELF'
-                        : aeonEventSec < 18.4
+                        : aeonEventSec < 20.4
                           ? 'PROFESSOR CHRONO INTERVENES · GOD-KILLING CHRONO-CANNON FORGED!'
                           : 'AEON DEMIGOD FORM · RIFT PORTAL SHATTERED!'}
               </div>
@@ -775,9 +776,9 @@ export function LoopingLabyrinthGame({
                     ? 'The heavens tear open above the Blight Ring as an ancient celestial entity awakens...'
                     : aeonEventSec < 10.4
                       ? 'Answering the Beacon’s call, Aeon Paradox fixes his gaze upon the Sanctuary and warps toward the earth...'
-                      : aeonEventSec < 14.8
+                      : aeonEventSec < 16.8
                         ? 'Colossal Aeon grips the Watchtower ramparts and unleashes an expanding Time Stop—only Professor Chrono’s barrier resists!'
-                        : aeonEventSec < 18.4
+                        : aeonEventSec < 20.4
                           ? 'Professor Chrono shatters the Time Stop, purges the remaining horde, and channels her strength to forge the God-Killing Chrono-Cannon!'
                           : 'Colossal Aeon condenses his cosmic mass into his Demigod Form and teleports onto the Rift Portal, shattering it on impact!'}
               </p>

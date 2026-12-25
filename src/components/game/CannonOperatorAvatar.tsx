@@ -42,6 +42,8 @@ interface CannonOperatorAvatarProps {
   config: CharacterConfig;
   state: OperatorAnimState;
   cannonMode?: 'direct' | 'aerial';
+  /** When true (e.g., Aeon Time Stop), freezes the operator sprite dead still on a single frame */
+  frozen?: boolean;
   className?: string;
 }
 
@@ -54,6 +56,7 @@ export function CannonOperatorAvatar({
   config,
   state,
   cannonMode = 'direct',
+  frozen = false,
   className = '',
 }: CannonOperatorAvatarProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -68,7 +71,7 @@ export function CannonOperatorAvatar({
     const start = performance.now();
 
     const draw = (now: number) => {
-      const t = (now - start) / 1000;
+      const t = frozen ? 0 : (now - start) / 1000;
       ctx.clearRect(0, 0, CW, CH);
       ctx.imageSmoothingEnabled = false;
 
@@ -189,12 +192,14 @@ export function CannonOperatorAvatar({
         px(bx + 1, by, 12, 1, '#F43F5E');
       }
 
-      rafId = requestAnimationFrame(draw);
+      if (!frozen) {
+        rafId = requestAnimationFrame(draw);
+      }
     };
 
-    rafId = requestAnimationFrame(draw);
+    draw(start);
     return () => cancelAnimationFrame(rafId);
-  }, [config, state, cannonMode]);
+  }, [config, state, cannonMode, frozen]);
 
   return (
     <canvas

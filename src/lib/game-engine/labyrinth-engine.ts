@@ -160,6 +160,8 @@ export interface LabyrinthSimState {
   /** Telemetry counters for automated Monte Carlo verification */
   enemiesReachedBastion: number;
   bossKillElapsedSec: number | null;
+  /** Exact battlefield coordinates where the final boss was last seen / defeated */
+  lastBossPos: Waypoint | null;
   /** Win / Loss status */
   status: 'running' | 'victory' | 'defeat';
   /** Advanced Wave 5: God-Killing Chrono-Cannon unlocked by Professor Chrono */
@@ -240,6 +242,7 @@ export function createLabyrinthSimState(tier: GameDifficultyTier): LabyrinthSimS
     lastAttackBanner: null,
     enemiesReachedBastion: 0,
     bossKillElapsedSec: null,
+    lastBossPos: null,
     status: 'running',
     godCannonUnlocked: false,
     portalShattered: false,
@@ -700,6 +703,9 @@ export function stepLabyrinthSimulation(
 
   // 3. Continuous Enemy Movement, Crowd Progression & Bastion Attacks
   for (const enemy of state.enemies) {
+    if (enemy.spec.isBoss) {
+      state.lastBossPos = { x: enemy.pos.x, y: enemy.pos.y };
+    }
     if (enemy.hitFlashTimerSec > 0) {
       enemy.hitFlashTimerSec = Math.max(0, enemy.hitFlashTimerSec - dt);
     }
