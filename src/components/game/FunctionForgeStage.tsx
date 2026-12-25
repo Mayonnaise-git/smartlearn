@@ -90,10 +90,10 @@ const LEFT_STEADY_DRAW_H = 331;
 const LEFT_STEADY_IDLE_X = 334;
 const LEFT_STEADY_IDLE_Y = 266;
 
-const SMITH_GRIP_ANCHOR_X = 0.21;
-const SMITH_GRIP_ANCHOR_Y = 0.48;
-const SMITH_DRAW_W = 346;
-const SMITH_DRAW_H = 126;
+const SMITH_GRIP_ANCHOR_X = 0.13;
+const SMITH_GRIP_ANCHOR_Y = 0.54;
+const SMITH_DRAW_W = 680;
+const SMITH_DRAW_H = 311;
 
 const REALM_GLOW_COLORS: Record<string, { core: string; glow: string; groove: string }> = {
   dusk: { core: '#fffbeb', glow: '#f59e0b', groove: '#3b1806' },
@@ -771,17 +771,19 @@ export function FunctionForgeStage({
         const boxTarget =
           RUNE_BOX_CRYSTAL_COMPARTMENTS[order.stoneId % RUNE_BOX_CRYSTAL_COMPARTMENTS.length];
 
-        // A) Master Runesmith's gloved hand slides weapon in naturally (0..860ms), pauses (860..1040ms), withdraws (1040..1500ms)
-        if (smithHandImg && elapsedMs < 1520) {
-          const gripTargetX = wX + wDrawW * 0.78;
-          const gripTargetY = wCenterY + 4;
+        // A) Master Runesmith's full arm (gauntlet + bracer + elbow + chainmail + apron) slides weapon in from right edge!
+        if (smithHandImg && elapsedMs < 1560) {
+          const gripTargetX = Math.max(760, wX + wDrawW * 0.72);
+          const gripTargetY = wCenterY + 6;
           let withdrawOffset = 0;
           if (elapsedMs > 1040) {
-            const wt = easeInOutQuad((elapsedMs - 1040) / 460);
-            withdrawOffset = wt * (CANVAS_W - gripTargetX + 180);
+            const wt = easeInOutQuad((elapsedMs - 1040) / 500);
+            withdrawOffset = wt * (CANVAS_W - gripTargetX + 220);
           }
           const hx = gripTargetX + withdrawOffset - SMITH_DRAW_W * SMITH_GRIP_ANCHOR_X;
           const hy = gripTargetY - SMITH_DRAW_H * SMITH_GRIP_ANCHOR_Y;
+          // Grounded soft shadow cast by Master Runesmith's arm across the workbench & mat
+          drawSilhouetteContactShadow(ctx, smithHandImg, hx, hy, SMITH_DRAW_W, SMITH_DRAW_H, false, 18);
           ctx.drawImage(smithHandImg, hx, hy, SMITH_DRAW_W, SMITH_DRAW_H);
         }
 
@@ -847,25 +849,23 @@ export function FunctionForgeStage({
           // Gently sets the stone flat down on the mat
           drawCompositeRuneStone(STONE_MAT_X, STONE_MAT_Y, STONE_SIZE, 'guide', 0);
           drawLeftPinchHand(STONE_MAT_X - 6, STONE_MAT_Y - 4, 0);
-        } else {
-          // Smoothly glides back from the stone directly into the left steadying hand position (continuous crossfade!)
-          const t = easeInOutQuad((elapsedMs - 2020) / 430);
+        } else if (elapsedMs < 2200) {
+          // Pull pinching hand back cleanly at 100% solid opacity (ZERO fading!)
+          const t = easeInOutQuad((elapsedMs - 2020) / 180);
           drawCompositeRuneStone(STONE_MAT_X, STONE_MAT_Y, STONE_SIZE, 'guide', 0);
-
-          const targetPinchX = LEFT_STEADY_IDLE_X + 275;
-          const targetPinchY = LEFT_STEADY_IDLE_Y + 70;
-          const curPinchX = STONE_MAT_X - 6 + (targetPinchX - (STONE_MAT_X - 6)) * t;
-          const curPinchY = STONE_MAT_Y - 4 + (targetPinchY - (STONE_MAT_Y - 4)) * t;
-
-          // Crossfade from pinching hand to open steadying hand mid-glide so hand NEVER vanishes!
-          drawLeftPinchHand(curPinchX, curPinchY, 0, 1 - t);
+          const midPinchX = LEFT_STEADY_IDLE_X + 295;
+          const midPinchY = LEFT_STEADY_IDLE_Y + 78;
+          const curPinchX = STONE_MAT_X - 6 + (midPinchX - (STONE_MAT_X - 6)) * t;
+          const curPinchY = STONE_MAT_Y - 4 + (midPinchY - (STONE_MAT_Y - 4)) * t;
+          drawLeftPinchHand(curPinchX, curPinchY, 0, 1);
+        } else {
+          // Open hand cleanly into left steadying stance at 100% solid opacity (ZERO fading!)
+          const t = easeOutCubic((elapsedMs - 2200) / 250);
+          drawCompositeRuneStone(STONE_MAT_X, STONE_MAT_Y, STONE_SIZE, 'guide', 0);
           if (leftHandImg) {
-            ctx.save();
-            ctx.globalAlpha = t;
-            const lx = LEFT_STEADY_IDLE_X + (1 - t) * 70;
-            const ly = LEFT_STEADY_IDLE_Y + (1 - t) * 14;
+            const lx = LEFT_STEADY_IDLE_X + (1 - t) * 42;
+            const ly = LEFT_STEADY_IDLE_Y + (1 - t) * 10;
             ctx.drawImage(leftHandImg, lx, ly, LEFT_STEADY_DRAW_W, LEFT_STEADY_DRAW_H);
-            ctx.restore();
           }
         }
 
