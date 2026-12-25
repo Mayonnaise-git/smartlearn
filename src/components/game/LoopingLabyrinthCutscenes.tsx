@@ -143,8 +143,9 @@ const PORTAL_SWIRL_SPARKS = Array.from({ length: 18 }, (_, i) => ({
 }));
 
 /**
- * Still, anchored Rift Portal with a 100% pure-SVG liquid-energy whirlpool vortex.
- * Zero div border-radius/box-shadow artifacts, zero flickering, smooth continuous natural swirl.
+ * Studio-grade Rift Portal powered by the hand-crafted pixel-art `vfx-portal-vortex-disc.png`.
+ * The ornate portal frame stays rock-steady while the real pixel-art whirlpool disc rotates
+ * smoothly inside the circular eye with zero flickering, zero seams, and gentle outward stardust.
  * Shared across Intro Beats 0–2 AND the live Gameplay Stage.
  */
 export function SpinningRiftPortal({
@@ -158,16 +159,9 @@ export function SpinningRiftPortal({
   outwardIntensity?: number;
   blendScreen?: boolean;
 }) {
-  const uid = React.useId().replace(/:/g, '');
-  const clipId = `portal-clip-${uid}`;
-  const coreGradId = `portal-core-${uid}`;
-  const swirlGradAId = `portal-swirl-a-${uid}`;
-  const swirlGradBId = `portal-swirl-b-${uid}`;
-  const glowFilterId = `portal-glow-${uid}`;
-
   return (
     <div className="relative flex flex-col items-center justify-center">
-      {/* Still, anchored portal frame (zero scale beating / zero floating) */}
+      {/* Still, anchored ornate portal frame (zero scale beating / zero floating) */}
       <div className="relative flex items-center justify-center">
         <img
           src={LABYRINTH_ASSETS.portal}
@@ -178,122 +172,45 @@ export function SpinningRiftPortal({
           }}
         />
 
-        {/* 100% Pure-SVG Swirling Dimensional Whirlpool (ZERO div boxes or harsh seams!) */}
+        {/* Real Pixel-Art Whirlpool Disc rotating smoothly inside the portal eye */}
+        <img
+          src={LABYRINTH_ASSETS.portalVortexDisc}
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute left-1/2 top-1/2 z-20 h-[68%] w-auto mix-blend-screen"
+          style={{
+            transform: `translate(-50%, -50%) rotate(${t * 115}deg)`,
+            filter: 'contrast(1.12) saturate(1.16)',
+            willChange: 'transform',
+          }}
+        />
+        {/* Subtle counter-rotating inner depth sheen */}
+        <img
+          src={LABYRINTH_ASSETS.portalVortexDisc}
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute left-1/2 top-1/2 z-20 h-[44%] w-auto mix-blend-screen opacity-55"
+          style={{
+            transform: `translate(-50%, -50%) rotate(${-t * 165}deg)`,
+            willChange: 'transform',
+          }}
+        />
+
+        {/* Subtle outward-spiraling pixel stardust wisps */}
         <svg
           viewBox="0 0 200 200"
-          className="pointer-events-none absolute left-1/2 top-1/2 z-20 h-[76%] w-[76%] -translate-x-1/2 -translate-y-1/2 mix-blend-screen"
+          className="pointer-events-none absolute left-1/2 top-1/2 z-30 h-[84%] w-[84%] -translate-x-1/2 -translate-y-1/2 mix-blend-screen"
           style={{ overflow: 'visible' }}
         >
-          <defs>
-            <clipPath id={clipId}>
-              <circle cx="100" cy="100" r="72" />
-            </clipPath>
-            <radialGradient id={coreGradId} cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#090314" stopOpacity="0.95" />
-              <stop offset="30%" stopColor="#2e1065" stopOpacity="0.78" />
-              <stop offset="62%" stopColor="#7c3aed" stopOpacity="0.45" />
-              <stop offset="84%" stopColor="#38bdf8" stopOpacity="0.24" />
-              <stop offset="100%" stopColor="#38bdf8" stopOpacity="0" />
-            </radialGradient>
-            <linearGradient id={swirlGradAId} x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#e0f2fe" stopOpacity="0.9" />
-              <stop offset="50%" stopColor="#38bdf8" stopOpacity="0.7" />
-              <stop offset="100%" stopColor="#a855f7" stopOpacity="0" />
-            </linearGradient>
-            <linearGradient id={swirlGradBId} x1="100%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor="#f5d0fe" stopOpacity="0.88" />
-              <stop offset="55%" stopColor="#c084fc" stopOpacity="0.65" />
-              <stop offset="100%" stopColor="#38bdf8" stopOpacity="0" />
-            </linearGradient>
-            <filter id={glowFilterId} x="-25%" y="-25%" width="150%" height="150%">
-              <feGaussianBlur stdDeviation="2.2" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-          </defs>
-
-          <g clipPath={`url(#${clipId})`}>
-            {/* Soft feathered depth vortex base */}
-            <circle cx="100" cy="100" r="72" fill={`url(#${coreGradId})`} />
-
-            {/* Outer slow counter-rotating violet energy currents */}
-            <g transform={`rotate(${-t * 58} 100 100)`} opacity="0.65">
-              <path
-                d="M100 100 C114 82, 144 82, 152 104 C161 130, 134 162, 98 160 C60 158, 36 124, 44 86"
-                fill="none"
-                stroke={`url(#${swirlGradBId})`}
-                strokeWidth="7"
-                strokeLinecap="round"
-              />
-              <path
-                d="M100 100 C86 118, 56 118, 48 96 C39 70, 66 38, 102 40 C140 42, 164 76, 156 114"
-                fill="none"
-                stroke={`url(#${swirlGradBId})`}
-                strokeWidth="7"
-                strokeLinecap="round"
-              />
-            </g>
-
-            {/* Primary mid-speed clockwise liquid cyan-violet spiral arms */}
-            <g transform={`rotate(${t * 102} 100 100)`} filter={`url(#${glowFilterId})`}>
-              <path
-                d="M100 100 C110 89, 128 90, 133 105 C139 124, 120 146, 94 145 C66 144, 48 118, 55 90"
-                fill="none"
-                stroke={`url(#${swirlGradAId})`}
-                strokeWidth="4.2"
-                strokeLinecap="round"
-              />
-              <path
-                d="M100 100 C90 111, 72 110, 67 95 C61 76, 80 54, 106 55 C134 56, 152 82, 145 110"
-                fill="none"
-                stroke={`url(#${swirlGradBId})`}
-                strokeWidth="4.2"
-                strokeLinecap="round"
-              />
-              <path
-                d="M100 100 C112 108, 114 126, 98 134 C78 143, 56 125, 57 98 C58 70, 84 50, 114 54"
-                fill="none"
-                stroke={`url(#${swirlGradAId})`}
-                strokeWidth="2.8"
-                strokeLinecap="round"
-                opacity="0.82"
-              />
-            </g>
-
-            {/* Fast inner spiral eye tendrils */}
-            <g transform={`rotate(${t * 155} 100 100)`} opacity="0.88">
-              <path
-                d="M100 100 C106 94, 116 95, 118 104 C121 114, 110 124, 97 123"
-                fill="none"
-                stroke="#e0f2fe"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-              />
-              <path
-                d="M100 100 C94 106, 84 105, 82 96 C79 86, 90 76, 103 77"
-                fill="none"
-                stroke="#f5d0fe"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-              />
-            </g>
-
-            {/* Smooth dark event-horizon center */}
-            <circle cx="100" cy="100" r="22" fill="#070212" opacity="0.88" />
-          </g>
-
-          {/* Smooth continuous outward-spiraling luminous wisps & sparks */}
-          {PORTAL_SWIRL_SPARKS.map((sp) => {
+          {PORTAL_SWIRL_SPARKS.slice(0, 12).map((sp) => {
             const p = (t * sp.speed + sp.phase) % 1;
             const easedP = 1 - Math.pow(1 - p, 1.7);
-            const angle = sp.baseAngle + p * Math.PI * 1.45;
-            const r = (18 + easedP * 76) * outwardIntensity;
+            const angle = sp.baseAngle + p * Math.PI * 1.35;
+            const r = (22 + easedP * 72) * outwardIntensity;
             const cx = 100 + Math.cos(angle) * r;
             const cy = 100 + Math.sin(angle) * r * 0.94;
-            const op = Math.sin(p * Math.PI) * 0.9;
-            const rad = (sp.size * 0.7) * (0.6 + Math.sin(p * Math.PI) * 0.55);
+            const op = Math.sin(p * Math.PI) * 0.85;
+            const rad = sp.size * 0.65 * (0.6 + Math.sin(p * Math.PI) * 0.5);
             return (
               <circle
                 key={`portal-sp-${sp.id}`}
@@ -312,122 +229,60 @@ export function SpinningRiftPortal({
 }
 
 /**
- * 100% Pure-SVG Whole Spherical Chrono Barrier enclosing a single character.
- * Zero div backgrounds or box-shadows (completely eliminates any square border artifact!),
- * with 3D Fresnel glass dome shading, ground-contact energy ring, specular highlight,
- * and smooth elastic squash-and-stretch pop-in matching Master Chrono's intact barrier.
+ * Studio-grade Whole Spherical Chrono Barrier powered by `vfx-chrono-barrier-intact.png`
+ * (and `vfx-chrono-barrier-release.png` when releasing). Zero box artifacts, zero flickering,
+ * with crisp elastic squash-and-stretch pop-in!
  */
 export function IndividualChronoBarrier({
   t,
   phaseOffset = 0,
   sizeClass = 'h-24 w-24 sm:h-28 sm:w-28',
   appearProgress = 1,
+  releaseProgress = -1,
 }: {
   t: number;
   phaseOffset?: number;
   sizeClass?: string;
   appearProgress?: number;
+  releaseProgress?: number;
 }) {
-  const uid = React.useId().replace(/:/g, '');
+  if (releaseProgress >= 0 && releaseProgress < 1) {
+    const rEase = easeOutCubic(releaseProgress);
+    return (
+      <img
+        src={LABYRINTH_ASSETS.barrierRelease}
+        alt=""
+        aria-hidden="true"
+        className={`pointer-events-none absolute left-1/2 top-[52%] z-30 -translate-x-1/2 -translate-y-1/2 object-contain mix-blend-screen ${sizeClass}`}
+        style={{
+          opacity: Math.max(0, 1 - releaseProgress),
+          transform: `translate(-50%, -50%) scale(${0.95 + rEase * 0.42})`,
+          filter: 'contrast(1.12) drop-shadow(0 0 10px rgba(103,232,249,0.75))',
+        }}
+      />
+    );
+  }
   if (appearProgress <= 0.01) return null;
   const clamped = Math.max(0, Math.min(1, appearProgress));
   const eased = easeOutCubic(clamped);
-  // Satisfying elastic squash-and-stretch settle when barrier materializes
-  const elastic = clamped < 1 ? Math.sin(clamped * Math.PI) * 0.12 : 0;
-  const scaleX = 0.65 + eased * 0.35 + elastic;
-  const scaleY = 0.65 + eased * 0.35 - elastic * 0.65;
-  // Smooth continuous harmonic breathing (zero flickering)
-  const opacity = (0.9 + Math.sin(t * 2.4 + phaseOffset) * 0.05) * eased;
-
-  const domeFillId = `barrier-fill-${uid}`;
-  const rimGlowId = `barrier-glow-${uid}`;
+  const elastic = clamped < 1 ? Math.sin(clamped * Math.PI) * 0.11 : 0;
+  const scaleX = 0.68 + eased * 0.32 + elastic;
+  const scaleY = 0.68 + eased * 0.32 - elastic * 0.6;
+  const opacity = (0.92 + Math.sin(t * 2.2 + phaseOffset) * 0.04) * eased;
 
   return (
-    <svg
-      viewBox="0 0 200 210"
-      className={`pointer-events-none absolute left-1/2 top-[50%] z-30 -translate-x-1/2 -translate-y-1/2 ${sizeClass}`}
+    <img
+      src={LABYRINTH_ASSETS.barrierIntact}
+      alt=""
+      aria-hidden="true"
+      className={`pointer-events-none absolute left-1/2 top-[52%] z-30 -translate-x-1/2 -translate-y-1/2 object-contain mix-blend-screen ${sizeClass}`}
       style={{
         opacity,
         transform: `translate(-50%, -50%) scale(${scaleX}, ${scaleY})`,
-        overflow: 'visible',
+        filter: 'contrast(1.1) drop-shadow(0 0 10px rgba(56,189,248,0.6))',
+        willChange: 'transform, opacity',
       }}
-    >
-      <defs>
-        {/* True 3D Fresnel spherical dome gradient: transparent center so character stays crisp, luminous cyan-white rim */}
-        <radialGradient id={domeFillId} cx="46%" cy="42%" r="54%">
-          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.03" />
-          <stop offset="56%" stopColor="#67e8f9" stopOpacity="0.08" />
-          <stop offset="82%" stopColor="#38bdf8" stopOpacity="0.32" />
-          <stop offset="95%" stopColor="#a5f3fc" stopOpacity="0.68" />
-          <stop offset="100%" stopColor="#ffffff" stopOpacity="0.18" />
-        </radialGradient>
-        <filter id={rimGlowId} x="-20%" y="-20%" width="140%" height="140%">
-          <feGaussianBlur stdDeviation="3.2" result="blur" />
-          <feMerge>
-            <feMergeNode in="blur" />
-            <feMergeNode in="SourceGraphic" />
-          </feMerge>
-        </filter>
-      </defs>
-
-      {/* Ground-contact perspective energy ring anchoring the dome onto the courtyard stones */}
-      <ellipse
-        cx="100"
-        cy="182"
-        rx="64"
-        ry="12"
-        fill="rgba(56,189,248,0.16)"
-        stroke="#67e8f9"
-        strokeWidth="1.8"
-        opacity="0.72"
-      />
-
-      {/* Translucent 3D Spherical Energy Dome */}
-      <circle cx="100" cy="100" r="82" fill={`url(#${domeFillId})`} />
-
-      {/* Crisp Luminous Outer Barrier Rim (glowing intact sphere, matching Defeat Cutscene style) */}
-      <circle
-        cx="100"
-        cy="100"
-        r="82"
-        fill="none"
-        stroke="#7dd3fc"
-        strokeWidth="2.6"
-        filter={`url(#${rimGlowId})`}
-        opacity="0.92"
-      />
-
-      {/* Smoothly rotating delicate inner arcane runic meridian */}
-      <g transform={`rotate(${t * 20 + phaseOffset * 40} 100 100)`} opacity="0.78">
-        <circle
-          cx="100"
-          cy="100"
-          r="75"
-          fill="none"
-          stroke="#e0f2fe"
-          strokeWidth="1.4"
-          strokeDasharray="14 8 4 8"
-        />
-      </g>
-
-      {/* Curved 3D glass specular highlight arcs (top-left & bottom-right bounce light) */}
-      <path
-        d="M42 66 A66 66 0 0 1 92 32"
-        fill="none"
-        stroke="#ffffff"
-        strokeWidth="3.6"
-        strokeLinecap="round"
-        opacity="0.72"
-      />
-      <path
-        d="M150 138 A64 64 0 0 1 118 164"
-        fill="none"
-        stroke="#bae6fd"
-        strokeWidth="2"
-        strokeLinecap="round"
-        opacity="0.48"
-      />
-    </svg>
+    />
   );
 }
 
@@ -781,9 +636,11 @@ export function LoopingLabyrinthIntroCutscene({
                   )}
                   <img
                     src={
-                      beatT >= 1.55
-                        ? LABYRINTH_ASSETS.victoryChronoCast
-                        : LABYRINTH_ASSETS.masterChrono
+                      beatT < 1.55
+                        ? LABYRINTH_ASSETS.chronoShocked
+                        : beatT < 2.25
+                          ? LABYRINTH_ASSETS.chronoIncantation
+                          : LABYRINTH_ASSETS.chronoCastBarrier
                     }
                     alt="Master Chrono"
                     className="relative z-10 h-28 sm:h-36 md:h-42 w-auto origin-bottom"
@@ -885,12 +742,26 @@ export function LoopingLabyrinthIntroCutscene({
                 );
               })}
 
-              {/* Still, Anchored Chrono-Rift Portal tearing open on the right with living whirlpool & sharp sparks */}
+              {/* Real Pixel-Art Portal Spawn Rift Flare erupting before the spinning Rift Portal locks in */}
+              {beatT < 1.15 && (
+                <img
+                  src={LABYRINTH_ASSETS.portalSpawnFlare}
+                  alt=""
+                  aria-hidden="true"
+                  className="pointer-events-none absolute bottom-[6%] right-[8%] z-25 h-44 sm:h-52 md:h-56 w-auto mix-blend-screen"
+                  style={{
+                    opacity: Math.sin((beatT / 1.15) * Math.PI),
+                    transform: `scale(${0.65 + (beatT / 1.15) * 0.55})`,
+                  }}
+                />
+              )}
+
+              {/* Still, Anchored Chrono-Rift Portal tearing open on the right with real pixel-art whirlpool disc */}
               <div
                 className="pointer-events-none absolute bottom-[7%] right-[9%] z-20 flex flex-col items-center"
                 style={{
                   transform: `scale(${portalOpenScale})`,
-                  opacity: Math.min(1, beatT / 0.45),
+                  opacity: Math.min(1, Math.max(0, (beatT - 0.25) / 0.55)),
                 }}
               >
                 <SpinningRiftPortal
@@ -929,9 +800,11 @@ export function LoopingLabyrinthIntroCutscene({
                 )}
                 <img
                   src={
-                    chronoIncantBeat1
-                      ? LABYRINTH_ASSETS.victoryChronoCast
-                      : LABYRINTH_ASSETS.masterChrono
+                    beatT >= 0.2 && beatT < 0.85
+                      ? LABYRINTH_ASSETS.chronoIncantation
+                      : beatT >= 0.85 && beatT < 1.75
+                        ? LABYRINTH_ASSETS.chronoCastBarrier
+                        : LABYRINTH_ASSETS.masterChrono
                   }
                   alt="Master Chrono"
                   className="relative z-10 h-28 sm:h-34 md:h-38 w-auto origin-bottom"
@@ -1059,33 +932,39 @@ export function LoopingLabyrinthIntroCutscene({
                     }}
                   />
                 )}
-                <img
-                  src={demoCannonRecoil ? LABYRINTH_ASSETS.cannonFire : LABYRINTH_ASSETS.cannonIdle}
-                  alt="Chrono-Cannon"
-                  className="h-22 sm:h-26 md:h-[124px] w-auto"
-                  style={{
-                    filter: `drop-shadow(0 0 ${10 + chargePct * 14}px rgba(56,189,248,${
-                      0.45 + chargePct * 0.5
-                    }))`,
-                  }}
-                />
-                {/* Working Spinning Spoked Wheel Overlay aligned over the cannon carriage wheel while pushing */}
-                {isPushingCannon && (
-                  <svg
-                    viewBox="0 0 40 40"
-                    className="pointer-events-none absolute bottom-[5%] left-[44%] z-30 h-[42%] w-auto -translate-x-1/2"
+                {/* While pushing: real wheel-less cannon body + real spinning spoked cannon wheel mounted on the axle! */}
+                {isPushingCannon ? (
+                  <div className="relative flex items-end">
+                    <img
+                      src={LABYRINTH_ASSETS.cannonBodyNoWheels}
+                      alt="Chrono-Cannon Carriage"
+                      className="h-22 sm:h-26 md:h-[124px] w-auto"
+                      style={{
+                        filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.75))',
+                      }}
+                    />
+                    <img
+                      src={LABYRINTH_ASSETS.cannonWheel}
+                      alt="Spinning Cannon Wheel"
+                      className="pointer-events-none absolute bottom-[-4%] left-[44%] z-30 h-[56%] w-auto"
+                      style={{
+                        transform: `translateX(-50%) rotate(${pushWheelDeg}deg)`,
+                        filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.75))',
+                        willChange: 'transform',
+                      }}
+                    />
+                  </div>
+                ) : (
+                  <img
+                    src={demoCannonRecoil ? LABYRINTH_ASSETS.cannonFire : LABYRINTH_ASSETS.cannonIdle}
+                    alt="Chrono-Cannon"
+                    className="h-22 sm:h-26 md:h-[124px] w-auto"
                     style={{
-                      transform: `translateX(-50%) rotate(${pushWheelDeg}deg)`,
+                      filter: `drop-shadow(0 0 ${10 + chargePct * 14}px rgba(56,189,248,${
+                        0.45 + chargePct * 0.5
+                      }))`,
                     }}
-                  >
-                    <circle cx="20" cy="20" r="16" fill="none" stroke="#b45309" strokeWidth="3.5" />
-                    <circle cx="20" cy="20" r="13.5" fill="none" stroke="#fbbf24" strokeWidth="1.2" opacity="0.85" />
-                    <line x1="20" y1="5" x2="20" y2="35" stroke="#d97706" strokeWidth="2.4" />
-                    <line x1="5" y1="20" x2="35" y2="20" stroke="#d97706" strokeWidth="2.4" />
-                    <line x1="9" y1="9" x2="31" y2="31" stroke="#b45309" strokeWidth="2" />
-                    <line x1="31" y1="9" x2="9" y2="31" stroke="#b45309" strokeWidth="2" />
-                    <circle cx="20" cy="20" r="4.2" fill="#f59e0b" stroke="#451a03" strokeWidth="1.4" />
-                  </svg>
+                  />
                 )}
               </div>
             </div>

@@ -97,7 +97,14 @@ export function LoopingLabyrinthStage({
       urls.add(LABYRINTH_ASSETS.colossalAeonOverlay);
       urls.add(LABYRINTH_ASSETS.advancedCrater);
       urls.add(LABYRINTH_ASSETS.aeonDescent);
+      urls.add(LABYRINTH_ASSETS.aeonDescentEyesLit);
+      LABYRINTH_ASSETS.aeonShrinkFrames.forEach((u) => urls.add(u));
+      urls.add(LABYRINTH_ASSETS.aeonCompressionOrb);
+      LABYRINTH_ASSETS.aeonDeathFrames.forEach((u) => urls.add(u));
+      urls.add(LABYRINTH_ASSETS.aeonTemporalSlash);
       urls.add(LABYRINTH_ASSETS.portalBroken);
+      urls.add(LABYRINTH_ASSETS.portalVortexDisc);
+      urls.add(LABYRINTH_ASSETS.portalShatterExplosion);
       urls.add(LABYRINTH_ASSETS.beaconSummonBeam);
       urls.add(LABYRINTH_ASSETS.beaconOverlayIntact);
       urls.add(LABYRINTH_ASSETS.beaconOverlayCrater);
@@ -105,8 +112,21 @@ export function LoopingLabyrinthStage({
       urls.add(LABYRINTH_ASSETS.godCannonIdle);
       urls.add(LABYRINTH_ASSETS.godCannonFire);
       urls.add(LABYRINTH_ASSETS.godCannonUpgrade);
+      urls.add(LABYRINTH_ASSETS.cannonForgeTransforming);
       urls.add(LABYRINTH_ASSETS.godBullet);
       urls.add(LABYRINTH_ASSETS.godImpact);
+      urls.add(LABYRINTH_ASSETS.chronoIncantation);
+      urls.add(LABYRINTH_ASSETS.chronoCastBarrier);
+      urls.add(LABYRINTH_ASSETS.chronoBracing);
+      urls.add(LABYRINTH_ASSETS.barrierIntact);
+      urls.add(LABYRINTH_ASSETS.barrierRelease);
+      urls.add(LABYRINTH_ASSETS.timestopShockwave);
+      urls.add(LABYRINTH_ASSETS.timestopGroundClock);
+      urls.add(LABYRINTH_ASSETS.cosmicTeleportFlash);
+      urls.add(LABYRINTH_ASSETS.skyRiftTear);
+      urls.add(LABYRINTH_ASSETS.chronoPurgePillar);
+      urls.add(LABYRINTH_ASSETS.chronoPurgeSigil);
+      urls.add(LABYRINTH_ASSETS.groundImpactShockwave);
     }
     urls.forEach((src) => {
       const img = new window.Image();
@@ -234,33 +254,20 @@ export function LoopingLabyrinthStage({
         }}
       />
 
-      {/* COLOSSAL AEON LIVE LAYER:
-          1) During Time Stop (7.2s..9.6s): stays in 100% NORMAL un-inverted colors above the inverted map!
-          2) During Demigod Compression (12.4s..13.85s): visibly shrinks & arcs from his colossal form straight into the Rift Portal! */}
-      {(isTimeStopped || isAeonShrinking) && (() => {
-        const shrinkRaw = isAeonShrinking ? Math.min(1, (aeonT - 12.4) / 1.35) : 0;
-        const s = easeSmooth(shrinkRaw);
-        const aeonScale = isAeonShrinking ? 1 - s * 0.88 : 1;
-        const txPct = isAeonShrinking ? s * 41 : 0;
-        const tyPct = isAeonShrinking ? s * 22 - Math.sin(s * Math.PI) * 9 : 0;
-        const opacity = isAeonShrinking && shrinkRaw > 0.85 ? Math.max(0, (1 - shrinkRaw) / 0.15) : 1;
-        return (
-          <img
-            src={LABYRINTH_ASSETS.colossalAeonOverlay}
-            alt="Colossal Aeon"
-            className="pointer-events-none absolute inset-0 h-full w-full object-cover"
-            style={{
-              zIndex: isAeonShrinking ? 880 : 420,
-              transformOrigin: '52% 24%',
-              transform: `translate(${txPct}%, ${tyPct}%) scale(${aeonScale})`,
-              opacity,
-              filter: isAeonShrinking
-                ? `contrast(1.16) brightness(${1 + s * 1.35}) drop-shadow(0 0 ${14 + s * 22}px rgba(168,85,247,0.95))`
-                : 'contrast(1.08) saturate(1.06) drop-shadow(0 6px 14px rgba(0,0,0,0.65)) drop-shadow(0 0 14px rgba(103,232,249,0.45))',
-            }}
-          />
-        );
-      })()}
+      {/* COLOSSAL AEON LIVE LAYER (Time Stop ONLY — stays in 100% NORMAL un-inverted colors above the inverted map!)
+          During Demigod Shrink (12.4s..13.75s), Colossal Aeon shrinks IN PLACE using the 4-frame shrink sequence in Stage 5! */}
+      {isTimeStopped && (
+        <img
+          src={LABYRINTH_ASSETS.colossalAeonOverlay}
+          alt="Colossal Aeon (Unaffected by Time Stop)"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+          style={{
+            zIndex: 420,
+            filter:
+              'contrast(1.08) saturate(1.06) drop-shadow(0 6px 14px rgba(0,0,0,0.65)) drop-shadow(0 0 14px rgba(103,232,249,0.45))',
+          }}
+        />
+      )}
 
       {/* Sunlit Eden Backdrop cross-fades in when purified (yields to Wave 5 Aeon Arrival/Crater on Advanced) */}
       <img
@@ -770,50 +777,26 @@ export function LoopingLabyrinthStage({
             <div className="absolute -bottom-0.5 left-1/2 h-1.5 w-9 -translate-x-1/2 rounded-full bg-black/70 blur-[2px]" />
             <img
               src={
-                isAeonEvent && aeonT < 12.5
-                  ? LABYRINTH_ASSETS.victoryChronoCast
-                  : LABYRINTH_ASSETS.masterChrono
+                isAeonEvent && aeonT < 9.6
+                  ? LABYRINTH_ASSETS.chronoBracing
+                  : isAeonEvent && aeonT < 10.85
+                    ? LABYRINTH_ASSETS.chronoCastBarrier
+                    : isAeonEvent && aeonT < 12.3
+                      ? LABYRINTH_ASSETS.chronoIncantation
+                      : LABYRINTH_ASSETS.masterChrono
               }
               alt="Professor Chrono Supporting"
               className="relative z-10 h-12 sm:h-[54px] w-auto origin-bottom drop-shadow-[0_0_8px_rgba(250,204,21,0.55)]"
             />
-            {/* Intact spherical Chrono Barrier proving Professor Chrono is unaffected by Aeon's Time Stop */}
-            {showChronoTimeStopBarrier && (
+            {/* Real pixel-art intact spherical Chrono Barrier (and dissolving release sprite when Time Stop ends!) */}
+            {(showChronoTimeStopBarrier || chronoBarrierReleaseT >= 0) && (
               <IndividualChronoBarrier
                 t={aeonT}
                 phaseOffset={0.4}
                 sizeClass="h-18 w-18 sm:h-20 sm:w-20"
                 appearProgress={Math.min(1, (aeonT - 8.1) / 0.45)}
+                releaseProgress={chronoBarrierReleaseT}
               />
-            )}
-            {/* Smooth expanding release ring as Professor Chrono drops her barrier when Time Stop ends */}
-            {chronoBarrierReleaseT >= 0 && (
-              <svg
-                viewBox="0 0 120 120"
-                className="pointer-events-none absolute left-1/2 top-1/2 z-30 h-28 w-28 -translate-x-1/2 -translate-y-1/2 mix-blend-screen"
-                style={{
-                  opacity: Math.max(0, 1 - chronoBarrierReleaseT),
-                  transform: `translate(-50%, -50%) scale(${0.75 + chronoBarrierReleaseT * 1.45})`,
-                }}
-              >
-                <circle
-                  cx="60"
-                  cy="60"
-                  r="48"
-                  fill="none"
-                  stroke="#a5f3fc"
-                  strokeWidth="2.5"
-                />
-                <circle
-                  cx="60"
-                  cy="60"
-                  r="40"
-                  fill="none"
-                  stroke="#fde047"
-                  strokeWidth="1.5"
-                  strokeDasharray="10 6"
-                />
-              </svg>
             )}
           </div>
         </div>
@@ -933,13 +916,15 @@ export function LoopingLabyrinthStage({
           )}
           <img
             src={
-              showGodCannon
-                ? isCannonFiring
-                  ? LABYRINTH_ASSETS.godCannonFire
-                  : LABYRINTH_ASSETS.godCannonIdle
-                : isCannonFiring
-                  ? LABYRINTH_ASSETS.cannonFire
-                  : LABYRINTH_ASSETS.cannonIdle
+              isAeonEvent && aeonT >= 11.15 && aeonT < 11.75
+                ? LABYRINTH_ASSETS.cannonForgeTransforming
+                : showGodCannon
+                  ? isCannonFiring
+                    ? LABYRINTH_ASSETS.godCannonFire
+                    : LABYRINTH_ASSETS.godCannonIdle
+                  : isCannonFiring
+                    ? LABYRINTH_ASSETS.cannonFire
+                    : LABYRINTH_ASSETS.cannonIdle
             }
             alt={showGodCannon ? 'God-Killing Chrono-Cannon' : 'Chrono-Cannon'}
             className={`w-auto ${
@@ -964,9 +949,13 @@ export function LoopingLabyrinthStage({
         const loco = enemy.combat.locomotion;
         const frames = enemy.combat.animFrames;
 
-        // Resolve active sprite frame from multi-frame animation sheet (falling back to static sprite)
+        // Resolve active sprite frame from multi-frame animation sheet (plus Demigod Aeon's 3-frame death sequence!)
         let activeSprite = enemy.spec.sprite;
-        if (frames) {
+        if (isDying && enemy.spec.id === 'aeon_paradox') {
+          const deathProgress = 1 - Math.max(0, enemy.deathTimerSec / 0.45);
+          const dIdx = Math.min(2, Math.floor(deathProgress * 3));
+          activeSprite = LABYRINTH_ASSETS.aeonDeathFrames[dIdx];
+        } else if (frames) {
           if (enemy.hitFlashTimerSec > 0.04 && frames.hit) {
             activeSprite = frames.hit;
           } else if (isAttacking && frames.attack.length > 0) {
@@ -1143,6 +1132,18 @@ export function LoopingLabyrinthStage({
                           : 'drop-shadow(0 2px 3px rgba(0,0,0,0.75))',
                   }}
                 />
+                {/* Demigod Aeon's Signature Temporal Crescent Slash VFX when striking the Bastion Gate! */}
+                {isAttacking && enemy.spec.id === 'aeon_paradox' && (
+                  <img
+                    src={LABYRINTH_ASSETS.aeonTemporalSlash}
+                    alt=""
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -left-[46%] top-[18%] z-30 h-[62%] w-auto mix-blend-screen"
+                    style={{
+                      filter: 'drop-shadow(0 0 12px rgba(103,232,249,0.95))',
+                    }}
+                  />
+                )}
               </div>
             </div>
           </div>
@@ -1401,115 +1402,50 @@ export function LoopingLabyrinthStage({
                         style={{ filter: 'contrast(1.1) saturate(1.16)' }}
                       />
 
-                      {/* 1:1 Pixel-Locked Pure-SVG Cosmic Eye Ignition aligned to Aeon's EXACT verified mask eye sockets:
-                          Left Eye = (420.5, 242.5) [+30deg], Right Eye = (442.5, 242.5) [-30deg] */}
-                      {eyeGlowIntensity > 0.01 && (() => {
-                        const smoothEye = easeSmooth(eyeGlowIntensity);
-                        const livingPulse = 1 + Math.sin(aeonT * 3.0) * 0.05;
-                        return (
-                          <svg
-                            viewBox="0 0 864 1152"
-                            className="pointer-events-none absolute inset-0 h-full w-full mix-blend-screen"
-                            style={{ opacity: smoothEye }}
-                          >
-                            <defs>
-                              <radialGradient id="aeon-eye-aura" cx="50%" cy="50%" r="50%">
-                                <stop offset="0%" stopColor="#ffffff" stopOpacity="1" />
-                                <stop offset="30%" stopColor="#a5f3fc" stopOpacity="0.95" />
-                                <stop offset="65%" stopColor="#38bdf8" stopOpacity="0.45" />
-                                <stop offset="100%" stopColor="#a855f7" stopOpacity="0" />
-                              </radialGradient>
-                              <filter id="aeon-eye-blur" x="-60%" y="-60%" width="220%" height="220%">
-                                <feGaussianBlur stdDeviation="3.2" result="b" />
-                                <feMerge>
-                                  <feMergeNode in="b" />
-                                  <feMergeNode in="SourceGraphic" />
-                                </feMerge>
-                              </filter>
-                            </defs>
-
-                            {[
-                              { cx: 420.5, cy: 242.5, rot: 28 },
-                              { cx: 442.5, cy: 242.5, rot: -28 },
-                            ].map((eye, idx) => (
-                              <g key={`aeon-svg-eye-${idx}`}>
-                                {/* Soft cosmic aura blooming inside the mask socket */}
-                                <circle
-                                  cx={eye.cx}
-                                  cy={eye.cy}
-                                  r={20 * smoothEye * livingPulse}
-                                  fill="url(#aeon-eye-aura)"
-                                  opacity={0.78}
-                                />
-                                {/* Exact almond-shaped glowing eye seated inside the dark socket */}
-                                <ellipse
-                                  cx={eye.cx}
-                                  cy={eye.cy}
-                                  rx={6.4 * livingPulse}
-                                  ry={3.1 * smoothEye * livingPulse}
-                                  transform={`rotate(${eye.rot} ${eye.cx} ${eye.cy})`}
-                                  fill="#ffffff"
-                                  filter="url(#aeon-eye-blur)"
-                                />
-                                {/* Subtle tapering cosmic glint */}
-                                <ellipse
-                                  cx={eye.cx}
-                                  cy={eye.cy}
-                                  rx={26 * smoothEye}
-                                  ry={1.3}
-                                  fill="url(#aeon-eye-aura)"
-                                  opacity={0.55}
-                                />
-                              </g>
-                            ))}
-                          </svg>
-                        );
-                      })()}
+                      {/* 100% Pixel-Exact Crossfade to `cutscene-aeon-descent-eyes-lit.png` — real artist-lit cosmic eye sockets! */}
+                      {eyeGlowIntensity > 0.01 && (
+                        <img
+                          src={LABYRINTH_ASSETS.aeonDescentEyesLit}
+                          alt=""
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 block h-auto w-full"
+                          style={{
+                            opacity: easeSmooth(eyeGlowIntensity),
+                            filter: 'contrast(1.1) saturate(1.18)',
+                          }}
+                        />
+                      )}
                     </div>
                   </div>
                 )}
 
-                {/* Starlight Warp Flash as Aeon vanishes from the galaxies */}
+                {/* Real Pixel-Art Cosmic Teleport Pillar Flash as Aeon vanishes from the galaxies */}
                 {warpFlashOpacity > 0 && (
-                  <div
-                    className="pointer-events-none absolute inset-0 mix-blend-screen"
+                  <img
+                    src={LABYRINTH_ASSETS.cosmicTeleportFlash}
+                    alt=""
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-1/2 top-1/2 h-[110%] w-auto -translate-x-1/2 -translate-y-1/2 mix-blend-screen"
                     style={{
-                      opacity: warpFlashOpacity * 0.85,
-                      background:
-                        'radial-gradient(circle at 50% 44%, rgba(255,255,255,0.98) 0%, rgba(103,232,249,0.7) 32%, rgba(168,85,247,0.25) 64%, transparent 100%)',
+                      opacity: warpFlashOpacity,
+                      transform: `translate(-50%, -50%) scale(${0.75 + warpFlashOpacity * 0.45})`,
                     }}
                   />
                 )}
 
-                {/* Beat D (3.05s..3.80s): Eerie Empty-Sky Suspense Beat right before Colossal Aeon slams into the map! */}
+                {/* Beat D (3.05s..3.80s): Real Pixel-Art Sky Rift Tear ripping open before Colossal Aeon slams onto the map! */}
                 {isVanishedBeat && (
                   <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                    <svg
-                      viewBox="0 0 240 240"
-                      className="h-64 w-64 mix-blend-screen"
+                    <img
+                      src={LABYRINTH_ASSETS.skyRiftTear}
+                      alt="Cosmic Sky Rift Tear"
+                      className="h-[88%] w-auto mix-blend-screen"
                       style={{
-                        opacity: Math.sin(suspenseProgress * Math.PI) * 0.8,
-                        transform: `scale(${0.6 + suspenseProgress * 1.4})`,
+                        opacity: Math.sin(suspenseProgress * Math.PI),
+                        transform: `scale(${0.65 + easeSmooth(suspenseProgress) * 0.55})`,
+                        filter: 'drop-shadow(0 0 22px rgba(103,232,249,0.85))',
                       }}
-                    >
-                      <circle
-                        cx="120"
-                        cy="120"
-                        r="85"
-                        fill="none"
-                        stroke="#67e8f9"
-                        strokeWidth="1.8"
-                        strokeDasharray="16 10"
-                      />
-                      <circle
-                        cx="120"
-                        cy="120"
-                        r="56"
-                        fill="none"
-                        stroke="#c084fc"
-                        strokeWidth="1.4"
-                      />
-                    </svg>
+                    />
                   </div>
                 )}
 
@@ -1543,35 +1479,34 @@ export function LoopingLabyrinthStage({
                   style={{ opacity: Math.max(0, 1 - (aeonT - 6.8) / 0.45) * 0.72 }}
                 />
               )}
-              {/* Expanding Spherical Time-Stop Shockwave bursting outward from Colossal Aeon at 7.2s..8.0s */}
-              {aeonT >= 7.2 && aeonT < 8.1 && (() => {
-                const swT = (aeonT - 7.2) / 0.9;
+              {/* Real Pixel-Art Expanding Clockwork Shockwave Ring bursting from Colossal Aeon at 7.2s..8.2s */}
+              {aeonT >= 7.2 && aeonT < 8.2 && (() => {
+                const swT = (aeonT - 7.2) / 1.0;
                 return (
-                  <svg
-                    viewBox="0 0 400 200"
-                    className="pointer-events-none absolute inset-0 h-full w-full mix-blend-screen"
-                    style={{ opacity: Math.max(0, 1 - swT) }}
-                  >
-                    <circle
-                      cx="200"
-                      cy="65"
-                      r={20 + easeSmooth(swT) * 280}
-                      fill="none"
-                      stroke="#ffffff"
-                      strokeWidth={6 * (1 - swT) + 1}
-                    />
-                    <circle
-                      cx="200"
-                      cy="65"
-                      r={12 + easeSmooth(swT) * 230}
-                      fill="none"
-                      stroke="#67e8f9"
-                      strokeWidth={3 * (1 - swT) + 0.5}
-                      strokeDasharray="18 10"
-                    />
-                  </svg>
+                  <img
+                    src={LABYRINTH_ASSETS.timestopShockwave}
+                    alt=""
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-[52%] top-[30%] h-72 w-auto -translate-x-1/2 -translate-y-1/2 mix-blend-screen"
+                    style={{
+                      opacity: Math.max(0, 1 - swT),
+                      transform: `translate(-50%, -50%) scale(${0.35 + easeSmooth(swT) * 3.1}) rotate(${swT * 45}deg)`,
+                    }}
+                  />
                 );
               })()}
+              {/* Real Pixel-Art Isometric Ground Clockface Sigil locked across the frozen Blight Ring during Time Stop */}
+              {aeonT >= 7.35 && (
+                <img
+                  src={LABYRINTH_ASSETS.timestopGroundClock}
+                  alt=""
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-[58%] top-[68%] h-44 sm:h-52 w-auto -translate-x-1/2 -translate-y-1/2 mix-blend-screen"
+                  style={{
+                    opacity: Math.min(0.72, ((aeonT - 7.35) / 0.45) * 0.72),
+                  }}
+                />
+              )}
               <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center">
                 <div className="rounded-sm border-2 border-cyan-400/90 bg-[#061826]/92 px-5 py-2 text-center shadow-[0_0_32px_rgba(56,189,248,0.75)]">
                   <div className="text-[10px] font-black uppercase tracking-[0.26em] text-cyan-300">
@@ -1594,65 +1529,44 @@ export function LoopingLabyrinthStage({
           {/* STAGE 4 (9.6s .. 13.0s): PROFESSOR CHRONO VISIBLY WIPES REMAINING ENEMIES -> HERO STEPS BACK -> GOD-KILLING CANNON UPGRADE ORB -> HERO RE-ARMS */}
           {aeonT >= 9.6 && aeonT < 13.0 && (
             <>
-              {/* 4A (9.6s..10.85s): Professor Chrono unleashes radiant Chrono Purge beams wiping every remaining enemy! */}
+              {/* 4A (9.6s..10.85s): Real Pixel-Art Chrono Purge Celestial Pillars + Isometric Ground Sigils wiping every remaining enemy! */}
               {showChronoEnemyWipe && (
                 <>
-                  <svg
-                    viewBox="0 0 100 100"
-                    preserveAspectRatio="none"
-                    className="pointer-events-none absolute inset-0 h-full w-full"
-                  >
-                    {sim.enemies
-                      .filter((e) => !e.spec.isBoss && e.state !== 'dead')
-                      .map((enemy, idx) => {
-                        const beamOp = Math.sin(
-                          Math.min(1, (aeonT - 9.6) / 1.15) * Math.PI
-                        );
-                        return (
-                          <g key={`chrono-wipe-beam-${enemy.uid}`}>
-                            <line
-                              x1={anchors.operatorPos.x - 4.2}
-                              y1={anchors.operatorPos.y - 6}
-                              x2={enemy.pos.x}
-                              y2={enemy.pos.y - 5}
-                              stroke="rgba(253,224,71,0.82)"
-                              strokeWidth="0.65"
-                              opacity={beamOp}
-                            />
-                            <line
-                              x1={anchors.operatorPos.x - 4.2}
-                              y1={anchors.operatorPos.y - 6}
-                              x2={enemy.pos.x}
-                              y2={enemy.pos.y - 5}
-                              stroke="rgba(255,255,255,0.98)"
-                              strokeWidth="0.22"
-                              strokeDasharray="2.2 1.1"
-                              strokeDashoffset={-aeonT * 24 - idx * 3}
-                              opacity={beamOp}
-                            />
-                          </g>
-                        );
-                      })}
-                  </svg>
-                  {/* Radiant purification burst on every enemy being wiped */}
                   {sim.enemies
                     .filter((e) => !e.spec.isBoss && e.state !== 'dead')
                     .map((enemy) => {
-                      const burstT = Math.max(0, Math.min(1, (aeonT - 9.75) / 0.85));
+                      const purgeT = Math.max(0, Math.min(1, (aeonT - 9.6) / 1.2));
+                      const op = Math.sin(purgeT * Math.PI);
                       return (
-                        <img
-                          key={`chrono-wipe-burst-${enemy.uid}`}
-                          src={LABYRINTH_ASSETS.vfxImpact}
-                          alt=""
-                          className="pointer-events-none absolute h-20 w-auto -translate-x-1/2 -translate-y-1/2 mix-blend-screen"
-                          style={{
-                            left: `${enemy.pos.x}%`,
-                            top: `${enemy.pos.y - 5}%`,
-                            opacity: Math.sin(burstT * Math.PI),
-                            transform: `translate(-50%, -50%) scale(${0.7 + burstT * 0.9})`,
-                            filter: 'drop-shadow(0 0 14px rgba(253,224,71,0.95))',
-                          }}
-                        />
+                        <React.Fragment key={`chrono-purge-${enemy.uid}`}>
+                          {/* Grounded Golden Clockwork Magic Circle beneath this monster */}
+                          <img
+                            src={LABYRINTH_ASSETS.chronoPurgeSigil}
+                            alt=""
+                            aria-hidden="true"
+                            className="pointer-events-none absolute h-14 sm:h-16 w-auto -translate-x-1/2 -translate-y-1/2 mix-blend-screen"
+                            style={{
+                              left: `${enemy.pos.x}%`,
+                              top: `${enemy.pos.y}%`,
+                              opacity: op * 0.95,
+                              transform: `translate(-50%, -50%) scale(${0.7 + purgeT * 0.45})`,
+                            }}
+                          />
+                          {/* Celestial Light Pillar striking straight down from the sky onto this monster */}
+                          <img
+                            src={LABYRINTH_ASSETS.chronoPurgePillar}
+                            alt=""
+                            aria-hidden="true"
+                            className="pointer-events-none absolute w-auto -translate-x-1/2 mix-blend-screen"
+                            style={{
+                              left: `${enemy.pos.x}%`,
+                              bottom: `${100 - enemy.pos.y - 2}%`,
+                              height: `${Math.min(100, enemy.pos.y + 8)}%`,
+                              opacity: op,
+                              transform: `translateX(-50%) scaleX(${0.6 + op * 0.45})`,
+                            }}
+                          />
+                        </React.Fragment>
                       );
                     })}
                 </>
@@ -1791,116 +1705,127 @@ export function LoopingLabyrinthStage({
             </>
           )}
 
-          {/* STAGE 5 (12.4s .. 15.2s): COLOSSAL AEON COMPRESSES & SHRINKS INTO DEMIGOD FORM -> SHATTERS PORTAL -> MANIFESTS ON PEDESTAL! */}
+          {/* STAGE 5 (12.4s .. 15.2s): COLOSSAL AEON SHRINKS IN PLACE ABOVE CRATER -> TELEPORTS -> SHATTERS PORTAL -> DEMIGOD LANDS! */}
           {aeonT >= 12.4 && (() => {
-            const shrinkT = Math.max(0, Math.min(1, (aeonT - 12.4) / 1.35));
-            const s = easeSmooth(shrinkT);
-            const cometX = 52 + s * (anchors.portalPos.x - 52);
-            const cometY = 24 + s * (anchors.portalPos.y - 10 - 24) - Math.sin(s * Math.PI) * 10;
-            const impactT = aeonT >= 13.75 ? Math.min(1, (aeonT - 13.75) / 0.85) : -1;
-            const manifestT = showDemigodManifest ? Math.min(1, (aeonT - 13.8) / 0.75) : 0;
+            // 5A (12.40..13.55s): Colossal Aeon shrinks IN PLACE where he stands above the crater (left 52%, top 27%)
+            const shrinkLocal = aeonT - 12.4;
+            const showShrinkInPlace = aeonT >= 12.4 && aeonT < 13.62;
+            const shrinkSprite =
+              shrinkLocal < 0.3
+                ? LABYRINTH_ASSETS.aeonShrinkFrames[0]
+                : shrinkLocal < 0.62
+                  ? LABYRINTH_ASSETS.aeonShrinkFrames[1]
+                  : shrinkLocal < 0.92
+                    ? LABYRINTH_ASSETS.aeonShrinkFrames[2]
+                    : LABYRINTH_ASSETS.aeonCompressionOrb;
+            const shrinkScale =
+              shrinkLocal < 0.3
+                ? 1.0 - (shrinkLocal / 0.3) * 0.14
+                : shrinkLocal < 0.62
+                  ? 0.86 - ((shrinkLocal - 0.3) / 0.32) * 0.2
+                  : shrinkLocal < 0.92
+                    ? 0.66 - ((shrinkLocal - 0.62) / 0.3) * 0.22
+                    : 0.44 - Math.min(1, (shrinkLocal - 0.92) / 0.3) * 0.22;
+
+            // 5B (13.45..13.95s): Cosmic Teleport Pillar erupts at Colossal Aeon's crater throne as he teleports away!
+            const departFlashT = aeonT >= 13.45 && aeonT < 13.95 ? (aeonT - 13.45) / 0.5 : -1;
+
+            // 5C (13.75..14.65s): Second Cosmic Teleport Pillar + Portal Shatter Explosion + Ground Impact Shockwave at the Rift Portal!
+            const impactT = aeonT >= 13.75 ? Math.min(1, (aeonT - 13.75) / 0.9) : -1;
+            const manifestT = showDemigodManifest ? Math.min(1, (aeonT - 13.85) / 0.72) : 0;
             const manifestEase = easeSmooth(manifestT);
             const landBounce =
               manifestT > 0 && manifestT < 1
-                ? Math.sin(manifestT * Math.PI) * 0.14
+                ? Math.sin(manifestT * Math.PI) * 0.12
                 : 0;
 
             return (
               <>
-                {/* 5A (12.4s..13.75s): Imploding cosmic compression rings & starlight comet trail as Colossal Aeon shrinks toward the Portal */}
-                {isAeonShrinking && (
-                  <svg
-                    viewBox="0 0 100 100"
-                    preserveAspectRatio="none"
-                    className="pointer-events-none absolute inset-0 h-full w-full mix-blend-screen"
-                  >
-                    {/* Curved cosmic descent arc connecting Aeon's sky throne to his shrinking core */}
-                    <path
-                      d={`M52 24 Q74 14, ${cometX} ${cometY}`}
-                      fill="none"
-                      stroke="rgba(192,132,252,0.75)"
-                      strokeWidth="0.65"
-                      strokeLinecap="round"
-                    />
-                    <path
-                      d={`M52 24 Q74 14, ${cometX} ${cometY}`}
-                      fill="none"
-                      stroke="rgba(224,242,254,0.95)"
-                      strokeWidth="0.24"
-                      strokeLinecap="round"
-                    />
-                    {/* Imploding compression rings tightening around Aeon's shrinking mass */}
-                    <circle
-                      cx={cometX}
-                      cy={cometY}
-                      r={Math.max(1.2, (1 - s) * 14)}
-                      fill="none"
-                      stroke="#67e8f9"
-                      strokeWidth="0.38"
-                      opacity={0.9 * (1 - s * 0.4)}
-                    />
-                    <circle
-                      cx={cometX}
-                      cy={cometY}
-                      r={Math.max(0.8, (1 - s) * 9)}
-                      fill="rgba(255,255,255,0.65)"
-                      opacity={0.35 + s * 0.65}
-                    />
-                  </svg>
-                )}
-
-                {/* 5B (13.75s..14.6s): Crisp Portal-Shattering Shockwave & Flying Golden Portal-Frame Shards! */}
-                {impactT >= 0 && (
-                  <svg
-                    viewBox="0 0 240 240"
-                    className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 mix-blend-screen"
+                {/* 5A: Colossal Aeon physically shrinking IN PLACE above the crater! */}
+                {showShrinkInPlace && (
+                  <div
+                    className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
                     style={{
-                      left: `${anchors.portalPos.x}%`,
-                      top: `${anchors.portalPos.y - 9}%`,
-                      width: '260px',
-                      height: '260px',
-                      opacity: Math.max(0, 1 - impactT),
+                      left: '52%',
+                      top: '28%',
+                      transform: `translate(-50%, -50%) scale(${Math.max(0.18, shrinkScale)})`,
                     }}
                   >
-                    <circle
-                      cx="120"
-                      cy="120"
-                      r={18 + easeSmooth(impactT) * 96}
-                      fill="none"
-                      stroke="#ffffff"
-                      strokeWidth={4 * (1 - impactT) + 0.8}
+                    <img
+                      src={shrinkSprite}
+                      alt="Colossal Aeon Shrinking into Demigod Form"
+                      className={`h-56 sm:h-68 w-auto ${
+                        shrinkLocal >= 0.62 ? 'mix-blend-screen' : ''
+                      }`}
+                      style={{
+                        transform:
+                          shrinkLocal >= 0.92 ? `rotate(${(shrinkLocal - 0.92) * 320}deg)` : undefined,
+                        filter:
+                          'contrast(1.12) drop-shadow(0 0 20px rgba(168,85,247,0.9))',
+                      }}
                     />
-                    <circle
-                      cx="120"
-                      cy="120"
-                      r={10 + easeSmooth(impactT) * 76}
-                      fill="none"
-                      stroke="#c084fc"
-                      strokeWidth={2.5 * (1 - impactT) + 0.5}
-                      strokeDasharray="14 8"
-                    />
-                    {/* Flying golden gear-ring shards bursting off the shattered portal */}
-                    {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
-                      const ang = (i / 8) * Math.PI * 2 + 0.3;
-                      const dist = 16 + easeSmooth(impactT) * 78;
-                      const sx = 120 + Math.cos(ang) * dist;
-                      const sy = 120 + Math.sin(ang) * dist + impactT * 18;
-                      return (
-                        <rect
-                          key={`portal-shard-${i}`}
-                          x={sx - 3}
-                          y={sy - 2}
-                          width={6}
-                          height={3.5}
-                          fill={i % 2 === 0 ? '#fbbf24' : '#c084fc'}
-                          transform={`rotate(${i * 45 + impactT * 220} ${sx} ${sy})`}
-                        />
-                      );
-                    })}
-                  </svg>
+                  </div>
                 )}
 
-                {/* 5C (13.8s..15.2s): Demigod Aeon visibly unfolds & lands on the Shattered Portal Pedestal (seamless handoff to live boss!) */}
+                {/* 5B: Cosmic Teleport Pillar where Colossal Aeon stood as he teleports to earth */}
+                {departFlashT >= 0 && (
+                  <img
+                    src={LABYRINTH_ASSETS.cosmicTeleportFlash}
+                    alt=""
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-[52%] top-[28%] h-64 sm:h-72 w-auto -translate-x-1/2 -translate-y-1/2 mix-blend-screen"
+                    style={{
+                      opacity: Math.sin(departFlashT * Math.PI),
+                      transform: `translate(-50%, -50%) scale(${0.7 + departFlashT * 0.45})`,
+                    }}
+                  />
+                )}
+
+                {/* 5C: Teleport Arrival Pillar + Portal Shatter Explosion + Isometric Ground Landing Shockwave at the Rift Portal! */}
+                {impactT >= 0 && (
+                  <>
+                    <img
+                      src={LABYRINTH_ASSETS.cosmicTeleportFlash}
+                      alt=""
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -translate-x-1/2 mix-blend-screen"
+                      style={{
+                        left: `${anchors.portalPos.x - 2}%`,
+                        bottom: `${100 - anchors.portalPos.y - 2}%`,
+                        height: '78%',
+                        opacity: Math.max(0, 1 - impactT * 1.25),
+                      }}
+                    />
+                    <img
+                      src={LABYRINTH_ASSETS.portalShatterExplosion}
+                      alt=""
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 mix-blend-screen"
+                      style={{
+                        left: `${anchors.portalPos.x}%`,
+                        top: `${anchors.portalPos.y - 10}%`,
+                        height: '46%',
+                        opacity: Math.max(0, 1 - impactT),
+                        transform: `translate(-50%, -50%) scale(${0.65 + easeSmooth(impactT) * 0.85})`,
+                      }}
+                    />
+                    <img
+                      src={LABYRINTH_ASSETS.groundImpactShockwave}
+                      alt=""
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 mix-blend-screen"
+                      style={{
+                        left: `${anchors.portalPos.x - 2}%`,
+                        top: `${anchors.portalPos.y + 1}%`,
+                        height: '26%',
+                        opacity: Math.max(0, 1 - impactT * 0.9),
+                        transform: `translate(-50%, -50%) scale(${0.75 + easeSmooth(impactT) * 0.65})`,
+                      }}
+                    />
+                  </>
+                )}
+
+                {/* 5D (13.85s..15.2s): Demigod Aeon lands on the Shattered Portal Pedestal (seamless handoff to live boss!) */}
                 {showDemigodManifest && (
                   <div
                     className="pointer-events-none absolute flex flex-col items-center"
@@ -1913,7 +1838,6 @@ export function LoopingLabyrinthStage({
                     }}
                   >
                     <div className="relative flex h-full items-end justify-center">
-                      {/* Grounded contact shadow anchoring Demigod Aeon onto the shattered portal stone */}
                       <div
                         className="absolute bottom-[-2px] left-1/2 h-3.5 w-28 -translate-x-1/2 rounded-full bg-black/75 blur-[2px]"
                         style={{ opacity: manifestEase }}
@@ -1923,8 +1847,8 @@ export function LoopingLabyrinthStage({
                         alt="Aeon Paradox Demigod Form"
                         className="relative z-10 h-full w-auto origin-bottom object-contain"
                         style={{
-                          transform: `scale(${0.45 + manifestEase * 0.55 - landBounce * 0.5}, ${
-                            0.45 + manifestEase * 0.55 + landBounce
+                          transform: `scale(${0.55 + manifestEase * 0.45 - landBounce * 0.45}, ${
+                            0.55 + manifestEase * 0.45 + landBounce
                           })`,
                           filter:
                             'contrast(1.08) drop-shadow(0 0 18px rgba(244,63,94,0.85)) drop-shadow(0 6px 10px rgba(0,0,0,0.88))',
@@ -1934,16 +1858,16 @@ export function LoopingLabyrinthStage({
                   </div>
                 )}
 
-                {aeonT >= 13.0 && (
-                  <div className="pointer-events-none absolute left-1/2 top-[18%] -translate-x-1/2 rounded-sm border-2 border-purple-400 bg-[#140720]/92 px-5 py-2 text-center shadow-[0_0_30px_rgba(168,85,247,0.8)]">
+                {aeonT >= 12.6 && (
+                  <div className="pointer-events-none absolute left-1/2 top-[16%] -translate-x-1/2 rounded-sm border-2 border-purple-400 bg-[#140720]/92 px-5 py-2 text-center shadow-[0_0_30px_rgba(168,85,247,0.8)]">
                     <div className="text-[10px] font-black uppercase tracking-[0.24em] text-purple-300">
                       {aeonT < 13.75
-                        ? 'AEON PARADOX · COMPRESSING INTO DEMIGOD FORM...'
+                        ? 'AEON PARADOX · CONDENSING INTO DEMIGOD FORM...'
                         : 'DEMIGOD FORM MANIFESTED · RIFT PORTAL SHATTERED!'}
                     </div>
                     <div className="mt-0.5 font-mono text-sm font-black text-amber-100">
                       {aeonT < 13.75
-                        ? 'COSMIC MASS CONDENSING TOWARD THE RIFT!'
+                        ? 'ASCENDING TO EARTH AS A DEMIGOD!'
                         : 'AEON PARADOX ENTERS THE LABYRINTH!'}
                     </div>
                   </div>
