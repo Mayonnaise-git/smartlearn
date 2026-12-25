@@ -73,7 +73,7 @@ export function FunctionForgeGame({
   const tierCfg = FORGE_TIERS[tier];
 
   const [orders, setOrders] = useState<GeneratedForgeOrder[]>(() =>
-    generateFunctionForgeRun(tier)
+    generateFunctionForgeRun(tier, isAlreadyPurified)
   );
   const [orderIdx, setOrderIdx] = useState(0);
   const [phase, setPhase] = useState<GamePhase>('intro');
@@ -131,7 +131,7 @@ export function FunctionForgeGame({
 
   const handleRestart = useCallback(() => {
     completedRef.current = false;
-    setOrders(generateFunctionForgeRun(tier));
+    setOrders(generateFunctionForgeRun(tier, isAlreadyPurified));
     setOrderIdx(0);
     setHearts(3);
     setCorrectCount(0);
@@ -145,7 +145,7 @@ export function FunctionForgeGame({
     setStageAnim('entering');
     setFeedback(null);
     setPhase('playing');
-  }, [tier, timerSeconds]);
+  }, [tier, isAlreadyPurified, timerSeconds]);
 
   const handleSelectOption = (idx: number) => {
     if (answerLocked || !currentOrder) return;
@@ -271,6 +271,7 @@ export function FunctionForgeGame({
     return (
       <FunctionForgeVictoryScreen
         tier={tier}
+        isAlreadyPurified={isAlreadyPurified}
         correctCount={correctCount}
         totalOrders={orders.length}
         bestStreak={bestStreak}
@@ -318,16 +319,22 @@ export function FunctionForgeGame({
     <div className={REALM_UI_TOKENS.rootStack}>
       {/* Top Standardized Realm HUD */}
       <RealmTopHudBar
-        borderClass={tierCfg.borderClass}
+        borderClass={isAlreadyPurified ? 'border-emerald-400/80' : tierCfg.borderClass}
         left={
           <>
             <div className="flex items-center gap-1.5">
-              <Hammer size={14} className="text-amber-300" />
+              <Hammer size={14} className={isAlreadyPurified ? 'text-emerald-300' : 'text-amber-300'} />
               <span className="text-xs font-black uppercase tracking-wider text-amber-100">
                 Function Forge
               </span>
-              <span className={`rounded-sm border px-1.5 py-0.5 font-mono text-[9px] font-black uppercase ${tierCfg.badgeClass}`}>
-                {tierCfg.realmLabel}
+              <span
+                className={`rounded-sm border px-1.5 py-0.5 font-mono text-[9px] font-black uppercase ${
+                  isAlreadyPurified
+                    ? 'border-emerald-400/80 bg-emerald-950/85 text-emerald-200'
+                    : tierCfg.badgeClass
+                }`}
+              >
+                {isAlreadyPurified ? `EDEN FORGE · ${tier.toUpperCase()}` : tierCfg.realmLabel}
               </span>
             </div>
 

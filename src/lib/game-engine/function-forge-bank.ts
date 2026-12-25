@@ -4,7 +4,8 @@
  * Run lengths:
  * - Easy (Dusk Forge): 10 randomized weapon & rune forges
  * - Intermediate (Dread Forge): 15 randomized weapon & rune forges
- * - Advanced (Blight & Eden Forge): 20 randomized weapon & rune forges (final forge cleanses an Eden Cursed weapon!)
+ * - Advanced (Blight Forge): 20 randomized Blight weapon & rune forges
+ * - Eden Realm (Purified mode on any difficulty): Every forge cleanses a Cursed Abyssal weapon into a Cleansed Eden weapon!
  */
 
 import type { GameDifficultyTier } from './types';
@@ -64,8 +65,8 @@ export const FORGE_TIERS: Record<GameDifficultyTier, ForgeTierConfig> = {
   },
   advanced: {
     tier: 'advanced',
-    realmLabel: 'BLIGHT & EDEN FORGE · ADVANCED',
-    forgeTitle: 'Abyssal Cleansing Workbench',
+    realmLabel: 'BLIGHT FORGE · ADVANCED',
+    forgeTitle: 'Abyssal Blight Workbench',
     stoneRealm: 'blight',
     weaponTier: 'blight',
     questionCount: 20,
@@ -816,21 +817,21 @@ const ADVANCED_BANK: ForgeQuestionTemplate[] = [
     candidateGlyphIds: ['index', 'neq'],
     hint: 'Only `a[0] = 3` and `a[2] = 7` satisfy `a[i] != 0`.',
     explanation: 'Two elements are non-zero, so `countNonZero` returns `2`.',
-    smithLine: 'One more Blight rune—then the Cursed Abyssal Weapon awaits!',
+    smithLine: 'Clean traversal—lock that Blight rune into the socket!',
   },
   {
     id: 'ff_a20',
     tier: 'advanced',
-    conceptTag: 'Eden Purification · Scope, Ref & Guard Mastery',
+    conceptTag: 'Scope, Reference & Guard Mastery',
     cloFocus: 'CP1-CLO4 · Capstone Function Synthesis',
-    prompt: 'EDEN FINALE: What does `main()` print after `purifyWeapon` cleanses the cursed power?',
-    codeSnippet: `int seal = 10;\nvoid purifyWeapon(int &curse, bool ready) {\n    int seal = 3;\n    if (ready && curse != 0) {\n        curse = (curse % ::seal) + seal;\n    }\n}\nint main() {\n    int c = 24;\n    purifyWeapon(c, true);\n    cout << c;\n}`,
+    prompt: 'What does `main()` print after `temperSeal` updates the reference value?',
+    codeSnippet: `int seal = 10;\nvoid temperSeal(int &power, bool ready) {\n    int seal = 3;\n    if (ready && power != 0) {\n        power = (power % ::seal) + seal;\n    }\n}\nint main() {\n    int p = 24;\n    temperSeal(p, true);\n    cout << p;\n}`,
     options: ['7', '3', '14', '24'],
     correctIndex: 0,
     candidateGlyphIds: ['scope', 'and', 'mod', 'ref'],
-    hint: '`::seal` is global `10`, local `seal` is `3`. Compute `(24 % 10) + 3` and assign to reference `curse`.',
-    explanation: '`24 % 10 = 4`, plus local `seal (3)` = `7`. Because `curse` is a reference (`&`), `c` becomes `7` and the curse shatters!',
-    smithLine: 'THIS IS IT! Carve the Eden purification rune and SHATTER THE CHAINS!',
+    hint: '`::seal` is global `10`, local `seal` is `3`. Compute `(24 % 10) + 3` and assign to reference `power`.',
+    explanation: '`24 % 10 = 4`, plus local `seal (3)` = `7`. Because `power` is a reference (`&`), `p` becomes `7`.',
+    smithLine: 'Master scope `::`, modulo `%`, and reference `&` in one decisive strike!',
   },
 ];
 
@@ -845,13 +846,18 @@ function shuffleArray<T>(items: T[]): T[] {
 
 /**
  * Generates a full randomized Function Forge run:
- * - 10 (Easy / Dusk), 15 (Intermediate / Dread), or 20 (Advanced / Blight + Eden Cursed finale)
+ * - Normal / Cursed realms: 10 (Easy / Dusk), 15 (Intermediate / Dread), or 20 (Advanced / Blight — 100% consistent!)
+ * - Eden Realm (`isEdenRealm = true`): Every forge on Easy, Intermediate, or Advanced cleanses a Cursed weapon
+ *   into a gleaming Cleansed Eden weapon with an Eden Purity rune!
  * - Random weapons (no back-to-back repeats)
  * - Random blank rune stones from all 30 stone shapes (no repeats within a run)
  * - Random C++ symbol glyphs authentic to each question & difficulty pool (no back-to-back repeats)
  * - Shuffled MCQ choices
  */
-export function generateFunctionForgeRun(tier: GameDifficultyTier): GeneratedForgeOrder[] {
+export function generateFunctionForgeRun(
+  tier: GameDifficultyTier,
+  isEdenRealm = false
+): GeneratedForgeOrder[] {
   const cfg = FORGE_TIERS[tier];
   const rawBank =
     tier === 'easy'
@@ -860,15 +866,7 @@ export function generateFunctionForgeRun(tier: GameDifficultyTier): GeneratedFor
         ? INTERMEDIATE_BANK
         : ADVANCED_BANK;
 
-  // For Advanced, keep ff_a20 as the climactic Eden Cursed Finale while shuffling all earlier questions!
-  let orderedQuestions: ForgeQuestionTemplate[];
-  if (tier === 'advanced') {
-    const finale = rawBank.find((q) => q.id === 'ff_a20') || rawBank[rawBank.length - 1];
-    const others = shuffleArray(rawBank.filter((q) => q.id !== finale.id)).slice(0, cfg.questionCount - 1);
-    orderedQuestions = [...others, finale];
-  } else {
-    orderedQuestions = shuffleArray(rawBank).slice(0, cfg.questionCount);
-  }
+  const orderedQuestions = shuffleArray(rawBank).slice(0, cfg.questionCount);
 
   // Shuffle all 30 stone IDs so every order gets a unique random stone shape
   const stonePool = shuffleArray(Array.from({ length: 30 }, (_, i) => i + 1));
@@ -880,18 +878,21 @@ export function generateFunctionForgeRun(tier: GameDifficultyTier): GeneratedFor
   let blackCount = 0;
 
   return orderedQuestions.map((q, idx) => {
-    const isEdenCursedFinale = tier === 'advanced' && idx === orderedQuestions.length - 1;
+    // Eden Cursed -> Eden Cleansed purification belongs exclusively to the Eden (Purified) Realm!
+    const isEdenPurification = isEdenRealm;
 
     // Pick random weapon avoiding back-to-back duplicate
     const weaponChoices = FORGE_WEAPON_TYPES.filter((w) => w !== prevWeapon);
     const weaponType = weaponChoices[Math.floor(Math.random() * weaponChoices.length)];
     prevWeapon = weaponType;
 
-    // Random rune stone colors (+ ~9% Rare Black Crow delivery!) apply ONLY on Easy difficulty;
-    // Intermediate & Advanced use their designated Dread / Blight / Eden tier rune stone colors!
+    // Random rune stone colors (+ ~9% Rare Black Crow delivery!) apply ONLY on Easy (non-Eden) difficulty;
+    // Intermediate, Advanced, and Eden Realms use their designated Dread / Blight / Eden tier rune stone colors!
     let element: ForgeElement;
     let isRareBlackRune = false;
-    if (tier === 'easy') {
+    if (isEdenPurification) {
+      element = 'nature';
+    } else if (tier === 'easy') {
       if (prevElement !== 'black' && blackCount < 2 && Math.random() < 0.09) {
         element = 'black';
         blackCount += 1;
@@ -902,7 +903,7 @@ export function generateFunctionForgeRun(tier: GameDifficultyTier): GeneratedFor
       }
       prevElement = element;
     } else {
-      element = tier === 'intermediate' ? 'fire' : isEdenCursedFinale ? 'nature' : 'ice';
+      element = tier === 'intermediate' ? 'fire' : 'ice';
     }
 
     // Pick random glyph from this question's authentic candidate glyphs (filtered to difficulty pool)
@@ -921,8 +922,8 @@ export function generateFunctionForgeRun(tier: GameDifficultyTier): GeneratedFor
     const shuffled = shuffleArray(indexedOpts);
     const newCorrectIndex = shuffled.findIndex((o) => o.isRight);
 
-    const weaponTier: ForgeVisualTier = isEdenCursedFinale ? 'eden_cursed' : cfg.weaponTier;
-    const stoneRealm: ForgeStoneRealm = isEdenCursedFinale ? 'eden' : cfg.stoneRealm;
+    const weaponTier: ForgeVisualTier = isEdenPurification ? 'eden_cursed' : cfg.weaponTier;
+    const stoneRealm: ForgeStoneRealm = isEdenPurification ? 'eden' : cfg.stoneRealm;
 
     return {
       orderNumber: idx + 1,
@@ -933,7 +934,7 @@ export function generateFunctionForgeRun(tier: GameDifficultyTier): GeneratedFor
       weaponType,
       weaponTier,
       weaponName: WEAPON_DISPLAY_NAMES[weaponTier][weaponType],
-      cleansedWeaponName: isEdenCursedFinale
+      cleansedWeaponName: isEdenPurification
         ? WEAPON_DISPLAY_NAMES.eden_cleansed[weaponType]
         : undefined,
       stoneId: stonePool[idx % stonePool.length],
@@ -941,7 +942,7 @@ export function generateFunctionForgeRun(tier: GameDifficultyTier): GeneratedFor
       element,
       isRareBlackRune,
       glyph,
-      isEdenCursedFinale,
+      isEdenCursedFinale: isEdenPurification,
     };
   });
 }

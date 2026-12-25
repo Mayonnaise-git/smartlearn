@@ -26,12 +26,20 @@ export function FunctionForgeIntroCutscene({
   onExit,
 }: IntroProps) {
   const cfg = FORGE_TIERS[tier];
-  const briefing =
-    tier === 'easy'
+  const displayLabel = isAlreadyPurified
+    ? `EDEN FORGE · ${tier.toUpperCase()}`
+    : cfg.realmLabel;
+  const displayBadgeClass = isAlreadyPurified
+    ? 'border-emerald-400/80 bg-emerald-950/85 text-emerald-200'
+    : cfg.badgeClass;
+  const displayTitle = isAlreadyPurified ? 'Eden Cleansing Workbench' : cfg.forgeTitle;
+  const briefing = isAlreadyPurified
+    ? `Welcome to the Purified Eden Forge! Every weapon arrives bound in abyssal chains—carve ${cfg.questionCount} C++ Eden Purity runes to shatter each curse and transform every blade into a gleaming Cleansed Eden weapon!`
+    : tier === 'easy'
       ? 'Welcome to the Dusk Forge! Carve 10 foundational C++ function runes—signatures, void helpers, prototypes, and return values—and socket each into a freshly forged Dusk weapon.'
       : tier === 'intermediate'
         ? 'The Dread Forge burns hot! Master 15 intermediate C++ function trials—pass-by-reference (&), live mutations, default parameters, and overloading—to temper Dread weapons.'
-        : 'Blight corruption has reached the anvil! Forge 19 Blight runes across scope (::), trailing returns (->), arrays, and recursion—then carve the final Eden Rune to shatter the chains of a Cursed Abyssal Weapon!';
+        : 'Blight corruption has reached the anvil! Forge 20 Blight runes across scope (::), pointers (->), arrays, and recursion to temper every Blight weapon!';
 
   return (
     <div className="relative overflow-hidden rounded-sm border-2 border-amber-500/80 bg-[#0b1220] shadow-[0_8px_0_#05080f]">
@@ -50,8 +58,8 @@ export function FunctionForgeIntroCutscene({
             <div className="inline-flex items-center gap-2 rounded-sm border border-amber-400/80 bg-amber-950/90 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-amber-200 shadow-md">
               <Hammer size={13} /> REALM 04 · FUNCTION FORGE
             </div>
-            <span className={`rounded-sm border px-2.5 py-1 font-mono text-[10px] font-black uppercase shadow-md ${cfg.badgeClass}`}>
-              {cfg.realmLabel} · {cfg.questionCount} FORGES
+            <span className={`rounded-sm border px-2.5 py-1 font-mono text-[10px] font-black uppercase shadow-md ${displayBadgeClass}`}>
+              {displayLabel} · {cfg.questionCount} FORGES
             </span>
           </div>
 
@@ -77,7 +85,7 @@ export function FunctionForgeIntroCutscene({
               <div className="flex items-center gap-2 text-amber-300">
                 <Sparkles size={16} />
                 <h2 className="text-base sm:text-lg font-black uppercase tracking-wide text-amber-100">
-                  {cfg.forgeTitle}
+                  {displayTitle}
                 </h2>
               </div>
               <p className="text-xs sm:text-[13px] leading-relaxed text-slate-200">
@@ -141,6 +149,7 @@ export function FunctionForgeIntroCutscene({
 
 interface VictoryProps {
   tier: GameDifficultyTier;
+  isAlreadyPurified?: boolean;
   correctCount: number;
   totalOrders: number;
   bestStreak: number;
@@ -150,6 +159,7 @@ interface VictoryProps {
 
 export function FunctionForgeVictoryScreen({
   tier,
+  isAlreadyPurified = false,
   correctCount,
   totalOrders,
   bestStreak,
@@ -185,10 +195,10 @@ export function FunctionForgeVictoryScreen({
         </div>
 
         <p className="mt-3 text-[10px] font-black uppercase tracking-[0.25em] text-emerald-300">
-          {cfg.realmLabel} · COMPLETE
+          {isAlreadyPurified ? `EDEN FORGE · ${tier.toUpperCase()}` : cfg.realmLabel} · COMPLETE
         </p>
         <h2 className="mt-1 text-2xl sm:text-3xl font-black uppercase text-amber-100 drop-shadow">
-          {tier === 'advanced' ? 'Eden Weapon Purified & Forge Mastered!' : 'Function Forge Mastered!'}
+          {isAlreadyPurified ? 'Eden Arsenal Purified & Forge Mastered!' : 'Function Forge Mastered!'}
         </h2>
         <p className="mx-auto mt-2 max-w-xl text-xs sm:text-sm text-emerald-100/85">
           Master Runesmith salutes your craftsmanship! Every carved C++ rune locked cleanly into its socket and stowed safely in the chest.

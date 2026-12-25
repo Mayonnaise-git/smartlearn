@@ -232,11 +232,13 @@ export function FunctionForgeStage({
     return off;
   };
 
-  // Resolve rune stone sprite: random elemental colors on Easy ONLY; designated tier colors on Intermediate & Advanced
+  // Resolve rune stone sprite: Eden Realm uses Eden Purity stones; Easy (non-Eden) uses random elemental colors; Intermediate/Advanced use Dread/Blight
   const resolveStoneSrc = () =>
-    order.question.tier === 'easy'
-      ? getForgeElementStoneSrc(order.element, order.stoneId)
-      : getForgeStoneSrc(order.stoneRealm, order.stoneId);
+    order.isEdenCursedFinale
+      ? getForgeStoneSrc('eden', order.stoneId)
+      : order.question.tier === 'easy'
+        ? getForgeElementStoneSrc(order.element, order.stoneId)
+        : getForgeStoneSrc(order.stoneRealm, order.stoneId);
 
   // Preload current order's assets + static workbench assets
   useEffect(() => {
@@ -441,7 +443,7 @@ export function FunctionForgeStage({
         const elapsedMs = Math.max(0, now - phaseStartRef.current);
         const stoneGeom = FORGE_STONES[order.stoneId - 1] || { id: 1, cx: 0.5, cy: 0.5, r: 0.32 };
         const runTierCfg = FORGE_TIERS[order.question.tier];
-        const isEasyRandom = order.question.tier === 'easy';
+        const isEasyRandom = order.question.tier === 'easy' && !order.isEdenCursedFinale;
         const easyElem = FORGE_ELEMENTS[order.element];
         // Active rune glow & crisp spark palette (Easy: random stone color; Intermediate/Advanced: designated tier color)
         const elemMeta = isEasyRandom
@@ -2197,7 +2199,7 @@ export function FunctionForgeStage({
   }, [order, animState, hoverIntensity, isFatalCrack]);
 
   const tierCfg = FORGE_TIERS[order.question.tier];
-  const isEasyRandom = order.question.tier === 'easy';
+  const isEasyRandom = order.question.tier === 'easy' && !order.isEdenCursedFinale;
   const elemMeta = FORGE_ELEMENTS[order.element];
   const weaponTitle =
     order.isEdenCursedFinale && animState === 'socketed'
