@@ -1470,8 +1470,10 @@ export function LoopingLabyrinthBossDefeatCutscene({
   //                 teleports right beside the Relic and retrieves it!
   const relicDropT = t >= 9.0 ? easeOutCubic(Math.min(1, (t - 9.0) / 1.4)) : 0;
   const relicPickedUpT = t >= 13.8 ? easeOutCubic(Math.min(1, (t - 13.8) / 1.2)) : 0;
-  // Drops dead-center onto the Chrono Relic Aura's golden ground ring (bossY - 3.5%) before lifting to Chrono!
-  const relicTopPct = bossY - 19 + relicDropT * 15.5 - relicPickedUpT * 6;
+  // Drops dead-center above the Chrono Relic Aura's golden ground ring (bossY - 3.5%) with a smooth hover once landed
+  const relicHoverY =
+    t >= 10.4 ? Math.sin((t - 10.4) * 2.8) * 0.45 * (1 - relicPickedUpT) : 0;
+  const relicTopPct = bossY - 19 + relicDropT * 15.5 + relicHoverY - relicPickedUpT * 6;
   const relicLeftPct = relicX + (chronoStandX - relicX) * relicPickedUpT * 0.72;
 
   const chronoOnWatchtower = isAdvanced && t < 11.95;
@@ -1701,7 +1703,7 @@ export function LoopingLabyrinthBossDefeatCutscene({
           />
         )}
 
-        {/* PHASE 2 (9.0s+): CHRONO TIME RELIC DROPS DEAD-CENTER INSIDE THE CHRONO RELIC AURA */}
+        {/* PHASE 2 (9.0s+): CHRONO TIME RELIC LOCKED DEAD-CENTER ABOVE THE CHRONO RELIC AURA WITH RAZOR-SHARP RISING PARTICLES */}
         {t >= 9.0 && (
           <>
             <img
@@ -1713,9 +1715,57 @@ export function LoopingLabyrinthBossDefeatCutscene({
                 left: `${relicX}%`,
                 top: `${bossY + 3.5}%`,
                 zIndex: Math.round(bossY * 10) + 1,
-                opacity: Math.min(0.92, (t - 9.0) / 0.8) * (1 - relicPickedUpT * 0.7),
+                opacity: Math.min(0.95, (t - 9.0) / 0.75) * (1 - relicPickedUpT * 0.72),
+                imageRendering: 'pixelated',
+                filter: 'contrast(1.12) saturate(1.14)',
               }}
             />
+
+            {/* Crisp 60 FPS rising temporal particles & golden/cyan motes locked to the aura & relic */}
+            <svg
+              viewBox="0 0 140 140"
+              className="pointer-events-none absolute -translate-x-1/2 -translate-y-full h-28 sm:h-32 w-28 sm:w-32 overflow-visible"
+              style={{
+                left: `${relicX}%`,
+                top: `${bossY + 3.5}%`,
+                zIndex: Math.round(bossY * 10) + 7,
+                opacity: Math.min(1, (t - 9.0) / 0.6) * (1 - relicPickedUpT * 0.8),
+              }}
+              aria-hidden="true"
+            >
+              {Array.from({ length: 22 }, (_, i) => {
+                const speed = 0.24 + ((i * 7) % 5) * 0.045;
+                const phase = (i * 0.37) % 1;
+                const p = ((t - 9.0) * speed + phase) % 1;
+                const angle = (i * 137.5 * Math.PI) / 180;
+                const baseRadius = 10 + (i % 5) * 8.5;
+                const sway = Math.sin(p * Math.PI * 2 + i) * 3.8;
+                const cx = 70 + Math.cos(angle) * baseRadius * (1 - p * 0.28) + sway;
+                const cy = 122 - p * 104;
+                const alpha = Math.min(1, p / 0.16) * Math.min(1, (1 - p) / 0.28);
+                const isStar = i % 3 === 0;
+                const isCyan = i % 3 === 1;
+                const r = isStar ? 3.2 : isCyan ? 2.1 : 1.5;
+                const fill = isCyan ? '#7dd3fc' : i % 4 === 0 ? '#ffffff' : '#fde047';
+
+                return isStar ? (
+                  <path
+                    key={`relic-spark-${i}`}
+                    d={`M ${cx} ${cy - r * 1.45} L ${cx + r * 0.38} ${cy - r * 0.38} L ${cx + r * 1.45} ${cy} L ${cx + r * 0.38} ${cy + r * 0.38} L ${cx} ${cy + r * 1.45} L ${cx - r * 0.38} ${cy + r * 0.38} L ${cx - r * 1.45} ${cy} L ${cx - r * 0.38} ${cy - r * 0.38} Z`}
+                    fill={fill}
+                    opacity={alpha * 0.95}
+                  />
+                ) : (
+                  <polygon
+                    key={`relic-mote-${i}`}
+                    points={`${cx},${cy - r} ${cx + r},${cy} ${cx},${cy + r} ${cx - r},${cy}`}
+                    fill={fill}
+                    opacity={alpha * 0.9}
+                  />
+                );
+              })}
+            </svg>
+
             <img
               src={LABYRINTH_ASSETS.relic}
               alt="Chrono Time Relic"
@@ -1725,8 +1775,9 @@ export function LoopingLabyrinthBossDefeatCutscene({
                 top: `${relicTopPct}%`,
                 zIndex: Math.round(bossY * 10) + 6,
                 opacity: Math.min(1, (t - 9.0) / 0.55),
+                imageRendering: 'pixelated',
                 filter:
-                  'drop-shadow(0 0 14px rgba(253,224,71,0.9)) drop-shadow(0 4px 6px rgba(0,0,0,0.8))',
+                  'contrast(1.1) saturate(1.12) drop-shadow(0 0 12px rgba(253,224,71,0.92)) drop-shadow(0 4px 6px rgba(0,0,0,0.85))',
               }}
             />
           </>
