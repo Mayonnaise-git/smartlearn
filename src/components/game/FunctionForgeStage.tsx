@@ -74,9 +74,19 @@ const RUNE_BOX_CRYSTAL_COMPARTMENTS = [
   { x: 142, y: 272 }, // Top-middle blue/amber crystals compartment
 ] as const;
 
+// Exact flipped handle grip coordinates per weapon type so Master Runesmith holds each weapon carefully by its handle!
+const WEAPON_HANDLE_GRIP: Record<ForgeWeaponType, { x: number; y: number }> = {
+  sword: { x: 0.86, y: 0.50 }, // Leather-wrapped sword hilt on the right
+  dagger: { x: 0.83, y: 0.50 }, // Dagger grip on the right
+  axe: { x: 0.78, y: 0.48 }, // Wooden war axe shaft on the right
+  staff: { x: 0.75, y: 0.50 }, // Runecaster staff shaft on the right
+  bow: { x: 0.66, y: 0.42 }, // Recurve bow limb/riser grip
+};
+
 // Normalized anchor points on the extended-sleeve hand sprites
-const CHISEL_TIP_ANCHOR_X = 0.036;
-const CHISEL_TIP_ANCHOR_Y = 0.502;
+// Exact sharpened steel edge of right-chisel.png (measured at x=0.0084, y=0.4847)
+const CHISEL_TIP_ANCHOR_X = 0.010;
+const CHISEL_TIP_ANCHOR_Y = 0.485;
 const CHISEL_DRAW_W = 356;
 const CHISEL_DRAW_H = 364;
 
@@ -90,8 +100,8 @@ const LEFT_STEADY_DRAW_H = 331;
 const LEFT_STEADY_IDLE_X = 334;
 const LEFT_STEADY_IDLE_Y = 266;
 
-const SMITH_GRIP_ANCHOR_X = 0.13;
-const SMITH_GRIP_ANCHOR_Y = 0.54;
+const SMITH_GRIP_ANCHOR_X = 0.145;
+const SMITH_GRIP_ANCHOR_Y = 0.55;
 // Scaled to exact camera distance of the workbench so ONLY gauntlet + bracer + muscular forearm enter from off-screen right (torso stays naturally off-screen!)
 const SMITH_DRAW_W = 900;
 const SMITH_DRAW_H = 412;
@@ -441,16 +451,26 @@ export function FunctionForgeStage({
       }
 
       // First weapon (order #1) is ALREADY resting on the mat so Master Runesmith's hand isn't predictable;
-      // On subsequent orders (#2+), Master Runesmith smoothly glides the new weapon in from the right edge (no bouncing!).
+      // On subsequent orders (#2+), Master Runesmith carefully carries the weapon by its handle and sets it down flat on the mat!
       const smithDeliversWeapon = order.orderNumber > 1;
       let weaponOffsetX = 0;
       let weaponLift = 0;
+      let weaponTilt = 0;
       if (animState === 'entering' && smithDeliversWeapon) {
-        const slideT = smootherstep(elapsedMs / 920);
-        const startOffset = CANVAS_W - WEAPON_CENTER_X + wDrawW * 0.58;
-        weaponOffsetX = startOffset * (1 - slideT);
-        // Gentle single downward set-down settle (zero upward bounce!)
-        weaponLift = (1 - easeOutCubic(elapsedMs / 920)) * 6;
+        if (elapsedMs < 820) {
+          // Smooth carry from off-screen right toward center mat
+          const carryT = smootherstep(elapsedMs / 820);
+          const startOffset = CANVAS_W - WEAPON_CENTER_X + wDrawW * 0.58;
+          weaponOffsetX = startOffset * (1 - carryT);
+          weaponLift = 14 - carryT * 10; // Gently descends from 14px to 4px above mat
+          weaponTilt = -0.035 * (1 - carryT); // Subtle natural carry angle leveling out
+        } else if (elapsedMs < 1020) {
+          // Careful final set-down flat onto the cutting mat (4px -> 0px)
+          const setT = smootherstep((elapsedMs - 820) / 200);
+          weaponOffsetX = 0;
+          weaponLift = 4 * (1 - setT);
+          weaponTilt = 0;
+        }
       }
 
       const wCenterX = WEAPON_CENTER_X + weaponOffsetX;
@@ -494,9 +514,10 @@ export function FunctionForgeStage({
           ctx.shadowColor = 'rgba(110, 231, 183, 0.55)';
           ctx.shadowBlur = 16;
         }
-        ctx.translate(wX + wDrawW, wY);
+        ctx.translate(wCenterX, wCenterY);
+        if (weaponTilt !== 0) ctx.rotate(weaponTilt);
         ctx.scale(-1, 1);
-        ctx.drawImage(weaponImg, 0, 0, wDrawW, wDrawH);
+        ctx.drawImage(weaponImg, -wDrawW / 2, -wDrawH / 2, wDrawW, wDrawH);
         ctx.restore();
       }
 
@@ -783,50 +804,44 @@ export function FunctionForgeStage({
 
       if (animState === 'entering') {
         // Smooth, natural entrance without bouncing or abrupt snaps.
-        // Order #1: weapon is already on the mat -> shorter, crisp rune-pickup sequence (1850ms).
-        // Order #2+: Master Runesmith glides the next weapon in from off-screen right while adventurer grabs a rune (2350ms).
-        const ENTER_DURATION = smithDeliversWeapon ? 2350 : 1850;
-        const pickDelay = smithDeliversWeapon ? 340 : 80;
+        // Order #1: weapon is already on the mat -> crisp rune-pickup sequence (1850ms).
+        // Order #2+: Master Runesmith carefully carries the next weapon by its handle & sets it down (2420ms).
+        const ENTER_DURATION = smithDeliversWeapon ? 2420 : 1850;
+        const pickDelay = smithDeliversWeapon ? 380 : 80;
         const boxTarget =
           RUNE_BOX_CRYSTAL_COMPARTMENTS[order.stoneId % RUNE_BOX_CRYSTAL_COMPARTMENTS.length];
 
-        // A) Master Runesmith's realistic-scale arm (only gauntlet + bracer + forearm visible; torso stays off-screen right!)
-        if (smithDeliversWeapon && smithHandImg && elapsedMs < 1580) {
-          const gripTargetX = Math.max(765, wX + wDrawW * 0.72);
-          const gripTargetY = wCenterY + 4;
-          let withdrawOffset = 0;
-          if (elapsedMs > 1020) {
-            const wt = smootherstep((elapsedMs - 1020) / 560);
-            withdrawOffset = wt * (CANVAS_W - gripTargetX + 260);
+        // A) Master Runesmith holding the weapon CAREFULLY BY ITS HANDLE (1:1 locked to handle coordinates!)
+        if (smithDeliversWeapon && smithHandImg && elapsedMs < 1720) {
+          const handleNorm = WEAPON_HANDLE_GRIP[order.weaponType];
+          // Exact world coordinates of the flipped weapon's handle
+          const handleWorldX = wX + wDrawW * handleNorm.x;
+          const handleWorldY = wY + wDrawH * handleNorm.y;
+
+          let releaseDx = 0;
+          let releaseDy = 0;
+          let armLift = 12 + weaponLift;
+          if (elapsedMs > 1020 && elapsedMs <= 1180) {
+            // Gentle careful release: fingers lift slightly up-right off the handle after laying weapon flat
+            const relT = smootherstep((elapsedMs - 1020) / 160);
+            releaseDx = relT * 14;
+            releaseDy = -relT * 10;
+            armLift = 12 + relT * 8;
+          } else if (elapsedMs > 1180) {
+            // Smooth withdrawal back off-screen right
+            const wt = smootherstep((elapsedMs - 1180) / 540);
+            releaseDx = 14 + wt * (CANVAS_W - handleWorldX + 280);
+            releaseDy = -10 - wt * 14;
+            armLift = 20;
           }
-          const hx = gripTargetX + withdrawOffset - SMITH_DRAW_W * SMITH_GRIP_ANCHOR_X;
-          const hy = gripTargetY - SMITH_DRAW_H * SMITH_GRIP_ANCHOR_Y;
-          drawSilhouetteContactShadow(ctx, smithHandImg, hx, hy, SMITH_DRAW_W, SMITH_DRAW_H, false, 14);
+
+          const hx = handleWorldX + releaseDx - SMITH_DRAW_W * SMITH_GRIP_ANCHOR_X;
+          const hy = handleWorldY + releaseDy - SMITH_DRAW_H * SMITH_GRIP_ANCHOR_Y;
+          drawSilhouetteContactShadow(ctx, smithHandImg, hx, hy, SMITH_DRAW_W, SMITH_DRAW_H, false, armLift);
           ctx.drawImage(smithHandImg, hx, hy, SMITH_DRAW_W, SMITH_DRAW_H);
         }
 
-        // B) Right chisel hand rests calmly at lower-right and glides smoothly into carving start position
-        if (chiselHandImg) {
-          const readyStart = pickDelay + 760;
-          const readyT = smootherstep((elapsedMs - readyStart) / 950);
-          const firstPt = sampleStroke(0.04);
-          const readyTipX = glyphOriginX + firstPt.x * glyphBoxSize;
-          const readyTipY = glyphOriginY + firstPt.y * glyphBoxSize;
-          const startTipX = STONE_MAT_X + 130;
-          const startTipY = STONE_MAT_Y + 54;
-          const tipX = startTipX + (readyTipX - startTipX) * readyT;
-          const tipY = startTipY + (readyTipY - startTipY) * readyT;
-          ctx.drawImage(
-            chiselHandImg,
-            tipX - CHISEL_DRAW_W * CHISEL_TIP_ANCHOR_X,
-            tipY - CHISEL_DRAW_H * CHISEL_TIP_ANCHOR_Y,
-            CHISEL_DRAW_W,
-            CHISEL_DRAW_H
-          );
-        }
-
-        // C) Left hand smooth continuous Bezier path (100% solid, zero fade, zero bounce, zero snap!)
-        // Exact wrist-aligned target where open left-steady hand meets pinching hand seamlessly
+        // B) Left hand + Rune Stone drawn BEFORE the right chisel hand (strict z-order so chisel NEVER goes under the stone!)
         const steadyMeetPinchX = LEFT_STEADY_IDLE_X + 278;
         const steadyMeetPinchY = LEFT_STEADY_IDLE_Y + 62;
         const restStartX = 240;
@@ -834,10 +849,8 @@ export function FunctionForgeStage({
         const pe = elapsedMs - pickDelay;
 
         if (pe < 0) {
-          // Calm waiting posture at bottom-left edge before reaching
           drawLeftPinchHand(restStartX, restStartY, -0.04, 1);
         } else if (pe < 520) {
-          // Smooth curved reach into the glowing crystal compartment
           const t = smootherstep(pe / 520);
           const px = quadBezier(restStartX, 140, boxTarget.x, t);
           const py = quadBezier(restStartY, 340, boxTarget.y, t);
@@ -851,11 +864,9 @@ export function FunctionForgeStage({
           ctx.restore();
           drawLeftPinchHand(px, py, -0.04 - 0.06 * t, 1);
         } else if (pe < 660) {
-          // Brief natural tactile grip on the crystal in the tray
           drawCompositeRuneStone(boxTarget.x + 4, boxTarget.y + 2, 46, 'none', 3);
           drawLeftPinchHand(boxTarget.x, boxTarget.y, -0.1, 1);
         } else if (pe < 1360) {
-          // Smooth, natural Bezier arc carrying the rune stone onto the center cutting mat (no harsh bounce!)
           const t = smootherstep((pe - 660) / 700);
           const ctrlX = (boxTarget.x + STONE_MAT_X) * 0.5;
           const ctrlY = Math.min(boxTarget.y, STONE_MAT_Y) - 42;
@@ -866,18 +877,15 @@ export function FunctionForgeStage({
           drawCompositeRuneStone(curX, curY, curSize, 'none', lift);
           drawLeftPinchHand(curX - 6, curY - 4, -0.1 * (1 - t), 1);
         } else if (pe < 1470) {
-          // Stone rests flat on mat; brief natural release
           drawCompositeRuneStone(STONE_MAT_X, STONE_MAT_Y, STONE_SIZE, 'guide', 0);
           drawLeftPinchHand(STONE_MAT_X - 6, STONE_MAT_Y - 4, 0, 1);
         } else if (pe < 1660) {
-          // Smooth pull-back from stone to wrist-aligned meeting point (100% solid)
           const t = smootherstep((pe - 1470) / 190);
           drawCompositeRuneStone(STONE_MAT_X, STONE_MAT_Y, STONE_SIZE, 'guide', 0);
           const curPinchX = STONE_MAT_X - 6 + (steadyMeetPinchX - (STONE_MAT_X - 6)) * t;
           const curPinchY = STONE_MAT_Y - 4 + (steadyMeetPinchY - (STONE_MAT_Y - 4)) * t;
           drawLeftPinchHand(curPinchX, curPinchY, 0, 1);
         } else {
-          // Open fingers into left steadying hand at exact aligned position (100% solid, zero jump!)
           const t = smootherstep((pe - 1660) / 220);
           drawCompositeRuneStone(STONE_MAT_X, STONE_MAT_Y, STONE_SIZE, 'guide', 0);
           if (leftHandImg) {
@@ -887,12 +895,32 @@ export function FunctionForgeStage({
           }
         }
 
+        // C) Right chisel hand ALWAYS drawn ON TOP of the rune stone (glides cleanly over the stone face!)
+        if (chiselHandImg) {
+          const readyStart = pickDelay + 760;
+          const readyT = smootherstep((elapsedMs - readyStart) / 950);
+          const firstPt = sampleStroke(0.04);
+          const readyTipX = glyphOriginX + firstPt.x * glyphBoxSize;
+          const readyTipY = glyphOriginY + firstPt.y * glyphBoxSize;
+          const startTipX = STONE_MAT_X + 135;
+          const startTipY = STONE_MAT_Y + 46;
+          const tipX = startTipX + (readyTipX - startTipX) * readyT;
+          const tipY = startTipY + (readyTipY - startTipY) * readyT;
+          ctx.drawImage(
+            chiselHandImg,
+            tipX - CHISEL_DRAW_W * CHISEL_TIP_ANCHOR_X,
+            tipY - CHISEL_DRAW_H * CHISEL_TIP_ANCHOR_Y,
+            CHISEL_DRAW_W,
+            CHISEL_DRAW_H
+          );
+        }
+
         if (elapsedMs >= ENTER_DURATION && !phaseFiredRef.current) {
           phaseFiredRef.current = true;
           callbacksRef.current.onEnterComplete?.();
         }
       } else if (animState === 'idle') {
-        // Smooth, continuous live sketching along the first ~28% of the glyph's strokes (sinusoidal cosine easing = zero reversal jerk!)
+        // Smooth, continuous live sketching along the first ~28% of the glyph's strokes
         const wave = 0.5 - 0.5 * Math.cos((now * Math.PI * 2) / 3800);
         const previewProgress = 0.04 + wave * 0.26;
         const pt = sampleStroke(previewProgress);
@@ -924,6 +952,7 @@ export function FunctionForgeStage({
           });
         }
 
+        // Strict z-order: Stone -> Contact shadow of chisel tip on stone -> Left Hand -> Right Chisel Hand ON TOP!
         drawCompositeRuneStone(STONE_MAT_X, STONE_MAT_Y, STONE_SIZE, 'guide', 0);
         drawCompositeRuneStone(STONE_MAT_X, STONE_MAT_Y, STONE_SIZE, 'masked', 0);
 
@@ -938,10 +967,20 @@ export function FunctionForgeStage({
           );
         }
         if (chiselHandImg) {
+          // Subtle chisel-tip shadow right onto the stone surface so the blade visibly rests OVER the stone!
+          ctx.save();
+          ctx.fillStyle = 'rgba(6, 4, 10, 0.34)';
+          ctx.beginPath();
+          ctx.ellipse(tipX + 6, tipY + 4, 9, 4, -0.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          // Gentle tapping lift along the chisel's diagonal axis (+x, -y) so it clearly carves ON TOP of the surface
+          const tapLift = Math.max(0, Math.sin(now * 0.012)) * 2.5;
           ctx.drawImage(
             chiselHandImg,
-            tipX - CHISEL_DRAW_W * CHISEL_TIP_ANCHOR_X,
-            tipY - CHISEL_DRAW_H * CHISEL_TIP_ANCHOR_Y,
+            tipX + tapLift - CHISEL_DRAW_W * CHISEL_TIP_ANCHOR_X,
+            tipY - tapLift - CHISEL_DRAW_H * CHISEL_TIP_ANCHOR_Y,
             CHISEL_DRAW_W,
             CHISEL_DRAW_H
           );
@@ -1014,12 +1053,19 @@ export function FunctionForgeStage({
         }
 
         if (chiselHandImg) {
-          const vibX = Math.sin(now * 0.09) * 1.8;
-          const vibY = Math.cos(now * 0.11) * 1.8;
+          ctx.save();
+          ctx.fillStyle = 'rgba(6, 4, 10, 0.36)';
+          ctx.beginPath();
+          ctx.ellipse(tipX + 6, tipY + 4, 9, 4, -0.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          // Crisp carving tap strictly along the diagonal chisel axis (+x, -y) so blade stays OVER the stone face
+          const strikeLift = Math.max(0, Math.sin(now * 0.055)) * 3.5;
           ctx.drawImage(
             chiselHandImg,
-            tipX - CHISEL_DRAW_W * CHISEL_TIP_ANCHOR_X + vibX,
-            tipY - CHISEL_DRAW_H * CHISEL_TIP_ANCHOR_Y + vibY,
+            tipX + strikeLift - CHISEL_DRAW_W * CHISEL_TIP_ANCHOR_X,
+            tipY - strikeLift - CHISEL_DRAW_H * CHISEL_TIP_ANCHOR_Y,
             CHISEL_DRAW_W,
             CHISEL_DRAW_H
           );
