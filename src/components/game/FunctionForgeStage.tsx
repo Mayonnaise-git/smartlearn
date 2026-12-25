@@ -107,11 +107,18 @@ const LEFT_STEADY_DRAW_H = 331;
 const LEFT_STEADY_IDLE_X = 334;
 const LEFT_STEADY_IDLE_Y = 266;
 
-// Master Runesmith exact unstretched bracer + muscular forearm + chainmail (803x561 -> 530x370)
-// Paired with a 2-layer articulated pixel-art leather gauntlet (Back Palm+Thumb behind handle, 4 Curled Fingers in front of handle!)
-const SMITH_FOREARM_W = 530;
-const SMITH_FOREARM_H = 370;
-const SMITH_FOREARM_WRIST_Y = 0.56;
+// Master Runesmith EXACT ORIGINAL UNSTRETCHED SPRITES at unified 0.66x scale:
+// Both smith-grip.png (1114x561) & smith-hand.png (1225x561) share the exact same 803px right-side bracer+forearm+chainmail.
+// Anchoring both at the exact same distance (100px) left of the bracer guarantees ZERO forearm/bracer jump when opening the hand!
+const SMITH_GRIP_W = 735;
+const SMITH_GRIP_H = 370;
+const SMITH_GRIP_AX = 0.143; // 105px from left (100px left of bracer edge -> dead-center inside closed fist!)
+const SMITH_GRIP_AY = 0.56;
+
+const SMITH_OPEN_W = 808;
+const SMITH_OPEN_H = 370;
+const SMITH_OPEN_AX = 0.220; // 178px from left (100px left of bracer edge -> dead-center inside open palm!)
+const SMITH_OPEN_AY = 0.56;
 
 // 5-stop retro RPG elemental steel palettes for TRUE pixel-level weapon transformation
 // Stops: [dark outline, deep shadow, mid metallic body, bright blade edge, specular highlight]
@@ -318,7 +325,8 @@ export function FunctionForgeStage({
       FORGE_STATIC_ASSETS.handLeftSteady,
       FORGE_STATIC_ASSETS.handRightChisel,
       FORGE_STATIC_ASSETS.handRightEmbed,
-      FORGE_STATIC_ASSETS.handSmithForearm,
+      FORGE_STATIC_ASSETS.handSmith,
+      FORGE_STATIC_ASSETS.handSmithGrip,
       FORGE_STATIC_ASSETS.crowFlyIn,
       FORGE_STATIC_ASSETS.crowPerchCaw,
       FORGE_STATIC_ASSETS.crowTakeoffCaw,
@@ -581,50 +589,43 @@ export function FunctionForgeStage({
         }
 
         // Order #1: weapon is already resting flat on the mat;
-        // Order #2+: 7-Keyframe Rigid-Body Hand-to-Weapon Placement:
-        //   KEYFRAME A (0..120ms): Secure grip off-screen right
-        //   KEYFRAME B-C (120..780ms): Lift & transport toward center mat as one rigid body
-        //   KEYFRAME D (780..1120ms): Controlled vertical descent to physical contact with mat (lift -> 0)
-        //   KEYFRAME E (1120..1280ms): Weight transfer to workbench (weapon 100% stationary, wrist relaxes)
-        //   KEYFRAME F (1280..1620ms): Individual finger uncurl (Index->Middle->Ring->Pinky) -> thumb release -> palm separates
-        //   KEYFRAME G (1620..2120ms): Smooth retraction off-screen right
+        // Order #2+: Rigid-Body Hand-to-Weapon Placement using 100% ORIGINAL UNSTRETCHED sprites:
+        //   0..780ms: Closed fist (smith-grip.png) holds weapon handle enclosed inside palm, lifting & carrying in from right
+        //   780..1120ms: Controlled vertical descent until weapon physically contacts cutting mat (lift -> 0, thud!)
+        //   1120..1240ms: Weight transfer — weapon 100% stationary on mat while closed grip settles
+        //   1240..1520ms: Wrist-locked switch to original open hand (smith-hand.png) — fingers open & palm separates up-right off handle
+        //   1520..2040ms: Smooth open-hand retraction off-screen right (weapon stays 100% stationary!)
         const smithDeliversWeapon = order.orderNumber > 1;
         const handleNorm = WEAPON_HANDLE_GRIP[order.weaponType];
 
-        // Compute resting handle position on the cutting mat
         const restWeaponX = WEAPON_CENTER_X - wDrawW / 2;
         const restWeaponY = WEAPON_CENTER_Y - wDrawH / 2;
         const restHandleX = restWeaponX + wDrawW * handleNorm.x;
         const restHandleY = restWeaponY + wDrawH * handleNorm.y;
 
-        // Rigid-body hand/grip state
         let gripX = restHandleX;
         let gripY = restHandleY;
         let gripAngle = 0;
         let weaponLift = 0;
         let weaponTilt = 0;
-        let fingerCurls: [number, number, number, number] = [1, 1, 1, 1];
-        let thumbCurl = 1;
-        let smithVisible = false;
+        let smithPhase: 'none' | 'grip' | 'open_release' | 'retract' = 'none';
 
-        // Weapon center derived directly from grip while held (rigid-body lockstep!), stationary once placed!
         let wCenterX = WEAPON_CENTER_X;
         let wCenterY = WEAPON_CENTER_Y;
 
-        if (animState === 'entering' && smithDeliversWeapon && elapsedMs < 2140) {
-          smithVisible = true;
+        if (animState === 'entering' && smithDeliversWeapon && elapsedMs < 2060) {
           const startTravelX = CANVAS_W - WEAPON_CENTER_X + wDrawW * 0.56;
 
           if (elapsedMs < 780) {
-            // KEYFRAMES A-C: Firm grip, lifted carry & smooth transport toward center mat
+            smithPhase = 'grip';
             const t = smootherstep(elapsedMs / 780);
             const dx = startTravelX * (1 - t);
-            weaponLift = 36 - t * 14; // 36px -> 22px above mat
-            weaponTilt = -0.048 * (1 - t) - 0.014 * t;
+            weaponLift = 34 - t * 14;
+            weaponTilt = -0.045 * (1 - t) - 0.012 * t;
             gripX = restHandleX + dx;
             gripY = restHandleY - weaponLift;
             gripAngle = weaponTilt;
-            // Rigid-body weapon transform anchored to the exact grip point inside the palm!
+            // Rigid-body lockstep: weapon position derived directly from hand grip!
             const relX = WEAPON_CENTER_X - restHandleX;
             const relY = WEAPON_CENTER_Y - restHandleY;
             const cosA = Math.cos(weaponTilt);
@@ -632,10 +633,10 @@ export function FunctionForgeStage({
             wCenterX = gripX + relX * cosA - relY * sinA;
             wCenterY = gripY + relX * sinA + relY * cosA;
           } else if (elapsedMs < 1120) {
-            // KEYFRAME D: Controlled vertical descent to physical mat contact (zero horizontal sliding!)
+            smithPhase = 'grip';
             const t = smootherstep((elapsedMs - 780) / 340);
-            weaponLift = 22 * (1 - t);
-            weaponTilt = -0.014 * (1 - t);
+            weaponLift = 20 * (1 - t);
+            weaponTilt = -0.012 * (1 - t);
             gripX = restHandleX;
             gripY = restHandleY - weaponLift;
             gripAngle = weaponTilt;
@@ -649,48 +650,38 @@ export function FunctionForgeStage({
               soundFlagsRef.current.weaponThud = true;
               pixelSfx.playWeaponSetDown();
             }
-          } else if (elapsedMs < 1280) {
-            // KEYFRAME E: Weight transfer — weapon is 100% stationary on mat, wrist eases pressure
-            const t = smootherstep((elapsedMs - 1120) / 160);
+          } else if (elapsedMs < 1240) {
+            // Weight transfer: weapon 100% stationary on mat before hand opens
+            smithPhase = 'grip';
             weaponLift = 0;
             weaponTilt = 0;
             wCenterX = WEAPON_CENTER_X;
             wCenterY = WEAPON_CENTER_Y;
             gripX = restHandleX;
-            gripY = restHandleY - t * 2;
-            gripAngle = t * 0.025;
-            fingerCurls = [1 - t * 0.12, 1 - t * 0.08, 1 - t * 0.05, 1];
-            thumbCurl = 1 - t * 0.1;
-          } else if (elapsedMs < 1620) {
-            // KEYFRAME F: Staggered individual finger release (Index -> Middle -> Ring -> Pinky) -> Thumb -> Palm separation!
-            const fe = elapsedMs - 1280;
+            gripY = restHandleY;
+            gripAngle = 0;
+          } else if (elapsedMs < 1520) {
+            // Open original hand & separate cleanly up-right from stationary weapon
+            smithPhase = 'open_release';
+            const relT = smootherstep((elapsedMs - 1240) / 280);
             weaponLift = 0;
             weaponTilt = 0;
             wCenterX = WEAPON_CENTER_X;
             wCenterY = WEAPON_CENTER_Y;
-            fingerCurls = [
-              1 - smootherstep(fe / 180) * 0.88 - 0.12,
-              1 - smootherstep((fe - 40) / 180) * 0.92 - 0.08,
-              1 - smootherstep((fe - 80) / 180) * 0.95 - 0.05,
-              1 - smootherstep((fe - 120) / 180),
-            ];
-            thumbCurl = 1 - smootherstep((fe - 110) / 190) * 0.9 - 0.1;
-            const sepT = smootherstep((fe - 140) / 200);
-            gripX = restHandleX + sepT * 20;
-            gripY = restHandleY - 2 - sepT * 24;
-            gripAngle = 0.025 + sepT * 0.04;
+            gripX = restHandleX + relT * 24;
+            gripY = restHandleY - relT * 22;
+            gripAngle = relT * 0.03;
           } else {
-            // KEYFRAME G: Smooth open-hand retraction off-screen right (weapon stays 100% stationary!)
-            const rt = smootherstep((elapsedMs - 1620) / 500);
+            // Smooth retraction off-screen right
+            smithPhase = 'retract';
+            const rt = smootherstep((elapsedMs - 1520) / 520);
             weaponLift = 0;
             weaponTilt = 0;
             wCenterX = WEAPON_CENTER_X;
             wCenterY = WEAPON_CENTER_Y;
-            fingerCurls = [0, 0, 0, 0];
-            thumbCurl = 0;
-            gripX = restHandleX + 20 + rt * (CANVAS_W - restHandleX + 240);
-            gripY = restHandleY - 26 - rt * 14;
-            gripAngle = 0.065;
+            gripX = restHandleX + 24 + rt * (CANVAS_W - restHandleX + 240);
+            gripY = restHandleY - 22 - rt * 14;
+            gripAngle = 0.03;
           }
         }
 
@@ -712,77 +703,68 @@ export function FunctionForgeStage({
           elemTransformWave = smootherstep((elapsedMs - 840) / 340);
         }
 
-        const smithForearmImg = getImage(FORGE_STATIC_ASSETS.handSmithForearm);
+        const smithGripImg = getImage(FORGE_STATIC_ASSETS.handSmithGrip);
+        const smithOpenImg = getImage(FORGE_STATIC_ASSETS.handSmith);
 
-        // =========================================================================
-        // LAYER 1 (BEHIND WEAPON): Master Runesmith Forearm + Riveted Bracer + Leather Palm + Opposing Thumb
-        // The weapon handle literally sits INSIDE this palm and against the opposing thumb!
-        // =========================================================================
-        if (smithVisible) {
-          const armLift = Math.max(8, weaponLift + (restHandleY - gripY) * 0.5);
+        // LAYER 1 (BEHIND WEAPON): Full original unstretched Master Runesmith sprite (palm, wrist, bracer, forearm)
+        if (smithPhase === 'grip' && smithGripImg) {
+          const hx = gripX - SMITH_GRIP_W * SMITH_GRIP_AX;
+          const hy = gripY - SMITH_GRIP_H * SMITH_GRIP_AY;
+          drawSilhouetteContactShadow(
+            ctx,
+            smithGripImg,
+            hx,
+            hy,
+            SMITH_GRIP_W,
+            SMITH_GRIP_H,
+            false,
+            10 + weaponLift,
+            gripAngle
+          );
           ctx.save();
           ctx.translate(gripX, gripY);
           if (gripAngle !== 0) ctx.rotate(gripAngle);
-
-          // 1a) Exact original riveted leather bracer + muscular forearm + chainmail sleeve (zero stretching!)
-          if (smithForearmImg) {
-            const fx = 28;
-            const fy = -SMITH_FOREARM_H * SMITH_FOREARM_WRIST_Y;
-            drawSilhouetteContactShadow(
-              ctx,
-              smithForearmImg,
-              fx,
-              fy,
-              SMITH_FOREARM_W,
-              SMITH_FOREARM_H,
-              false,
-              armLift
-            );
-            ctx.drawImage(smithForearmImg, fx, fy, SMITH_FOREARM_W, SMITH_FOREARM_H);
-          }
-
-          // 1b) Leather gauntlet palm cup supporting the weapon handle from underneath/behind
-          ctx.save();
-          // Grounded palm shadow on mat
-          ctx.fillStyle = `rgba(6, 4, 10, ${Math.max(0.16, 0.38 - armLift * 0.005)})`;
-          ctx.beginPath();
-          ctx.ellipse(2 + armLift * 0.3, 14 + armLift * 0.5, 42, 22, 0, 0, Math.PI * 2);
-          ctx.fill();
-
-          // Dark-brown leather palm body matching smith-forearm bracer palette
-          ctx.fillStyle = '#5e3820';
-          ctx.strokeStyle = '#1e120d';
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.roundRect(-36, -24, 72, 48, 16);
-          ctx.fill();
-          ctx.stroke();
-
-          // Deep palm hollow crease where the weapon handle seats
-          ctx.fillStyle = '#3b2112';
-          ctx.beginPath();
-          ctx.roundRect(-30, -10, 58, 20, 8);
-          ctx.fill();
-
-          // Opposing leather thumb braced along the upper-back side of the handle (pivots open during release!)
-          const thumbOpenY = (1 - thumbCurl) * -14;
-          const thumbRot = -0.18 - (1 - thumbCurl) * 0.42;
-          ctx.save();
-          ctx.translate(16, -16 + thumbOpenY * 0.4);
-          ctx.rotate(thumbRot);
-          ctx.fillStyle = '#7b4d2d';
-          ctx.strokeStyle = '#1e120d';
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.roundRect(-34, -10, 40, 18, 9);
-          ctx.fill();
-          ctx.stroke();
-          // Warm highlight along thumb ridge
-          ctx.fillStyle = '#9e6840';
-          ctx.fillRect(-26, -6, 22, 5);
+          ctx.drawImage(
+            smithGripImg,
+            -SMITH_GRIP_W * SMITH_GRIP_AX,
+            -SMITH_GRIP_H * SMITH_GRIP_AY,
+            SMITH_GRIP_W,
+            SMITH_GRIP_H
+          );
           ctx.restore();
-
-          ctx.restore();
+        } else if (smithPhase === 'open_release' && smithOpenImg) {
+          const hx = gripX - SMITH_OPEN_W * SMITH_OPEN_AX;
+          const hy = gripY - SMITH_OPEN_H * SMITH_OPEN_AY;
+          drawSilhouetteContactShadow(
+            ctx,
+            smithOpenImg,
+            hx,
+            hy,
+            SMITH_OPEN_W,
+            SMITH_OPEN_H,
+            false,
+            16,
+            gripAngle
+          );
+          // Draw upper/back fingers of original open hand behind weapon handle while separating
+          ctx.save();
+          ctx.translate(gripX, gripY);
+          if (gripAngle !== 0) ctx.rotate(gripAngle);
+          ctx.beginPath();
+          ctx.rect(
+            -SMITH_OPEN_W * SMITH_OPEN_AX,
+            -SMITH_OPEN_H * SMITH_OPEN_AY,
+            SMITH_OPEN_W,
+            SMITH_OPEN_H * 0.56
+          );
+          ctx.clip();
+          ctx.drawImage(
+            smithOpenImg,
+            -SMITH_OPEN_W * SMITH_OPEN_AX,
+            -SMITH_OPEN_H * SMITH_OPEN_AY,
+            SMITH_OPEN_W,
+            SMITH_OPEN_H
+          );
           ctx.restore();
         }
 
@@ -915,80 +897,74 @@ export function FunctionForgeStage({
           }
         }
 
-        // =========================================================================
-        // LAYER 3 (IN FRONT OF WEAPON): 4 Individual Articulated Leather Fingers Wrapping OVER & AROUND the Handle!
-        // Index -> Middle -> Ring -> Pinky curl tightly around the handle during carry/descent,
-        // then individually uncurl one-by-one during Keyframe F after the weapon touches the mat!
-        // =========================================================================
-        if (smithVisible) {
+        // LAYER 3 (IN FRONT OF WEAPON): Exact original leather fingers & thumb clipped directly from
+        // smith-grip.png / smith-hand.png so the weapon handle visibly passes THROUGH the original hand!
+        if (smithPhase === 'grip' && smithGripImg) {
           ctx.save();
           ctx.translate(gripX, gripY);
           if (gripAngle !== 0) ctx.rotate(gripAngle);
-
-          // Subtle contact shadow cast by the curled fingers directly onto the weapon handle
-          const avgCurl =
-            (fingerCurls[0] + fingerCurls[1] + fingerCurls[2] + fingerCurls[3]) * 0.25;
-          if (avgCurl > 0.15) {
-            ctx.fillStyle = `rgba(12, 6, 4, ${0.42 * avgCurl})`;
-            ctx.fillRect(-30, -8, 62, 20);
-          }
-
-          // 4 individual leather fingers aligned horizontally across the handle
-          const fingerXs = [-24, -8, 8, 23];
-          const fingerWidths = [14, 15, 14, 13];
-          const fingerMaxLens = [34, 38, 36, 31];
-
-          for (let fi = 0; fi < 4; fi += 1) {
-            const c = clamp01(fingerCurls[fi]);
-            const fx = fingerXs[fi];
-            const fw = fingerWidths[fi];
-            const fullLen = fingerMaxLens[fi];
-
-            // As curl goes 1 -> 0: finger uncurls from wrapping down OVER/UNDER the handle (-14..+22)
-            // to opening upward/outward away from the handle!
-            const startY = -18 - (1 - c) * 8;
-            const len = fullLen * (0.62 + 0.38 * c);
-            const tipSplayX = (fi - 1.5) * (1 - c) * 4;
-
-            ctx.save();
-            ctx.translate(fx, startY);
-            ctx.rotate((1 - c) * (fi - 1.5) * 0.1);
-
-            // Leather finger segment wrapping over the weapon handle
-            ctx.fillStyle = '#764a2b';
-            ctx.strokeStyle = '#1e120d';
-            ctx.lineWidth = 2.6;
-            ctx.beginPath();
-            ctx.roundRect(-fw / 2 + tipSplayX * 0.3, 0, fw, len, 6);
-            ctx.fill();
-            ctx.stroke();
-
-            // Stepped retro pixel knuckle highlight (upper ridge catching warm lamp)
-            ctx.fillStyle = '#a36d42';
-            ctx.fillRect(Math.round(-fw / 2 + 3), 3, fw - 6, 6);
-
-            // Mid-joint leather crease line (gives real curled finger anatomy!)
-            ctx.fillStyle = '#4a2b18';
-            ctx.fillRect(Math.round(-fw / 2 + 2), Math.round(len * 0.48), fw - 4, 3);
-
-            // Lower wrapped fingertip shadow tucking under the handle when curled
-            if (c > 0.3) {
-              ctx.fillStyle = '#3d2213';
-              ctx.fillRect(Math.round(-fw / 2 + 2), Math.round(len - 7), fw - 4, 5);
-            }
-
-            ctx.restore();
-          }
-
-          // Leather wrist-cuff bridge seamlessly joining the gauntlet hand into smith-forearm.png's riveted bracer
-          ctx.fillStyle = '#6c4225';
-          ctx.strokeStyle = '#1e120d';
-          ctx.lineWidth = 2.6;
+          // Clip ONLY the curled thumb & front fingers region of smith-grip.png directly OVER the weapon handle
           ctx.beginPath();
-          ctx.roundRect(22, -22, 18, 44, 6);
-          ctx.fill();
-          ctx.stroke();
-
+          ctx.rect(
+            -SMITH_GRIP_W * 0.11,
+            -SMITH_GRIP_H * 0.14,
+            SMITH_GRIP_W * 0.21,
+            SMITH_GRIP_H * 0.30
+          );
+          ctx.clip();
+          ctx.drawImage(
+            smithGripImg,
+            -SMITH_GRIP_W * SMITH_GRIP_AX,
+            -SMITH_GRIP_H * SMITH_GRIP_AY,
+            SMITH_GRIP_W,
+            SMITH_GRIP_H
+          );
+          ctx.restore();
+        } else if (smithPhase === 'open_release' && smithOpenImg) {
+          // Draw lower/front thumb & palm of original open hand in front as it separates cleanly
+          ctx.save();
+          ctx.translate(gripX, gripY);
+          if (gripAngle !== 0) ctx.rotate(gripAngle);
+          ctx.beginPath();
+          ctx.rect(
+            -SMITH_OPEN_W * SMITH_OPEN_AX,
+            0,
+            SMITH_OPEN_W,
+            SMITH_OPEN_H * 0.46
+          );
+          ctx.clip();
+          ctx.drawImage(
+            smithOpenImg,
+            -SMITH_OPEN_W * SMITH_OPEN_AX,
+            -SMITH_OPEN_H * SMITH_OPEN_AY,
+            SMITH_OPEN_W,
+            SMITH_OPEN_H
+          );
+          ctx.restore();
+        } else if (smithPhase === 'retract' && smithOpenImg) {
+          const hx = gripX - SMITH_OPEN_W * SMITH_OPEN_AX;
+          const hy = gripY - SMITH_OPEN_H * SMITH_OPEN_AY;
+          drawSilhouetteContactShadow(
+            ctx,
+            smithOpenImg,
+            hx,
+            hy,
+            SMITH_OPEN_W,
+            SMITH_OPEN_H,
+            false,
+            24,
+            gripAngle
+          );
+          ctx.save();
+          ctx.translate(gripX, gripY);
+          if (gripAngle !== 0) ctx.rotate(gripAngle);
+          ctx.drawImage(
+            smithOpenImg,
+            -SMITH_OPEN_W * SMITH_OPEN_AX,
+            -SMITH_OPEN_H * SMITH_OPEN_AY,
+            SMITH_OPEN_W,
+            SMITH_OPEN_H
+          );
           ctx.restore();
         }
 
