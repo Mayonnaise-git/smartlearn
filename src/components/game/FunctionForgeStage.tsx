@@ -6,9 +6,9 @@ import {
   FORGE_STATIC_ASSETS,
   FORGE_STONES,
   FORGE_WEAPONS,
-  type ForgeElement,
   type ForgeWeaponType,
   getForgeElementStoneSrc,
+  getForgeStoneSrc,
 } from '@/lib/game-engine/function-forge-assets';
 import {
   FORGE_TIERS,
@@ -48,6 +48,8 @@ interface SparkParticle {
   maxLife: number;
   size: number;
   color: string;
+  shape?: 'pixel' | 'star' | 'diamond';
+  gravity?: number;
 }
 
 const CANVAS_W = 1365;
@@ -114,46 +116,6 @@ const SMITH_LEFT_H = 437;
 const SMITH_LEFT_AX = 0.205; // Dead-center of the overhand curled fingers/palm enclosing the weapon handle
 const SMITH_LEFT_AY = 0.687;
 
-// 5-stop retro RPG elemental steel palettes for TRUE pixel-level weapon transformation
-// Stops: [dark outline, deep shadow, mid metallic body, bright blade edge, specular highlight]
-const WEAPON_ELEM_PALETTES: Record<ForgeElement, [number, number, number][]> = {
-  ice: [
-    [10, 20, 42],
-    [24, 68, 128],
-    [56, 152, 226],
-    [140, 224, 255],
-    [240, 252, 255],
-  ],
-  fire: [
-    [34, 10, 14],
-    [122, 26, 22],
-    [216, 66, 28],
-    [252, 156, 48],
-    [255, 242, 186],
-  ],
-  nature: [
-    [10, 26, 16],
-    [22, 86, 48],
-    [48, 166, 86],
-    [126, 232, 142],
-    [232, 255, 224],
-  ],
-  wind: [
-    [26, 34, 48],
-    [98, 114, 138],
-    [174, 192, 212],
-    [232, 240, 250],
-    [255, 255, 255],
-  ],
-  black: [
-    [6, 4, 12],
-    [20, 12, 34],
-    [46, 28, 76],
-    [118, 72, 188],
-    [224, 196, 255],
-  ],
-};
-
 function clamp01(v: number): number {
   return Math.max(0, Math.min(1, v));
 }
@@ -173,22 +135,6 @@ function quadBezier(p0: number, p1: number, p2: number, t: number): number {
   return u * u * p0 + 2 * u * t * p1 + t * t * p2;
 }
 
-function samplePaletteColor(
-  stops: [number, number, number][],
-  lum01: number
-): [number, number, number] {
-  const t = clamp01(lum01) * (stops.length - 1);
-  const i0 = Math.min(stops.length - 2, Math.floor(t));
-  const f = t - i0;
-  const c0 = stops[i0];
-  const c1 = stops[i0 + 1];
-  return [
-    Math.round(c0[0] + (c1[0] - c0[0]) * f),
-    Math.round(c0[1] + (c1[1] - c0[1]) * f),
-    Math.round(c0[2] + (c1[2] - c0[2]) * f),
-  ];
-}
-
 export function FunctionForgeStage({
   order,
   animState,
@@ -203,7 +149,6 @@ export function FunctionForgeStage({
 }: FunctionForgeStageProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const imgCacheRef = useRef<Map<string, HTMLImageElement>>(new Map());
-  const transformedWeaponCacheRef = useRef<Map<string, HTMLCanvasElement>>(new Map());
   const phaseStartRef = useRef<number>(performance.now());
   const phaseFiredRef = useRef<boolean>(false);
   const lastClinkIdxRef = useRef<number>(-1);
@@ -249,71 +194,16 @@ export function FunctionForgeStage({
     return null;
   };
 
-  // Build & cache a truly palette-transformed elemental weapon sprite with the elemental VFX embedded INSIDE the weapon silhouette!
-  const getTransformedWeaponCanvas = (
-    weaponSrc: string,
-    weaponImg: HTMLImageElement,
-    element: ForgeElement,
-    elemVfxImg: HTMLImageElement | null
-  ): HTMLCanvasElement => {
-    const key = `${weaponSrc}|${element}|${elemVfxImg ? 'vfx' : 'base'}`;
-    const cached = transformedWeaponCacheRef.current.get(key);
-    if (cached) return cached;
-
-    const w = weaponImg.naturalWidth;
-    const h = weaponImg.naturalHeight;
-    const off = document.createElement('canvas');
-    off.width = w;
-    off.height = h;
-    const octx = off.getContext('2d');
-    if (!octx) return off;
-
-    octx.imageSmoothingEnabled = false;
-    octx.drawImage(weaponImg, 0, 0, w, h);
-
-    // 1) Pixel-level elemental steel transformation (preserves dark 1px pixel outlines & bevel shading!)
-    try {
-      const imgData = octx.getImageData(0, 0, w, h);
-      const data = imgData.data;
-      const stops = WEAPON_ELEM_PALETTES[element];
-      for (let i = 0; i < data.length; i += 4) {
-        const a = data[i + 3];
-        if (a < 20) continue;
-        const r = data[i];
-        const g = data[i + 1];
-        const b = data[i + 2];
-        const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-        // Keep dark ink outlines crisp; transform metallic/wood/crystal surfaces cleanly into elemental palette
-        const mapped = samplePaletteColor(stops, clamp01((lum - 0.06) / 0.88));
-        // Blend 82% elemental palette + 18% original weapon detail so blade geometry & craftsmanship shine through
-        const blend = lum < 0.14 ? 0.45 : 0.84;
-        data[i] = Math.round(r * (1 - blend) + mapped[0] * blend);
-        data[i + 1] = Math.round(g * (1 - blend) + mapped[1] * blend);
-        data[i + 2] = Math.round(b * (1 - blend) + mapped[2] * blend);
-      }
-      octx.putImageData(imgData, 0, 0);
-    } catch {
-      // Fallback if tainted canvas
-    }
-
-    // 2) Embed the elemental VFX texture DIRECTLY INSIDE the weapon silhouette (source-atop!)
-    if (elemVfxImg) {
-      octx.save();
-      octx.globalCompositeOperation = 'source-atop';
-      octx.globalAlpha = element === 'black' ? 0.62 : 0.52;
-      octx.drawImage(elemVfxImg, -w * 0.06, -h * 0.1, w * 1.12, h * 1.2);
-      octx.restore();
-    }
-
-    transformedWeaponCacheRef.current.set(key, off);
-    return off;
-  };
+  // Resolve rune stone sprite: random elemental colors on Easy ONLY; designated tier colors on Intermediate & Advanced
+  const resolveStoneSrc = () =>
+    order.question.tier === 'easy'
+      ? getForgeElementStoneSrc(order.element, order.stoneId)
+      : getForgeStoneSrc(order.stoneRealm, order.stoneId);
 
   // Preload current order's assets + static workbench assets
   useEffect(() => {
-    const stoneSrc = getForgeElementStoneSrc(order.element, order.stoneId);
+    const stoneSrc = resolveStoneSrc();
     const weaponSrc = FORGE_WEAPONS[order.weaponTier][order.weaponType].src;
-    const elemMeta = FORGE_ELEMENTS[order.element];
     const urls = [
       FORGE_STATIC_ASSETS.workbenchBg,
       FORGE_STATIC_ASSETS.handLeftSteady,
@@ -330,7 +220,6 @@ export function FunctionForgeStage({
       FORGE_STATIC_ASSETS.vfxSocketIgnition,
       FORGE_STATIC_ASSETS.vfxRuneCrack,
       FORGE_STATIC_ASSETS.vfxEdenPurify,
-      elemMeta.vfxSrc,
       stoneSrc,
       weaponSrc,
       order.glyph.src,
@@ -506,7 +395,25 @@ export function FunctionForgeStage({
       try {
         const elapsedMs = Math.max(0, now - phaseStartRef.current);
         const stoneGeom = FORGE_STONES[order.stoneId - 1] || { id: 1, cx: 0.5, cy: 0.5, r: 0.32 };
-        const elemMeta = FORGE_ELEMENTS[order.element];
+        const runTierCfg = FORGE_TIERS[order.question.tier];
+        const isEasyRandom = order.question.tier === 'easy';
+        const easyElem = FORGE_ELEMENTS[order.element];
+        // Active rune glow & crisp spark palette (Easy: random stone color; Intermediate/Advanced: designated tier color)
+        const elemMeta = isEasyRandom
+          ? easyElem
+          : order.isEdenCursedFinale
+            ? {
+                core: '#ecfdf5',
+                glow: '#34d399',
+                groove: '#064e3b',
+                particleColors: ['#ffffff', '#fde047', '#34d399'] as [string, string, string],
+              }
+            : {
+                core: '#ffffff',
+                glow: runTierCfg.glowHex,
+                groove: runTierCfg.grooveHex,
+                particleColors: ['#ffffff', '#fde047', runTierCfg.glowHex] as [string, string, string],
+              };
 
         // Screen shake on crack/explosion, socket lock-in press, or Eden purification
         let shakeX = 0;
@@ -569,7 +476,6 @@ export function FunctionForgeStage({
         const activeWeaponTier = showCleansed ? 'eden_cleansed' : order.weaponTier;
         const weaponMeta = FORGE_WEAPONS[activeWeaponTier][order.weaponType];
         const weaponImg = getImage(weaponMeta.src);
-        const elemVfxImg = getImage(elemMeta.vfxSrc);
         const physBounds = WEAPON_PHYSICAL_BOUNDS[order.weaponType];
 
         let wDrawW = physBounds.maxW;
@@ -695,13 +601,6 @@ export function FunctionForgeStage({
           Math.min(44, Math.round(wDrawH * weaponMeta.socketR * 2.05))
         );
 
-        let elemTransformWave = 0;
-        if (animState === 'socketed' || animState === 'purifying') {
-          elemTransformWave = 1;
-        } else if (animState === 'embedding' && elapsedMs >= 840) {
-          elemTransformWave = smootherstep((elapsedMs - 840) / 340);
-        }
-
         // Subtle cursed shadow aura if Eden Cursed weapon not yet purified
         if (order.isEdenCursedFinale && !showCleansed) {
           const pulse = 0.55 + 0.45 * Math.sin(now * 0.006);
@@ -720,7 +619,7 @@ export function FunctionForgeStage({
           ctx.fillRect(wX - 40, wY - 40, wDrawW + 80, wDrawH + 80);
         }
 
-        // Draw Weapon (normal steel -> TRUE pixel-level elemental weapon transformation expanding from the socket!)
+        // Draw Weapon (authentic forged steel — zero elemental recoloring!)
         if (weaponImg) {
           drawSilhouetteContactShadow(
             ctx,
@@ -734,101 +633,16 @@ export function FunctionForgeStage({
             weaponTilt
           );
 
-          // Base weapon (drawn while not yet 100% transformed)
-          if (elemTransformWave < 0.99) {
-            ctx.save();
-            if (showCleansed) {
-              ctx.shadowColor = 'rgba(110, 231, 183, 0.55)';
-              ctx.shadowBlur = 16;
-            }
-            ctx.translate(wCenterX, wCenterY);
-            if (weaponTilt !== 0) ctx.rotate(weaponTilt);
-            ctx.scale(-1, 1);
-            ctx.drawImage(weaponImg, -wDrawW / 2, -wDrawH / 2, wDrawW, wDrawH);
-            ctx.restore();
+          ctx.save();
+          if (showCleansed) {
+            ctx.shadowColor = 'rgba(110, 231, 183, 0.55)';
+            ctx.shadowBlur = 14;
           }
-
-          // Transformed Elemental Weapon (true palette-remapped steel + VFX embedded INSIDE the weapon silhouette!)
-          if (elemTransformWave > 0.01) {
-            const transformedCanvas = getTransformedWeaponCanvas(
-              weaponMeta.src,
-              weaponImg,
-              order.element,
-              elemVfxImg
-            );
-            ctx.save();
-            // Radial transformation wave expanding outward from the socketed rune!
-            if (elemTransformWave < 0.99) {
-              const waveRadius = elemTransformWave * wDrawW * 1.05;
-              ctx.beginPath();
-              ctx.arc(socketCanvasX, socketCanvasY, waveRadius, 0, Math.PI * 2);
-              ctx.clip();
-            }
-            ctx.shadowColor = showCleansed ? 'rgba(110, 231, 183, 0.7)' : elemMeta.glow;
-            ctx.shadowBlur = 14 + elemTransformWave * 8;
-            ctx.translate(wCenterX, wCenterY);
-            if (weaponTilt !== 0) ctx.rotate(weaponTilt);
-            ctx.scale(-1, 1);
-            ctx.drawImage(transformedCanvas, -wDrawW / 2, -wDrawH / 2, wDrawW, wDrawH);
-            ctx.restore();
-
-            // Glowing elemental shock-ring along the expanding transformation wave front
-            if (elemTransformWave > 0.04 && elemTransformWave < 0.96) {
-              const waveRadius = elemTransformWave * wDrawW * 0.95;
-              ctx.save();
-              ctx.strokeStyle = elemMeta.core;
-              ctx.shadowColor = elemMeta.glow;
-              ctx.shadowBlur = 14;
-              ctx.globalAlpha = (1 - elemTransformWave) * 0.85;
-              ctx.lineWidth = 3;
-              ctx.beginPath();
-              ctx.arc(socketCanvasX, socketCanvasY, waveRadius, 0, Math.PI * 2);
-              ctx.stroke();
-              ctx.restore();
-            }
-
-            // Tight hugging elemental rim-glow around the transformed weapon (keeps the weapon 100% crisp & readable!)
-            if (elemVfxImg) {
-              const pulse = 0.96 + 0.04 * Math.sin(now * 0.0055);
-              const auraW = wDrawW * 1.04 * pulse;
-              const auraH = Math.max(wDrawH * 1.08, 92) * pulse;
-              ctx.save();
-              ctx.globalAlpha = elemTransformWave * (order.element === 'black' ? 0.48 : 0.42);
-              ctx.globalCompositeOperation = order.element === 'black' ? 'source-over' : 'lighter';
-              ctx.drawImage(
-                elemVfxImg,
-                wCenterX - auraW / 2,
-                wCenterY - auraH / 2,
-                auraW,
-                auraH
-              );
-              ctx.restore();
-            }
-
-            // Ambient elemental particles drifting off the transformed weapon
-            if (animState === 'socketed' && now - lastElemPartRef.current > 95) {
-              lastElemPartRef.current = now;
-              const px = wX + Math.random() * wDrawW;
-              const py = wY + Math.random() * wDrawH;
-              const cols = elemMeta.particleColors;
-              const col = cols[Math.floor(Math.random() * cols.length)];
-              particlesRef.current.push({
-                x: px,
-                y: py,
-                vx: order.element === 'wind' ? -2.4 - Math.random() * 1.6 : (Math.random() - 0.5) * 1.4,
-                vy:
-                  order.element === 'ice'
-                    ? 0.4 + Math.random() * 0.8
-                    : order.element === 'wind'
-                      ? (Math.random() - 0.5) * 0.6
-                      : -0.9 - Math.random() * 1.3,
-                life: 0,
-                maxLife: 22 + Math.random() * 18,
-                size: 2.5 + Math.random() * 2.5,
-                color: col,
-              });
-            }
-          }
+          ctx.translate(wCenterX, wCenterY);
+          if (weaponTilt !== 0) ctx.rotate(weaponTilt);
+          ctx.scale(-1, 1);
+          ctx.drawImage(weaponImg, -wDrawW / 2, -wDrawH / 2, wDrawW, wDrawH);
+          ctx.restore();
         }
 
         // OVERHAND DIAGONAL LEFT ARM LAYER: 100% solid opaque pixel-locked frame (zero ghosting/flicker)
@@ -873,8 +687,8 @@ export function FunctionForgeStage({
           ctx.restore();
         }
 
-        // Helper to render the Elemental Rune Stone + Recessed Chiseled Glyph
-        const stoneImg = getImage(getForgeElementStoneSrc(order.element, order.stoneId));
+        // Helper to render the Rune Stone + Recessed Chiseled Glyph
+        const stoneImg = getImage(resolveStoneSrc());
         const glyphImg = getImage(order.glyph.src);
 
         const drawCompositeRuneStone = (
@@ -1629,19 +1443,24 @@ export function FunctionForgeStage({
             if (lastClinkIdxRef.current < 99) {
               lastClinkIdxRef.current = 99;
               pixelSfx.playSocketLockIn();
-              for (let i = 0; i < 24; i += 1) {
-                const ang = (Math.PI * 2 * i) / 24 + Math.random() * 0.2;
-                const spd = 1.6 + Math.random() * 3.8;
-                const cols = elemMeta.particleColors;
+              // 48 razor-sharp 16-bit celebratory lock-in particles (pixel twinkle stars, diamonds & forge sparks!)
+              const rewardCols = ['#ffffff', '#fde047', '#fbbf24', elemMeta.glow];
+              for (let i = 0; i < 48; i += 1) {
+                const ang = (Math.PI * 2 * i) / 48 + (Math.random() - 0.5) * 0.16;
+                const isStar = i % 3 === 0;
+                const isDiamond = i % 3 === 1;
+                const spd = isStar ? 1.8 + Math.random() * 3.2 : 2.2 + Math.random() * 5.2;
                 particlesRef.current.push({
                   x: socketCanvasX,
                   y: socketCanvasY,
                   vx: Math.cos(ang) * spd,
-                  vy: Math.sin(ang) * spd - 0.6,
+                  vy: Math.sin(ang) * spd - (isStar ? 1.1 : 0.6),
                   life: 0,
-                  maxLife: 24 + Math.random() * 16,
-                  size: 3 + Math.random() * 3.5,
-                  color: cols[i % cols.length],
+                  maxLife: isStar ? 34 + Math.random() * 16 : 24 + Math.random() * 16,
+                  size: isStar ? 4 : isDiamond ? 3 : 2 + (i % 2),
+                  color: rewardCols[i % rewardCols.length],
+                  shape: isStar ? 'star' : isDiamond ? 'diamond' : 'pixel',
+                  gravity: isStar ? 0.03 : 0.09,
                 });
               }
             }
@@ -1649,17 +1468,34 @@ export function FunctionForgeStage({
 
             drawCompositeRuneStone(socketCanvasX, socketCanvasY, socketPixelSize, 'full', 0, true);
 
+            // Razor-sharp dual expanding pixel shockwave rings (zero blur!)
+            const ring1R = Math.round(socketPixelSize * 0.45 + easeOutCubic(outT) * 74);
+            const ring2R = Math.round(socketPixelSize * 0.35 + easeOutCubic(outT) * 46);
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, 1 - outT);
+            ctx.strokeStyle = '#fde047';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(Math.round(socketCanvasX), Math.round(socketCanvasY), ring1R, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(Math.round(socketCanvasX), Math.round(socketCanvasY), ring2R, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+
             if (ignitionImg) {
-              const bSize = 62 + easeOutCubic((elapsedMs - 880) / 300) * 145;
+              const bSize = 56 + easeOutCubic((elapsedMs - 880) / 300) * 124;
               ctx.save();
               ctx.globalCompositeOperation = 'lighter';
-              ctx.globalAlpha = Math.max(0, 1 - outT * 0.72);
+              ctx.globalAlpha = Math.max(0, 1 - outT * 0.78);
               ctx.drawImage(
                 ignitionImg,
-                socketCanvasX - bSize / 2,
-                socketCanvasY - bSize / 2,
-                bSize,
-                bSize
+                Math.round(socketCanvasX - bSize / 2),
+                Math.round(socketCanvasY - bSize / 2),
+                Math.round(bSize),
+                Math.round(bSize)
               );
               ctx.restore();
             }
@@ -1707,14 +1543,65 @@ export function FunctionForgeStage({
         } else if (animState === 'socketed') {
           drawCompositeRuneStone(socketCanvasX, socketCanvasY, socketPixelSize, 'full', 0, true);
 
-          const pulse = 0.5 + 0.5 * Math.sin(now * 0.006);
+          // Continuous rewarding razor-sharp pixel twinkle stars & golden triumph motes rising from the locked rune!
+          if (now - lastElemPartRef.current > 70) {
+            lastElemPartRef.current = now;
+            const spread = socketPixelSize * 1.45;
+            const isStar = Math.random() < 0.55;
+            const rewardCols = ['#ffffff', '#fde047', '#fbbf24', elemMeta.glow];
+            particlesRef.current.push({
+              x: socketCanvasX + (Math.random() - 0.5) * spread * 2,
+              y: socketCanvasY + (Math.random() - 0.5) * spread * 0.9,
+              vx: (Math.random() - 0.5) * 0.75,
+              vy: -0.9 - Math.random() * 1.4,
+              life: 0,
+              maxLife: 24 + Math.random() * 16,
+              size: isStar ? 4 : 3,
+              color: rewardCols[Math.floor(Math.random() * rewardCols.length)],
+              shape: isStar ? 'star' : 'diamond',
+              gravity: -0.01,
+            });
+          }
+
+          // Crisp pulsing lock-in ring around the socketed rune
+          const pulse = 0.5 + 0.5 * Math.sin(now * 0.008);
           ctx.save();
-          ctx.strokeStyle = elemMeta.glow;
-          ctx.globalAlpha = 0.34 + 0.34 * pulse;
-          ctx.lineWidth = 1.75;
+          ctx.strokeStyle = '#fde047';
+          ctx.globalAlpha = 0.55 + 0.4 * pulse;
+          ctx.lineWidth = 2;
           ctx.beginPath();
-          ctx.arc(socketCanvasX, socketCanvasY, socketPixelSize * (0.54 + 0.06 * pulse), 0, Math.PI * 2);
+          ctx.arc(
+            Math.round(socketCanvasX),
+            Math.round(socketCanvasY),
+            Math.round(socketPixelSize * (0.56 + 0.06 * pulse)),
+            0,
+            Math.PI * 2
+          );
           ctx.stroke();
+          ctx.restore();
+
+          // Crisp 16-bit pixel confirmation stamp floating above the socket ("✓ RUNE SOCKETED!")
+          const popT = easeOutCubic(Math.min(1, elapsedMs / 240));
+          const stampText = order.isEdenCursedFinale ? '★ EDEN CLEANSED!' : '✓ RUNE SOCKETED!';
+          const stampX = Math.round(socketCanvasX);
+          const stampY = Math.round(socketCanvasY - socketPixelSize * 0.95 - popT * 18);
+          ctx.save();
+          ctx.globalAlpha = popT;
+          ctx.font = '900 13px monospace';
+          const tw = Math.ceil(ctx.measureText(stampText).width);
+          const bx = Math.round(stampX - tw / 2 - 10);
+          const by = Math.round(stampY - 13);
+          const bw = tw + 20;
+          const bh = 22;
+          ctx.fillStyle = order.isEdenCursedFinale ? '#052e16' : '#1c1917';
+          ctx.fillRect(bx, by, bw, bh);
+          ctx.strokeStyle = order.isEdenCursedFinale ? '#34d399' : '#fde047';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(bx + 1, by + 1, bw - 2, bh - 2);
+          ctx.fillStyle = order.isEdenCursedFinale ? '#6ee7b7' : '#fef08a';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(stampText, stampX, by + bh / 2 + 1);
           ctx.restore();
         } else if (animState === 'cracked') {
           const CRACK_DURATION = isFatalCrack ? 1050 : 880;
@@ -1763,23 +1650,42 @@ export function FunctionForgeStage({
           }
         }
 
-        // 4. Update & Render Pixel Sparks / Elemental Particles
+        // 4. Update & Render Razor-Sharp 16-Bit Pixel Sparks, Twinkle Stars & Reward Motes
         const particles = particlesRef.current;
         for (let i = particles.length - 1; i >= 0; i -= 1) {
           const p = particles[i];
           p.x += p.vx;
           p.y += p.vy;
-          p.vy += 0.08;
+          p.vy += p.gravity ?? 0.08;
           p.life += 1;
           if (p.life >= p.maxLife) {
             particles.splice(i, 1);
             continue;
           }
           const alpha = 1 - p.life / p.maxLife;
+          const rx = Math.round(p.x);
+          const ry = Math.round(p.y);
+          const rs = Math.max(2, Math.round(p.size));
           ctx.save();
           ctx.globalAlpha = alpha;
-          ctx.fillStyle = p.color;
-          ctx.fillRect(Math.round(p.x), Math.round(p.y), Math.round(p.size), Math.round(p.size));
+          if (p.shape === 'star') {
+            // Razor-sharp 4-point pixel twinkle star with bright white core
+            const arm = Math.max(2, Math.round(rs * (0.65 + 0.35 * Math.sin(p.life * 0.5))));
+            ctx.fillStyle = p.color;
+            ctx.fillRect(rx - arm, ry, arm * 2 + 2, 2);
+            ctx.fillRect(rx, ry - arm, 2, arm * 2 + 2);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(rx, ry, 2, 2);
+          } else if (p.shape === 'diamond') {
+            ctx.fillStyle = p.color;
+            ctx.fillRect(rx, ry - 2, 2, 6);
+            ctx.fillRect(rx - 2, ry, 6, 2);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(rx, ry, 2, 2);
+          } else {
+            ctx.fillStyle = p.color;
+            ctx.fillRect(rx, ry, rs, rs);
+          }
           ctx.restore();
         }
 
@@ -1796,11 +1702,24 @@ export function FunctionForgeStage({
   }, [order, animState, hoverIntensity, isFatalCrack]);
 
   const tierCfg = FORGE_TIERS[order.question.tier];
+  const isEasyRandom = order.question.tier === 'easy';
   const elemMeta = FORGE_ELEMENTS[order.element];
   const weaponTitle =
     order.isEdenCursedFinale && animState === 'socketed'
       ? order.cleansedWeaponName || order.weaponName
       : order.weaponName;
+  const runeBadgeClass = isEasyRandom
+    ? elemMeta.badgeClass
+    : order.isEdenCursedFinale
+      ? 'border-emerald-400/80 bg-emerald-950/85 text-emerald-200'
+      : tierCfg.badgeClass;
+  const runeBadgeLabel = isEasyRandom
+    ? `${elemMeta.colorLabel} RUNE`
+    : order.isEdenCursedFinale
+      ? 'EDEN PURITY RUNE'
+      : order.stoneRealm === 'dread'
+        ? 'DREAD RUNE'
+        : 'BLIGHT RUNE';
 
   return (
     <div className="relative aspect-[1820/560] w-full overflow-hidden bg-[#0b1220] select-none">
@@ -1826,7 +1745,7 @@ export function FunctionForgeStage({
         cloLabel={order.question.cloFocus}
       />
 
-      {/* Bottom-Left Weapon, Elemental Rune & Active Glyph Plaque */}
+      {/* Bottom-Left Weapon, Rune & Active Glyph Plaque */}
       <div className="pointer-events-none absolute bottom-2 left-2.5 z-20 flex flex-wrap items-center gap-1.5">
         <span
           className={`rounded-sm border px-2 py-0.5 font-mono text-[10px] font-black uppercase tracking-wider shadow-md backdrop-blur-[2px] ${
@@ -1838,14 +1757,13 @@ export function FunctionForgeStage({
           }`}
         >
           {order.isEdenCursedFinale && animState !== 'socketed' ? 'CURSED: ' : ''}
-          {animState === 'socketed' ? `${elemMeta.label} ` : ''}
           {weaponTitle}
         </span>
 
         <span
-          className={`rounded-sm border px-2 py-0.5 font-mono text-[10px] font-black uppercase tracking-wider shadow-md backdrop-blur-[2px] ${elemMeta.badgeClass}`}
+          className={`rounded-sm border px-2 py-0.5 font-mono text-[10px] font-black uppercase tracking-wider shadow-md backdrop-blur-[2px] ${runeBadgeClass}`}
         >
-          {elemMeta.colorLabel} · {elemMeta.label} RUNE
+          {runeBadgeLabel}
         </span>
 
         <span className="rounded-sm border border-slate-600/80 bg-[#070d18]/85 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-200 shadow-md backdrop-blur-[2px]">
@@ -1864,11 +1782,13 @@ export function FunctionForgeStage({
             : animState === 'carving'
               ? `CHISELING ${order.glyph.symbol}...`
               : animState === 'embedding'
-                ? `INFUSING ${elemMeta.label}...`
+                ? 'SOCKETING RUNE...'
                 : animState === 'purifying'
                   ? 'EDEN PURIFICATION!'
                   : animState === 'socketed'
-                    ? `${elemMeta.label} AWAKENED!`
+                    ? order.isEdenCursedFinale
+                      ? '★ EDEN CLEANSED!'
+                      : '✓ RUNE SOCKETED!'
                     : animState === 'cracked'
                       ? isFatalCrack
                         ? 'RUNE SHATTERED!'

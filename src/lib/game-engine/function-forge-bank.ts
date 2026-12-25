@@ -887,18 +887,23 @@ export function generateFunctionForgeRun(tier: GameDifficultyTier): GeneratedFor
     const weaponType = weaponChoices[Math.floor(Math.random() * weaponChoices.length)];
     prevWeapon = weaponType;
 
-    // Roll elemental rune color: small rare chance (~9%) for BLACK (Crow delivery cutscene!),
-    // otherwise random among BLUE (Ice), RED (Fire), GREEN (Nature), WHITE (Wind) without back-to-back repeats
+    // Random rune stone colors (+ ~9% Rare Black Crow delivery!) apply ONLY on Easy difficulty;
+    // Intermediate & Advanced use their designated Dread / Blight / Eden tier rune stone colors!
     let element: ForgeElement;
-    if (!isEdenCursedFinale && prevElement !== 'black' && blackCount < 2 && Math.random() < 0.09) {
-      element = 'black';
-      blackCount += 1;
+    let isRareBlackRune = false;
+    if (tier === 'easy') {
+      if (prevElement !== 'black' && blackCount < 2 && Math.random() < 0.09) {
+        element = 'black';
+        blackCount += 1;
+        isRareBlackRune = true;
+      } else {
+        const elemChoices = standardElements.filter((e) => e !== prevElement);
+        element = elemChoices[Math.floor(Math.random() * elemChoices.length)];
+      }
+      prevElement = element;
     } else {
-      const elemChoices = standardElements.filter((e) => e !== prevElement);
-      element = elemChoices[Math.floor(Math.random() * elemChoices.length)];
+      element = tier === 'intermediate' ? 'fire' : isEdenCursedFinale ? 'nature' : 'ice';
     }
-    prevElement = element;
-    const isRareBlackRune = element === 'black';
 
     // Pick random glyph from this question's authentic candidate glyphs (filtered to difficulty pool)
     const validCandidates = q.candidateGlyphIds.filter(
