@@ -121,9 +121,9 @@ const LEFT_GRIP_AX = 0.84;
 const LEFT_GRIP_AY = 0.20;
 
 // Exact interior opening of the embedded left chest on workbench-bg-chest-open.png (1365x420 cover-fit)
-const CHEST_OPENING_X = 215;
+const CHEST_OPENING_X = 188;
 const CHEST_OPENING_Y = 176;
-const CHEST_FRONT_RIM_Y = 202;
+const CHEST_FRONT_RIM_Y = 206;
 
 // Master Runesmith's pixel-locked 3-frame diagonal LEFT ARM (1256x717 at 0.61x natural unstretched scale):
 // smith-left-grip.png -> smith-left-release.png -> smith-left-open.png share the exact same crop box (0px forearm/bracer shift!).
@@ -513,15 +513,10 @@ export function FunctionForgeStage({
           bgDrawY = Math.min(0, (CANVAS_H - bgDrawH) * 0.9);
           ctx.drawImage(bgClosedImg, bgDrawX, bgDrawY, bgDrawW, bgDrawH);
 
-          // Smooth hinge-reveal of ONLY the chest lid region (chest base stays 100% immovable!)
+          // Smooth, distortion-free lid transition (zero horizontal slicing line across the isometric brass rim!)
           if (chestOpenT > 0.01 && bgOpenImg) {
             ctx.save();
-            const lidBottomY = CHEST_FRONT_RIM_Y + 28;
-            const revealH = Math.round(lidBottomY * chestOpenT);
-            ctx.beginPath();
-            ctx.rect(0, lidBottomY - revealH, 435, revealH);
-            ctx.clip();
-            ctx.globalAlpha = Math.min(1, chestOpenT * 1.35);
+            ctx.globalAlpha = chestOpenT;
             ctx.drawImage(bgOpenImg, bgDrawX, bgDrawY, bgDrawW, bgDrawH);
             ctx.restore();
           }
@@ -675,26 +670,26 @@ export function FunctionForgeStage({
             const t = smootherstep((elapsedMs - 720) / 640);
             const ctrlX = (WEAPON_CENTER_X + CHEST_OPENING_X) * 0.5 - 30;
             const ctrlY = Math.min(WEAPON_CENTER_Y, CHEST_OPENING_Y) - 62;
-            wCenterX = quadBezier(WEAPON_CENTER_X, ctrlX, CHEST_OPENING_X + 12, t);
-            wCenterY = quadBezier(WEAPON_CENTER_Y, ctrlY, CHEST_OPENING_Y - 14, t);
-            weaponScale = 1 - t * 0.62;
-            weaponTilt = -0.32 * t;
+            wCenterX = quadBezier(WEAPON_CENTER_X, ctrlX, CHEST_OPENING_X, t);
+            wCenterY = quadBezier(WEAPON_CENTER_Y, ctrlY, CHEST_OPENING_Y - 12, t);
+            weaponScale = 1 - t * 0.66;
+            weaponTilt = -0.26 * t;
             weaponLift = Math.sin(t * Math.PI) * 32;
             stowHandX = wCenterX - wDrawW * 0.14 * weaponScale;
             stowHandY = wCenterY + 4 * weaponScale;
             stowHandAngle = weaponTilt * 0.65;
           } else if (elapsedMs < 1620) {
-            // Weapon slides smoothly DOWN inside the embedded chest interior behind the front brass wall; hand retracts
+            // Weapon slides smoothly DOWN inside the embedded chest interior behind the isometric front brass rim; hand retracts
             tuckIntoChest = true;
             stowHandVisible = true;
             const t = smootherstep((elapsedMs - 1360) / 260);
-            wCenterX = CHEST_OPENING_X + 12 - t * 10;
-            wCenterY = CHEST_OPENING_Y - 14 + t * 56;
-            weaponScale = 0.38 * (1 - t * 0.35);
-            weaponTilt = -0.32 - t * 0.14;
-            weaponAlpha = Math.max(0, 1 - Math.max(0, (t - 0.52) / 0.48));
-            stowHandX = CHEST_OPENING_X - t * 110;
-            stowHandY = CHEST_OPENING_Y - 8 + t * 230;
+            wCenterX = CHEST_OPENING_X - t * 8;
+            wCenterY = CHEST_OPENING_Y - 12 + t * 52;
+            weaponScale = 0.34 * (1 - t * 0.38);
+            weaponTilt = -0.26 - t * 0.12;
+            weaponAlpha = Math.max(0, 1 - Math.max(0, (t - 0.45) / 0.55));
+            stowHandX = CHEST_OPENING_X - 18 - t * 110;
+            stowHandY = CHEST_OPENING_Y - 6 + t * 230;
             stowHandAngle = -0.22 - t * 0.18;
           } else {
             // Embedded chest lid swings smoothly shut and latches with a grounded thud + luminous golden seal puff!
@@ -1842,12 +1837,18 @@ export function FunctionForgeStage({
             }
           }
 
-          // Exact front brass wall & gem box from the embedded workbench drawn OVER the tucking weapon
-          // so it visibly slides INSIDE the real workbench chest (zero floating sprite overlay!)
+          // Exact isometric front brass rim & gem box polygon from the embedded workbench drawn OVER the tucking weapon
+          // so it slides cleanly INSIDE the real chest with zero flat horizontal slice!
           if (tuckIntoChest && bgOpenImg) {
             ctx.save();
             ctx.beginPath();
-            ctx.rect(0, CHEST_FRONT_RIM_Y, 410, CANVAS_H - CHEST_FRONT_RIM_Y);
+            ctx.moveTo(0, 192);
+            ctx.lineTo(148, 224);
+            ctx.lineTo(395, 186);
+            ctx.lineTo(420, 196);
+            ctx.lineTo(420, CANVAS_H);
+            ctx.lineTo(0, CANVAS_H);
+            ctx.closePath();
             ctx.clip();
             ctx.drawImage(bgOpenImg, bgDrawX, bgDrawY, bgDrawW, bgDrawH);
             ctx.restore();
