@@ -246,12 +246,12 @@ export function FunctionForgeGame({
     setFeedback(null);
   }, [hearts, correctCount, orders.length, onFailed, orderIdx, onComplete]);
 
-  // Auto-advance seamlessly to the next weapon after the chest stowage + Runesmith thumbs-up finishes!
+  // Auto-advance seamlessly to the next weapon after the chest stowage + latch close + Runesmith thumbs-up finishes!
   useEffect(() => {
     if (phase !== 'playing' || stageAnim !== 'socketed') return;
     const timer = window.setTimeout(() => {
       handleAdvanceOrder();
-    }, 2050);
+    }, 2200);
     return () => window.clearTimeout(timer);
   }, [phase, stageAnim, handleAdvanceOrder]);
 

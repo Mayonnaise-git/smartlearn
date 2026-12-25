@@ -480,22 +480,72 @@ export function FunctionForgeStage({
         ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
         ctx.translate(shakeX, shakeY);
 
-        // 1. Workbench POV Background (embedded in-place open-chest background when stowing — zero double chest!)
+        // 1. Workbench POV Background (100% pixel-locked chest base — ONLY the hinged lid smoothly opens & closes!)
         const bgClosedImg = getImage(FORGE_STATIC_ASSETS.workbenchBg);
         const bgOpenImg = getImage(FORGE_STATIC_ASSETS.workbenchBgChestOpen);
-        const showOpenChestBg = animState === 'socketed' && elapsedMs >= 220 && elapsedMs < 1660;
-        const activeBgImg = showOpenChestBg && bgOpenImg ? bgOpenImg : bgClosedImg;
+        let chestOpenT = 0;
+        let chestGlowStrength = 0;
+        if (animState === 'socketed') {
+          if (elapsedMs >= 160 && elapsedMs < 420) {
+            // Smooth upward hinge-open swing (260ms)
+            chestOpenT = smootherstep((elapsedMs - 160) / 260);
+            chestGlowStrength = chestOpenT;
+          } else if (elapsedMs >= 420 && elapsedMs < 1620) {
+            chestOpenT = 1;
+            chestGlowStrength = 0.72 + 0.28 * Math.sin(now * 0.008);
+          } else if (elapsedMs >= 1620 && elapsedMs < 1860) {
+            // Smooth gravity hinge-close swing (240ms)
+            const ct = clamp01((elapsedMs - 1620) / 240);
+            chestOpenT = 1 - ct * ct * ct;
+            chestGlowStrength = chestOpenT * 0.85;
+          }
+        }
+
         let bgDrawX = 0;
         let bgDrawY = 0;
         let bgDrawW = CANVAS_W;
         let bgDrawH = CANVAS_H;
-        if (activeBgImg) {
-          const scale = Math.max(CANVAS_W / activeBgImg.naturalWidth, CANVAS_H / activeBgImg.naturalHeight);
-          bgDrawW = activeBgImg.naturalWidth * scale;
-          bgDrawH = activeBgImg.naturalHeight * scale;
+        if (bgClosedImg) {
+          const scale = Math.max(CANVAS_W / bgClosedImg.naturalWidth, CANVAS_H / bgClosedImg.naturalHeight);
+          bgDrawW = bgClosedImg.naturalWidth * scale;
+          bgDrawH = bgClosedImg.naturalHeight * scale;
           bgDrawX = (CANVAS_W - bgDrawW) / 2;
           bgDrawY = Math.min(0, (CANVAS_H - bgDrawH) * 0.9);
-          ctx.drawImage(activeBgImg, bgDrawX, bgDrawY, bgDrawW, bgDrawH);
+          ctx.drawImage(bgClosedImg, bgDrawX, bgDrawY, bgDrawW, bgDrawH);
+
+          // Smooth hinge-reveal of ONLY the chest lid region (chest base stays 100% immovable!)
+          if (chestOpenT > 0.01 && bgOpenImg) {
+            ctx.save();
+            const lidBottomY = CHEST_FRONT_RIM_Y + 28;
+            const revealH = Math.round(lidBottomY * chestOpenT);
+            ctx.beginPath();
+            ctx.rect(0, lidBottomY - revealH, 435, revealH);
+            ctx.clip();
+            ctx.globalAlpha = Math.min(1, chestOpenT * 1.35);
+            ctx.drawImage(bgOpenImg, bgDrawX, bgDrawY, bgDrawW, bgDrawH);
+            ctx.restore();
+          }
+
+          // Warm golden interior light spilling gently upward out of the open chest!
+          if (chestGlowStrength > 0.02) {
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.globalAlpha = chestGlowStrength * 0.42;
+            const cg = ctx.createRadialGradient(
+              CHEST_OPENING_X,
+              CHEST_OPENING_Y + 10,
+              6,
+              CHEST_OPENING_X,
+              CHEST_OPENING_Y - 12,
+              115
+            );
+            cg.addColorStop(0, '#fef08a');
+            cg.addColorStop(0.45, '#f59e0b66');
+            cg.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = cg;
+            ctx.fillRect(CHEST_OPENING_X - 120, CHEST_OPENING_Y - 130, 240, 200);
+            ctx.restore();
+          }
         } else {
           ctx.fillStyle = '#141923';
           ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
@@ -587,7 +637,31 @@ export function FunctionForgeStage({
           const handOffY = CANVAS_H + 110;
 
           if (elapsedMs < 380) {
-            // Brief celebration moment on the mat as the embedded chest lid opens
+            // Smooth hinge-open sparkle puff as the brass latch releases
+            if (elapsedMs >= 200 && lastClinkIdxRef.current < 130) {
+              lastClinkIdxRef.current = 130;
+              for (let i = 0; i < 10; i += 1) {
+                const px = CHEST_OPENING_X + (Math.random() - 0.5) * 110;
+                const py = CHEST_FRONT_RIM_Y - 4;
+                particlesRef.current.push({
+                  x: px,
+                  y: py,
+                  prevX: px,
+                  prevY: py,
+                  vx: (Math.random() - 0.5) * 0.9,
+                  vy: -0.8 - Math.random() * 1.4,
+                  life: 0,
+                  maxLife: 24 + Math.random() * 14,
+                  size: 7 + Math.random() * 6,
+                  color: i % 2 === 0 ? '#fde047' : '#fbbf24',
+                  shape: 'neon_mote',
+                  gravity: -0.015,
+                  drag: 0.97,
+                  swayPhase: Math.random() * Math.PI * 2,
+                  swayAmp: 0.2,
+                });
+              }
+            }
           } else if (elapsedMs < 720) {
             // Adventurer's left gripping hand reaches smoothly onto the finished weapon
             stowHandVisible = true;
@@ -595,10 +669,10 @@ export function FunctionForgeStage({
             stowHandX = quadBezier(handOffX, 340, stowGripX, t);
             stowHandY = quadBezier(handOffY, 370, stowGripY, t);
             stowHandAngle = -0.18 * (1 - t);
-          } else if (elapsedMs < 1380) {
+          } else if (elapsedMs < 1360) {
             // Adventurer's left hand lifts the finished weapon + locked rune stone and carries it up-left to the open chest!
             stowHandVisible = true;
-            const t = smootherstep((elapsedMs - 720) / 660);
+            const t = smootherstep((elapsedMs - 720) / 640);
             const ctrlX = (WEAPON_CENTER_X + CHEST_OPENING_X) * 0.5 - 30;
             const ctrlY = Math.min(WEAPON_CENTER_Y, CHEST_OPENING_Y) - 62;
             wCenterX = quadBezier(WEAPON_CENTER_X, ctrlX, CHEST_OPENING_X + 12, t);
@@ -609,11 +683,11 @@ export function FunctionForgeStage({
             stowHandX = wCenterX - wDrawW * 0.14 * weaponScale;
             stowHandY = wCenterY + 4 * weaponScale;
             stowHandAngle = weaponTilt * 0.65;
-          } else if (elapsedMs < 1660) {
+          } else if (elapsedMs < 1620) {
             // Weapon slides smoothly DOWN inside the embedded chest interior behind the front brass wall; hand retracts
             tuckIntoChest = true;
             stowHandVisible = true;
-            const t = smootherstep((elapsedMs - 1380) / 280);
+            const t = smootherstep((elapsedMs - 1360) / 260);
             wCenterX = CHEST_OPENING_X + 12 - t * 10;
             wCenterY = CHEST_OPENING_Y - 14 + t * 56;
             weaponScale = 0.38 * (1 - t * 0.35);
@@ -623,31 +697,31 @@ export function FunctionForgeStage({
             stowHandY = CHEST_OPENING_Y - 8 + t * 230;
             stowHandAngle = -0.22 - t * 0.18;
           } else {
-            // Embedded chest lid snapped shut with the finished weapon stowed safely inside!
+            // Embedded chest lid swings smoothly shut and latches with a grounded thud + luminous golden seal puff!
             weaponHidden = true;
-            if (lastClinkIdxRef.current < 150) {
+            if (elapsedMs >= 1830 && lastClinkIdxRef.current < 150) {
               lastClinkIdxRef.current = 150;
               pixelSfx.playWeaponSetDown();
               const neonPalette = order.isEdenCursedFinale
                 ? ['#6ee7b7', '#34d399', '#fde047']
-                : ['#fde047', '#38bdf8', elemMeta.glow];
-              for (let i = 0; i < 18; i += 1) {
-                const px = CHEST_OPENING_X + (Math.random() - 0.5) * 90;
-                const py = CHEST_OPENING_Y + (Math.random() - 0.5) * 16;
+                : ['#fde047', '#fbbf24', '#38bdf8', elemMeta.glow];
+              for (let i = 0; i < 22; i += 1) {
+                const px = CHEST_OPENING_X + (Math.random() - 0.5) * 145;
+                const py = CHEST_FRONT_RIM_Y + (Math.random() - 0.5) * 10;
                 particlesRef.current.push({
                   x: px,
                   y: py,
                   prevX: px,
                   prevY: py,
-                  vx: (Math.random() - 0.5) * 1.4,
-                  vy: -0.9 - Math.random() * 1.6,
+                  vx: (px - CHEST_OPENING_X) * 0.025 + (Math.random() - 0.5) * 1.1,
+                  vy: -0.7 - Math.random() * 1.5,
                   life: 0,
                   maxLife: 28 + Math.random() * 18,
                   size: 8 + Math.random() * 8,
                   color: neonPalette[i % neonPalette.length],
                   shape: i % 3 === 0 ? 'neon_glint' : 'neon_mote',
-                  gravity: -0.015,
-                  drag: 0.96,
+                  gravity: -0.012,
+                  drag: 0.955,
                   swayPhase: Math.random() * Math.PI * 2,
                   swayAmp: 0.25,
                 });
