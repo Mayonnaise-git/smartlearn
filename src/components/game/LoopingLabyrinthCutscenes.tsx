@@ -1470,7 +1470,8 @@ export function LoopingLabyrinthBossDefeatCutscene({
   //                 teleports right beside the Relic and retrieves it!
   const relicDropT = t >= 9.0 ? easeOutCubic(Math.min(1, (t - 9.0) / 1.4)) : 0;
   const relicPickedUpT = t >= 13.8 ? easeOutCubic(Math.min(1, (t - 13.8) / 1.2)) : 0;
-  const relicTopPct = bossY - 22 + relicDropT * 17 - relicPickedUpT * 6;
+  // Drops dead-center onto the Chrono Relic Aura's golden ground ring (bossY - 3.5%) before lifting to Chrono!
+  const relicTopPct = bossY - 19 + relicDropT * 15.5 - relicPickedUpT * 6;
   const relicLeftPct = relicX + (chronoStandX - relicX) * relicPickedUpT * 0.72;
 
   const chronoOnWatchtower = isAdvanced && t < 11.95;
@@ -1610,19 +1611,19 @@ export function LoopingLabyrinthBossDefeatCutscene({
           />
         )}
 
-        {/* PHASE 1 (0.0s..9.3s): SLOW, DRAMATIC, STILL & GROUNDED BOSS DEATH RIGHT WHERE THE BOSS FELL */}
+        {/* PHASE 1 (0.0s..9.3s): SLOW, DRAMATIC, STILL & GROUNDED BOSS DEATH RIGHT WHERE THE BOSS FELL (exact same size as live boss!) */}
         {t < 9.4 && (
           <div
             className="pointer-events-none absolute flex items-end justify-center"
             style={{
               left: `${bossX}%`,
               top: `${bossY}%`,
-              height: '44%',
+              height: `${getEnemyCombatConfig(tierCfg.boss.id).heightPct}%`,
               transform: 'translate(-50%, -100%)',
               zIndex: Math.round(bossY * 10),
             }}
           >
-            <div className="relative flex h-full w-64 items-end justify-center">
+            <div className="relative flex h-full items-end justify-center">
               {/* Grounded elliptical shadow */}
               <svg
                 viewBox="0 0 180 44"
@@ -1640,6 +1641,13 @@ export function LoopingLabyrinthBossDefeatCutscene({
 
               {isAdvanced ? (
                 <>
+                  {/* Invisible sizing anchor matching Demigod Aeon's exact live silhouette width/height */}
+                  <img
+                    src={LABYRINTH_ASSETS.aeonDeathFrames[0]}
+                    alt=""
+                    aria-hidden="true"
+                    className="h-full w-auto opacity-0"
+                  />
                   {[
                     { src: LABYRINTH_ASSETS.aeonDeathFrames[0], op: aeonW1, screen: false },
                     { src: LABYRINTH_ASSETS.aeonDeathFrames[1], op: aeonW2, screen: false },
@@ -1650,7 +1658,7 @@ export function LoopingLabyrinthBossDefeatCutscene({
                         key={`aeon-death-stage-${idx}`}
                         src={frame.src}
                         alt="Aeon Paradox Defeated"
-                        className={`absolute bottom-0 h-full w-auto object-contain ${
+                        className={`absolute bottom-0 left-1/2 h-full w-auto -translate-x-1/2 object-contain ${
                           frame.screen ? 'mix-blend-screen' : ''
                         }`}
                         style={{
@@ -1693,17 +1701,17 @@ export function LoopingLabyrinthBossDefeatCutscene({
           />
         )}
 
-        {/* PHASE 2 (9.0s+): CHRONO TIME RELIC DROPS AT THE EXACT BOSS DEATH SPOT WITH FEATHERED RELIC AURA */}
+        {/* PHASE 2 (9.0s+): CHRONO TIME RELIC DROPS DEAD-CENTER INSIDE THE CHRONO RELIC AURA */}
         {t >= 9.0 && (
           <>
             <img
               src={LABYRINTH_ASSETS.chronoRelicAura}
               alt=""
               aria-hidden="true"
-              className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 h-24 sm:h-28 w-auto mix-blend-screen"
+              className="pointer-events-none absolute -translate-x-1/2 -translate-y-full h-24 sm:h-28 w-auto mix-blend-screen"
               style={{
                 left: `${relicX}%`,
-                top: `${bossY - 2}%`,
+                top: `${bossY + 3.5}%`,
                 zIndex: Math.round(bossY * 10) + 1,
                 opacity: Math.min(0.92, (t - 9.0) / 0.8) * (1 - relicPickedUpT * 0.7),
               }}

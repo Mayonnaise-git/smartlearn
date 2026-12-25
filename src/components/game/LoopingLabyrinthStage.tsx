@@ -42,17 +42,17 @@ interface LoopingLabyrinthStageProps {
 }
 
 // Exact object-cover compensated coordinates for Advanced Tier (1820x512 map inside 1820x560 stage: xScale = 560/512 = 1.09375)
-const ADVANCED_BEACON_ORB = { x: 61.76, y: 25.5 } as const;
+const ADVANCED_BEACON_ORB = { x: 61.95, y: 24.4 } as const;
 // Depth Z of the Central Beacon Tower: Upper Lane enemies (y=48.5..56.5 -> z=485..565) pass BEHIND it;
 // Lower Lane enemies (y=76.5..85.0 -> z=765..850) march IN FRONT of it.
 const ADVANCED_BEACON_DEPTH_Z = 605;
 
 // Pixel-measured crystal gem bounds on bg-labyrinth-advanced.png (1024x288 object-covered into 1820x560)
-// Glow is embedded strictly inside each crystal gem facet area (never spilling onto the pedestal!)
+// Glow is embedded strictly inside each crystal gem facet area (matching each stone pylon's exact size!)
 const ADVANCED_PYLON_POSITIONS = [
-  { x: 53.31, y: 55.38, w: 0.72, h: 4.95, tipY: 53.0, behindBeacon: false }, // Wave 2: Left Crystal Gem
-  { x: 60.47, y: 63.37, w: 1.02, h: 6.95, tipY: 60.0, behindBeacon: false }, // Wave 3: Front-Center Crystal Gem
-  { x: 70.83, y: 54.69, w: 0.82, h: 5.65, tipY: 52.0, behindBeacon: false }, // Wave 4: Right Crystal Gem
+  { x: 53.31, y: 55.35, w: 0.64, h: 4.55, tipY: 53.1, behindBeacon: false }, // Wave 2: Left Crystal Gem
+  { x: 60.47, y: 63.0, w: 0.78, h: 5.55, tipY: 60.3, behindBeacon: false },  // Wave 3: Front-Center Crystal Gem
+  { x: 70.83, y: 54.65, w: 0.70, h: 4.95, tipY: 52.2, behindBeacon: false }, // Wave 4: Right Crystal Gem
   { x: 62.6, y: 42.5, w: 0, h: 0, tipY: 41.5, behindBeacon: true },          // Wave 5: Hidden Rear Pylon behind Beacon (signal only!)
 ] as const;
 
