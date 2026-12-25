@@ -45,13 +45,17 @@ export interface WeaponAsset {
 
 export const FORGE_STATIC_ASSETS = {
   workbenchBg: '/images/function-forge/workbench-bg.png',
+  chestOpen: '/images/function-forge/chest-open.png',
   handLeftSteady: '/images/function-forge/hands/left-steady.png',
+  handLeftGrip: '/images/function-forge/hands/left-grip.png',
   handRightChisel: '/images/function-forge/hands/right-chisel.png',
   handRightCarve: '/images/function-forge/hands/right-carve.png',
   handRightEmbed: '/images/function-forge/hands/right-embed.png',
   handSmith: '/images/function-forge/hands/smith-left-open.png',
   handSmithRelease: '/images/function-forge/hands/smith-left-release.png',
   handSmithGrip: '/images/function-forge/hands/smith-left-grip.png',
+  handSmithThumbsUp: '/images/function-forge/hands/smith-left-thumbs-up.png',
+  handSmithThumbsDown: '/images/function-forge/hands/smith-left-thumbs-down.png',
   handSmithForearm: '/images/function-forge/hands/smith-forearm.png',
   handSmithGrip1: '/images/function-forge/hands/smith-grip-1.png',
   handSmithGrip2: '/images/function-forge/hands/smith-grip-2.png',

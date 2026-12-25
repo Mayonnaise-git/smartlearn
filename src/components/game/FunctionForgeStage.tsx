@@ -114,6 +114,20 @@ const LEFT_STEADY_DRAW_H = 331;
 const LEFT_STEADY_IDLE_X = 334;
 const LEFT_STEADY_IDLE_Y = 266;
 
+// Adventurer's left hand gripping finished weapon (931x921 -> natural 340x336)
+const LEFT_GRIP_DRAW_W = 340;
+const LEFT_GRIP_DRAW_H = 336;
+const LEFT_GRIP_AX = 0.84;
+const LEFT_GRIP_AY = 0.20;
+
+// Open blue-steel & brass chest overlay calibrated directly over workbench-bg.png's left chest
+const CHEST_DRAW_W = 340;
+const CHEST_DRAW_H = 352;
+const CHEST_X = -48;
+const CHEST_Y = -58;
+const CHEST_OPENING_X = 148;
+const CHEST_OPENING_Y = 146;
+
 // Master Runesmith's pixel-locked 3-frame diagonal LEFT ARM (1256x717 at 0.61x natural unstretched scale):
 // smith-left-grip.png -> smith-left-release.png -> smith-left-open.png share the exact same crop box (0px forearm/bracer shift!).
 const SMITH_LEFT_W = 766;
@@ -233,12 +247,16 @@ export function FunctionForgeStage({
     const weaponSrc = FORGE_WEAPONS[order.weaponTier][order.weaponType].src;
     const urls = [
       FORGE_STATIC_ASSETS.workbenchBg,
+      FORGE_STATIC_ASSETS.chestOpen,
       FORGE_STATIC_ASSETS.handLeftSteady,
+      FORGE_STATIC_ASSETS.handLeftGrip,
       FORGE_STATIC_ASSETS.handRightChisel,
       FORGE_STATIC_ASSETS.handRightEmbed,
       FORGE_STATIC_ASSETS.handSmith,
       FORGE_STATIC_ASSETS.handSmithRelease,
       FORGE_STATIC_ASSETS.handSmithGrip,
+      FORGE_STATIC_ASSETS.handSmithThumbsUp,
+      FORGE_STATIC_ASSETS.handSmithThumbsDown,
       FORGE_STATIC_ASSETS.crowFlyIn,
       FORGE_STATIC_ASSETS.crowPerchCaw,
       FORGE_STATIC_ASSETS.crowTakeoffCaw,
@@ -544,6 +562,102 @@ export function FunctionForgeStage({
         const smithGripImg = getImage(FORGE_STATIC_ASSETS.handSmithGrip);
         const smithReleaseImg = getImage(FORGE_STATIC_ASSETS.handSmithRelease);
         const smithOpenImg = getImage(FORGE_STATIC_ASSETS.handSmith);
+        const smithThumbsUpImg = getImage(FORGE_STATIC_ASSETS.handSmithThumbsUp);
+        const smithThumbsDownImg = getImage(FORGE_STATIC_ASSETS.handSmithThumbsDown);
+        const leftGripImg = getImage(FORGE_STATIC_ASSETS.handLeftGrip);
+        const chestOpenImg = getImage(FORGE_STATIC_ASSETS.chestOpen);
+
+        // Chest stowage state when a weapon is successfully socketed (adventurer's left hand tucks it inside the left chest!)
+        let weaponScale = 1;
+        let weaponAlpha = 1;
+        let weaponHidden = false;
+        let isChestOpen = false;
+        let stowHandVisible = false;
+        let stowHandX = 0;
+        let stowHandY = 0;
+        let stowHandAngle = 0;
+        let tuckIntoChest = false;
+
+        if (animState === 'socketed') {
+          const stowGripX = WEAPON_CENTER_X - wDrawW * 0.14;
+          const stowGripY = WEAPON_CENTER_Y + 4;
+          const handOffX = 110;
+          const handOffY = CANVAS_H + 110;
+
+          if (elapsedMs < 380) {
+            // Brief celebration moment on the mat before stowing
+            isChestOpen = elapsedMs > 220;
+          } else if (elapsedMs < 720) {
+            // Chest opens & adventurer's left gripping hand reaches smoothly onto the finished weapon
+            isChestOpen = true;
+            stowHandVisible = true;
+            const t = smootherstep((elapsedMs - 380) / 340);
+            stowHandX = quadBezier(handOffX, 340, stowGripX, t);
+            stowHandY = quadBezier(handOffY, 370, stowGripY, t);
+            stowHandAngle = -0.18 * (1 - t);
+          } else if (elapsedMs < 1380) {
+            // Adventurer's left hand lifts the finished weapon + locked rune stone and carries it up-left into the open chest!
+            isChestOpen = true;
+            stowHandVisible = true;
+            const t = smootherstep((elapsedMs - 720) / 660);
+            const ctrlX = (WEAPON_CENTER_X + CHEST_OPENING_X) * 0.5 - 40;
+            const ctrlY = Math.min(WEAPON_CENTER_Y, CHEST_OPENING_Y) - 68;
+            wCenterX = quadBezier(WEAPON_CENTER_X, ctrlX, CHEST_OPENING_X + 18, t);
+            wCenterY = quadBezier(WEAPON_CENTER_Y, ctrlY, CHEST_OPENING_Y - 12, t);
+            weaponScale = 1 - t * 0.58;
+            weaponTilt = -0.34 * t;
+            weaponLift = Math.sin(t * Math.PI) * 34;
+            stowHandX = wCenterX - wDrawW * 0.14 * weaponScale;
+            stowHandY = wCenterY + 4 * weaponScale;
+            stowHandAngle = weaponTilt * 0.65;
+          } else if (elapsedMs < 1660) {
+            // Weapon slides smoothly DOWN inside the dark chest interior behind the front brass wall; hand releases & retracts
+            isChestOpen = true;
+            tuckIntoChest = true;
+            stowHandVisible = true;
+            const t = smootherstep((elapsedMs - 1380) / 280);
+            wCenterX = CHEST_OPENING_X + 18 - t * 14;
+            wCenterY = CHEST_OPENING_Y - 12 + t * 54;
+            weaponScale = 0.42 * (1 - t * 0.35);
+            weaponTilt = -0.34 - t * 0.14;
+            weaponAlpha = Math.max(0, 1 - Math.max(0, (t - 0.55) / 0.45));
+            stowHandX = CHEST_OPENING_X - t * 110;
+            stowHandY = CHEST_OPENING_Y - 8 + t * 240;
+            stowHandAngle = -0.22 - t * 0.18;
+          } else {
+            // Chest snapped shut with the finished weapon stowed safely inside!
+            weaponHidden = true;
+            isChestOpen = false;
+            if (lastClinkIdxRef.current < 150) {
+              lastClinkIdxRef.current = 150;
+              pixelSfx.playWeaponSetDown();
+              const neonPalette = order.isEdenCursedFinale
+                ? ['#6ee7b7', '#34d399', '#fde047']
+                : ['#fde047', '#38bdf8', elemMeta.glow];
+              for (let i = 0; i < 18; i += 1) {
+                const px = CHEST_OPENING_X + (Math.random() - 0.5) * 90;
+                const py = CHEST_OPENING_Y + (Math.random() - 0.5) * 18;
+                particlesRef.current.push({
+                  x: px,
+                  y: py,
+                  prevX: px,
+                  prevY: py,
+                  vx: (Math.random() - 0.5) * 1.4,
+                  vy: -0.9 - Math.random() * 1.6,
+                  life: 0,
+                  maxLife: 28 + Math.random() * 18,
+                  size: 8 + Math.random() * 8,
+                  color: neonPalette[i % neonPalette.length],
+                  shape: i % 3 === 0 ? 'neon_glint' : 'neon_mote',
+                  gravity: -0.015,
+                  drag: 0.96,
+                  swayPhase: Math.random() * Math.PI * 2,
+                  swayAmp: 0.25,
+                });
+              }
+            }
+          }
+        }
 
         if (animState === 'entering' && smithDeliversWeapon && elapsedMs < 1940) {
           const startTravelX = CANVAS_W - WEAPON_CENTER_X + wDrawW * 0.46;
@@ -617,19 +731,30 @@ export function FunctionForgeStage({
           }
         }
 
-        const wX = Math.round(wCenterX - wDrawW / 2);
-        const wY = Math.round(wCenterY - wDrawH / 2);
+        const scaledW = Math.round(wDrawW * weaponScale);
+        const scaledH = Math.round(wDrawH * weaponScale);
+        const wX = Math.round(wCenterX - scaledW / 2);
+        const wY = Math.round(wCenterY - scaledH / 2);
 
         const flippedSocketX = 1 - weaponMeta.socketX;
-        const socketCanvasX = wX + wDrawW * flippedSocketX;
-        const socketCanvasY = wY + wDrawH * weaponMeta.socketY;
+        const relSockX = (flippedSocketX - 0.5) * scaledW;
+        const relSockY = (weaponMeta.socketY - 0.5) * scaledH;
+        const sockCos = Math.cos(weaponTilt);
+        const sockSin = Math.sin(weaponTilt);
+        const socketCanvasX = wCenterX + relSockX * sockCos - relSockY * sockSin;
+        const socketCanvasY = wCenterY + relSockX * sockSin + relSockY * sockCos;
         const socketPixelSize = Math.max(
-          22,
-          Math.min(44, Math.round(wDrawH * weaponMeta.socketR * 2.05))
+          10,
+          Math.min(44, Math.round(scaledH * weaponMeta.socketR * 2.05))
         );
 
+        // Open Chest Overlay (drawn behind the weapon so the weapon can slide inside!)
+        if (isChestOpen && chestOpenImg) {
+          ctx.drawImage(chestOpenImg, CHEST_X, CHEST_Y, CHEST_DRAW_W, CHEST_DRAW_H);
+        }
+
         // Subtle cursed shadow aura if Eden Cursed weapon not yet purified
-        if (order.isEdenCursedFinale && !showCleansed) {
+        if (order.isEdenCursedFinale && !showCleansed && !weaponHidden) {
           const pulse = 0.55 + 0.45 * Math.sin(now * 0.006);
           const aura = ctx.createRadialGradient(
             wCenterX,
@@ -637,30 +762,33 @@ export function FunctionForgeStage({
             16,
             wCenterX,
             wCenterY,
-            wDrawW * 0.48
+            scaledW * 0.48
           );
           aura.addColorStop(0, `rgba(220, 38, 38, ${0.22 * pulse})`);
           aura.addColorStop(0.6, `rgba(126, 34, 206, ${0.14 * pulse})`);
           aura.addColorStop(1, 'rgba(0,0,0,0)');
           ctx.fillStyle = aura;
-          ctx.fillRect(wX - 40, wY - 40, wDrawW + 80, wDrawH + 80);
+          ctx.fillRect(wX - 40, wY - 40, scaledW + 80, scaledH + 80);
         }
 
         // Draw Weapon (authentic forged steel — zero elemental recoloring!)
-        if (weaponImg) {
-          drawSilhouetteContactShadow(
-            ctx,
-            weaponImg,
-            wX,
-            wY,
-            wDrawW,
-            wDrawH,
-            true,
-            weaponLift,
-            weaponTilt
-          );
+        if (weaponImg && !weaponHidden && weaponAlpha > 0.01) {
+          if (!tuckIntoChest) {
+            drawSilhouetteContactShadow(
+              ctx,
+              weaponImg,
+              wX,
+              wY,
+              scaledW,
+              scaledH,
+              true,
+              weaponLift,
+              weaponTilt
+            );
+          }
 
           ctx.save();
+          ctx.globalAlpha = weaponAlpha;
           if (showCleansed) {
             ctx.shadowColor = 'rgba(110, 231, 183, 0.55)';
             ctx.shadowBlur = 14;
@@ -668,7 +796,7 @@ export function FunctionForgeStage({
           ctx.translate(wCenterX, wCenterY);
           if (weaponTilt !== 0) ctx.rotate(weaponTilt);
           ctx.scale(-1, 1);
-          ctx.drawImage(weaponImg, -wDrawW / 2, -wDrawH / 2, wDrawW, wDrawH);
+          ctx.drawImage(weaponImg, -scaledW / 2, -scaledH / 2, scaledW, scaledH);
           ctx.restore();
         }
 
@@ -1590,85 +1718,145 @@ export function FunctionForgeStage({
             callbacksRef.current.onPurifyComplete?.();
           }
         } else if (animState === 'socketed') {
-          drawCompositeRuneStone(socketCanvasX, socketCanvasY, socketPixelSize, 'full', 0, true);
+          if (!weaponHidden && weaponAlpha > 0.01) {
+            ctx.save();
+            ctx.globalAlpha = weaponAlpha;
+            drawCompositeRuneStone(socketCanvasX, socketCanvasY, socketPixelSize, 'full', 0, true);
+            ctx.restore();
 
-          // Soft ambient neon bloom breathing naturally from the locked rune socket onto the weapon
-          const pulse = 0.5 + 0.5 * Math.sin(now * 0.0055);
-          const ambR = socketPixelSize * (1.8 + 0.35 * pulse);
-          ctx.save();
-          ctx.globalCompositeOperation = 'lighter';
-          ctx.globalAlpha = 0.42 + 0.22 * pulse;
-          const ambGrad = ctx.createRadialGradient(
-            socketCanvasX,
-            socketCanvasY,
-            2,
-            socketCanvasX,
-            socketCanvasY,
-            ambR
-          );
-          ambGrad.addColorStop(0, '#ffffff');
-          ambGrad.addColorStop(0.28, order.isEdenCursedFinale ? '#34d399' : '#fde047');
-          ambGrad.addColorStop(0.62, `${elemMeta.glow}55`);
-          ambGrad.addColorStop(1, 'rgba(0,0,0,0)');
-          ctx.fillStyle = ambGrad;
-          ctx.fillRect(socketCanvasX - ambR, socketCanvasY - ambR, ambR * 2, ambR * 2);
-          ctx.restore();
+            // Soft ambient neon bloom breathing naturally from the locked rune socket onto the weapon
+            const pulse = 0.5 + 0.5 * Math.sin(now * 0.0055);
+            const ambR = socketPixelSize * (1.8 + 0.35 * pulse);
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.globalAlpha = (0.42 + 0.22 * pulse) * weaponAlpha;
+            const ambGrad = ctx.createRadialGradient(
+              socketCanvasX,
+              socketCanvasY,
+              2,
+              socketCanvasX,
+              socketCanvasY,
+              ambR
+            );
+            ambGrad.addColorStop(0, '#ffffff');
+            ambGrad.addColorStop(0.28, order.isEdenCursedFinale ? '#34d399' : '#fde047');
+            ambGrad.addColorStop(0.62, `${elemMeta.glow}55`);
+            ambGrad.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = ambGrad;
+            ctx.fillRect(socketCanvasX - ambR, socketCanvasY - ambR, ambR * 2, ambR * 2);
+            ctx.restore();
 
-          // Continuous silky rising neon fireflies & luminous star-glints drifting upward from the socket!
-          if (now - lastElemPartRef.current > 58) {
-            lastElemPartRef.current = now;
-            const spread = socketPixelSize * 1.4;
-            const isGlint = Math.random() < 0.28;
-            const neonPalette = order.isEdenCursedFinale
-              ? ['#6ee7b7', '#34d399', '#fde047']
-              : ['#fde047', '#38bdf8', '#facc15', elemMeta.glow];
-            const px = socketCanvasX + (Math.random() - 0.5) * spread * 2;
-            const py = socketCanvasY + (Math.random() - 0.5) * spread * 0.7;
-            particlesRef.current.push({
-              x: px,
-              y: py,
-              prevX: px,
-              prevY: py,
-              vx: (Math.random() - 0.5) * 0.45,
-              vy: -0.65 - Math.random() * 1.15,
-              life: 0,
-              maxLife: isGlint ? 32 + Math.random() * 16 : 44 + Math.random() * 24,
-              size: isGlint ? 11 + Math.random() * 7 : 8 + Math.random() * 10,
-              color: neonPalette[Math.floor(Math.random() * neonPalette.length)],
-              shape: isGlint ? 'neon_glint' : 'neon_mote',
-              gravity: -0.012,
-              drag: 0.98,
-              swayPhase: Math.random() * Math.PI * 2,
-              swayAmp: isGlint ? 0.12 : 0.35 + Math.random() * 0.25,
-            });
+            // Continuous silky rising neon fireflies & luminous star-glints drifting upward from the socket!
+            if (now - lastElemPartRef.current > 62) {
+              lastElemPartRef.current = now;
+              const spread = socketPixelSize * 1.3;
+              const isGlint = Math.random() < 0.28;
+              const neonPalette = order.isEdenCursedFinale
+                ? ['#6ee7b7', '#34d399', '#fde047']
+                : ['#fde047', '#38bdf8', '#facc15', elemMeta.glow];
+              const px = socketCanvasX + (Math.random() - 0.5) * spread * 2;
+              const py = socketCanvasY + (Math.random() - 0.5) * spread * 0.7;
+              particlesRef.current.push({
+                x: px,
+                y: py,
+                prevX: px,
+                prevY: py,
+                vx: (Math.random() - 0.5) * 0.45,
+                vy: -0.65 - Math.random() * 1.15,
+                life: 0,
+                maxLife: isGlint ? 32 + Math.random() * 16 : 44 + Math.random() * 24,
+                size: isGlint ? 11 + Math.random() * 7 : 8 + Math.random() * 10,
+                color: neonPalette[Math.floor(Math.random() * neonPalette.length)],
+                shape: isGlint ? 'neon_glint' : 'neon_mote',
+                gravity: -0.012,
+                drag: 0.98,
+                swayPhase: Math.random() * Math.PI * 2,
+                swayAmp: isGlint ? 0.12 : 0.35 + Math.random() * 0.25,
+              });
+            }
           }
 
-          // Crisp glowing confirmation stamp floating cleanly above the socket ("✓ RUNE SOCKETED!")
-          const popT = easeOutCubic(Math.min(1, elapsedMs / 240));
-          const stampText = order.isEdenCursedFinale ? '★ EDEN CLEANSED!' : '✓ RUNE SOCKETED!';
-          const stampX = Math.round(socketCanvasX);
-          const stampY = Math.round(socketCanvasY - socketPixelSize * 0.95 - popT * 18);
-          ctx.save();
-          ctx.globalAlpha = popT;
-          ctx.font = '900 13px monospace';
-          const tw = Math.ceil(ctx.measureText(stampText).width);
-          const bx = Math.round(stampX - tw / 2 - 10);
-          const by = Math.round(stampY - 13);
-          const bw = tw + 20;
-          const bh = 22;
-          ctx.shadowColor = order.isEdenCursedFinale ? '#34d399' : '#fde047';
-          ctx.shadowBlur = 10;
-          ctx.fillStyle = order.isEdenCursedFinale ? 'rgba(5, 46, 22, 0.92)' : 'rgba(15, 23, 42, 0.92)';
-          ctx.fillRect(bx, by, bw, bh);
-          ctx.strokeStyle = order.isEdenCursedFinale ? '#34d399' : '#fde047';
-          ctx.lineWidth = 2;
-          ctx.strokeRect(bx + 1, by + 1, bw - 2, bh - 2);
-          ctx.shadowBlur = 0;
-          ctx.fillStyle = order.isEdenCursedFinale ? '#6ee7b7' : '#fef08a';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(stampText, stampX, by + bh / 2 + 1);
-          ctx.restore();
+          // Front wall of the open chest drawn OVER the tucking weapon so it visibly slides INSIDE the chest!
+          if (tuckIntoChest && chestOpenImg) {
+            const frontStartRatio = 0.58;
+            const sy = Math.round(chestOpenImg.naturalHeight * frontStartRatio);
+            const sh = chestOpenImg.naturalHeight - sy;
+            const dy = CHEST_Y + Math.round(CHEST_DRAW_H * frontStartRatio);
+            const dh = CHEST_DRAW_H - Math.round(CHEST_DRAW_H * frontStartRatio);
+            ctx.drawImage(
+              chestOpenImg,
+              0,
+              sy,
+              chestOpenImg.naturalWidth,
+              sh,
+              CHEST_X,
+              dy,
+              CHEST_DRAW_W,
+              dh
+            );
+          }
+
+          // Adventurer's left gripping hand carrying & tucking the finished weapon into the chest!
+          if (stowHandVisible && leftGripImg) {
+            ctx.save();
+            ctx.translate(stowHandX, stowHandY);
+            if (stowHandAngle !== 0) ctx.rotate(stowHandAngle);
+            ctx.drawImage(
+              leftGripImg,
+              -LEFT_GRIP_DRAW_W * LEFT_GRIP_AX,
+              -LEFT_GRIP_DRAW_H * LEFT_GRIP_AY,
+              LEFT_GRIP_DRAW_W,
+              LEFT_GRIP_DRAW_H
+            );
+            ctx.restore();
+          }
+
+          // Master Runesmith's hearty THUMBS UP from upper-right!
+          if (smithThumbsUpImg && elapsedMs < 1920) {
+            let tuX = 960;
+            let tuY = 236;
+            let tuAngle = 0;
+            if (elapsedMs < 320) {
+              const t = smootherstep(elapsedMs / 320);
+              const d = (1 - t) * 420;
+              tuX += d;
+              tuY -= d * 0.36;
+            } else if (elapsedMs < 1460) {
+              // Subtle proud double-nod bob
+              const bob = Math.sin(((elapsedMs - 320) / 1140) * Math.PI * 3) * 6;
+              tuY += bob;
+              tuAngle = Math.sin(((elapsedMs - 320) / 1140) * Math.PI * 3) * 0.025;
+            } else {
+              const rt = smootherstep((elapsedMs - 1460) / 460);
+              const d = rt * 460;
+              tuX += d;
+              tuY -= d * 0.36;
+            }
+            const hx = tuX - SMITH_LEFT_W * SMITH_LEFT_AX;
+            const hy = tuY - SMITH_LEFT_H * SMITH_LEFT_AY;
+            drawSilhouetteContactShadow(
+              ctx,
+              smithThumbsUpImg,
+              hx,
+              hy,
+              SMITH_LEFT_W,
+              SMITH_LEFT_H,
+              false,
+              18,
+              tuAngle
+            );
+            ctx.save();
+            ctx.translate(tuX, tuY);
+            if (tuAngle !== 0) ctx.rotate(tuAngle);
+            ctx.drawImage(
+              smithThumbsUpImg,
+              -SMITH_LEFT_W * SMITH_LEFT_AX,
+              -SMITH_LEFT_H * SMITH_LEFT_AY,
+              SMITH_LEFT_W,
+              SMITH_LEFT_H
+            );
+            ctx.restore();
+          }
         } else if (animState === 'cracked') {
           const CRACK_DURATION = isFatalCrack ? 1050 : 880;
           const progress = clamp01(elapsedMs / CRACK_DURATION);
@@ -1708,6 +1896,49 @@ export function FunctionForgeStage({
               CHISEL_DRAW_W,
               CHISEL_DRAW_H
             );
+          }
+
+          // Master Runesmith's disappointed THUMBS DOWN from upper-right!
+          if (smithThumbsDownImg) {
+            let tdX = 960;
+            let tdY = 236;
+            let tdAngle = 0;
+            if (elapsedMs < 280) {
+              const t = smootherstep(elapsedMs / 280);
+              const d = (1 - t) * 420;
+              tdX += d;
+              tdY -= d * 0.36;
+            } else {
+              // Subtle disappointed downward shake
+              const shakeT = Math.min(1, (elapsedMs - 280) / 420);
+              const shake = Math.sin(shakeT * Math.PI * 3) * (1 - shakeT * 0.5) * 7;
+              tdY += Math.abs(shake) * 0.6;
+              tdAngle = shake * 0.005;
+            }
+            const hx = tdX - SMITH_LEFT_W * SMITH_LEFT_AX;
+            const hy = tdY - SMITH_LEFT_H * SMITH_LEFT_AY;
+            drawSilhouetteContactShadow(
+              ctx,
+              smithThumbsDownImg,
+              hx,
+              hy,
+              SMITH_LEFT_W,
+              SMITH_LEFT_H,
+              false,
+              18,
+              tdAngle
+            );
+            ctx.save();
+            ctx.translate(tdX, tdY);
+            if (tdAngle !== 0) ctx.rotate(tdAngle);
+            ctx.drawImage(
+              smithThumbsDownImg,
+              -SMITH_LEFT_W * SMITH_LEFT_AX,
+              -SMITH_LEFT_H * SMITH_LEFT_AY,
+              SMITH_LEFT_W,
+              SMITH_LEFT_H
+            );
+            ctx.restore();
           }
 
           if (progress >= 1 && !phaseFiredRef.current) {
