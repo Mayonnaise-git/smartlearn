@@ -3859,7 +3859,7 @@ export const FORGE_WEAPONS: Record<ForgeVisualTier, Record<ForgeWeaponType, Weap
     "dagger": {
       "src": "/images/function-forge/weapons/eden_cursed-dagger.png",
       "width": 278,
-      "height": 222,
+      "height": 110,
       "socketX": 0.335,
       "socketY": 0.5,
       "socketR": 0.115

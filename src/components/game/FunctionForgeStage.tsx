@@ -70,13 +70,13 @@ const WINDOW_ENTRY_Y = -58; // Starts cleanly outside/above the window arch (no 
 const WINDOW_SILL_X = 656;
 const WINDOW_SILL_Y = 170;
 
-// Real-world heroic weapon scaling so every weapon has commanding blacksmith scale in Master Runesmith's hand
+// Uniform heroic real-world weapon scaling across Easy, Intermediate, Advanced, and Eden Realms
 const WEAPON_PHYSICAL_BOUNDS: Record<ForgeWeaponType, { maxW: number; maxH: number }> = {
-  staff: { maxW: 790, maxH: 188 },
-  axe: { maxW: 710, maxH: 232 },
-  sword: { maxW: 700, maxH: 188 },
-  bow: { maxW: 650, maxH: 212 },
-  dagger: { maxW: 430, maxH: 138 },
+  staff: { maxW: 535, maxH: 232 },
+  sword: { maxW: 515, maxH: 224 },
+  bow: { maxW: 515, maxH: 260 },
+  axe: { maxW: 435, maxH: 264 },
+  dagger: { maxW: 375, maxH: 160 },
 };
 
 const STONE_MAT_X = 682;
