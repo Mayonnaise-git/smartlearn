@@ -1476,17 +1476,24 @@ export function FunctionForgeStage({
           const tipX = glyphOriginX + pt.x * glyphBoxSize;
           const tipY = glyphOriginY + pt.y * glyphBoxSize;
 
-          if (now - lastIdleDustRef.current > 280) {
+          if (now - lastIdleDustRef.current > 240) {
             lastIdleDustRef.current = now;
             particlesRef.current.push({
               x: tipX,
               y: tipY,
-              vx: (Math.random() - 0.5) * 1.2,
-              vy: -0.5 - Math.random() * 0.9,
+              prevX: tipX,
+              prevY: tipY,
+              vx: (Math.random() - 0.5) * 0.75,
+              vy: -0.45 - Math.random() * 0.75,
               life: 0,
-              maxLife: 16 + Math.random() * 10,
-              size: 2 + Math.random() * 1.5,
-              color: Math.random() > 0.4 ? elemMeta.core : elemMeta.glow,
+              maxLife: 22 + Math.random() * 12,
+              size: 6 + Math.random() * 5,
+              color: Math.random() > 0.4 ? elemMeta.glow : '#fde047',
+              shape: 'neon_mote',
+              gravity: -0.01,
+              drag: 0.97,
+              swayPhase: Math.random() * Math.PI * 2,
+              swayAmp: 0.16,
             });
           }
 
@@ -1548,18 +1555,23 @@ export function FunctionForgeStage({
           if (clinkBucket > lastClinkIdxRef.current && progress < 0.98) {
             lastClinkIdxRef.current = clinkBucket;
             pixelSfx.playChiselStrike(clinkBucket % 3);
-            for (let i = 0; i < 6; i += 1) {
+            for (let i = 0; i < 8; i += 1) {
               const ang = Math.random() * Math.PI * 2;
-              const spd = 1.2 + Math.random() * 2.8;
+              const spd = 1.6 + Math.random() * 3.4;
               particlesRef.current.push({
                 x: tipX,
                 y: tipY,
+                prevX: tipX,
+                prevY: tipY,
                 vx: Math.cos(ang) * spd,
                 vy: Math.sin(ang) * spd - 1.4,
                 life: 0,
-                maxLife: 16 + Math.random() * 14,
-                size: 2.5 + Math.random() * 2.5,
-                color: i % 2 === 0 ? elemMeta.core : elemMeta.glow,
+                maxLife: 18 + Math.random() * 14,
+                size: 5 + Math.random() * 5,
+                color: i % 2 === 0 ? '#fde047' : elemMeta.glow,
+                shape: 'neon_spark',
+                gravity: 0.08,
+                drag: 0.93,
               });
             }
           }
@@ -1918,6 +1930,32 @@ export function FunctionForgeStage({
         } else if (animState === 'cracked') {
           const CRACK_DURATION = isFatalCrack ? 1050 : 880;
           const progress = clamp01(elapsedMs / CRACK_DURATION);
+
+          // Tactile rune-crack stone chips & crimson ember burst on impact
+          if (lastClinkIdxRef.current < 190) {
+            lastClinkIdxRef.current = 190;
+            const count = isFatalCrack ? 34 : 18;
+            for (let i = 0; i < count; i += 1) {
+              const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.35;
+              const spd = 1.8 + Math.random() * (isFatalCrack ? 5.2 : 3.4);
+              const isChip = i % 3 === 0;
+              particlesRef.current.push({
+                x: STONE_MAT_X,
+                y: STONE_MAT_Y,
+                prevX: STONE_MAT_X,
+                prevY: STONE_MAT_Y,
+                vx: Math.cos(ang) * spd,
+                vy: Math.sin(ang) * spd - 1.6,
+                life: 0,
+                maxLife: 20 + Math.random() * 16,
+                size: isChip ? 3 + Math.random() * 2 : 6 + Math.random() * 5,
+                color: isChip ? '#94a3b8' : i % 2 === 0 ? '#fb7185' : '#f97316',
+                shape: isChip ? 'pixel' : 'neon_spark',
+                gravity: isChip ? 0.14 : 0.08,
+                drag: 0.94,
+              });
+            }
+          }
 
           if (isFatalCrack) {
             if (progress < 0.35) {

@@ -75,8 +75,8 @@ export const FORGE_STATIC_ASSETS = {
   vfxElemBlack: '/images/function-forge/vfx/elem-black.png',
   professorIcon: '/images/prof-smith-icon.png',
   professorCard: '/images/prof-smith-card.png',
-  realmCursedThumb: '/images/realms/function-forge-cursed.png',
-  realmPurifiedThumb: '/images/realms/function-forge-purified.png',
+  realmCursedThumb: '/images/realms/function-forge-easy-cursed.png',
+  realmPurifiedThumb: '/images/realms/function-forge-easy-purified.png',
 } as const;
 
 export const FORGE_ELEMENTS: Record<ForgeElement, ForgeElementMeta> = {

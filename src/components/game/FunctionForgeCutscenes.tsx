@@ -35,43 +35,45 @@ export function FunctionForgeIntroCutscene({
 
   return (
     <div className="relative overflow-hidden rounded-sm border-2 border-amber-500/80 bg-[#0b1220] shadow-[0_8px_0_#05080f]">
-      <div className="relative aspect-[1820/560] min-h-[300px] w-full overflow-hidden">
+      <div className="relative min-h-[340px] w-full overflow-hidden">
         <img
           src={FORGE_STATIC_ASSETS.workbenchBg}
           alt="Function Forge Workbench"
-          className="h-full w-full object-cover"
+          className="absolute inset-0 h-full w-full object-cover"
           style={{ imageRendering: 'pixelated' }}
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#060a14] via-[#060a14]/65 to-[#060a14]/30" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#060a14] via-[#060a14]/72 to-[#060a14]/35" />
 
-        <div className="absolute inset-0 flex flex-col justify-between p-4 sm:p-7">
+        <div className="relative z-10 flex min-h-[340px] flex-col justify-between gap-4 p-4 sm:p-7">
           {/* Top badges */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex items-center gap-2 rounded-sm border border-amber-400/70 bg-amber-950/85 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-amber-200">
+            <div className="inline-flex items-center gap-2 rounded-sm border border-amber-400/80 bg-amber-950/90 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-amber-200 shadow-md">
               <Hammer size={13} /> REALM 04 · FUNCTION FORGE
             </div>
-            <span className={`rounded-sm border px-2.5 py-1 font-mono text-[10px] font-black uppercase ${cfg.badgeClass}`}>
+            <span className={`rounded-sm border px-2.5 py-1 font-mono text-[10px] font-black uppercase shadow-md ${cfg.badgeClass}`}>
               {cfg.realmLabel} · {cfg.questionCount} FORGES
             </span>
           </div>
 
           {/* Center Characters + Master Runesmith Briefing */}
-          <div className="my-auto grid grid-cols-1 items-end gap-4 sm:grid-cols-12">
+          <div className="my-auto grid grid-cols-1 items-center gap-4 sm:grid-cols-12">
             <div className="hidden sm:flex sm:col-span-3 justify-center">
               <div className="relative flex flex-col items-center">
-                <img
-                  src={FORGE_STATIC_ASSETS.professorCard}
-                  alt="Master Runesmith"
-                  className="h-36 w-36 rounded-sm border-2 border-amber-500/80 bg-[#1a100a] object-cover shadow-xl"
-                  style={{ imageRendering: 'pixelated' }}
-                />
-                <span className="mt-1.5 rounded-sm border border-amber-600/80 bg-[#120b07]/90 px-2 py-0.5 text-[10px] font-black uppercase text-amber-300">
+                <div className="rounded-sm border-2 border-amber-400/90 bg-[#1a100a] p-0.5 shadow-[0_0_24px_rgba(245,158,11,0.3)]">
+                  <img
+                    src={FORGE_STATIC_ASSETS.professorCard}
+                    alt="Master Runesmith"
+                    className="h-36 w-36 rounded-sm object-cover"
+                    style={{ imageRendering: 'pixelated' }}
+                  />
+                </div>
+                <span className="mt-1.5 rounded-sm border border-amber-500/80 bg-[#120b07]/95 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-amber-300 shadow">
                   Master Runesmith
                 </span>
               </div>
             </div>
 
-            <div className="sm:col-span-6 space-y-3 rounded-sm border-2 border-amber-600/75 bg-[#090e1a]/92 p-4 shadow-2xl backdrop-blur-sm">
+            <div className="sm:col-span-6 space-y-3 rounded-sm border-2 border-amber-500/80 bg-[#080d19]/92 p-4 sm:p-5 shadow-2xl backdrop-blur-sm">
               <div className="flex items-center gap-2 text-amber-300">
                 <Sparkles size={16} />
                 <h2 className="text-base sm:text-lg font-black uppercase tracking-wide text-amber-100">
@@ -81,49 +83,52 @@ export function FunctionForgeIntroCutscene({
               <p className="text-xs sm:text-[13px] leading-relaxed text-slate-200">
                 {briefing}
               </p>
-              <div className="flex flex-wrap gap-2 text-[10px] font-mono text-slate-300">
-                <span className="rounded-sm border border-slate-700 bg-slate-900/90 px-2 py-0.5">
-                  30 Randomized Rune Stones
+              <div className="flex flex-wrap gap-1.5 text-[10px] font-mono text-slate-200">
+                <span className="rounded-sm border border-amber-500/50 bg-amber-950/60 px-2 py-0.5 text-amber-200">
+                  1. Carve C++ Rune
                 </span>
-                <span className="rounded-sm border border-slate-700 bg-slate-900/90 px-2 py-0.5">
-                  Stroke-Accurate C++ Carving
+                <span className="rounded-sm border border-sky-500/50 bg-sky-950/60 px-2 py-0.5 text-sky-200">
+                  2. Socket Weapon
                 </span>
-                <span className="rounded-sm border border-slate-700 bg-slate-900/90 px-2 py-0.5">
+                <span className="rounded-sm border border-emerald-500/50 bg-emerald-950/60 px-2 py-0.5 text-emerald-200">
+                  3. Stow in Chest
+                </span>
+                <span className="rounded-sm border border-slate-700 bg-slate-900/90 px-2 py-0.5 text-slate-300">
                   3 Forge Shields
                 </span>
                 {isAlreadyPurified && (
-                  <span className="rounded-sm border border-emerald-500/70 bg-emerald-950/80 px-2 py-0.5 text-emerald-200">
-                    Sanctuary Purified
+                  <span className="rounded-sm border border-emerald-400/80 bg-emerald-950/85 px-2 py-0.5 font-bold text-emerald-200">
+                    ★ Sanctuary Purified
                   </span>
                 )}
               </div>
             </div>
 
             <div className="hidden sm:flex sm:col-span-3 flex-col items-center">
-              <div className="relative h-28 w-24 overflow-hidden rounded-sm border-2 border-sky-500/70 bg-[#0d172a]/90 shadow-xl">
-                <div className="absolute left-1/2 top-1 -translate-x-1/2">
-                  <PixelCharacter config={characterConfig} size={0.34} animate={true} />
+              <div className="relative h-32 w-28 overflow-hidden rounded-sm border-2 border-sky-400/80 bg-[#0d172a]/95 shadow-[0_0_20px_rgba(56,189,248,0.22)]">
+                <div className="absolute left-1/2 top-2 -translate-x-1/2">
+                  <PixelCharacter config={characterConfig} size={0.36} animate={true} />
                 </div>
               </div>
-              <span className="mt-1.5 rounded-sm border border-sky-600/70 bg-[#0a1324]/90 px-2 py-0.5 text-[10px] font-black uppercase text-sky-200">
+              <span className="mt-1.5 rounded-sm border border-sky-500/80 bg-[#0a1324]/95 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-sky-200 shadow">
                 Apprentice Smith
               </span>
             </div>
           </div>
 
           {/* Bottom Controls */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
             <button
               type="button"
               onClick={onExit}
-              className="rounded-sm border border-slate-600 bg-slate-900/90 px-4 py-2 text-xs font-bold uppercase text-slate-200 hover:border-amber-400 transition"
+              className="rounded-sm border border-slate-600 bg-slate-900/90 px-4 py-2 text-xs font-bold uppercase text-slate-200 hover:border-amber-400 hover:text-amber-200 transition"
             >
               Back to Hub
             </button>
             <button
               type="button"
               onClick={onStart}
-              className="inline-flex items-center gap-2 rounded-sm border-2 border-amber-300 bg-amber-400 px-6 py-2.5 text-xs sm:text-sm font-black uppercase tracking-wider text-amber-950 shadow-[0_4px_0_#78350f] hover:bg-amber-300 transition"
+              className="inline-flex items-center gap-2 rounded-sm border-2 border-amber-300 bg-amber-400 px-6 py-2.5 text-xs sm:text-sm font-black uppercase tracking-wider text-amber-950 shadow-[0_4px_0_#78350f] hover:bg-amber-300 active:translate-y-0.5 transition"
             >
               <Hammer size={16} /> Begin Forging <ArrowRight size={15} />
             </button>
@@ -156,44 +161,68 @@ export function FunctionForgeVictoryScreen({
   const cfg = FORGE_TIERS[tier];
 
   return (
-    <div className="relative overflow-hidden rounded-sm border-2 border-emerald-400/80 bg-[#071512] shadow-[0_8px_0_#030908]">
-      <div className="relative p-6 sm:p-8 text-center">
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-sm border-2 border-amber-400 bg-amber-950/80 text-amber-300 shadow-lg">
-          <Trophy size={32} />
+    <div className="relative overflow-hidden rounded-sm border-2 border-emerald-400/85 bg-[#071512] shadow-[0_8px_0_#030908]">
+      <img
+        src={FORGE_STATIC_ASSETS.workbenchBg}
+        alt=""
+        aria-hidden="true"
+        className="absolute inset-0 h-full w-full object-cover opacity-25"
+        style={{ imageRendering: 'pixelated' }}
+      />
+      <div className="absolute inset-0 bg-gradient-to-b from-emerald-950/75 via-[#071512]/88 to-[#040c0a]/96" />
+
+      <div className="relative z-10 p-6 sm:p-8 text-center">
+        <div className="mx-auto flex items-center justify-center gap-4">
+          <img
+            src={FORGE_STATIC_ASSETS.professorCard}
+            alt="Master Runesmith"
+            className="hidden sm:block h-20 w-20 rounded-sm border-2 border-amber-400/85 bg-[#1a100a] object-cover shadow-[0_0_18px_rgba(251,191,36,0.35)]"
+            style={{ imageRendering: 'pixelated' }}
+          />
+          <div className="flex h-16 w-16 items-center justify-center rounded-sm border-2 border-amber-300 bg-amber-950/90 text-amber-300 shadow-[0_0_24px_rgba(251,191,36,0.4)]">
+            <Trophy size={32} />
+          </div>
         </div>
 
         <p className="mt-3 text-[10px] font-black uppercase tracking-[0.25em] text-emerald-300">
           {cfg.realmLabel} · COMPLETE
         </p>
-        <h2 className="mt-1 text-2xl sm:text-3xl font-black uppercase text-amber-100">
+        <h2 className="mt-1 text-2xl sm:text-3xl font-black uppercase text-amber-100 drop-shadow">
           {tier === 'advanced' ? 'Eden Weapon Purified & Forge Mastered!' : 'Function Forge Mastered!'}
         </h2>
-        <p className="mx-auto mt-2 max-w-xl text-xs sm:text-sm text-emerald-100/80">
-          Master Runesmith salutes your craftsmanship! Every carved C++ symbol locked cleanly into its socket.
+        <p className="mx-auto mt-2 max-w-xl text-xs sm:text-sm text-emerald-100/85">
+          Master Runesmith salutes your craftsmanship! Every carved C++ rune locked cleanly into its socket and stowed safely in the chest.
         </p>
 
-        <div className="mt-4 flex justify-center gap-2 text-2xl text-amber-300">
+        <div className="mt-4 flex justify-center gap-2.5 text-3xl text-amber-300">
           {[1, 2, 3].map((s) => (
-            <span key={s} className={s <= stars ? 'opacity-100' : 'opacity-25'}>
+            <span
+              key={s}
+              className={
+                s <= stars
+                  ? 'opacity-100 drop-shadow-[0_0_10px_rgba(253,224,71,0.75)]'
+                  : 'opacity-20'
+              }
+            >
               ★
             </span>
           ))}
         </div>
 
         <div className="mx-auto mt-5 grid max-w-lg grid-cols-3 gap-3">
-          <div className="rounded-sm border border-emerald-700/70 bg-emerald-950/50 p-3">
+          <div className="rounded-sm border border-emerald-500/70 bg-emerald-950/65 p-3 backdrop-blur-xs">
             <div className="text-xl font-black text-emerald-200">
               {correctCount}/{totalOrders}
             </div>
-            <div className="text-[10px] font-bold uppercase text-emerald-300/75">Runes Forged</div>
+            <div className="text-[10px] font-bold uppercase text-emerald-300/80">Runes Forged</div>
           </div>
-          <div className="rounded-sm border border-amber-700/70 bg-amber-950/40 p-3">
+          <div className="rounded-sm border border-amber-500/70 bg-amber-950/55 p-3 backdrop-blur-xs">
             <div className="text-xl font-black text-amber-200">{pct}%</div>
-            <div className="text-[10px] font-bold uppercase text-amber-300/75">Accuracy</div>
+            <div className="text-[10px] font-bold uppercase text-amber-300/80">Accuracy</div>
           </div>
-          <div className="rounded-sm border border-sky-700/70 bg-sky-950/40 p-3">
+          <div className="rounded-sm border border-sky-500/70 bg-sky-950/55 p-3 backdrop-blur-xs">
             <div className="text-xl font-black text-sky-200">{bestStreak}</div>
-            <div className="text-[10px] font-bold uppercase text-sky-300/75">Best Streak</div>
+            <div className="text-[10px] font-bold uppercase text-sky-300/80">Best Streak</div>
           </div>
         </div>
 
@@ -201,14 +230,14 @@ export function FunctionForgeVictoryScreen({
           <button
             type="button"
             onClick={onRestart}
-            className="inline-flex items-center gap-1.5 rounded-sm border-2 border-amber-400 bg-amber-400 px-5 py-2.5 text-xs font-black uppercase text-amber-950 hover:bg-amber-300 transition"
+            className="inline-flex items-center gap-1.5 rounded-sm border-2 border-amber-300 bg-amber-400 px-5 py-2.5 text-xs font-black uppercase text-amber-950 shadow-[0_3px_0_#78350f] hover:bg-amber-300 transition"
           >
             <RotateCcw size={14} /> Forge Again
           </button>
           <button
             type="button"
             onClick={onExit}
-            className="inline-flex items-center gap-1.5 rounded-sm border border-emerald-500 bg-emerald-950 px-5 py-2.5 text-xs font-black uppercase text-emerald-100 hover:bg-emerald-900 transition"
+            className="inline-flex items-center gap-1.5 rounded-sm border border-emerald-400/80 bg-emerald-950/90 px-5 py-2.5 text-xs font-black uppercase text-emerald-100 hover:bg-emerald-900 transition"
           >
             Return to Realms
           </button>
@@ -234,39 +263,61 @@ export function FunctionForgeDefeatScreen({
   onExit,
 }: DefeatProps) {
   return (
-    <div className="rounded-sm border-2 border-rose-600/80 bg-[#17090d] p-6 sm:p-8 text-center shadow-[0_8px_0_#070204]">
-      <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-sm border-2 border-rose-500 bg-rose-950 text-rose-300">
-        {reason === 'timeout' ? <Flame size={30} /> : <ShieldAlert size={30} />}
-      </div>
-      <h2 className="mt-4 text-2xl font-black uppercase text-rose-200">
-        {reason === 'timeout' ? 'Forge Fire Extinguished' : 'Too Many Cracked Runes'}
-      </h2>
-      <p className="mx-auto mt-2 max-w-lg text-xs sm:text-sm text-rose-100/80">
-        {reason === 'timeout'
-          ? 'The forge timer ran out before all runes were socketed. Reheat the anvil and try again!'
-          : 'All 3 forge shields shattered from fractured rune etches. Review the C++ function hints and strike again!'}
-      </p>
-      <div className="mx-auto mt-5 max-w-xs rounded-sm border border-rose-800 bg-rose-950/50 p-3">
-        <div className="text-2xl font-black text-rose-100">
-          {correctCount}/{totalOrders}
+    <div className="relative overflow-hidden rounded-sm border-2 border-rose-500/85 bg-[#17090d] shadow-[0_8px_0_#070204]">
+      <img
+        src={FORGE_STATIC_ASSETS.workbenchBg}
+        alt=""
+        aria-hidden="true"
+        className="absolute inset-0 h-full w-full object-cover opacity-20 grayscale-[35%]"
+        style={{ imageRendering: 'pixelated' }}
+      />
+      <div className="absolute inset-0 bg-gradient-to-b from-rose-950/75 via-[#17090d]/88 to-[#0b0406]/96" />
+
+      <div className="relative z-10 p-6 sm:p-8 text-center">
+        <div className="mx-auto flex items-center justify-center gap-4">
+          <img
+            src={FORGE_STATIC_ASSETS.professorCard}
+            alt="Master Runesmith"
+            className="hidden sm:block h-20 w-20 rounded-sm border-2 border-rose-500/80 bg-[#1a0c0c] object-cover shadow-lg"
+            style={{ imageRendering: 'pixelated' }}
+          />
+          <div className="flex h-16 w-16 items-center justify-center rounded-sm border-2 border-rose-400 bg-rose-950/90 text-rose-300 shadow-[0_0_20px_rgba(244,63,94,0.35)]">
+            {reason === 'timeout' ? <Flame size={30} /> : <ShieldAlert size={30} />}
+          </div>
         </div>
-        <div className="text-[10px] font-bold uppercase text-rose-300/75">Weapons Forged Before Defeat</div>
-      </div>
-      <div className="mt-6 flex flex-wrap justify-center gap-3">
-        <button
-          type="button"
-          onClick={onRestart}
-          className="inline-flex items-center gap-1.5 rounded-sm border-2 border-amber-400 bg-amber-400 px-5 py-2.5 text-xs font-black uppercase text-amber-950 hover:bg-amber-300 transition"
-        >
-          <RotateCcw size={14} /> Retry Forge
-        </button>
-        <button
-          type="button"
-          onClick={onExit}
-          className="inline-flex items-center gap-1.5 rounded-sm border border-slate-600 bg-slate-900 px-5 py-2.5 text-xs font-black uppercase text-slate-200 hover:border-amber-400 transition"
-        >
-          Back to Realms
-        </button>
+
+        <h2 className="mt-4 text-2xl sm:text-3xl font-black uppercase text-rose-200 drop-shadow">
+          {reason === 'timeout' ? 'Forge Fire Extinguished' : 'Too Many Cracked Runes'}
+        </h2>
+        <p className="mx-auto mt-2 max-w-lg text-xs sm:text-sm text-rose-100/85">
+          {reason === 'timeout'
+            ? 'The forge timer ran out before all runes were socketed. Reheat the anvil and try again!'
+            : '"Even the finest steel cracks before it holds an edge. Review your C++ function syntax and strike again!"'}
+        </p>
+
+        <div className="mx-auto mt-5 max-w-xs rounded-sm border border-rose-700/80 bg-rose-950/65 p-3 backdrop-blur-xs">
+          <div className="text-2xl font-black text-rose-100">
+            {correctCount}/{totalOrders}
+          </div>
+          <div className="text-[10px] font-bold uppercase text-rose-300/80">Weapons Forged Before Defeat</div>
+        </div>
+
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <button
+            type="button"
+            onClick={onRestart}
+            className="inline-flex items-center gap-1.5 rounded-sm border-2 border-amber-300 bg-amber-400 px-5 py-2.5 text-xs font-black uppercase text-amber-950 shadow-[0_3px_0_#78350f] hover:bg-amber-300 transition"
+          >
+            <RotateCcw size={14} /> Retry Forge
+          </button>
+          <button
+            type="button"
+            onClick={onExit}
+            className="inline-flex items-center gap-1.5 rounded-sm border border-slate-500 bg-slate-900/90 px-5 py-2.5 text-xs font-black uppercase text-slate-200 hover:border-amber-400 transition"
+          >
+            Back to Realms
+          </button>
+        </div>
       </div>
     </div>
   );

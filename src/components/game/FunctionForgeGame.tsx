@@ -23,9 +23,6 @@ import {
   RealmTopHudBar,
 } from '@/components/game/RealmUiStandard';
 import {
-  FORGE_ELEMENTS,
-} from '@/lib/game-engine/function-forge-assets';
-import {
   FORGE_TIERS,
   generateFunctionForgeRun,
   type GeneratedForgeOrder,
