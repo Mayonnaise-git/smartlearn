@@ -795,11 +795,12 @@ export function FunctionForgeIntroCamera({
 }: FunctionForgeIntroCameraProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const cameraRef = useRef<WorkshopCameraState>(
-    createWorkshopCamera('victory', 1240, 'reverse')
+    createWorkshopCamera('victory', 1950, 'reverse')
   );
   const launchingRef = useRef(launching);
   const launchElapsedRef = useRef(0);
   const panStartedRef = useRef(false);
+  const settleHoldRef = useRef(0);
   const completedRef = useRef(false);
   const onPanCompleteRef = useRef(onPanComplete);
   onPanCompleteRef.current = onPanComplete;
@@ -820,10 +821,11 @@ export function FunctionForgeIntroCamera({
     preloadWorkshopCameraFrames();
     preloadForgeEndingSprites();
 
-    const cam = createWorkshopCamera('victory', 1240, 'reverse');
+    const cam = createWorkshopCamera('victory', 1950, 'reverse');
     cameraRef.current = cam;
     launchElapsedRef.current = 0;
     panStartedRef.current = false;
+    settleHoldRef.current = 0;
     completedRef.current = false;
 
     const vignetteCanvas = document.createElement('canvas');
@@ -871,17 +873,20 @@ export function FunctionForgeIntroCamera({
 
       if (launchingRef.current) {
         launchElapsedRef.current += dtMs;
-        // Brief 360ms proud thumbs-up beat from Master Runesmith, then silky 90° left pan onto workbench!
-        if (launchElapsedRef.current >= 360 && !panStartedRef.current) {
+        // Relaxed 620ms proud thumbs-up beat from Master Runesmith before turning left to the workbench
+        if (launchElapsedRef.current >= 620 && !panStartedRef.current) {
           panStartedRef.current = true;
           startWorkshopCameraTransition(cam);
         }
       }
 
-      const justSettled = stepWorkshopCamera(cam, dtMs);
-      if (justSettled && !completedRef.current) {
-        completedRef.current = true;
-        onPanCompleteRef.current();
+      stepWorkshopCamera(cam, dtMs);
+      if (panStartedRef.current && cam.settled && !completedRef.current) {
+        settleHoldRef.current += dtMs;
+        if (settleHoldRef.current >= 180) {
+          completedRef.current = true;
+          onPanCompleteRef.current();
+        }
       }
 
       if (ctx) {
@@ -1024,9 +1029,9 @@ export function FunctionForgeIntroCamera({
             }
           }
 
-          // Quick golden glint on his thumbs-up right before you turn to the workbench!
-          if (launchingRef.current && launchElapsedRef.current >= 90 && launchElapsedRef.current <= 620) {
-            const gEnv = Math.sin(clamp01((launchElapsedRef.current - 90) / 530) * Math.PI);
+          // Warm golden glint on his thumbs-up right before you turn to the workbench
+          if (launchingRef.current && launchElapsedRef.current >= 120 && launchElapsedRef.current <= 880) {
+            const gEnv = Math.sin(clamp01((launchElapsedRef.current - 120) / 760) * Math.PI);
             const gx = smithCenterX - baseSmithW * 0.21;
             const gy = smithY + baseSmithH * 0.44;
             ctx.save();
