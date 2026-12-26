@@ -15,6 +15,7 @@ import {
   clampCameraViewport,
   createWorkshopCamera,
   DEFAULT_CAMERA_DURATION_MS,
+  drawClampedCameraSlice,
   getWorkshopRemainingPanNorm,
   skipWorkshopCameraToEnd,
   startWorkshopCameraTransition,
@@ -250,14 +251,14 @@ export function FunctionForgeCinematicCamera({
           CANVAS_H
         );
 
-        if (imgA) {
-          ctx.drawImage(imgA, rectA.drawX, rectA.drawY, rectA.drawW, rectA.drawH);
+        if (imgA && (cam.frameIndexB === cam.frameIndexA || cam.frameBlend < 0.985)) {
+          drawClampedCameraSlice(ctx, imgA, srcW, srcH, rectA, CANVAS_W, CANVAS_H);
         }
 
-        if (imgB && cam.frameIndexB !== cam.frameIndexA && cam.frameBlend > 0.01) {
+        if (imgB && cam.frameIndexB !== cam.frameIndexA && cam.frameBlend > 0.015) {
           ctx.save();
           ctx.globalAlpha = cam.frameBlend;
-          ctx.drawImage(imgB, rectB.drawX, rectB.drawY, rectB.drawW, rectB.drawH);
+          drawClampedCameraSlice(ctx, imgB, srcW, srcH, rectB, CANVAS_W, CANVAS_H);
           ctx.restore();
         }
 
@@ -795,7 +796,7 @@ export function FunctionForgeIntroCamera({
 }: FunctionForgeIntroCameraProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const cameraRef = useRef<WorkshopCameraState>(
-    createWorkshopCamera('victory', 1950, 'reverse')
+    createWorkshopCamera('victory', 1680, 'reverse')
   );
   const launchingRef = useRef(launching);
   const launchElapsedRef = useRef(0);
@@ -821,7 +822,7 @@ export function FunctionForgeIntroCamera({
     preloadWorkshopCameraFrames();
     preloadForgeEndingSprites();
 
-    const cam = createWorkshopCamera('victory', 1950, 'reverse');
+    const cam = createWorkshopCamera('victory', 1680, 'reverse');
     cameraRef.current = cam;
     launchElapsedRef.current = 0;
     panStartedRef.current = false;
@@ -919,13 +920,13 @@ export function FunctionForgeIntroCamera({
           CANVAS_H
         );
 
-        if (imgA) {
-          ctx.drawImage(imgA, rectA.drawX, rectA.drawY, rectA.drawW, rectA.drawH);
+        if (imgA && (cam.frameIndexB === cam.frameIndexA || cam.frameBlend < 0.985)) {
+          drawClampedCameraSlice(ctx, imgA, srcW, srcH, rectA, CANVAS_W, CANVAS_H);
         }
-        if (imgB && cam.frameIndexB !== cam.frameIndexA && cam.frameBlend > 0.01) {
+        if (imgB && cam.frameIndexB !== cam.frameIndexA && cam.frameBlend > 0.015) {
           ctx.save();
           ctx.globalAlpha = cam.frameBlend;
-          ctx.drawImage(imgB, rectB.drawX, rectB.drawY, rectB.drawW, rectB.drawH);
+          drawClampedCameraSlice(ctx, imgB, srcW, srcH, rectB, CANVAS_W, CANVAS_H);
           ctx.restore();
         }
 

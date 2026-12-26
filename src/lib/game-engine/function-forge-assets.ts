@@ -192,12 +192,14 @@ let workshopFramesPreloaded = false;
 const workshopImageCache = new Map<string, HTMLImageElement>();
 const workshopBitmapCache = new Map<string, ImageBitmap>();
 
-/** Preloads & GPU-decodes all 30 workshop camera frames into ImageBitmaps for zero-stutter 60 FPS panning */
+/** Preloads & GPU-decodes active workshop camera frames (29 down to 5) into ImageBitmaps for zero-stutter 60 FPS panning */
 export function preloadWorkshopCameraFrames(): Map<string, HTMLImageElement> {
   if (typeof window === 'undefined') return workshopImageCache;
   if (!workshopFramesPreloaded) {
     workshopFramesPreloaded = true;
-    for (const frame of FORGE_WORKSHOP_CAMERA_FRAMES) {
+    // Load frame 29 first (Intro hero frame), then 28..5 in reverse order so Intro pan is 100% GPU-ready immediately!
+    for (let i = FORGE_WORKSHOP_CAMERA_FRAMES.length - 1; i >= 5; i--) {
+      const frame = FORGE_WORKSHOP_CAMERA_FRAMES[i];
       if (!workshopImageCache.has(frame.src)) {
         const img = new Image();
         img.decoding = 'async';
