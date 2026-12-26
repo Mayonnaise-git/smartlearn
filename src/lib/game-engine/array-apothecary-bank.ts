@@ -1,6 +1,6 @@
 import type { GameDifficultyTier } from '@/lib/game-engine/types';
 
-export type ApothecaryInputMode = 'tap_vial' | 'multiple_choice' | 'tap_matrix';
+export type ApothecaryInputMode = 'tap_vial' | 'tap_sequence' | 'multiple_choice' | 'tap_matrix';
 
 export interface ApothecaryTierConfig {
   tier: GameDifficultyTier;
@@ -18,7 +18,7 @@ export const APOTHECARY_TIERS: Record<GameDifficultyTier, ApothecaryTierConfig> 
   easy: {
     tier: 'easy',
     label: 'Dusk Conservatory',
-    subtitle: '1D Zero-Based Indexing & Bounds Safety',
+    subtitle: '1D Zero-Based Indexing, Chords & Bounds Safety',
     bpm: 100,
     encounterCount: 6,
     stageBgCursed: '/images/array-apothecary/stage-dusk.png',
@@ -29,7 +29,7 @@ export const APOTHECARY_TIERS: Record<GameDifficultyTier, ApothecaryTierConfig> 
   intermediate: {
     tier: 'intermediate',
     label: 'Dread Conservatory',
-    subtitle: 'For-Loop Sequencer, Sum, Min/Max & Search',
+    subtitle: 'For-Loop Rhythm Sequences, Min/Max & Search',
     bpm: 112,
     encounterCount: 7,
     stageBgCursed: '/images/array-apothecary/stage-dread.png',
@@ -41,7 +41,7 @@ export const APOTHECARY_TIERS: Record<GameDifficultyTier, ApothecaryTierConfig> 
     tier: 'advanced',
     label: 'Blight Conservatory',
     subtitle: '2D Matrix Organ grid[r][c] & Nested Loops',
-    bpm: 122,
+    bpm: 120,
     encounterCount: 8,
     stageBgCursed: '/images/array-apothecary/stage-blight.png',
     stageBgPurified: '/images/array-apothecary/stage-eden.png',
@@ -62,17 +62,19 @@ export interface ApothecaryEncounter {
   explanation: string;
   /** 1D organ vials (always length 5 for 1D encounters) */
   vials: number[];
-  /** Optional 2D matrix for Advanced matrix encounters (2x4 or 3x4) */
+  /** Optional 2D matrix for Advanced matrix encounters (3x4) */
   matrix?: number[][];
   /** For tap_vial: 0..4, or -1 if the answer is OUT OF BOUNDS (Mute Damper) */
   targetVialIndex?: number;
+  /** For tap_sequence: ordered list of vial indices (0..4) to tap in rhythm! */
+  targetSequence?: number[];
   /** For tap_matrix: { row, col } or null if OUT OF BOUNDS (Mute Damper) */
   targetCell?: { row: number; col: number } | null;
   /** Whether Mute Damper (Out-of-Bounds) button should be shown as an interactive choice */
   allowMuteDamper?: boolean;
   /** Indices swept by the golden sequencer light-bar on resolution */
   sweepIndices: number[];
-  /** For multiple_choice mode */
+  /** For multiple_choice mode (numeric/computed answers only) */
   options?: string[];
   correctOptionIndex?: number;
 }
@@ -110,24 +112,24 @@ function buildChoiceOptions(correct: string, distractors: string[]): {
   };
 }
 
-// ── EASY (Dusk): 1D Zero-Based Indexing, Updates & Out-of-Bounds Traps ─────────
+// ── EASY (Dusk): 1D Zero-Based Indexing, 2-Note Chords & Bounds Safety ─────────
 function generateEasyEncounters(): ApothecaryEncounter[] {
   const list: ApothecaryEncounter[] = [];
 
   // 1. Direct zero-based index tap
   {
-    const vials = pickUniqueArray(5, 15, 92);
+    const vials = pickUniqueArray(5, 18, 92);
     const idx = randInt(0, 4);
     list.push({
       id: 'easy-direct-idx',
       title: 'Zero-Index Chime',
       conceptTag: 'Zero-Based Indexing',
       inputMode: 'tap_vial',
-      prompt: `Tap the crystal cylinder accessed by vials[${idx}] (press 0–4 or click the tube on the beat).`,
-      dialogue: `Remember: C++ arrays begin at [0], never [1]! Strike vials[${idx}] in rhythm.`,
+      prompt: `Strike the crystal cylinder accessed by vials[${idx}] as the golden ring snaps to the rim.`,
+      dialogue: `Remember: C++ arrays begin at [0], never [1]! Tap vials[${idx}] on the beat.`,
       code: `int vials[5] = {${vials.join(', ')}};\nchime(vials[${idx}]);`,
       hint: `Count from left to right starting at 0: vials[0] is ${vials[0]}, vials[1] is ${vials[1]}, ...`,
-      explanation: `vials[${idx}] accesses index ${idx}, which holds the elixir level ${vials[idx]}.`,
+      explanation: `vials[${idx}] accesses index ${idx}, ringing elixir level ${vials[idx]}.`,
       vials,
       targetVialIndex: idx,
       allowMuteDamper: true,
@@ -135,7 +137,29 @@ function generateEasyEncounters(): ApothecaryEncounter[] {
     });
   }
 
-  // 2. First or Last element (size - 1)
+  // 2. Two-note musical chord sequence! (tap_sequence)
+  {
+    const vials = pickUniqueArray(5, 16, 90);
+    const first = 0;
+    const second = randInt(2, 4);
+    list.push({
+      id: 'easy-chord-play',
+      title: 'Two-Pipe Harmonic Cadence',
+      conceptTag: 'Indexed Sequence',
+      inputMode: 'tap_sequence',
+      prompt: `Play the 2-note phrase in order: tap vials[${first}], then vials[${second}] on the beat!`,
+      dialogue: `Perform both notes in rhythm! First strike [${first}], then strike [${second}].`,
+      code: `int vials[5] = {${vials.join(', ')}};\nchime(vials[${first}]);\nchime(vials[${second}]);`,
+      hint: `Tap cylinder [${first}] first, then cylinder [${second}] second!`,
+      explanation: `The phrase plays vials[${first}] (${vials[first]}) followed by vials[${second}] (${vials[second]}).`,
+      vials,
+      targetSequence: [first, second],
+      allowMuteDamper: false,
+      sweepIndices: [first, second],
+    });
+  }
+
+  // 3. First or Last element (size - 1)
   {
     const vials = pickUniqueArray(5, 18, 90);
     const askLast = Math.random() > 0.35;
@@ -146,11 +170,11 @@ function generateEasyEncounters(): ApothecaryEncounter[] {
       conceptTag: 'size - 1 Boundary',
       inputMode: 'tap_vial',
       prompt: askLast
-        ? 'Tap the LAST valid cylinder in an array declared as int vials[5].'
-        : 'Tap the FIRST valid cylinder in an array declared as int vials[5].',
+        ? 'Tap the LAST valid crystal cylinder in int vials[5].'
+        : 'Tap the FIRST valid crystal cylinder in int vials[5].',
       dialogue: askLast
         ? 'An organ of size 5 ends at index size - 1. Which crystal tube is the final valid slot?'
-        : 'Every C++ array melody begins at the very first index. Tap it!',
+        : 'Every C++ array melody begins at the very first index. Strike it!',
       code: askLast
         ? `const int SIZE = 5;\nint vials[SIZE] = {${vials.join(', ')}};\nchime(vials[SIZE - 1]);`
         : `const int SIZE = 5;\nint vials[SIZE] = {${vials.join(', ')}};\nchime(vials[0]);`,
@@ -167,7 +191,7 @@ function generateEasyEncounters(): ApothecaryEncounter[] {
     });
   }
 
-  // 3. Out-of-bounds trap! (Mute Damper)
+  // 4. Out-of-bounds trap! (Mute Damper)
   {
     const vials = pickUniqueArray(5, 20, 88);
     const badIdx = Math.random() > 0.4 ? 5 : -1;
@@ -176,9 +200,9 @@ function generateEasyEncounters(): ApothecaryEncounter[] {
       title: 'Dissonant Overflow Trap',
       conceptTag: 'Out-of-Bounds Safety',
       inputMode: 'tap_vial',
-      prompt: `Inspect the index carefully! Tap the target cylinder — OR hit MUTE DAMPER [X] if the code is OUT OF BOUNDS!`,
-      dialogue: `Careful! Striking outside [0]..[4] shatters the organ glass. Clamp the Mute Damper if it's unsafe!`,
-      code: `int vials[5] = {${vials.join(', ')}};\nchime(vials[${badIdx}]); // Safe or crash?`,
+      prompt: `Check the index carefully! Tap the target cylinder — OR clamp MUTE DAMPER [X] if OUT OF BOUNDS!`,
+      dialogue: `Watch out! Striking outside [0]..[4] shatters the organ glass. Clamp the Mute Damper if unsafe!`,
+      code: `int vials[5] = {${vials.join(', ')}};\nchime(vials[${badIdx}]); // Safe or shatter?`,
       hint: `Valid indices for vials[5] are strictly 0 through 4. Is ${badIdx} inside [0..4]?`,
       explanation: `vials[${badIdx}] is OUT OF BOUNDS! Valid indices for size 5 are 0..4. Clamping the Mute Damper prevented undefined behavior.`,
       vials,
@@ -188,7 +212,7 @@ function generateEasyEncounters(): ApothecaryEncounter[] {
     });
   }
 
-  // 4. Variable index expression (idx + 1 or idx - 1)
+  // 5. Variable index expression (pos + 1 or pos - 1)
   {
     const vials = pickUniqueArray(5, 14, 94);
     const base = randInt(1, 3);
@@ -200,7 +224,7 @@ function generateEasyEncounters(): ApothecaryEncounter[] {
       title: 'Computed Index Harmony',
       conceptTag: 'Index Expressions',
       inputMode: 'tap_vial',
-      prompt: `Evaluate the index expression and tap the crystal cylinder that rings.`,
+      prompt: `Evaluate the index expression and strike the crystal cylinder that rings.`,
       dialogue: `Indices can be computed dynamically from variables. Trace pos carefully!`,
       code: `int vials[5] = {${vials.join(', ')}};\nint pos = ${base};\nchime(vials[${expr}]);`,
       hint: `Substitute pos = ${base} into ${expr} to get index ${target}.`,
@@ -212,7 +236,7 @@ function generateEasyEncounters(): ApothecaryEncounter[] {
     });
   }
 
-  // 5. Value readout after element update (multiple choice)
+  // 6. Value readout after element update (multiple choice — numeric value)
   {
     const vials = pickUniqueArray(5, 15, 70);
     const idx = randInt(1, 3);
@@ -241,43 +265,34 @@ function generateEasyEncounters(): ApothecaryEncounter[] {
     });
   }
 
-  // 6. Array declaration syntax / value sum
-  {
-    const vials = pickUniqueArray(5, 10, 45);
-    const a = 0;
-    const b = randInt(2, 4);
-    const total = vials[a] + vials[b];
-    const { options, correctOptionIndex } = buildChoiceOptions(`${total}`, [
-      `${vials[1] + vials[b]}`,
-      `${vials[a] + vials[b - 1]}`,
-      `${total + 5}`,
-      `${vials[b]}`,
-    ]);
-    list.push({
-      id: 'easy-chord-sum',
-      title: 'Two-Pipe Harmonic Chord',
-      conceptTag: 'Indexed Arithmetic',
-      inputMode: 'multiple_choice',
-      prompt: `What is the combined resonance of vials[${a}] + vials[${b}]?`,
-      dialogue: `Two pipes chime together! Sum the values stored at indices [${a}] and [${b}].`,
-      code: `int vials[5] = {${vials.join(', ')}};\nint chord = vials[${a}] + vials[${b}];\ncout << chord;`,
-      hint: `Read vials[${a}] = ${vials[a]} and vials[${b}] = ${vials[b]}, then add them.`,
-      explanation: `vials[${a}] (${vials[a]}) + vials[${b}] (${vials[b]}) = ${total}.`,
-      vials,
-      sweepIndices: [a, b],
-      options,
-      correctOptionIndex,
-    });
-  }
-
   return list;
 }
 
-// ── INTERMEDIATE (Dread): For-Loop Sequencer, Accumulators, Min/Max & Search ───
+// ── INTERMEDIATE (Dread): Multi-Tap For-Loop Sequences, Min/Max & Search ───────
 function generateIntermediateEncounters(): ApothecaryEncounter[] {
   const list: ApothecaryEncounter[] = [];
 
-  // 1. Find MAX index via tap_vial!
+  // 1. Perform forward for-loop sequence in rhythm! (tap_sequence)
+  {
+    const vials = pickUniqueArray(5, 18, 92);
+    list.push({
+      id: 'int-forward-loop',
+      title: 'Three-Beat Loop Arpeggio',
+      conceptTag: 'For-Loop Sequence',
+      inputMode: 'tap_sequence',
+      prompt: 'Perform the loop in rhythm! Tap each crystal cylinder visited by i = 0; i < 3; i++.',
+      dialogue: 'Trace the loop beat by beat: strike each tube in the exact order the loop visits it!',
+      code: `int vials[5] = {${vials.join(', ')}};\nfor (int i = 0; i < 3; i++) {\n    chime(vials[i]);\n}`,
+      hint: 'i takes values 0, then 1, then 2 (stops before 3). Tap [0] → [1] → [2]!',
+      explanation: 'for (int i = 0; i < 3; i++) visits indices [0], [1], and [2] in order.',
+      vials,
+      targetSequence: [0, 1, 2],
+      allowMuteDamper: false,
+      sweepIndices: [0, 1, 2],
+    });
+  }
+
+  // 2. Find MAX index via tap_vial!
   {
     const vials = pickUniqueArray(5, 15, 95);
     let maxIdx = 0;
@@ -290,9 +305,9 @@ function generateIntermediateEncounters(): ApothecaryEncounter[] {
       conceptTag: 'Max Element Traversal',
       inputMode: 'tap_vial',
       prompt: 'Trace the loop and tap the crystal cylinder stored in bestIdx at the end!',
-      dialogue: 'The sequencer sweeps i = 1..4 comparing each vial to the highest pitch so far. Which tube wins?',
+      dialogue: 'The sequencer compares every vial to the highest pitch so far. Which tube wins?',
       code: `int vials[5] = {${vials.join(', ')}};\nint bestIdx = 0;\nfor (int i = 1; i < 5; i++) {\n    if (vials[i] > vials[bestIdx]) bestIdx = i;\n}\nchime(vials[bestIdx]);`,
-      hint: `Find the largest number among {${vials.join(', ')}} and tap its 0-based index.`,
+      hint: `Find the largest number among {${vials.join(', ')}} and tap its cylinder.`,
       explanation: `The highest value is ${vials[maxIdx]} at index [${maxIdx}], so bestIdx ends at ${maxIdx}.`,
       vials,
       targetVialIndex: maxIdx,
@@ -301,31 +316,27 @@ function generateIntermediateEncounters(): ApothecaryEncounter[] {
     });
   }
 
-  // 2. Find MIN index via tap_vial!
+  // 3. Perform step-by-2 loop in rhythm! (tap_sequence)
   {
-    const vials = pickUniqueArray(5, 12, 92);
-    let minIdx = 0;
-    for (let i = 1; i < vials.length; i++) {
-      if (vials[i] < vials[minIdx]) minIdx = i;
-    }
+    const vials = pickUniqueArray(5, 20, 90);
     list.push({
-      id: 'int-min-tap',
-      title: 'Deepest Bass Pipe',
-      conceptTag: 'Min Element Traversal',
-      inputMode: 'tap_vial',
-      prompt: 'Tap the crystal cylinder that holds the lowest value (lowIdx) after the loop finishes!',
-      dialogue: 'Now scan for the lowest elixir level. Notice how lowIdx safely starts at 0, not 0-value!',
-      code: `int vials[5] = {${vials.join(', ')}};\nint lowIdx = 0;\nfor (int i = 1; i < 5; i++) {\n    if (vials[i] < vials[lowIdx]) lowIdx = i;\n}\nchime(vials[lowIdx]);`,
-      hint: `Locate the smallest value in {${vials.join(', ')}} and tap its cylinder.`,
-      explanation: `The lowest value is ${vials[minIdx]} at index [${minIdx}].`,
+      id: 'int-step-two',
+      title: 'Even-Index Syncopation',
+      conceptTag: 'Loop Stride (i += 2)',
+      inputMode: 'tap_sequence',
+      prompt: 'Perform the syncopated loop in rhythm! Tap each cylinder visited by i += 2.',
+      dialogue: 'Watch the stride: i += 2 skips every odd tube! Play the exact sequence of pipes.',
+      code: `int vials[5] = {${vials.join(', ')}};\nfor (int i = 0; i < 5; i += 2) {\n    chime(vials[i]);\n}`,
+      hint: 'i starts at 0, jumps by +2 to 2, then +2 to 4. Tap [0] → [2] → [4]!',
+      explanation: 'Stepping by i += 2 visits indices [0], [2], and [4] before 6 fails i < 5.',
       vials,
-      targetVialIndex: minIdx,
+      targetSequence: [0, 2, 4],
       allowMuteDamper: false,
-      sweepIndices: [0, 1, 2, 3, 4],
+      sweepIndices: [0, 2, 4],
     });
   }
 
-  // 3. Off-by-one loop bound trap! (Mute Damper)
+  // 4. Off-by-one loop bound trap! (Mute Damper)
   {
     const vials = pickUniqueArray(5, 20, 88);
     list.push({
@@ -333,7 +344,7 @@ function generateIntermediateEncounters(): ApothecaryEncounter[] {
       title: 'Off-By-One Loop Surge',
       conceptTag: 'Loop Bounds Safety',
       inputMode: 'tap_vial',
-      prompt: 'Inspect the for-loop condition! Tap the last visited pipe — OR hit MUTE DAMPER [X] if it goes OUT OF BOUNDS!',
+      prompt: 'Inspect the loop condition! Tap the last visited pipe — OR clamp MUTE DAMPER [X] if OUT OF BOUNDS!',
       dialogue: 'Watch that <= operator closely! Does i <= 5 stay inside vials[5], or shatter the organ?',
       code: `int vials[5] = {${vials.join(', ')}};\nfor (int i = 0; i <= 5; i++) {\n    chime(vials[i]);\n}`,
       hint: 'When i reaches 5, i <= 5 is still true — accessing vials[5]!',
@@ -345,34 +356,27 @@ function generateIntermediateEncounters(): ApothecaryEncounter[] {
     });
   }
 
-  // 4. Accumulator sum over subset (i = 0; i < 3)
+  // 5. Perform reverse loop in rhythm! (tap_sequence)
   {
-    const vials = pickUniqueArray(5, 10, 35);
-    const sum = vials[0] + vials[1] + vials[2];
-    const { options, correctOptionIndex } = buildChoiceOptions(`${sum}`, [
-      `${sum + vials[3]}`,
-      `${vials[1] + vials[2] + vials[3]}`,
-      `${vials[0] + vials[1]}`,
-      `${vials.reduce((a, b) => a + b, 0)}`,
-    ]);
+    const vials = pickUniqueArray(5, 16, 88);
     list.push({
-      id: 'int-partial-sum',
-      title: 'Three-Beat Accumulator',
-      conceptTag: 'Loop Accumulator',
-      inputMode: 'multiple_choice',
-      prompt: 'What is the final value of total after this loop sweeps?',
-      dialogue: 'Watch the stopping condition: i < 3 visits only the first three pipes!',
-      code: `int vials[5] = {${vials.join(', ')}};\nint total = 0;\nfor (int i = 0; i < 3; i++) {\n    total += vials[i];\n}\ncout << total;`,
-      hint: `Add vials[0] (${vials[0]}) + vials[1] (${vials[1]}) + vials[2] (${vials[2]}).`,
-      explanation: `The loop sums indices 0, 1, and 2: ${vials[0]} + ${vials[1]} + ${vials[2]} = ${sum}.`,
+      id: 'int-reverse-sweep',
+      title: 'Reverse Cadence Sweep',
+      conceptTag: 'Reverse Loop (i--)',
+      inputMode: 'tap_sequence',
+      prompt: 'Play the descending melody in rhythm! Tap each tube visited from i = 4 down to 2.',
+      dialogue: 'Now the sequencer marches backward! Strike the tubes in descending index order.',
+      code: `int vials[5] = {${vials.join(', ')}};\nfor (int i = 4; i >= 2; i--) {\n    chime(vials[i]);\n}`,
+      hint: 'i takes values 4, then 3, then 2. Tap [4] → [3] → [2]!',
+      explanation: 'The reverse loop chimes vials[4], vials[3], and vials[2] in descending order.',
       vials,
-      sweepIndices: [0, 1, 2],
-      options,
-      correctOptionIndex,
+      targetSequence: [4, 3, 2],
+      allowMuteDamper: false,
+      sweepIndices: [4, 3, 2],
     });
   }
 
-  // 5. Linear search target tap
+  // 6. Linear search target tap
   {
     const vials = pickUniqueArray(5, 15, 90);
     const targetIdx = randInt(1, 4);
@@ -394,7 +398,7 @@ function generateIntermediateEncounters(): ApothecaryEncounter[] {
     });
   }
 
-  // 6. Count elements matching condition
+  // 7. Count elements matching condition (multiple choice — numeric count)
   {
     const vials = [18, 62, 45, 74, 29];
     const threshold = 50;
@@ -422,35 +426,6 @@ function generateIntermediateEncounters(): ApothecaryEncounter[] {
     });
   }
 
-  // 7. Reverse traversal step
-  {
-    const vials = pickUniqueArray(5, 15, 85);
-    const { options, correctOptionIndex } = buildChoiceOptions(
-      `${vials[4]} ${vials[3]} ${vials[2]}`,
-      [
-        `${vials[0]} ${vials[1]} ${vials[2]}`,
-        `${vials[4]} ${vials[3]}`,
-        `${vials[3]} ${vials[2]} ${vials[1]}`,
-        `${vials[4]} ${vials[2]} ${vials[0]}`,
-      ]
-    );
-    list.push({
-      id: 'int-reverse-sweep',
-      title: 'Reverse Cadence Sweep',
-      conceptTag: 'Reverse Loop',
-      inputMode: 'multiple_choice',
-      prompt: 'What sequence is printed by this reverse-stepping loop?',
-      dialogue: 'The sequencer sweeps backward from index 4 down to 2!',
-      code: `int vials[5] = {${vials.join(', ')}};\nfor (int i = 4; i >= 2; i--) {\n    cout << vials[i] << " ";\n}`,
-      hint: 'i takes values 4, then 3, then 2, and stops when i becomes 1.',
-      explanation: `i = 4 (${vials[4]}), i = 3 (${vials[3]}), i = 2 (${vials[2]}).`,
-      vials,
-      sweepIndices: [4, 3, 2],
-      options,
-      correctOptionIndex,
-    });
-  }
-
   return list;
 }
 
@@ -472,10 +447,10 @@ function generateAdvancedEncounters(): ApothecaryEncounter[] {
       title: '2D Matrix Chime [r][c]',
       conceptTag: '2D Array Indexing',
       inputMode: 'tap_matrix',
-      prompt: `Click the exact crystal cell accessed by grid[${r}][${c}] on the 3×4 Matrix Organ!`,
-      dialogue: `First bracket is ROW (top to bottom: 0..2), second bracket is COLUMN (left to right: 0..3).`,
+      prompt: `Tap the exact crystal cell accessed by grid[${r}][${c}] on the 3×4 Matrix Organ!`,
+      dialogue: `First bracket is ROW (0..2), second bracket is COLUMN (0..3). Strike grid[${r}][${c}]!`,
       code: `int grid[3][4] = {\n  {${matrix[0].join(', ')}},\n  {${matrix[1].join(', ')}},\n  {${matrix[2].join(', ')}}\n};\nchime(grid[${r}][${c}]);`,
-      hint: `Go to Row ${r} (0-indexed from top), then Column ${c} (0-indexed from left): value ${matrix[r][c]}.`,
+      hint: `Go to Row ${r} (from top), then Column ${c} (from left): value ${matrix[r][c]}.`,
       explanation: `grid[${r}][${c}] selects row ${r}, column ${c}, which holds ${matrix[r][c]}.`,
       vials: matrix[r].concat([50]),
       matrix,
@@ -498,9 +473,9 @@ function generateAdvancedEncounters(): ApothecaryEncounter[] {
       title: 'Matrix Column Overflow',
       conceptTag: '2D Bounds Safety',
       inputMode: 'tap_matrix',
-      prompt: `Click grid[1][${badCol}] — OR hit MUTE DAMPER [X] if that cell is OUT OF BOUNDS!`,
+      prompt: `Tap grid[1][${badCol}] — OR clamp MUTE DAMPER [X] if that cell is OUT OF BOUNDS!`,
       dialogue: `A 3×4 matrix has 3 rows (0..2) and 4 columns (0..3). Does column ${badCol} exist?`,
-      code: `int grid[3][4]; // rows 0..2, cols 0..3\nchime(grid[1][${badCol}]); // Safe or crash?`,
+      code: `int grid[3][4]; // rows 0..2, cols 0..3\nchime(grid[1][${badCol}]); // Safe or shatter?`,
       hint: `Valid column indices for grid[3][4] are 0, 1, 2, and 3.`,
       explanation: `Column ${badCol} is OUT OF BOUNDS on a 3×4 matrix! Valid columns are 0..3.`,
       vials: [14, 28, 42, 56, 70],
@@ -585,7 +560,6 @@ function generateAdvancedEncounters(): ApothecaryEncounter[] {
       [47, 89, 33, 55],
       [19, 64, 77, 41],
     ];
-    // randomize peak cell
     const peakR = randInt(0, 2);
     const peakC = randInt(0, 3);
     matrix[peakR][peakC] = 96;
@@ -594,10 +568,10 @@ function generateAdvancedEncounters(): ApothecaryEncounter[] {
       title: 'Nested Peak Finder',
       conceptTag: 'Nested Loop Max',
       inputMode: 'tap_matrix',
-      prompt: 'Trace the nested loop and click the cell (bestR, bestC) holding the highest value in the matrix!',
-      dialogue: 'Two nested loops inspect every single crystal in the 3×4 matrix. Tap the loudest crystal!',
+      prompt: 'Trace the nested loop and tap the cell (bestR, bestC) holding the highest value!',
+      dialogue: 'Two nested loops inspect every crystal in the 3×4 matrix. Tap the loudest crystal!',
       code: `int bestR = 0, bestC = 0;\nfor (int r = 0; r < 3; r++) {\n  for (int c = 0; c < 4; c++) {\n    if (grid[r][c] > grid[bestR][bestC]) { bestR = r; bestC = c; }\n  }\n}`,
-      hint: `Scan the 3×4 matrix for the largest value (${matrix[peakR][peakC]}) and click it!`,
+      hint: `Scan the 3×4 matrix for the largest value (${matrix[peakR][peakC]}) and tap it!`,
       explanation: `The maximum value is 96 at grid[${peakR}][${peakC}].`,
       vials: [24, 51, 89, 77, 96],
       matrix,
@@ -638,32 +612,23 @@ function generateAdvancedEncounters(): ApothecaryEncounter[] {
     });
   }
 
-  // 7. In-place 1D swap mechanics
+  // 7. In-place 1D swap mechanics (tap_sequence!)
   {
     const vials = [22, 48, 65, 31, 84];
-    const { options, correctOptionIndex } = buildChoiceOptions(
-      `${vials[4]} and ${vials[0]}`,
-      [
-        `${vials[0]} and ${vials[4]}`,
-        `${vials[4]} and ${vials[4]}`,
-        `${vials[0]} and ${vials[0]}`,
-        `${vials[3]} and ${vials[1]}`,
-      ]
-    );
     list.push({
       id: 'adv-swap-ends',
       title: 'End-Pipe Swap Cadence',
       conceptTag: 'In-Place Array Swap',
-      inputMode: 'multiple_choice',
-      prompt: 'After swapping with temp, what are vials[0] and vials[4]?',
-      dialogue: 'A temporary variable preserves vials[0] before overwriting it!',
-      code: `int vials[5] = {${vials.join(', ')}};\nint temp = vials[0];\nvials[0] = vials[4];\nvials[4] = temp;\ncout << vials[0] << " and " << vials[4];`,
-      hint: `temp saves ${vials[0]}. vials[0] becomes ${vials[4]}, then vials[4] gets temp (${vials[0]}).`,
-      explanation: `The two endpoints exchange values: vials[0] is now ${vials[4]} and vials[4] is ${vials[0]}.`,
+      inputMode: 'tap_sequence',
+      prompt: 'Play the two pipes being exchanged by the swap: tap the first endpoint, then the last endpoint!',
+      dialogue: 'A temporary variable preserves vials[0] so it can trade places with vials[4]. Tap [0] then [4]!',
+      code: `int vials[5] = {${vials.join(', ')}};\nint temp = vials[0];\nvials[0] = vials[4];\nvials[4] = temp;`,
+      hint: 'The swap exchanges index 0 and index 4. Tap [0] → [4]!',
+      explanation: `vials[0] (${vials[0]}) and vials[4] (${vials[4]}) swap values via temp.`,
       vials,
+      targetSequence: [0, 4],
+      allowMuteDamper: false,
       sweepIndices: [0, 4],
-      options,
-      correctOptionIndex,
     });
   }
 

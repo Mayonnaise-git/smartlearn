@@ -68,7 +68,7 @@ export function ArrayApothecaryGame({
 }: ArrayApothecaryGameProps) {
   const tierCfg = APOTHECARY_TIERS[tier];
 
-  // Note: Intro / Victory / Defeat narrative cutscenes are intentionally deferred until narration is finalized.
+  // Note: Intro / Victory / Defeat narrative cutscenes are deferred until narration is finalized.
   const [encounters, setEncounters] = useState<ApothecaryEncounter[]>(() =>
     generateArrayApothecaryRun(tier)
   );
@@ -80,7 +80,7 @@ export function ArrayApothecaryGame({
   const [streak, setStreak] = useState(0);
   const [bestStreak, setBestStreak] = useState(0);
   const [sfxEnabled, setSfxEnabled] = useState(true);
-  const [metronomeEnabled, setMetronomeEnabled] = useState(true);
+  const [grooveEnabled, setGrooveEnabled] = useState(true);
   const [remainingSec, setRemainingSec] = useState<number | null>(timerSeconds);
   const [failReason, setFailReason] = useState<'hearts' | 'timeout'>('hearts');
 
@@ -88,8 +88,10 @@ export function ArrayApothecaryGame({
   const [selectedOpt, setSelectedOpt] = useState<number | null>(null);
   const [selectedVial, setSelectedVial] = useState<number | null>(null);
   const [selectedCell, setSelectedCell] = useState<{ row: number; col: number } | null>(null);
+  const [sequenceProgress, setSequenceProgress] = useState<number[]>([]);
   const [activeSweepIndex, setActiveSweepIndex] = useState<number | null>(null);
   const [stageOutcome, setStageOutcome] = useState<ApothecaryStageOutcome>('idle');
+  const [shatterEvent, setShatterEvent] = useState<{ index: number; id: number } | null>(null);
   const [showHint, setShowHint] = useState(false);
   const [beatCallout, setBeatCallout] = useState<{ text: string; color: string; id: number } | null>(null);
   const [feedback, setFeedback] = useState<{
@@ -103,15 +105,30 @@ export function ArrayApothecaryGame({
   const beatPhaseRef = useRef(0);
   const sweepTimersRef = useRef<number[]>([]);
   const calloutIdRef = useRef(0);
+  const shatterIdRef = useRef(0);
 
   const currentEncounter = encounters[encIdx] || encounters[0];
 
-  // Sync mute state
+  // Sync mute toggles
   useEffect(() => {
     apothecaryAudio.muted = !sfxEnabled;
   }, [sfxEnabled]);
 
-  // Clear pending sequencer timers on unmount
+  useEffect(() => {
+    apothecaryAudio.grooveMuted = !grooveEnabled;
+  }, [grooveEnabled]);
+
+  // Unlock Web Audio cleanly on first tap/click/key anywhere (desktop & mobile Safari/Chrome safe)
+  useEffect(() => {
+    const unlockOnce = () => apothecaryAudio.unlock();
+    window.addEventListener('pointerdown', unlockOnce, { passive: true });
+    window.addEventListener('keydown', unlockOnce, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlockOnce);
+      window.removeEventListener('keydown', unlockOnce);
+    };
+  }, []);
+
   const clearSweepTimers = useCallback(() => {
     sweepTimersRef.current.forEach((id) => window.clearTimeout(id));
     sweepTimersRef.current = [];
@@ -121,7 +138,7 @@ export function ArrayApothecaryGame({
     return () => clearSweepTimers();
   }, [clearSweepTimers]);
 
-  // Live musical BPM beat clock (updates beatPhaseRef 0..1 smoothly and plays soft metronome tick)
+  // Live musical BPM groove clock (drives closing rim rings & cozy 16-bit backing groove!)
   useEffect(() => {
     if (status !== 'playing') return;
     const beatMs = 60000 / tierCfg.bpm;
@@ -135,8 +152,8 @@ export function ArrayApothecaryGame({
       beatPhaseRef.current = (elapsed % beatMs) / beatMs;
       if (beatCount !== lastBeatCount) {
         lastBeatCount = beatCount;
-        if (metronomeEnabled && !answerLocked) {
-          apothecaryAudio.playBeatTick(beatCount % 4 === 0);
+        if (!answerLocked) {
+          apothecaryAudio.playGrooveBeat(beatCount, tier);
         }
       }
       rafId = requestAnimationFrame(tick);
@@ -144,7 +161,7 @@ export function ArrayApothecaryGame({
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [status, tierCfg.bpm, metronomeEnabled, answerLocked]);
+  }, [status, tierCfg.bpm, tier, answerLocked]);
 
   // Countdown timer
   useEffect(() => {
@@ -164,20 +181,20 @@ export function ArrayApothecaryGame({
     return () => window.clearInterval(id);
   }, [status, remainingSec, correctCount, encounters.length, onFailed]);
 
-  /** Evaluate rhythm beat alignment (never penalizes off-beat C++ mastery, only awards bonus praise!) */
+  /** Evaluate rhythm beat alignment relative to the closing rim ring (0.0 / 1.0 snap) */
   const evaluateBeatTiming = (): { label: string; isPerfect: boolean } => {
     const p = beatPhaseRef.current;
-    const distFromCenter = Math.abs(p - 0.5);
-    if (distFromCenter <= 0.16) {
+    const dist = Math.min(p, 1 - p);
+    if (dist <= 0.19) {
       return { label: 'PERFECT BEAT! ♪', isPerfect: true };
     }
-    if (distFromCenter <= 0.3) {
+    if (dist <= 0.34) {
       return { label: 'GREAT RHYTHM! ♫', isPerfect: false };
     }
     return { label: 'IN HARMONY ✧', isPerfect: false };
   };
 
-  /** Animate the golden sequencer light-bar sweeping across visited vials/cells */
+  /** Animate golden sequencer light-bar sweeping across visited vials/cells */
   const runSequencerSweep = useCallback(
     (indices: number[], values: number[], onDone?: () => void) => {
       clearSweepTimers();
@@ -210,11 +227,11 @@ export function ArrayApothecaryGame({
     (
       isCorrect: boolean,
       usedDamper: boolean,
-      enc: ApothecaryEncounter
+      enc: ApothecaryEncounter,
+      shatterIdx?: number
     ) => {
       setAnswerLocked(true);
       const timing = evaluateBeatTiming();
-
       const flatValues = enc.matrix ? enc.matrix.flat() : enc.vials;
 
       if (isCorrect) {
@@ -249,7 +266,7 @@ export function ArrayApothecaryGame({
           beatLabel: usedDamper ? 'OUT-OF-BOUNDS PREVENTED' : timing.label,
           message: usedDamper
             ? 'Safe Clamp! You stopped an out-of-bounds crash before the glass shattered.'
-            : 'Harmonic Resonance! Exact C++ array resolution.',
+            : 'Harmonic Resonance! Exact C++ array performance.',
           explanation: enc.explanation,
         });
       } else {
@@ -259,16 +276,25 @@ export function ArrayApothecaryGame({
         setStageOutcome('wrong');
         apothecaryAudio.playDissonantShatter();
 
+        // Trigger the dramatic cylinder shatter -> magical re-assembly animation on 1D organ!
+        if (!enc.matrix) {
+          shatterIdRef.current += 1;
+          setShatterEvent({
+            index: shatterIdx !== undefined ? shatterIdx : 2,
+            id: shatterIdRef.current,
+          });
+        }
+
         calloutIdRef.current += 1;
         setBeatCallout({
-          text: 'DISSONANT CHORD!',
+          text: 'GLASS SHATTERED!',
           color: '#fca5a5',
           id: calloutIdRef.current,
         });
 
         setFeedback({
           isCorrect: false,
-          message: 'Out of Tune! Review the C++ array index and bounds below.',
+          message: 'Out of Tune! Watch the cylinder magically mend and review the C++ trace below.',
           explanation: enc.explanation,
         });
 
@@ -278,33 +304,79 @@ export function ArrayApothecaryGame({
             setFailReason('hearts');
             setStatus('defeat');
             void onFailed(correctCount, encounters.length, 'hearts');
-          }, 1250);
+          }, 1450);
         }
       }
     },
     [correctCount, streak, hearts, encounters.length, onFailed, runSequencerSweep]
   );
 
-  // Tap 1D Crystal Cylinder (0..4)
+  // Soft glissando hover chime when gliding cursor or finger across vials/cells!
+  const handleGlideVial = useCallback(
+    (index: number) => {
+      const enc = currentEncounter;
+      if (enc.matrix) {
+        const flat = enc.matrix.flat();
+        apothecaryAudio.playHoverChime(flat[index] ?? 50, 100);
+      } else {
+        const maxV = Math.max(100, ...enc.vials);
+        apothecaryAudio.playHoverChime(enc.vials[index] ?? 50, maxV);
+      }
+    },
+    [currentEncounter]
+  );
+
+  // Tap 1D Crystal Cylinder (0..4) — supports both single tap_vial AND multi-tap tap_sequence!
   const handleTapVial = useCallback(
     (index: number) => {
       if (status !== 'playing' || answerLocked) return;
+      apothecaryAudio.unlock();
       const enc = currentEncounter;
       const maxV = Math.max(100, ...enc.vials);
       apothecaryAudio.playVialChime(enc.vials[index] ?? 50, maxV, 0, true);
 
-      if (enc.inputMode !== 'tap_vial') return;
-      setSelectedVial(index);
-      const isCorrect = enc.targetVialIndex === index;
-      finalizeResolution(isCorrect, false, enc);
+      if (enc.inputMode === 'tap_vial') {
+        setSelectedVial(index);
+        const isCorrect = enc.targetVialIndex === index;
+        finalizeResolution(isCorrect, false, enc, index);
+        return;
+      }
+
+      if (enc.inputMode === 'tap_sequence' && enc.targetSequence) {
+        const expected = enc.targetSequence[sequenceProgress.length];
+        if (index === expected) {
+          const nextProg = [...sequenceProgress, index];
+          setSequenceProgress(nextProg);
+
+          const timing = evaluateBeatTiming();
+          calloutIdRef.current += 1;
+          setBeatCallout({
+            text:
+              nextProg.length >= enc.targetSequence.length
+                ? timing.label
+                : `${timing.isPerfect ? 'PERFECT' : 'GOOD'} [${index}] ♪`,
+            color: timing.isPerfect ? '#fde047' : '#6ee7b7',
+            id: calloutIdRef.current,
+          });
+
+          if (nextProg.length >= enc.targetSequence.length) {
+            finalizeResolution(true, false, enc);
+          }
+        } else {
+          // Wrong note in the sequence -> shatter that cylinder!
+          setSelectedVial(index);
+          finalizeResolution(false, false, enc, index);
+        }
+      }
     },
-    [status, answerLocked, currentEncounter, finalizeResolution]
+    [status, answerLocked, currentEncounter, sequenceProgress, finalizeResolution]
   );
 
   // Tap 2D Matrix Cell [row][col]
   const handleTapMatrixCell = useCallback(
     (row: number, col: number) => {
       if (status !== 'playing' || answerLocked) return;
+      apothecaryAudio.unlock();
       const enc = currentEncounter;
       const val = enc.matrix?.[row]?.[col] ?? 50;
       apothecaryAudio.playVialChime(val, 100, 0, true);
@@ -322,28 +394,30 @@ export function ArrayApothecaryGame({
   // Clamp Mute Damper (for Out-of-Bounds traps)
   const handleMuteDamper = useCallback(() => {
     if (status !== 'playing' || answerLocked) return;
+    apothecaryAudio.unlock();
     const enc = currentEncounter;
     if (!enc.allowMuteDamper) return;
     const isCorrect =
       (enc.inputMode === 'tap_vial' && enc.targetVialIndex === -1) ||
       (enc.inputMode === 'tap_matrix' && enc.targetCell === null);
-    finalizeResolution(isCorrect, true, enc);
+    finalizeResolution(isCorrect, true, enc, 4);
   }, [status, answerLocked, currentEncounter, finalizeResolution]);
 
-  // Select Multiple Choice Option
+  // Select Multiple Choice Option (numeric answers only)
   const handleSelectOption = useCallback(
     (optIdx: number) => {
       if (status !== 'playing' || answerLocked) return;
+      apothecaryAudio.unlock();
       const enc = currentEncounter;
       if (enc.inputMode !== 'multiple_choice') return;
       setSelectedOpt(optIdx);
       const isCorrect = optIdx === enc.correctOptionIndex;
-      finalizeResolution(isCorrect, false, enc);
+      finalizeResolution(isCorrect, false, enc, enc.sweepIndices[0] ?? 2);
     },
     [status, answerLocked, currentEncounter, finalizeResolution]
   );
 
-  // Advance to next encounter
+  // Advance to next measure
   const handleNext = useCallback(() => {
     clearSweepTimers();
     if (encIdx + 1 >= encounters.length) {
@@ -359,6 +433,7 @@ export function ArrayApothecaryGame({
     setSelectedOpt(null);
     setSelectedVial(null);
     setSelectedCell(null);
+    setSequenceProgress([]);
     setActiveSweepIndex(null);
     setStageOutcome('idle');
     setShowHint(false);
@@ -367,6 +442,7 @@ export function ArrayApothecaryGame({
 
   // Preview entire array as a musical phrase
   const handlePreviewMelody = useCallback(() => {
+    apothecaryAudio.unlock();
     const vals = currentEncounter.matrix
       ? currentEncounter.matrix.flat()
       : currentEncounter.vials;
@@ -390,13 +466,15 @@ export function ArrayApothecaryGame({
     setSelectedOpt(null);
     setSelectedVial(null);
     setSelectedCell(null);
+    setSequenceProgress([]);
     setActiveSweepIndex(null);
     setStageOutcome('idle');
+    setShatterEvent(null);
     setShowHint(false);
     setFeedback(null);
   }, [clearSweepTimers, tier, timerSeconds]);
 
-  // Keyboard shortcuts: 0-4 to tap vials, X for Mute Damper, H to hear melody, Enter for Next
+  // Keyboard shortcuts (desktop): 0-4 tap cylinders, X Mute Damper, H Hear Array, Enter Next
   useEffect(() => {
     if (status !== 'playing') return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -408,7 +486,12 @@ export function ArrayApothecaryGame({
         }
         return;
       }
-      if (e.key >= '0' && e.key <= '4' && currentEncounter.inputMode === 'tap_vial') {
+      if (
+        e.key >= '0' &&
+        e.key <= '4' &&
+        (currentEncounter.inputMode === 'tap_vial' ||
+          currentEncounter.inputMode === 'tap_sequence')
+      ) {
         e.preventDefault();
         handleTapVial(Number(e.key));
       } else if ((e.key === 'x' || e.key === 'X') && currentEncounter.allowMuteDamper) {
@@ -435,7 +518,7 @@ export function ArrayApothecaryGame({
   const accuracyPct =
     encounters.length > 0 ? Math.round((correctCount / encounters.length) * 100) : 0;
 
-  // Clean minimal functional results screen (no narrative cutscenes until user designs narration)
+  // Clean minimal functional results screen (narrative cutscenes deferred per user request)
   if (status === 'victory' || status === 'defeat') {
     const isWin = status === 'victory';
     return (
@@ -455,7 +538,11 @@ export function ArrayApothecaryGame({
             )}
           </div>
           <h2 className="mt-3 text-2xl font-black uppercase tracking-wide text-amber-200">
-            {isWin ? 'Array Apothecary Harmonized!' : failReason === 'timeout' ? 'Tempo Expired' : 'Organ Dissonance'}
+            {isWin
+              ? 'Array Apothecary Harmonized!'
+              : failReason === 'timeout'
+                ? 'Tempo Expired'
+                : 'Organ Dissonance'}
           </h2>
           <p className="mt-1 font-mono text-xs uppercase tracking-wider text-indigo-200/80">
             {tierCfg.label} · {tierCfg.subtitle}
@@ -466,7 +553,9 @@ export function ArrayApothecaryGame({
               <div className="text-2xl font-black text-emerald-300">
                 {correctCount}/{encounters.length}
               </div>
-              <div className="text-[10px] font-bold uppercase text-slate-400">Solved ({accuracyPct}%)</div>
+              <div className="text-[10px] font-bold uppercase text-slate-400">
+                Solved ({accuracyPct}%)
+              </div>
             </div>
             <div className="rounded-sm border border-indigo-500/50 bg-[#070d1f] p-3">
               <div className="text-2xl font-black text-amber-300">{bestStreak}</div>
@@ -501,7 +590,7 @@ export function ArrayApothecaryGame({
 
   return (
     <div className={REALM_UI_TOKENS.rootStack}>
-      {/* Unified Top HUD Bar — skinned in Array Apothecary's Starlight Indigo & Brass theme */}
+      {/* Unified Top HUD Bar — Array Apothecary Starlight Indigo & Brass theme */}
       <RealmTopHudBar
         borderClass="border-indigo-500/75"
         bgClass="bg-[#0b1024]"
@@ -535,7 +624,7 @@ export function ArrayApothecaryGame({
 
             <div className={REALM_UI_TOKENS.hudDivider} />
 
-            {/* Encounter Progress */}
+            {/* Measure Progress */}
             <span className="font-mono text-xs font-bold text-slate-200">
               Measure <span className="text-amber-300">{encIdx + 1}</span>/{encounters.length}
             </span>
@@ -567,15 +656,15 @@ export function ArrayApothecaryGame({
 
             <button
               type="button"
-              onClick={() => setMetronomeEnabled((v) => !v)}
-              title={metronomeEnabled ? 'Mute Metronome Beat' : 'Enable Metronome Beat'}
+              onClick={() => setGrooveEnabled((v) => !v)}
+              title={grooveEnabled ? 'Mute Backing Groove' : 'Enable Backing Groove'}
               className={`rounded-sm border px-2 py-1 font-mono text-[10px] font-bold uppercase transition ${
-                metronomeEnabled
+                grooveEnabled
                   ? 'border-amber-500/60 bg-amber-950/50 text-amber-200'
                   : 'border-slate-700 bg-slate-900 text-slate-400'
               }`}
             >
-              ♩ Beat
+              ♩ Groove
             </button>
 
             <button
@@ -587,11 +676,7 @@ export function ArrayApothecaryGame({
               {sfxEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
             </button>
 
-            <button
-              type="button"
-              onClick={onExit}
-              className={REALM_UI_TOKENS.hudExitBtn}
-            >
+            <button type="button" onClick={onExit} className={REALM_UI_TOKENS.hudExitBtn}>
               <LogOut size={12} /> Exit
             </button>
           </>
@@ -610,15 +695,21 @@ export function ArrayApothecaryGame({
           activeSweepIndex={activeSweepIndex}
           selectedVialIndex={selectedVial}
           selectedMatrixCell={selectedCell}
+          sequenceProgress={sequenceProgress}
           outcome={stageOutcome}
+          shatterEvent={shatterEvent}
           beatCallout={beatCallout}
+          harmonyStreak={streak}
           interactive={
             !answerLocked &&
             (currentEncounter.inputMode === 'tap_vial' ||
+              currentEncounter.inputMode === 'tap_sequence' ||
               currentEncounter.inputMode === 'tap_matrix')
           }
           onTapVial={handleTapVial}
           onTapMatrixCell={handleTapMatrixCell}
+          onGlideVial={handleGlideVial}
+          onGlassRestore={() => apothecaryAudio.playGlassRestore()}
         />
 
         {/* Unique Brass-and-Starlight Musical C++ Score Terminal */}
@@ -652,44 +743,27 @@ export function ArrayApothecaryGame({
               </div>
             )}
 
-            {/* Side-by-Side C++ Score & Interactive Controls (Matches Realm UI Standard) */}
+            {/* Side-by-Side C++ Score & Clean Interactive Panel (NO duplicate [0]..[4] buttons!) */}
             <div className={REALM_UI_TOKENS.terminalGrid}>
               {/* Left 7 cols: C++ Musical Score */}
               <div className="flex flex-col gap-1.5 lg:col-span-7">
                 <p className="text-xs font-semibold text-slate-200">{currentEncounter.prompt}</p>
-                <pre className={`${REALM_UI_TOKENS.codeBox} border-indigo-500/40 bg-[#030612] text-sky-200`}>
+                <pre
+                  className={`${REALM_UI_TOKENS.codeBox} border-indigo-500/40 bg-[#030612] text-sky-200`}
+                >
                   <code>{currentEncounter.code}</code>
                 </pre>
               </div>
 
-              {/* Right 5 cols: Direct Organ Pads / Mute Damper OR Multiple Choice Options */}
-              <div className="flex flex-col justify-between gap-2 lg:col-span-5">
+              {/* Right 5 cols: Direct Potion-Organ Guidance / Sequence Strip / Mute Damper OR Numeric Options */}
+              <div className="flex flex-col justify-center gap-2 lg:col-span-5">
                 {currentEncounter.inputMode === 'tap_vial' && (
-                  <div className="space-y-2">
-                    <div className="grid grid-cols-5 gap-1.5">
-                      {currentEncounter.vials.map((val, idx) => {
-                        const isSel = selectedVial === idx;
-                        const isTarget = currentEncounter.targetVialIndex === idx;
-                        let cls =
-                          'border-indigo-500/50 bg-[#0d1633] text-slate-100 hover:border-amber-400 hover:bg-[#16234d]';
-                        if (answerLocked) {
-                          if (isTarget) cls = REALM_UI_TOKENS.optionCorrect;
-                          else if (isSel) cls = REALM_UI_TOKENS.optionWrong;
-                          else cls = REALM_UI_TOKENS.optionMuted;
-                        }
-                        return (
-                          <button
-                            key={idx}
-                            type="button"
-                            disabled={answerLocked}
-                            onClick={() => handleTapVial(idx)}
-                            className={`flex flex-col items-center justify-center rounded-sm border-2 py-2 font-mono transition ${cls}`}
-                          >
-                            <span className="text-[10px] font-black text-amber-300">[{idx}]</span>
-                            <span className="text-sm font-black">{val}</span>
-                          </button>
-                        );
-                      })}
+                  <div className="flex flex-col justify-center gap-2.5 rounded-sm border border-indigo-500/40 bg-[#0a1229] p-3">
+                    <div className="flex items-center gap-2 font-mono text-[11px] font-bold text-amber-200">
+                      <Music size={14} className="shrink-0 text-amber-300" />
+                      <span>
+                        Glide &amp; tap a <span className="text-sky-300">crystal cylinder</span> directly on the Potion-Organ above as the golden ring closes!
+                      </span>
                     </div>
 
                     {currentEncounter.allowMuteDamper && (
@@ -710,10 +784,56 @@ export function ArrayApothecaryGame({
                   </div>
                 )}
 
+                {currentEncounter.inputMode === 'tap_sequence' && currentEncounter.targetSequence && (
+                  <div className="flex flex-col justify-center gap-2.5 rounded-sm border border-indigo-500/45 bg-[#0a1229] p-3">
+                    <div className="flex items-center justify-between font-mono text-[10px] font-black uppercase tracking-wider text-amber-300">
+                      <span>♪ Rhythm Sequence</span>
+                      <span className="text-sky-300">
+                        {sequenceProgress.length} / {currentEncounter.targetSequence.length} Notes
+                      </span>
+                    </div>
+
+                    {/* Live Beat-by-Beat Sequence Strip */}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {currentEncounter.targetSequence.map((_, stepIdx) => {
+                        const playedIdx = sequenceProgress[stepIdx];
+                        const isDone = playedIdx !== undefined;
+                        const isCurrent = stepIdx === sequenceProgress.length && !answerLocked;
+                        return (
+                          <React.Fragment key={stepIdx}>
+                            <div
+                              className={`flex min-w-[64px] flex-col items-center rounded-sm border-2 px-2.5 py-1.5 font-mono transition ${
+                                isDone
+                                  ? 'border-emerald-400 bg-emerald-950/80 text-emerald-200'
+                                  : isCurrent
+                                    ? 'border-amber-400 bg-amber-950/60 text-amber-200 animate-pulse'
+                                    : 'border-slate-700 bg-slate-900/60 text-slate-500'
+                              }`}
+                            >
+                              <span className="text-[9px] uppercase opacity-75">Beat {stepIdx + 1}</span>
+                              <span className="text-xs font-black">
+                                {isDone ? `[${playedIdx}] ♪` : isCurrent ? '[ ? ]' : '···'}
+                              </span>
+                            </div>
+                            {stepIdx < (currentEncounter.targetSequence?.length ?? 0) - 1 && (
+                              <span className="font-mono text-xs font-bold text-indigo-400">→</span>
+                            )}
+                          </React.Fragment>
+                        );
+                      })}
+                    </div>
+
+                    <p className="font-mono text-[10px] text-slate-300">
+                      Tap each crystal cylinder directly above in order (or press keys 0–4).
+                    </p>
+                  </div>
+                )}
+
                 {currentEncounter.inputMode === 'tap_matrix' && (
-                  <div className="flex flex-col justify-center gap-2 rounded-sm border border-indigo-500/40 bg-[#0a1229] p-3">
+                  <div className="flex flex-col justify-center gap-2.5 rounded-sm border border-indigo-500/40 bg-[#0a1229] p-3">
                     <p className="font-mono text-[11px] text-sky-200">
-                      Click the target crystal cell directly on the <span className="font-bold text-amber-300">3×4 Matrix Organ</span> above.
+                      Tap the target crystal cell directly on the{' '}
+                      <span className="font-bold text-amber-300">3×4 Matrix Organ</span> above!
                     </p>
                     {currentEncounter.allowMuteDamper && (
                       <button
