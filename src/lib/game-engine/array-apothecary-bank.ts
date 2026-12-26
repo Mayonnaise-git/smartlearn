@@ -1,13 +1,12 @@
 import type { GameDifficultyTier } from '@/lib/game-engine/types';
 
-export type ApothecaryInputMode = 'tap_vial' | 'tap_sequence' | 'multiple_choice' | 'tap_matrix';
-
 export interface ApothecaryTierConfig {
   tier: GameDifficultyTier;
   label: string;
   subtitle: string;
   bpm: number;
   encounterCount: number;
+  notesPerEncounter: number;
   stageBgCursed: string;
   stageBgPurified: string;
   accentHex: string;
@@ -18,35 +17,38 @@ export const APOTHECARY_TIERS: Record<GameDifficultyTier, ApothecaryTierConfig> 
   easy: {
     tier: 'easy',
     label: 'Dusk Conservatory',
-    subtitle: '1D Zero-Based Indexing, Chords & Bounds Safety',
-    bpm: 100,
-    encounterCount: 6,
+    subtitle: '10 Measures · 3-Potion Rhythm Sequences (1D Indexing & Basic Loops)',
+    bpm: 102,
+    encounterCount: 10,
+    notesPerEncounter: 3,
     stageBgCursed: '/images/array-apothecary/stage-dusk.png',
     stageBgPurified: '/images/array-apothecary/stage-eden.png',
     accentHex: '#38bdf8',
-    cloCode: 'CP1-CLO5 · 1D Arrays & Bounds',
+    cloCode: 'CP1-CLO5 · 3-Beat Array Indexing',
   },
   intermediate: {
     tier: 'intermediate',
     label: 'Dread Conservatory',
-    subtitle: 'For-Loop Rhythm Sequences, Min/Max & Search',
+    subtitle: '15 Measures · 4-Potion Rhythm Sequences (Loops, Filters & Skips)',
     bpm: 112,
-    encounterCount: 7,
+    encounterCount: 15,
+    notesPerEncounter: 4,
     stageBgCursed: '/images/array-apothecary/stage-dread.png',
     stageBgPurified: '/images/array-apothecary/stage-eden.png',
     accentHex: '#fb923c',
-    cloCode: 'CP1-CLO5 · Loop Traversal & Algorithms',
+    cloCode: 'CP1-CLO5 · 4-Beat Loop Traversals',
   },
   advanced: {
     tier: 'advanced',
     label: 'Blight Conservatory',
-    subtitle: '2D Matrix Organ grid[r][c] & Nested Loops',
+    subtitle: '20 Measures · 5-Potion Rhythm Sequences (Swaps, Modulo, Sorts & 2D)',
     bpm: 120,
-    encounterCount: 8,
+    encounterCount: 20,
+    notesPerEncounter: 5,
     stageBgCursed: '/images/array-apothecary/stage-blight.png',
     stageBgPurified: '/images/array-apothecary/stage-eden.png',
     accentHex: '#c084fc',
-    cloCode: 'CP1-CLO5 · 2D Matrices & Nested Loops',
+    cloCode: 'CP1-CLO5 · 5-Beat Mastery & 2D Arrays',
   },
 };
 
@@ -54,36 +56,22 @@ export interface ApothecaryEncounter {
   id: string;
   title: string;
   conceptTag: string;
-  inputMode: ApothecaryInputMode;
   prompt: string;
   dialogue: string;
   code: string;
   hint: string;
   explanation: string;
-  /** 1D organ vials (always length 5 for 1D encounters) */
+  /** 1D organ vials (always 5 crystal cylinders [0]..[4]) */
   vials: number[];
-  /** Optional 2D matrix for Advanced matrix encounters (3x4) */
-  matrix?: number[][];
-  /** For tap_vial: 0..4, or -1 if the answer is OUT OF BOUNDS (Mute Damper) */
-  targetVialIndex?: number;
-  /** For tap_sequence: ordered list of vial indices (0..4) to tap in rhythm! */
-  targetSequence?: number[];
-  /** For tap_matrix: { row, col } or null if OUT OF BOUNDS (Mute Damper) */
-  targetCell?: { row: number; col: number } | null;
-  /** Whether Mute Damper (Out-of-Bounds) button should be shown as an interactive choice */
-  allowMuteDamper?: boolean;
-  /** Indices swept by the golden sequencer light-bar on resolution */
-  sweepIndices: number[];
-  /** For multiple_choice mode (numeric/computed answers only) */
-  options?: string[];
-  correctOptionIndex?: number;
+  /** Ordered sequence of vial indices (0..4) to tap in rhythm: length 3 (Easy), 4 (Int), or 5 (Adv) */
+  targetSequence: number[];
 }
 
 function randInt(min: number, max: number): number {
   return Math.floor(Math.random() * (max - min + 1)) + min;
 }
 
-function pickUniqueArray(len: number, min = 10, max = 95): number[] {
+function pickUniqueArray(len: number, min = 12, max = 94): number[] {
   const set = new Set<number>();
   while (set.size < len) {
     set.add(randInt(min, max));
@@ -91,576 +79,868 @@ function pickUniqueArray(len: number, min = 10, max = 95): number[] {
   return Array.from(set);
 }
 
-function shuffle<T>(arr: T[]): T[] {
-  const copy = [...arr];
-  for (let i = copy.length - 1; i > 0; i--) {
+function pickDistinctIndices(count: number, maxIdx = 4): number[] {
+  const pool = Array.from({ length: maxIdx + 1 }, (_, i) => i);
+  for (let i = pool.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
+    [pool[i], pool[j]] = [pool[j], pool[i]];
   }
-  return copy;
+  return pool.slice(0, count);
 }
 
-function buildChoiceOptions(correct: string, distractors: string[]): {
-  options: string[];
-  correctOptionIndex: number;
-} {
-  const uniqueDistractors = Array.from(new Set(distractors.filter((d) => d !== correct))).slice(0, 3);
-  const combined = shuffle([correct, ...uniqueDistractors]);
-  return {
-    options: combined,
-    correctOptionIndex: combined.indexOf(correct),
-  };
+function fmtSeq(seq: number[]): string {
+  return seq.map((i) => `[${i}]`).join(' → ');
 }
 
-// ── EASY (Dusk): 1D Zero-Based Indexing, 2-Note Chords & Bounds Safety ─────────
+// ============================================================================
+// EASY (Dusk · 10 Measures · 3-Potion Sequences)
+// ============================================================================
 function generateEasyEncounters(): ApothecaryEncounter[] {
   const list: ApothecaryEncounter[] = [];
 
-  // 1. Direct zero-based index tap
+  // 1. Starter intro: 3 direct indices
   {
-    const vials = pickUniqueArray(5, 18, 92);
-    const idx = randInt(0, 4);
+    const vials = pickUniqueArray(5);
+    const seq = [0, 2, 4];
     list.push({
-      id: 'easy-direct-idx',
-      title: 'Zero-Index Chime',
-      conceptTag: 'Zero-Based Indexing',
-      inputMode: 'tap_vial',
-      prompt: `Strike the crystal cylinder accessed by vials[${idx}] as the golden ring snaps to the rim.`,
-      dialogue: `Remember: C++ arrays begin at [0], never [1]! Tap vials[${idx}] on the beat.`,
-      code: `int vials[5] = {${vials.join(', ')}};\nchime(vials[${idx}]);`,
-      hint: `Count from left to right starting at 0: vials[0] is ${vials[0]}, vials[1] is ${vials[1]}, ...`,
-      explanation: `vials[${idx}] accesses index ${idx}, ringing elixir level ${vials[idx]}.`,
+      id: 'easy-1',
+      title: 'Zero-Index Triad',
+      conceptTag: 'Direct Indexing',
+      prompt: 'Tap the 3 crystal cylinders in the exact order chimed by the C++ code!',
+      dialogue: 'Arrays start at [0]! Follow each chime(vials[i]) line and tap the 3 glowing tubes on the beat.',
+      code: `int vials[5] = {${vials.join(', ')}};\nchime(vials[0]);\nchime(vials[2]);\nchime(vials[4]);`,
+      hint: 'Tap [0] first, then [2], then [4]!',
+      explanation: `The 3 lines access indices ${fmtSeq(seq)} (${seq.map((i) => vials[i]).join(', ')}).`,
       vials,
-      targetVialIndex: idx,
-      allowMuteDamper: true,
-      sweepIndices: [idx],
+      targetSequence: seq,
     });
   }
 
-  // 2. Two-note musical chord sequence! (tap_sequence)
+  // 2. Basic forward for-loop (0, 1, 2)
   {
-    const vials = pickUniqueArray(5, 16, 90);
-    const first = 0;
-    const second = randInt(2, 4);
+    const vials = pickUniqueArray(5);
+    const seq = [0, 1, 2];
     list.push({
-      id: 'easy-chord-play',
-      title: 'Two-Pipe Harmonic Cadence',
-      conceptTag: 'Indexed Sequence',
-      inputMode: 'tap_sequence',
-      prompt: `Play the 2-note phrase in order: tap vials[${first}], then vials[${second}] on the beat!`,
-      dialogue: `Perform both notes in rhythm! First strike [${first}], then strike [${second}].`,
-      code: `int vials[5] = {${vials.join(', ')}};\nchime(vials[${first}]);\nchime(vials[${second}]);`,
-      hint: `Tap cylinder [${first}] first, then cylinder [${second}] second!`,
-      explanation: `The phrase plays vials[${first}] (${vials[first]}) followed by vials[${second}] (${vials[second]}).`,
+      id: 'easy-2',
+      title: 'First Three Pipes',
+      conceptTag: 'For-Loop (i < 3)',
+      prompt: 'Play the 3-note loop from i = 0 while i < 3.',
+      dialogue: 'A for-loop steps through consecutive indices! Strike [0], [1], and [2] in rhythm.',
+      code: `int vials[5] = {${vials.join(', ')}};\nfor (int i = 0; i < 3; i++) {\n    chime(vials[i]);\n}`,
+      hint: 'i takes values 0, 1, 2 and stops before 3.',
+      explanation: `i < 3 runs for indices ${fmtSeq(seq)}.`,
       vials,
-      targetSequence: [first, second],
-      allowMuteDamper: false,
-      sweepIndices: [first, second],
+      targetSequence: seq,
     });
   }
 
-  // 3. First or Last element (size - 1)
+  // 3. Randomized direct 3-note chord
   {
-    const vials = pickUniqueArray(5, 18, 90);
-    const askLast = Math.random() > 0.35;
-    const target = askLast ? 4 : 0;
+    const vials = pickUniqueArray(5);
+    const seq = pickDistinctIndices(3);
     list.push({
-      id: 'easy-edge-idx',
-      title: askLast ? 'Final Pipe Index' : 'Origin Pipe Index',
-      conceptTag: 'size - 1 Boundary',
-      inputMode: 'tap_vial',
-      prompt: askLast
-        ? 'Tap the LAST valid crystal cylinder in int vials[5].'
-        : 'Tap the FIRST valid crystal cylinder in int vials[5].',
-      dialogue: askLast
-        ? 'An organ of size 5 ends at index size - 1. Which crystal tube is the final valid slot?'
-        : 'Every C++ array melody begins at the very first index. Strike it!',
-      code: askLast
-        ? `const int SIZE = 5;\nint vials[SIZE] = {${vials.join(', ')}};\nchime(vials[SIZE - 1]);`
-        : `const int SIZE = 5;\nint vials[SIZE] = {${vials.join(', ')}};\nchime(vials[0]);`,
-      hint: askLast
-        ? 'With SIZE = 5, valid indices are 0, 1, 2, 3, 4 — so SIZE - 1 is 4.'
-        : 'The first slot of any C++ array is always index 0.',
-      explanation: askLast
-        ? `Because indexing starts at 0, the last element of a 5-element array is vials[4] (${vials[4]}).`
-        : `The first element is always vials[0] (${vials[0]}).`,
+      id: 'easy-3',
+      title: 'Custom Index Melody',
+      conceptTag: 'Zero-Based Lookup',
+      prompt: 'Trace each bracketed index and strike the 3 cylinders in order.',
+      dialogue: 'Read each index carefully from top to bottom and play the 3-beat phrase!',
+      code: `int vials[5] = {${vials.join(', ')}};\nchime(vials[${seq[0]}]);\nchime(vials[${seq[1]}]);\nchime(vials[${seq[2]}]);`,
+      hint: `Tap ${fmtSeq(seq)} in order.`,
+      explanation: `Each statement rings its exact zero-based slot: ${fmtSeq(seq)}.`,
       vials,
-      targetVialIndex: target,
-      allowMuteDamper: true,
-      sweepIndices: [target],
+      targetSequence: seq,
     });
   }
 
-  // 4. Out-of-bounds trap! (Mute Damper)
+  // 4. Offset forward loop (i = 2; i < 5)
   {
-    const vials = pickUniqueArray(5, 20, 88);
-    const badIdx = Math.random() > 0.4 ? 5 : -1;
+    const vials = pickUniqueArray(5);
+    const seq = [2, 3, 4];
     list.push({
-      id: 'easy-oob-trap',
-      title: 'Dissonant Overflow Trap',
-      conceptTag: 'Out-of-Bounds Safety',
-      inputMode: 'tap_vial',
-      prompt: `Check the index carefully! Tap the target cylinder — OR clamp MUTE DAMPER [X] if OUT OF BOUNDS!`,
-      dialogue: `Watch out! Striking outside [0]..[4] shatters the organ glass. Clamp the Mute Damper if unsafe!`,
-      code: `int vials[5] = {${vials.join(', ')}};\nchime(vials[${badIdx}]); // Safe or shatter?`,
-      hint: `Valid indices for vials[5] are strictly 0 through 4. Is ${badIdx} inside [0..4]?`,
-      explanation: `vials[${badIdx}] is OUT OF BOUNDS! Valid indices for size 5 are 0..4. Clamping the Mute Damper prevented undefined behavior.`,
+      id: 'easy-4',
+      title: 'Upper Half Arpeggio',
+      conceptTag: 'Loop Start Offset',
+      prompt: 'Play the 3 cylinders visited when i starts at 2.',
+      dialogue: 'Loops do not always start at 0! Watch the starting index i = 2.',
+      code: `int vials[5] = {${vials.join(', ')}};\nfor (int i = 2; i < 5; i++) {\n    chime(vials[i]);\n}`,
+      hint: 'Start at index 2 and step up to 4: [2] → [3] → [4].',
+      explanation: `Starting at i = 2 while i < 5 chimes ${fmtSeq(seq)}.`,
       vials,
-      targetVialIndex: -1,
-      allowMuteDamper: true,
-      sweepIndices: [0, 1, 2, 3, 4],
+      targetSequence: seq,
     });
   }
 
-  // 5. Variable index expression (pos + 1 or pos - 1)
+  // 5. Middle 3 pipes (i = 1; i <= 3)
   {
-    const vials = pickUniqueArray(5, 14, 94);
-    const base = randInt(1, 3);
-    const delta = Math.random() > 0.5 ? 1 : -1;
-    const target = base + delta;
-    const expr = delta > 0 ? 'pos + 1' : 'pos - 1';
+    const vials = pickUniqueArray(5);
+    const seq = [1, 2, 3];
     list.push({
-      id: 'easy-expr-idx',
-      title: 'Computed Index Harmony',
-      conceptTag: 'Index Expressions',
-      inputMode: 'tap_vial',
-      prompt: `Evaluate the index expression and strike the crystal cylinder that rings.`,
-      dialogue: `Indices can be computed dynamically from variables. Trace pos carefully!`,
-      code: `int vials[5] = {${vials.join(', ')}};\nint pos = ${base};\nchime(vials[${expr}]);`,
-      hint: `Substitute pos = ${base} into ${expr} to get index ${target}.`,
-      explanation: `pos is ${base}, so ${expr} evaluates to ${target}, ringing vials[${target}] (${vials[target]}).`,
+      id: 'easy-5',
+      title: 'Center Trio (<= 3)',
+      conceptTag: 'Inclusive Bound <=',
+      prompt: 'Notice the <= operator! Play all 3 cylinders visited by the loop.',
+      dialogue: 'Because the condition is i <= 3, index 3 is included too!',
+      code: `int vials[5] = {${vials.join(', ')}};\nfor (int i = 1; i <= 3; i++) {\n    chime(vials[i]);\n}`,
+      hint: 'i = 1, 2, and 3 are all <= 3.',
+      explanation: `Inclusive i <= 3 starting from 1 visits ${fmtSeq(seq)}.`,
       vials,
-      targetVialIndex: target,
-      allowMuteDamper: true,
-      sweepIndices: [base, target],
+      targetSequence: seq,
     });
   }
 
-  // 6. Value readout after element update (multiple choice — numeric value)
+  // 6. Reverse 3-beat loop (4, 3, 2)
   {
-    const vials = pickUniqueArray(5, 15, 70);
-    const idx = randInt(1, 3);
-    const addVal = randInt(5, 18);
-    const updated = vials[idx] + addVal;
-    const { options, correctOptionIndex } = buildChoiceOptions(`${updated}`, [
-      `${vials[idx]}`,
-      `${vials[idx - 1] + addVal}`,
-      `${vials[idx + 1] + addVal}`,
-      `${updated + 10}`,
-    ]);
+    const vials = pickUniqueArray(5);
+    const seq = [4, 3, 2];
     list.push({
-      id: 'easy-mutate-val',
-      title: 'Elixir Refill Mutation',
-      conceptTag: 'Array Element Update',
-      inputMode: 'multiple_choice',
-      prompt: `What value is printed after refilling vials[${idx}]?`,
-      dialogue: `You can overwrite any array slot in place using its index. What does vials[${idx}] hold now?`,
-      code: `int vials[5] = {${vials.join(', ')}};\nvials[${idx}] += ${addVal};\ncout << vials[${idx}];`,
-      hint: `vials[${idx}] starts at ${vials[idx]}. Add ${addVal} to that exact slot.`,
-      explanation: `vials[${idx}] began at ${vials[idx]} and += ${addVal} updates it in place to ${updated}.`,
+      id: 'easy-6',
+      title: 'Descending Triad',
+      conceptTag: 'Reverse Loop (i--)',
+      prompt: 'This loop counts DOWN with i--. Play the 3 pipes from right to left!',
+      dialogue: 'Reverse traversal starts at the last valid index [4] and steps downward.',
+      code: `int vials[5] = {${vials.join(', ')}};\nfor (int i = 4; i >= 2; i--) {\n    chime(vials[i]);\n}`,
+      hint: 'Start at [4], step down to [3], then [2].',
+      explanation: `Decrementing from 4 down to 2 chimes ${fmtSeq(seq)}.`,
       vials,
-      sweepIndices: [idx],
-      options,
-      correctOptionIndex,
+      targetSequence: seq,
+    });
+  }
+
+  // 7. Variable index expression (pos - 1, pos, pos + 1)
+  {
+    const vials = pickUniqueArray(5);
+    const pos = randInt(1, 3);
+    const seq = [pos - 1, pos, pos + 1];
+    list.push({
+      id: 'easy-7',
+      title: 'Neighboring Pipes',
+      conceptTag: 'Index Arithmetic',
+      prompt: `With pos = ${pos}, strike vials[pos - 1], vials[pos], and vials[pos + 1].`,
+      dialogue: 'Variables and arithmetic inside brackets compute indices dynamically!',
+      code: `int vials[5] = {${vials.join(', ')}};\nint pos = ${pos};\nchime(vials[pos - 1]);\nchime(vials[pos]);\nchime(vials[pos + 1]);`,
+      hint: `Substitute pos = ${pos}: ${pos - 1}, ${pos}, ${pos + 1}.`,
+      explanation: `With pos = ${pos}, the indices resolve to ${fmtSeq(seq)}.`,
+      vials,
+      targetSequence: seq,
+    });
+  }
+
+  // 8. Even-index stride (i += 2)
+  {
+    const vials = pickUniqueArray(5);
+    const seq = [0, 2, 4];
+    list.push({
+      id: 'easy-8',
+      title: 'Even-Index Skip',
+      conceptTag: 'Stride (i += 2)',
+      prompt: 'Play the 3 pipes visited when i jumps by +2 each beat!',
+      dialogue: 'i += 2 skips every odd tube, landing only on even indices.',
+      code: `int vials[5] = {${vials.join(', ')}};\nfor (int i = 0; i < 5; i += 2) {\n    chime(vials[i]);\n}`,
+      hint: 'i takes values 0, 2, and 4.',
+      explanation: `Stepping by +2 visits ${fmtSeq(seq)}.`,
+      vials,
+      targetSequence: seq,
+    });
+  }
+
+  // 9. SIZE - 1 boundary triad
+  {
+    const vials = pickUniqueArray(5);
+    const mid = randInt(1, 3);
+    const seq = [4, mid, 0];
+    list.push({
+      id: 'easy-9',
+      title: 'Boundary Cadence',
+      conceptTag: 'SIZE - 1',
+      prompt: 'Use SIZE = 5 to compute the last index, middle index, and first index!',
+      dialogue: 'Remember: the last valid slot of an array of length SIZE is always SIZE - 1.',
+      code: `const int SIZE = 5;\nint vials[SIZE] = {${vials.join(', ')}};\nchime(vials[SIZE - 1]);\nchime(vials[${mid}]);\nchime(vials[0]);`,
+      hint: `SIZE - 1 is 4, then [${mid}], then [0].`,
+      explanation: `SIZE - 1 = 4, so the sequence is ${fmtSeq(seq)}.`,
+      vials,
+      targetSequence: seq,
+    });
+  }
+
+  // 10. Value-filtered 3-note melody (exactly 3 vials >= 50)
+  {
+    const picked = pickDistinctIndices(3).sort((a, b) => a - b);
+    const vials = [0, 0, 0, 0, 0];
+    for (let i = 0; i < 5; i++) {
+      vials[i] = picked.includes(i) ? randInt(58, 94) : randInt(14, 42);
+    }
+    list.push({
+      id: 'easy-10',
+      title: 'High-Elixir Filter',
+      conceptTag: 'Conditional Traversal',
+      prompt: 'Play ONLY the 3 cylinders whose value is >= 50, from left to right!',
+      dialogue: 'The loop checks every pipe left-to-right, but only chimes tubes with vials[i] >= 50.',
+      code: `int vials[5] = {${vials.join(', ')}};\nfor (int i = 0; i < 5; i++) {\n    if (vials[i] >= 50) chime(vials[i]);\n}`,
+      hint: `Check the numbers above each glass tube for values >= 50: ${fmtSeq(picked)}.`,
+      explanation: `Left-to-right, the 3 tubes with values >= 50 are ${fmtSeq(picked)}.`,
+      vials,
+      targetSequence: picked,
     });
   }
 
   return list;
 }
 
-// ── INTERMEDIATE (Dread): Multi-Tap For-Loop Sequences, Min/Max & Search ───────
+// ============================================================================
+// INTERMEDIATE (Dread · 15 Measures · 4-Potion Sequences)
+// ============================================================================
 function generateIntermediateEncounters(): ApothecaryEncounter[] {
   const list: ApothecaryEncounter[] = [];
 
-  // 1. Perform forward for-loop sequence in rhythm! (tap_sequence)
+  // 1. Forward 4-beat loop (0..3)
+  {
+    const vials = pickUniqueArray(5);
+    const seq = [0, 1, 2, 3];
+    list.push({
+      id: 'int-1',
+      title: 'Four-Beat Opening',
+      conceptTag: 'For-Loop (i < 4)',
+      prompt: 'Play the first 4 crystal cylinders in rhythm!',
+      dialogue: 'Intermediate measures use 4-note sequences! Sweep [0] → [1] → [2] → [3].',
+      code: `int vials[5] = {${vials.join(', ')}};\nfor (int i = 0; i < 4; i++) {\n    chime(vials[i]);\n}`,
+      hint: 'i visits 0, 1, 2, and 3.',
+      explanation: `for (int i = 0; i < 4; i++) chimes ${fmtSeq(seq)}.`,
+      vials,
+      targetSequence: seq,
+    });
+  }
+
+  // 2. Offset 4-beat loop (1..4)
+  {
+    const vials = pickUniqueArray(5);
+    const seq = [1, 2, 3, 4];
+    list.push({
+      id: 'int-2',
+      title: 'Skip the Origin',
+      conceptTag: 'Offset Loop (i = 1)',
+      prompt: 'Starting at i = 1, perform the 4-note ascending sequence.',
+      dialogue: 'Index [0] is skipped—start right on [1] and sweep through [4]!',
+      code: `int vials[5] = {${vials.join(', ')}};\nfor (int i = 1; i < 5; i++) {\n    chime(vials[i]);\n}`,
+      hint: 'Tap [1] → [2] → [3] → [4].',
+      explanation: `Starting at i = 1 up to i < 5 visits ${fmtSeq(seq)}.`,
+      vials,
+      targetSequence: seq,
+    });
+  }
+
+  // 3. Continue skip-one loop
+  {
+    const vials = pickUniqueArray(5);
+    const skip = randInt(1, 3);
+    const seq = [0, 1, 2, 3, 4].filter((x) => x !== skip);
+    list.push({
+      id: 'int-3',
+      title: 'Continue Rest Beat',
+      conceptTag: 'Loop continue',
+      prompt: `Play the 4 pipes chimed when i == ${skip} is skipped with continue!`,
+      dialogue: `When i hits ${skip}, continue skips that tube and jumps to the next beat.`,
+      code: `int vials[5] = {${vials.join(', ')}};\nfor (int i = 0; i < 5; i++) {\n    if (i == ${skip}) continue;\n    chime(vials[i]);\n}`,
+      hint: `Play all 5 tubes EXCEPT [${skip}]: ${fmtSeq(seq)}.`,
+      explanation: `Skipping index ${skip} produces the 4-beat sequence ${fmtSeq(seq)}.`,
+      vials,
+      targetSequence: seq,
+    });
+  }
+
+  // 4. Reverse 4-beat loop (4..1)
+  {
+    const vials = pickUniqueArray(5);
+    const seq = [4, 3, 2, 1];
+    list.push({
+      id: 'int-4',
+      title: 'Dread Descent',
+      conceptTag: 'Reverse Traversal',
+      prompt: 'Play the 4 descending pipes from i = 4 while i > 0.',
+      dialogue: 'Watch the strict condition i > 0: it stops right before index [0]!',
+      code: `int vials[5] = {${vials.join(', ')}};\nfor (int i = 4; i > 0; i--) {\n    chime(vials[i]);\n}`,
+      hint: 'i takes values 4, 3, 2, 1 (0 fails i > 0).',
+      explanation: `i > 0 stops before 0, chiming ${fmtSeq(seq)}.`,
+      vials,
+      targetSequence: seq,
+    });
+  }
+
+  // 5. Reverse 4-beat loop (3..0)
+  {
+    const vials = pickUniqueArray(5);
+    const seq = [3, 2, 1, 0];
+    list.push({
+      id: 'int-5',
+      title: 'Down to Zero',
+      conceptTag: 'Reverse Bound >= 0',
+      prompt: 'Start at index 3 and walk down through index 0!',
+      dialogue: 'With i >= 0, index [0] is the final note of the phrase.',
+      code: `int vials[5] = {${vials.join(', ')}};\nfor (int i = 3; i >= 0; i--) {\n    chime(vials[i]);\n}`,
+      hint: 'Tap [3] → [2] → [1] → [0].',
+      explanation: `Counting down from 3 to 0 chimes ${fmtSeq(seq)}.`,
+      vials,
+      targetSequence: seq,
+    });
+  }
+
+  // 6. Break early loop
+  {
+    const vials = pickUniqueArray(5);
+    const seq = [0, 1, 2, 3];
+    list.push({
+      id: 'int-6',
+      title: 'Early Break Cadence',
+      conceptTag: 'Loop break',
+      prompt: 'Trace when break halts the loop and play the 4 pipes that chime!',
+      dialogue: 'As soon as i == 4, break exits the loop before chime() can run.',
+      code: `int vials[5] = {${vials.join(', ')}};\nfor (int i = 0; i < 5; i++) {\n    if (i == 4) break;\n    chime(vials[i]);\n}`,
+      hint: 'It chimes 0, 1, 2, 3, then breaks at 4.',
+      explanation: `Breaking at i == 4 leaves ${fmtSeq(seq)}.`,
+      vials,
+      targetSequence: seq,
+    });
+  }
+
+  // 7. Filter > threshold (exactly 4 match)
+  {
+    const excludeIdx = randInt(0, 4);
+    const vials = [0, 0, 0, 0, 0];
+    for (let i = 0; i < 5; i++) {
+      vials[i] = i === excludeIdx ? randInt(12, 26) : randInt(38, 92);
+    }
+    const seq = [0, 1, 2, 3, 4].filter((i) => i !== excludeIdx);
+    list.push({
+      id: 'int-7',
+      title: 'Threshold Filter (> 30)',
+      conceptTag: 'Value Filter',
+      prompt: 'Play the 4 cylinders with elixir value > 30, from left to right!',
+      dialogue: 'One cylinder sits below 30—skip it and chime the other 4 in order!',
+      code: `int vials[5] = {${vials.join(', ')}};\nfor (int i = 0; i < 5; i++) {\n    if (vials[i] > 30) chime(vials[i]);\n}`,
+      hint: `Cylinder [${excludeIdx}] is ${vials[excludeIdx]} (<= 30). Play the other 4!`,
+      explanation: `Skipping vials[${excludeIdx}] (${vials[excludeIdx]}) chimes ${fmtSeq(seq)}.`,
+      vials,
+      targetSequence: seq,
+    });
+  }
+
+  // 8. Mirror / Two-pointer endpoints (0, 4, 1, 3)
+  {
+    const vials = pickUniqueArray(5);
+    const seq = [0, 4, 1, 3];
+    list.push({
+      id: 'int-8',
+      title: 'Mirror Pinch Chord',
+      conceptTag: 'Two-Pointer Indexing',
+      prompt: 'Trace i and 4 - i for i = 0, 1 and strike the 4 mirrored pipes!',
+      dialogue: 'Each iteration strikes the left pipe [i] and its mirrored partner [4 - i]!',
+      code: `int vials[5] = {${vials.join(', ')}};\nfor (int i = 0; i < 2; i++) {\n    chime(vials[i]);\n    chime(vials[4 - i]);\n}`,
+      hint: 'i=0 gives [0] then [4]; i=1 gives [1] then [3].',
+      explanation: `Mirror indexing produces ${fmtSeq(seq)}.`,
+      vials,
+      targetSequence: seq,
+    });
+  }
+
+  // 9. Even then odd 4-note phrase
+  {
+    const vials = pickUniqueArray(5);
+    const seq = [0, 2, 1, 3];
+    list.push({
+      id: 'int-9',
+      title: 'Syncopated Pair Loops',
+      conceptTag: 'Sequential Loops',
+      prompt: 'Play the first loop (evens < 4), then the second loop (odds < 4)!',
+      dialogue: 'Two back-to-back loops create a syncopated 4-beat rhythm!',
+      code: `for (int i = 0; i < 4; i += 2) chime(vials[i]);\nfor (int i = 1; i < 4; i += 2) chime(vials[i]);`,
+      hint: 'First loop: [0] → [2]. Second loop: [1] → [3].',
+      explanation: `Evens (<4) then odds (<4) chimes ${fmtSeq(seq)}.`,
+      vials,
+      targetSequence: seq,
+    });
+  }
+
+  // 10. Index-array indirection!
+  {
+    const vials = pickUniqueArray(5);
+    const order = pickDistinctIndices(4);
+    list.push({
+      id: 'int-10',
+      title: 'Indirect Index Array',
+      conceptTag: 'vials[order[i]]',
+      prompt: 'Use the order[] array to look up which 4 cylinders to chime!',
+      dialogue: 'One array can store the indices of another: trace vials[order[i]]!',
+      code: `int order[4] = {${order.join(', ')}};\nfor (int i = 0; i < 4; i++) {\n    chime(vials[order[i]]);\n}`,
+      hint: `order[] directly lists the sequence: ${fmtSeq(order)}.`,
+      explanation: `vials[order[i]] plays ${fmtSeq(order)}.`,
+      vials,
+      targetSequence: order,
+    });
+  }
+
+  // 11. Modulo wrap-around (start at 3)
+  {
+    const vials = pickUniqueArray(5);
+    const start = randInt(2, 4);
+    const seq = [0, 1, 2, 3].map((k) => (start + k) % 5);
+    list.push({
+      id: 'int-11',
+      title: 'Circular Modulo Wrap',
+      conceptTag: 'Modulo (% 5)',
+      prompt: `Trace (i + ${start}) % 5 as i runs 0..3 and play the 4 wrapping pipes!`,
+      dialogue: 'Modulo % 5 wraps cleanly back to [0] after passing [4]—no out-of-bounds!',
+      code: `for (int i = 0; i < 4; i++) {\n    chime(vials[(i + ${start}) % 5]);\n}`,
+      hint: `Start at [${start}] and wrap around past [4] back to [0]: ${fmtSeq(seq)}.`,
+      explanation: `(i + ${start}) % 5 for i = 0..3 yields ${fmtSeq(seq)}.`,
+      vials,
+      targetSequence: seq,
+    });
+  }
+
+  // 12. While-loop countdown
+  {
+    const vials = pickUniqueArray(5);
+    const seq = [4, 3, 2, 1];
+    list.push({
+      id: 'int-12',
+      title: 'While-Loop Cadence',
+      conceptTag: 'While Traversal',
+      prompt: 'Trace idx inside the while loop and strike the 4 pipes in order.',
+      dialogue: 'A while-loop works just like a for-loop when you update idx inside the body!',
+      code: `int idx = 4;\nwhile (idx >= 1) {\n    chime(vials[idx]);\n    idx--;\n}`,
+      hint: 'idx chimes 4, then 3, then 2, then 1.',
+      explanation: `The while loop steps down through ${fmtSeq(seq)}.`,
+      vials,
+      targetSequence: seq,
+    });
+  }
+
+  // 13. Repeat-anchor melody (0, 2, 0, 4)
+  {
+    const vials = pickUniqueArray(5);
+    const a = randInt(0, 1);
+    const b = randInt(2, 3);
+    const seq = [a, b, a, 4];
+    list.push({
+      id: 'int-13',
+      title: 'Pedal-Tone Refrain',
+      conceptTag: 'Repeated Index Access',
+      prompt: 'Play the 4-beat refrain—yes, the same pipe can chime twice!',
+      dialogue: 'Reading an array element never removes it—you can access vials[i] as many times as you like!',
+      code: `chime(vials[${a}]);\nchime(vials[${b}]);\nchime(vials[${a}]);\nchime(vials[4]);`,
+      hint: `Tap ${fmtSeq(seq)} in order.`,
+      explanation: `Arrays allow unlimited reads of any slot: ${fmtSeq(seq)}.`,
+      vials,
+      targetSequence: seq,
+    });
+  }
+
+  // 14. Linear search stop-at-target (4 steps: 0, 1, 2, 3)
+  {
+    const vials = pickUniqueArray(5);
+    const targetVal = vials[3];
+    const seq = [0, 1, 2, 3];
+    list.push({
+      id: 'int-14',
+      title: 'Linear Search Sweep',
+      conceptTag: 'Linear Search',
+      prompt: `Play every pipe inspected until linear search finds target = ${targetVal}!`,
+      dialogue: `It chimes each tube it inspects, and stops immediately once vials[i] == ${targetVal}.`,
+      code: `int target = ${targetVal};\nfor (int i = 0; i < 5; i++) {\n    chime(vials[i]);\n    if (vials[i] == target) break;\n}`,
+      hint: `Value ${targetVal} is in cylinder [3], so it inspects [0] → [1] → [2] → [3] and breaks!`,
+      explanation: `Linear search checks ${fmtSeq(seq)} and breaks on finding ${targetVal}.`,
+      vials,
+      targetSequence: seq,
+    });
+  }
+
+  // 15. Skip the minimum value (play the other 4 left-to-right)
   {
     const vials = pickUniqueArray(5, 18, 92);
-    list.push({
-      id: 'int-forward-loop',
-      title: 'Three-Beat Loop Arpeggio',
-      conceptTag: 'For-Loop Sequence',
-      inputMode: 'tap_sequence',
-      prompt: 'Perform the loop in rhythm! Tap each crystal cylinder visited by i = 0; i < 3; i++.',
-      dialogue: 'Trace the loop beat by beat: strike each tube in the exact order the loop visits it!',
-      code: `int vials[5] = {${vials.join(', ')}};\nfor (int i = 0; i < 3; i++) {\n    chime(vials[i]);\n}`,
-      hint: 'i takes values 0, then 1, then 2 (stops before 3). Tap [0] → [1] → [2]!',
-      explanation: 'for (int i = 0; i < 3; i++) visits indices [0], [1], and [2] in order.',
-      vials,
-      targetSequence: [0, 1, 2],
-      allowMuteDamper: false,
-      sweepIndices: [0, 1, 2],
-    });
-  }
-
-  // 2. Find MAX index via tap_vial!
-  {
-    const vials = pickUniqueArray(5, 15, 95);
-    let maxIdx = 0;
-    for (let i = 1; i < vials.length; i++) {
-      if (vials[i] > vials[maxIdx]) maxIdx = i;
+    let minIdx = 0;
+    for (let i = 1; i < 5; i++) {
+      if (vials[i] < vials[minIdx]) minIdx = i;
     }
+    const seq = [0, 1, 2, 3, 4].filter((i) => i !== minIdx);
     list.push({
-      id: 'int-max-tap',
-      title: 'Highest Pitch Locator',
-      conceptTag: 'Max Element Traversal',
-      inputMode: 'tap_vial',
-      prompt: 'Trace the loop and tap the crystal cylinder stored in bestIdx at the end!',
-      dialogue: 'The sequencer compares every vial to the highest pitch so far. Which tube wins?',
-      code: `int vials[5] = {${vials.join(', ')}};\nint bestIdx = 0;\nfor (int i = 1; i < 5; i++) {\n    if (vials[i] > vials[bestIdx]) bestIdx = i;\n}\nchime(vials[bestIdx]);`,
-      hint: `Find the largest number among {${vials.join(', ')}} and tap its cylinder.`,
-      explanation: `The highest value is ${vials[maxIdx]} at index [${maxIdx}], so bestIdx ends at ${maxIdx}.`,
+      id: 'int-15',
+      title: 'Mute the Lowest Pipe',
+      conceptTag: 'Min-Skip Traversal',
+      prompt: 'Find the cylinder with the LOWEST value, skip it, and play the other 4 left-to-right!',
+      dialogue: 'First find minIdx, then chime every pipe except minIdx in order.',
+      code: `// minIdx holds the index of the smallest value\nfor (int i = 0; i < 5; i++) {\n    if (i != minIdx) chime(vials[i]);\n}`,
+      hint: `The lowest value is ${vials[minIdx]} at [${minIdx}]. Tap the other 4: ${fmtSeq(seq)}.`,
+      explanation: `minIdx is [${minIdx}] (${vials[minIdx]}), so the remaining 4 are ${fmtSeq(seq)}.`,
       vials,
-      targetVialIndex: maxIdx,
-      allowMuteDamper: false,
-      sweepIndices: [0, 1, 2, 3, 4],
-    });
-  }
-
-  // 3. Perform step-by-2 loop in rhythm! (tap_sequence)
-  {
-    const vials = pickUniqueArray(5, 20, 90);
-    list.push({
-      id: 'int-step-two',
-      title: 'Even-Index Syncopation',
-      conceptTag: 'Loop Stride (i += 2)',
-      inputMode: 'tap_sequence',
-      prompt: 'Perform the syncopated loop in rhythm! Tap each cylinder visited by i += 2.',
-      dialogue: 'Watch the stride: i += 2 skips every odd tube! Play the exact sequence of pipes.',
-      code: `int vials[5] = {${vials.join(', ')}};\nfor (int i = 0; i < 5; i += 2) {\n    chime(vials[i]);\n}`,
-      hint: 'i starts at 0, jumps by +2 to 2, then +2 to 4. Tap [0] → [2] → [4]!',
-      explanation: 'Stepping by i += 2 visits indices [0], [2], and [4] before 6 fails i < 5.',
-      vials,
-      targetSequence: [0, 2, 4],
-      allowMuteDamper: false,
-      sweepIndices: [0, 2, 4],
-    });
-  }
-
-  // 4. Off-by-one loop bound trap! (Mute Damper)
-  {
-    const vials = pickUniqueArray(5, 20, 88);
-    list.push({
-      id: 'int-oob-loop',
-      title: 'Off-By-One Loop Surge',
-      conceptTag: 'Loop Bounds Safety',
-      inputMode: 'tap_vial',
-      prompt: 'Inspect the loop condition! Tap the last visited pipe — OR clamp MUTE DAMPER [X] if OUT OF BOUNDS!',
-      dialogue: 'Watch that <= operator closely! Does i <= 5 stay inside vials[5], or shatter the organ?',
-      code: `int vials[5] = {${vials.join(', ')}};\nfor (int i = 0; i <= 5; i++) {\n    chime(vials[i]);\n}`,
-      hint: 'When i reaches 5, i <= 5 is still true — accessing vials[5]!',
-      explanation: 'i <= 5 attempts to access vials[5], which is OUT OF BOUNDS for a size-5 array. Always use i < 5!',
-      vials,
-      targetVialIndex: -1,
-      allowMuteDamper: true,
-      sweepIndices: [0, 1, 2, 3, 4],
-    });
-  }
-
-  // 5. Perform reverse loop in rhythm! (tap_sequence)
-  {
-    const vials = pickUniqueArray(5, 16, 88);
-    list.push({
-      id: 'int-reverse-sweep',
-      title: 'Reverse Cadence Sweep',
-      conceptTag: 'Reverse Loop (i--)',
-      inputMode: 'tap_sequence',
-      prompt: 'Play the descending melody in rhythm! Tap each tube visited from i = 4 down to 2.',
-      dialogue: 'Now the sequencer marches backward! Strike the tubes in descending index order.',
-      code: `int vials[5] = {${vials.join(', ')}};\nfor (int i = 4; i >= 2; i--) {\n    chime(vials[i]);\n}`,
-      hint: 'i takes values 4, then 3, then 2. Tap [4] → [3] → [2]!',
-      explanation: 'The reverse loop chimes vials[4], vials[3], and vials[2] in descending order.',
-      vials,
-      targetSequence: [4, 3, 2],
-      allowMuteDamper: false,
-      sweepIndices: [4, 3, 2],
-    });
-  }
-
-  // 6. Linear search target tap
-  {
-    const vials = pickUniqueArray(5, 15, 90);
-    const targetIdx = randInt(1, 4);
-    const targetVal = vials[targetIdx];
-    list.push({
-      id: 'int-linear-search',
-      title: 'Linear Resonance Search',
-      conceptTag: 'Linear Search',
-      inputMode: 'tap_vial',
-      prompt: `The loop searches for target = ${targetVal}. Tap the cylinder where foundIdx stops!`,
-      dialogue: `Linear search scans left-to-right until vials[i] == ${targetVal}, then breaks immediately.`,
-      code: `int vials[5] = {${vials.join(', ')}};\nint target = ${targetVal}, foundIdx = -1;\nfor (int i = 0; i < 5; i++) {\n    if (vials[i] == target) { foundIdx = i; break; }\n}`,
-      hint: `Find which cylinder holds ${targetVal} and tap it!`,
-      explanation: `vials[${targetIdx}] equals ${targetVal}, so foundIdx is set to ${targetIdx} and the loop breaks.`,
-      vials,
-      targetVialIndex: targetIdx,
-      allowMuteDamper: false,
-      sweepIndices: Array.from({ length: targetIdx + 1 }, (_, k) => k),
-    });
-  }
-
-  // 7. Count elements matching condition (multiple choice — numeric count)
-  {
-    const vials = [18, 62, 45, 74, 29];
-    const threshold = 50;
-    const count = vials.filter((v) => v >= threshold).length;
-    const { options, correctOptionIndex } = buildChoiceOptions(`${count}`, [
-      `${count + 1}`,
-      `${count - 1}`,
-      `${vials.length}`,
-      `0`,
-    ]);
-    list.push({
-      id: 'int-count-if',
-      title: 'High-Resonance Counter',
-      conceptTag: 'Filtered Traversal',
-      inputMode: 'multiple_choice',
-      prompt: `How many cylinders increment count (vials[i] >= ${threshold})?`,
-      dialogue: `Count every pipe whose elixir level is at least ${threshold}.`,
-      code: `int vials[5] = {${vials.join(', ')}};\nint count = 0;\nfor (int i = 0; i < 5; i++) {\n    if (vials[i] >= ${threshold}) count++;\n}\ncout << count;`,
-      hint: `Check each value: 18 (no), 62 (yes), 45 (no), 74 (yes), 29 (no).`,
-      explanation: `Only 62 and 74 are >= ${threshold}, so count equals ${count}.`,
-      vials,
-      sweepIndices: [0, 1, 2, 3, 4],
-      options,
-      correctOptionIndex,
+      targetSequence: seq,
     });
   }
 
   return list;
 }
 
-// ── ADVANCED (Blight): 2D Matrix Organ grid[r][c] & Nested Loops ───────────────
+// ============================================================================
+// ADVANCED (Blight · 20 Measures · 5-Potion Sequences)
+// ============================================================================
 function generateAdvancedEncounters(): ApothecaryEncounter[] {
   const list: ApothecaryEncounter[] = [];
 
-  // 1. Direct 2D matrix tap_matrix
+  // 1. Full 5-pipe sweep
   {
-    const matrix = [
-      pickUniqueArray(4, 15, 45),
-      pickUniqueArray(4, 46, 75),
-      pickUniqueArray(4, 76, 98),
-    ];
-    const r = randInt(0, 2);
-    const c = randInt(0, 3);
+    const vials = pickUniqueArray(5);
+    const seq = [0, 1, 2, 3, 4];
     list.push({
-      id: 'adv-2d-direct',
-      title: '2D Matrix Chime [r][c]',
-      conceptTag: '2D Array Indexing',
-      inputMode: 'tap_matrix',
-      prompt: `Tap the exact crystal cell accessed by grid[${r}][${c}] on the 3×4 Matrix Organ!`,
-      dialogue: `First bracket is ROW (0..2), second bracket is COLUMN (0..3). Strike grid[${r}][${c}]!`,
-      code: `int grid[3][4] = {\n  {${matrix[0].join(', ')}},\n  {${matrix[1].join(', ')}},\n  {${matrix[2].join(', ')}}\n};\nchime(grid[${r}][${c}]);`,
-      hint: `Go to Row ${r} (from top), then Column ${c} (from left): value ${matrix[r][c]}.`,
-      explanation: `grid[${r}][${c}] selects row ${r}, column ${c}, which holds ${matrix[r][c]}.`,
-      vials: matrix[r].concat([50]),
-      matrix,
-      targetCell: { row: r, col: c },
-      allowMuteDamper: true,
-      sweepIndices: [r * 4 + c],
-    });
-  }
-
-  // 2. 2D Out-of-bounds trap! (Mute Damper)
-  {
-    const matrix = [
-      [14, 28, 42, 56],
-      [21, 35, 49, 63],
-      [30, 44, 58, 72],
-    ];
-    const badCol = 4;
-    list.push({
-      id: 'adv-2d-oob',
-      title: 'Matrix Column Overflow',
-      conceptTag: '2D Bounds Safety',
-      inputMode: 'tap_matrix',
-      prompt: `Tap grid[1][${badCol}] — OR clamp MUTE DAMPER [X] if that cell is OUT OF BOUNDS!`,
-      dialogue: `A 3×4 matrix has 3 rows (0..2) and 4 columns (0..3). Does column ${badCol} exist?`,
-      code: `int grid[3][4]; // rows 0..2, cols 0..3\nchime(grid[1][${badCol}]); // Safe or shatter?`,
-      hint: `Valid column indices for grid[3][4] are 0, 1, 2, and 3.`,
-      explanation: `Column ${badCol} is OUT OF BOUNDS on a 3×4 matrix! Valid columns are 0..3.`,
-      vials: [14, 28, 42, 56, 70],
-      matrix,
-      targetCell: null,
-      allowMuteDamper: true,
-      sweepIndices: [4, 5, 6, 7],
-    });
-  }
-
-  // 3. Row sum with single loop over fixed row
-  {
-    const matrix = [
-      [12, 18, 25, 15],
-      [20, 30, 10, 24],
-      [16, 22, 14, 28],
-    ];
-    const r = randInt(0, 2);
-    const sum = matrix[r].reduce((a, b) => a + b, 0);
-    const otherR = (r + 1) % 3;
-    const { options, correctOptionIndex } = buildChoiceOptions(`${sum}`, [
-      `${matrix[otherR].reduce((a, b) => a + b, 0)}`,
-      `${sum - matrix[r][3]}`,
-      `${matrix[0][r] + matrix[1][r] + matrix[2][r]}`,
-      `${sum + 12}`,
-    ]);
-    list.push({
-      id: 'adv-row-sum',
-      title: 'Horizontal Row Resonance',
-      conceptTag: '2D Row Traversal',
-      inputMode: 'multiple_choice',
-      prompt: `What is the final value of rowSum across Row ${r}?`,
-      dialogue: `Keeping row = ${r} fixed while c sweeps 0..3 sums the entire row!`,
-      code: `int rowSum = 0;\nfor (int c = 0; c < 4; c++) {\n    rowSum += grid[${r}][c];\n}\ncout << rowSum;`,
-      hint: `Add all 4 cells in Row ${r}: ${matrix[r].join(' + ')}.`,
-      explanation: `Row ${r} sums to ${matrix[r].join(' + ')} = ${sum}.`,
-      vials: matrix[r].concat([50]),
-      matrix,
-      sweepIndices: [r * 4, r * 4 + 1, r * 4 + 2, r * 4 + 3],
-      options,
-      correctOptionIndex,
-    });
-  }
-
-  // 4. Column sum across all 3 rows
-  {
-    const matrix = [
-      [15, 22, 18, 30],
-      [25, 14, 32, 12],
-      [10, 28, 20, 18],
-    ];
-    const c = randInt(0, 3);
-    const colSum = matrix[0][c] + matrix[1][c] + matrix[2][c];
-    const { options, correctOptionIndex } = buildChoiceOptions(`${colSum}`, [
-      `${matrix[0][c] + matrix[1][c]}`,
-      `${matrix[0].reduce((a, b) => a + b, 0)}`,
-      `${colSum + 10}`,
-      `${colSum - 8}`,
-    ]);
-    list.push({
-      id: 'adv-col-sum',
-      title: 'Vertical Column Chord',
-      conceptTag: '2D Column Traversal',
-      inputMode: 'multiple_choice',
-      prompt: `What is colSum after sweeping vertically down Column ${c}?`,
-      dialogue: `Here the loop varies row r = 0..2 while holding column ${c} constant!`,
-      code: `int colSum = 0;\nfor (int r = 0; r < 3; r++) {\n    colSum += grid[r][${c}];\n}\ncout << colSum;`,
-      hint: `Add Column ${c} top-to-bottom: ${matrix[0][c]} + ${matrix[1][c]} + ${matrix[2][c]}.`,
-      explanation: `grid[0][${c}] (${matrix[0][c]}) + grid[1][${c}] (${matrix[1][c]}) + grid[2][${c}] (${matrix[2][c]}) = ${colSum}.`,
-      vials: [matrix[0][c], matrix[1][c], matrix[2][c], 40, 50],
-      matrix,
-      sweepIndices: [c, 4 + c, 8 + c],
-      options,
-      correctOptionIndex,
-    });
-  }
-
-  // 5. Find MAX cell in 2D matrix (tap_matrix)
-  {
-    const matrix = [
-      [24, 51, 38, 62],
-      [47, 89, 33, 55],
-      [19, 64, 77, 41],
-    ];
-    const peakR = randInt(0, 2);
-    const peakC = randInt(0, 3);
-    matrix[peakR][peakC] = 96;
-    list.push({
-      id: 'adv-2d-max',
-      title: 'Nested Peak Finder',
-      conceptTag: 'Nested Loop Max',
-      inputMode: 'tap_matrix',
-      prompt: 'Trace the nested loop and tap the cell (bestR, bestC) holding the highest value!',
-      dialogue: 'Two nested loops inspect every crystal in the 3×4 matrix. Tap the loudest crystal!',
-      code: `int bestR = 0, bestC = 0;\nfor (int r = 0; r < 3; r++) {\n  for (int c = 0; c < 4; c++) {\n    if (grid[r][c] > grid[bestR][bestC]) { bestR = r; bestC = c; }\n  }\n}`,
-      hint: `Scan the 3×4 matrix for the largest value (${matrix[peakR][peakC]}) and tap it!`,
-      explanation: `The maximum value is 96 at grid[${peakR}][${peakC}].`,
-      vials: [24, 51, 89, 77, 96],
-      matrix,
-      targetCell: { row: peakR, col: peakC },
-      allowMuteDamper: false,
-      sweepIndices: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
-    });
-  }
-
-  // 6. Total iterations of nested loop
-  {
-    const matrix = [
-      [10, 20, 30, 40],
-      [15, 25, 35, 45],
-      [22, 32, 42, 52],
-    ];
-    const { options, correctOptionIndex } = buildChoiceOptions('12 chimes', [
-      '7 chimes',
-      '9 chimes',
-      '16 chimes',
-      '6 chimes',
-    ]);
-    list.push({
-      id: 'adv-nested-count',
-      title: 'Nested Beat Count',
-      conceptTag: 'Nested Loop Complexity',
-      inputMode: 'multiple_choice',
-      prompt: 'How many total times does chime(grid[r][c]) execute?',
-      dialogue: 'Each outer row runs the entire inner column loop from 0 to 3.',
-      code: `for (int r = 0; r < 3; r++) {\n    for (int c = 0; c < 4; c++) {\n        chime(grid[r][c]);\n    }\n}`,
-      hint: 'Multiply outer iterations (3) by inner iterations (4).',
-      explanation: '3 rows × 4 columns = 12 total executions.',
-      vials: [10, 20, 30, 40, 52],
-      matrix,
-      sweepIndices: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
-      options,
-      correctOptionIndex,
-    });
-  }
-
-  // 7. In-place 1D swap mechanics (tap_sequence!)
-  {
-    const vials = [22, 48, 65, 31, 84];
-    list.push({
-      id: 'adv-swap-ends',
-      title: 'End-Pipe Swap Cadence',
-      conceptTag: 'In-Place Array Swap',
-      inputMode: 'tap_sequence',
-      prompt: 'Play the two pipes being exchanged by the swap: tap the first endpoint, then the last endpoint!',
-      dialogue: 'A temporary variable preserves vials[0] so it can trade places with vials[4]. Tap [0] then [4]!',
-      code: `int vials[5] = {${vials.join(', ')}};\nint temp = vials[0];\nvials[0] = vials[4];\nvials[4] = temp;`,
-      hint: 'The swap exchanges index 0 and index 4. Tap [0] → [4]!',
-      explanation: `vials[0] (${vials[0]}) and vials[4] (${vials[4]}) swap values via temp.`,
+      id: 'adv-1',
+      title: 'Full Five-Pipe Scale',
+      conceptTag: 'Full Traversal',
+      prompt: 'Advanced measures play all 5 beats! Sweep the full array 0 → 4 in rhythm.',
+      dialogue: 'Five crystal cylinders, five beats—perform the complete ascending array!',
+      code: `for (int i = 0; i < 5; i++) {\n    chime(vials[i]);\n}`,
+      hint: 'Tap [0] → [1] → [2] → [3] → [4].',
+      explanation: `Full forward traversal visits ${fmtSeq(seq)}.`,
       vials,
-      targetSequence: [0, 4],
-      allowMuteDamper: false,
-      sweepIndices: [0, 4],
+      targetSequence: seq,
     });
   }
 
-  // 8. Main diagonal sum of 3x3 sub-matrix
+  // 2. Full reverse 5-pipe sweep
   {
-    const matrix = [
-      [12, 40, 25, 18],
-      [33, 28, 19, 44],
-      [50, 16, 30, 22],
-    ];
-    const diagSum = matrix[0][0] + matrix[1][1] + matrix[2][2];
-    const { options, correctOptionIndex } = buildChoiceOptions(`${diagSum}`, [
-      `${matrix[0][0] + matrix[0][1] + matrix[0][2]}`,
-      `${matrix[0][2] + matrix[1][1] + matrix[2][0]}`,
-      `${diagSum + 22}`,
-      `${matrix[0][0] + matrix[1][1]}`,
-    ]);
+    const vials = pickUniqueArray(5);
+    const seq = [4, 3, 2, 1, 0];
     list.push({
-      id: 'adv-diagonal-sum',
-      title: 'Diagonal Harmonic Spine',
-      conceptTag: '2D Diagonal Indexing',
-      inputMode: 'multiple_choice',
-      prompt: 'What is diagSum after adding grid[i][i] for i = 0..2?',
-      dialogue: 'When row and column share the same index i, the sequencer walks the main diagonal!',
-      code: `int diagSum = 0;\nfor (int i = 0; i < 3; i++) {\n    diagSum += grid[i][i];\n}\ncout << diagSum;`,
-      hint: `Sum grid[0][0] (${matrix[0][0]}) + grid[1][1] (${matrix[1][1]}) + grid[2][2] (${matrix[2][2]}).`,
-      explanation: `The main diagonal elements are ${matrix[0][0]}, ${matrix[1][1]}, and ${matrix[2][2]}, totaling ${diagSum}.`,
-      vials: [matrix[0][0], matrix[1][1], matrix[2][2], 40, 50],
-      matrix,
-      sweepIndices: [0, 5, 10],
-      options,
-      correctOptionIndex,
+      id: 'adv-2',
+      title: 'Full Reverse Scale',
+      conceptTag: 'Reverse Full Sweep',
+      prompt: 'Sweep all 5 crystal cylinders backward from [4] down to [0]!',
+      dialogue: 'Reverse iteration from SIZE - 1 down to 0—feel the descending groove!',
+      code: `for (int i = 4; i >= 0; i--) {\n    chime(vials[i]);\n}`,
+      hint: 'Tap [4] → [3] → [2] → [1] → [0].',
+      explanation: `Full reverse traversal chimes ${fmtSeq(seq)}.`,
+      vials,
+      targetSequence: seq,
+    });
+  }
+
+  // 3. Circular rotation shift by 2
+  {
+    const vials = pickUniqueArray(5);
+    const seq = [2, 3, 4, 0, 1];
+    list.push({
+      id: 'adv-3',
+      title: 'Rotated Array (+2)',
+      conceptTag: 'Cyclic Rotation',
+      prompt: 'Play all 5 cylinders rotated left by 2 using (i + 2) % 5!',
+      dialogue: 'Cyclic rotation starts at [2] and wraps cleanly through [0] and [1].',
+      code: `for (int i = 0; i < 5; i++) {\n    chime(vials[(i + 2) % 5]);\n}`,
+      hint: 'Tap [2] → [3] → [4] → [0] → [1].',
+      explanation: `(i + 2) % 5 for i = 0..4 visits ${fmtSeq(seq)}.`,
+      vials,
+      targetSequence: seq,
+    });
+  }
+
+  // 4. Evens then odds (all 5)
+  {
+    const vials = pickUniqueArray(5);
+    const seq = [0, 2, 4, 1, 3];
+    list.push({
+      id: 'adv-4',
+      title: 'Evens Then Odds',
+      conceptTag: 'Partitioned Loops',
+      prompt: 'Play all even indices first, followed by all odd indices!',
+      dialogue: 'Two stride-2 loops partition the 5 tubes into evens [0,2,4] then odds [1,3].',
+      code: `for (int i = 0; i < 5; i += 2) chime(vials[i]);\nfor (int i = 1; i < 5; i += 2) chime(vials[i]);`,
+      hint: 'Evens: [0] → [2] → [4], then Odds: [1] → [3].',
+      explanation: `Evens then odds yields ${fmtSeq(seq)}.`,
+      vials,
+      targetSequence: seq,
+    });
+  }
+
+  // 5. Two-pointer inward pinch (0, 4, 1, 3, 2)
+  {
+    const vials = pickUniqueArray(5);
+    const seq = [0, 4, 1, 3, 2];
+    list.push({
+      id: 'adv-5',
+      title: 'Inward Spiral Pinch',
+      conceptTag: 'Two-Pointer Converge',
+      prompt: 'Alternately strike left and right pointers as they converge on [2]!',
+      dialogue: 'Start at the outer edges [0] and [4], then [1] and [3], finishing at center [2]!',
+      code: `int l = 0, r = 4;\nwhile (l < r) { chime(vials[l++]); chime(vials[r--]); }\nchime(vials[l]);`,
+      hint: 'Tap [0] → [4] → [1] → [3] → [2].',
+      explanation: `Two pointers converging from ends to center play ${fmtSeq(seq)}.`,
+      vials,
+      targetSequence: seq,
+    });
+  }
+
+  // 6. Ascending value sort melody! (Lowest value -> Highest value)
+  {
+    const vials = pickUniqueArray(5, 14, 94);
+    const seq = [0, 1, 2, 3, 4].sort((a, b) => vials[a] - vials[b]);
+    list.push({
+      id: 'adv-6',
+      title: 'Ascending Sort Melody',
+      conceptTag: 'Sorting Order',
+      prompt: 'Tap all 5 cylinders from LOWEST elixir value to HIGHEST elixir value!',
+      dialogue: 'Look at the numeric values above each tube—play them in ascending sorted order!',
+      code: `// Play vials[] in ascending order of value:\n// smallest value first -> largest value last`,
+      hint: `Order the values {${vials.join(', ')}} smallest to largest: ${fmtSeq(seq)}.`,
+      explanation: `Sorted ascending by value: ${fmtSeq(seq)} (${seq.map((i) => vials[i]).join(' < ')}).`,
+      vials,
+      targetSequence: seq,
+    });
+  }
+
+  // 7. Descending value sort melody! (Highest value -> Lowest value)
+  {
+    const vials = pickUniqueArray(5, 14, 94);
+    const seq = [0, 1, 2, 3, 4].sort((a, b) => vials[b] - vials[a]);
+    list.push({
+      id: 'adv-7',
+      title: 'Descending Sort Cadence',
+      conceptTag: 'Reverse Sorting',
+      prompt: 'Tap all 5 cylinders from HIGHEST elixir value down to LOWEST value!',
+      dialogue: 'Now invert the sort: strike the tallest glowing elixir first and descend!',
+      code: `// Play vials[] in descending order of value:\n// largest value first -> smallest value last`,
+      hint: `Order largest to smallest: ${fmtSeq(seq)}.`,
+      explanation: `Sorted descending by value: ${fmtSeq(seq)} (${seq.map((i) => vials[i]).join(' > ')}).`,
+      vials,
+      targetSequence: seq,
+    });
+  }
+
+  // 8. Modulo stride by 2 (0, 2, 4, 1, 3) via (i * 2) % 5
+  {
+    const vials = pickUniqueArray(5);
+    const seq = [0, 2, 4, 1, 3];
+    list.push({
+      id: 'adv-8',
+      title: 'Star-Pentagram Stride',
+      conceptTag: 'Modular Stride (i*2)%5',
+      prompt: 'Compute (i * 2) % 5 for i = 0..4 and perform the 5-beat star pattern!',
+      dialogue: 'Because 2 and 5 are coprime, (i * 2) % 5 visits every single cylinder exactly once!',
+      code: `for (int i = 0; i < 5; i++) {\n    chime(vials[(i * 2) % 5]);\n}`,
+      hint: '0%5=0, 2%5=2, 4%5=4, 6%5=1, 8%5=3.',
+      explanation: `(i * 2) % 5 produces ${fmtSeq(seq)}.`,
+      vials,
+      targetSequence: seq,
+    });
+  }
+
+  // 9. Outward expansion from center [2]
+  {
+    const vials = pickUniqueArray(5);
+    const seq = [2, 1, 3, 0, 4];
+    list.push({
+      id: 'adv-9',
+      title: 'Center Ripple Expansion',
+      conceptTag: 'Symmetric Offset',
+      prompt: 'Start at center [2], then expand outward to [2-d] and [2+d]!',
+      dialogue: 'Strike the center pipe [2], then its inner neighbors [1],[3], then outer edges [0],[4].',
+      code: `chime(vials[2]);\nfor (int d = 1; d <= 2; d++) {\n    chime(vials[2 - d]);\n    chime(vials[2 + d]);\n}`,
+      hint: '[2], then d=1 gives [1],[3], then d=2 gives [0],[4].',
+      explanation: `Symmetric expansion chimes ${fmtSeq(seq)}.`,
+      vials,
+      targetSequence: seq,
+    });
+  }
+
+  // 10. 2D Matrix Flattened Row-Major Lookup!
+  {
+    const vials = pickUniqueArray(5);
+    const seq = [0, 1, 2, 3, 4];
+    list.push({
+      id: 'adv-10',
+      title: '2D Grid Row-Major Map',
+      conceptTag: '2D grid[r][c]',
+      prompt: 'Trace the 2D index table grid[r][c] in row-major order and play the 5 tubes!',
+      dialogue: 'Outer loop walks rows r=0..1, inner loop walks cols—play each grid[r][c] index!',
+      code: `int grid[2][3] = {{0, 1, 2}, {3, 4, -1}};\nfor (int r = 0; r < 2; r++)\n  for (int c = 0; c < 3; c++)\n    if (grid[r][c] >= 0) chime(vials[grid[r][c]]);`,
+      hint: 'Row 0 has 0, 1, 2; Row 1 has 3, 4 (skip -1).',
+      explanation: `Row-major traversal plays ${fmtSeq(seq)}.`,
+      vials,
+      targetSequence: seq,
+    });
+  }
+
+  // 11. 2D Matrix Column-Major Lookup!
+  {
+    const vials = pickUniqueArray(5);
+    const seq = [0, 3, 1, 4, 2];
+    list.push({
+      id: 'adv-11',
+      title: '2D Column-Major Sweep',
+      conceptTag: '2D Column Traversal',
+      prompt: 'Outer loop is COLUMN c, inner loop is ROW r! Play the 5 indices column-by-column.',
+      dialogue: 'Watch the loop order: c is outside, r is inside—read down each column!',
+      code: `int grid[2][3] = {{0, 1, 2}, {3, 4, -1}};\nfor (int c = 0; c < 3; c++)\n  for (int r = 0; r < 2; r++)\n    if (grid[r][c] >= 0) chime(vials[grid[r][c]]);`,
+      hint: 'Col 0: [0],[3]; Col 1: [1],[4]; Col 2: [2].',
+      explanation: `Column-major traversal plays ${fmtSeq(seq)}.`,
+      vials,
+      targetSequence: seq,
+    });
+  }
+
+  // 12. Cyclic shift by 4 (start at last element)
+  {
+    const vials = pickUniqueArray(5);
+    const seq = [4, 0, 1, 2, 3];
+    list.push({
+      id: 'adv-12',
+      title: 'Right-Rotated Array',
+      conceptTag: 'Right Rotation',
+      prompt: 'Play the 5-pipe array rotated right by 1: (i + 4) % 5!',
+      dialogue: 'Index [4] moves to the front, followed by [0] → [1] → [2] → [3]!',
+      code: `for (int i = 0; i < 5; i++) {\n    chime(vials[(i + 4) % 5]);\n}`,
+      hint: 'Start at [4], then wrap to [0] → [1] → [2] → [3].',
+      explanation: `(i + 4) % 5 chimes ${fmtSeq(seq)}.`,
+      vials,
+      targetSequence: seq,
+    });
+  }
+
+  // 13. Odds then evens
+  {
+    const vials = pickUniqueArray(5);
+    const seq = [1, 3, 0, 2, 4];
+    list.push({
+      id: 'adv-13',
+      title: 'Odds Then Evens',
+      conceptTag: 'Split Parity Sweep',
+      prompt: 'Play the odd-indexed cylinders first, then the even-indexed cylinders!',
+      dialogue: 'Start with [1] and [3], then sweep [0], [2], and [4]!',
+      code: `for (int i = 1; i < 5; i += 2) chime(vials[i]);\nfor (int i = 0; i < 5; i += 2) chime(vials[i]);`,
+      hint: 'Odds: [1] → [3], then Evens: [0] → [2] → [4].',
+      explanation: `Odds then evens plays ${fmtSeq(seq)}.`,
+      vials,
+      targetSequence: seq,
+    });
+  }
+
+  // 14. Post-swap index map (swap 0 & 4 in idx[])
+  {
+    const vials = pickUniqueArray(5);
+    const seq = [4, 1, 2, 3, 0];
+    list.push({
+      id: 'adv-14',
+      title: 'Swapped Endpoints',
+      conceptTag: 'In-Place Swap',
+      prompt: 'After swapping idx[0] and idx[4] with temp, play the 5 pipes in order!',
+      dialogue: 'The two endpoints trade places while [1], [2], [3] stay put!',
+      code: `int idx[5] = {0, 1, 2, 3, 4};\nint temp = idx[0]; idx[0] = idx[4]; idx[4] = temp;\nfor (int i = 0; i < 5; i++) chime(vials[idx[i]]);`,
+      hint: 'idx[] becomes {4, 1, 2, 3, 0}.',
+      explanation: `Swapping endpoints turns the sequence into ${fmtSeq(seq)}.`,
+      vials,
+      targetSequence: seq,
+    });
+  }
+
+  // 15. Adjacent pair swap (0<->1, 2<->3)
+  {
+    const vials = pickUniqueArray(5);
+    const seq = [1, 0, 3, 2, 4];
+    list.push({
+      id: 'adv-15',
+      title: 'Pairwise Swap Cadence',
+      conceptTag: 'Adjacent Swaps',
+      prompt: 'Adjacent pairs (0,1) and (2,3) swap places—play all 5 resulting indices!',
+      dialogue: 'Every pair flips: [0,1] becomes [1,0], [2,3] becomes [3,2], and [4] finishes!',
+      code: `int idx[5] = {0, 1, 2, 3, 4};\nswap(idx[0], idx[1]);\nswap(idx[2], idx[3]);\nfor (int i = 0; i < 5; i++) chime(vials[idx[i]]);`,
+      hint: 'Tap [1] → [0] → [3] → [2] → [4].',
+      explanation: `Pairwise swaps produce ${fmtSeq(seq)}.`,
+      vials,
+      targetSequence: seq,
+    });
+  }
+
+  // 16. Palindrome bounce (0, 1, 2, 1, 0)
+  {
+    const vials = pickUniqueArray(5);
+    const seq = [0, 1, 2, 1, 0];
+    list.push({
+      id: 'adv-16',
+      title: 'Palindrome Echo',
+      conceptTag: 'Bounce Traversal',
+      prompt: 'Climb up 0 → 1 → 2, then bounce back down 1 → 0!',
+      dialogue: 'Two loops create a symmetrical 5-note musical arch!',
+      code: `for (int i = 0; i <= 2; i++) chime(vials[i]);\nfor (int i = 1; i >= 0; i--) chime(vials[i]);`,
+      hint: 'Tap [0] → [1] → [2] → [1] → [0].',
+      explanation: `Up to [2] and back down to [0] plays ${fmtSeq(seq)}.`,
+      vials,
+      targetSequence: seq,
+    });
+  }
+
+  // 17. Reverse modular stride (i * 3) % 5
+  {
+    const vials = pickUniqueArray(5);
+    const seq = [0, 3, 1, 4, 2];
+    list.push({
+      id: 'adv-17',
+      title: 'Triple-Step Modulo',
+      conceptTag: 'Modular Stride (i*3)%5',
+      prompt: 'Trace (i * 3) % 5 for i = 0..4 and strike all 5 cylinders!',
+      dialogue: 'Multiply i by 3 and take remainder mod 5 on each beat!',
+      code: `for (int i = 0; i < 5; i++) {\n    chime(vials[(i * 3) % 5]);\n}`,
+      hint: '0%5=0, 3%5=3, 6%5=1, 9%5=4, 12%5=2.',
+      explanation: `(i * 3) % 5 produces ${fmtSeq(seq)}.`,
+      vials,
+      targetSequence: seq,
+    });
+  }
+
+  // 18. 2D Snake / Zig-Zag Row Traversal
+  {
+    const vials = pickUniqueArray(5);
+    const seq = [0, 1, 2, 4, 3];
+    list.push({
+      id: 'adv-18',
+      title: '2D Zig-Zag Matrix',
+      conceptTag: '2D Alternating Row',
+      prompt: 'Row 0 sweeps left-to-right, Row 1 sweeps right-to-left! Play all 5 indices.',
+      dialogue: 'Even rows go forward, odd rows reverse—trace the zig-zag!',
+      code: `int grid[2][3] = {{0, 1, 2}, {3, 4, -1}};\n// Row 0 left->right: 0, 1, 2\n// Row 1 right->left (skip -1): 4, 3`,
+      hint: 'Row 0 gives [0] → [1] → [2]; Row 1 reversed gives [4] → [3].',
+      explanation: `Zig-zag row traversal chimes ${fmtSeq(seq)}.`,
+      vials,
+      targetSequence: seq,
+    });
+  }
+
+  // 19. High-to-Low custom order array
+  {
+    const vials = pickUniqueArray(5);
+    const order = pickDistinctIndices(5);
+    list.push({
+      id: 'adv-19',
+      title: 'Blight Cipher Melody',
+      conceptTag: 'Indirect Permutation',
+      prompt: 'Decode the 5-element permutation array key[] and play vials[key[i]]!',
+      dialogue: 'Follow every element of key[] from index 0 to 4 to unlock the chord.',
+      code: `int key[5] = {${order.join(', ')}};\nfor (int i = 0; i < 5; i++) {\n    chime(vials[key[i]]);\n}`,
+      hint: `key[] gives the exact order: ${fmtSeq(order)}.`,
+      explanation: `vials[key[i]] plays ${fmtSeq(order)}.`,
+      vials,
+      targetSequence: order,
+    });
+  }
+
+  // 20. Grand Finale: Back-Half then Front-Half (3, 4, 0, 1, 2)
+  {
+    const vials = pickUniqueArray(5);
+    const seq = [3, 4, 0, 1, 2];
+    list.push({
+      id: 'adv-20',
+      title: 'Conservatory Finale',
+      conceptTag: 'Split-Array Synthesis',
+      prompt: 'Final measure! Play the back half [3..4], then the front half [0..2]!',
+      dialogue: 'Bring the entire Potion-Organ into celestial harmony on this final 5-beat phrase!',
+      code: `for (int i = 3; i < 5; i++) chime(vials[i]);\nfor (int i = 0; i < 3; i++) chime(vials[i]);`,
+      hint: 'Back half: [3] → [4], then Front half: [0] → [1] → [2].',
+      explanation: `Back half then front half completes the finale: ${fmtSeq(seq)}.`,
+      vials,
+      targetSequence: seq,
     });
   }
 
