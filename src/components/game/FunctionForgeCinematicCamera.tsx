@@ -163,19 +163,46 @@ export function FunctionForgeCinematicCamera({
         ctx.fillStyle = '#090d16';
         ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
-        // First-person comic head-bonk impact camera shake (defeat @ t=3780ms)
+        // First-person comic head-bonk impact physics (defeat @ t=3730ms):
+        // Head gets physically slammed downward + rolled on impact, then heavily rebounds upward!
         let shakeX = 0;
         let shakeY = 0;
+        let bonkHeadDropY = 0;
+        let bonkHeadRoll = 0;
         let bonkFlash = 0;
-        if (outcome === 'defeat' && tMs >= 3780 && tMs < 4400) {
-          const st = (tMs - 3780) / 620;
-          const decay = Math.pow(1 - clamp01(st), 2.2);
-          shakeX = Math.sin(st * 44) * 14 * decay;
-          shakeY = (Math.cos(st * 36) * 12 + 16 * Math.exp(-st * 7)) * decay;
-          bonkFlash = Math.max(0, 1 - (tMs - 3780) / 240);
+        if (outcome === 'defeat' && tMs >= 3730 && tMs < 4450) {
+          const dtImpact = tMs - 3730;
+          const st = dtImpact / 720;
+          const decay = Math.pow(1 - clamp01(st), 2.1);
+          shakeX = Math.sin(st * 48) * 16 * decay;
+          shakeY = Math.cos(st * 40) * 11 * decay;
+          // Sharp downward head-smash (0..90ms) -> heavy dizzy rebound upward (90..620ms)
+          if (dtImpact < 90) {
+            const smashP = easeOutCubic(dtImpact / 90);
+            bonkHeadDropY = smashP * 54;
+            bonkHeadRoll = -smashP * 0.048;
+          } else {
+            const recP = easeInOutCubic((dtImpact - 90) / 540);
+            bonkHeadDropY = 54 * (1 - recP);
+            bonkHeadRoll = -0.048 * (1 - recP);
+          }
+          bonkFlash = Math.max(0, 1 - dtImpact / 230);
+        } else if (outcome === 'defeat' && tMs >= 3960 && tMs < 5400) {
+          // Subtle sympathetic head tilt while adventurer presses & rubs the sore spot on his head
+          const rubEnv =
+            clamp01((tMs - 3960) / 220) * (1 - clamp01((tMs - 5100) / 300));
+          bonkHeadDropY = 6 * rubEnv;
+          bonkHeadRoll = (-0.016 + Math.sin((tMs - 3960) * 0.008) * 0.006) * rubEnv;
         }
 
-        ctx.translate(shakeX, shakeY);
+        // Apply head-smash roll & drop around viewport center (scale slightly up so edges never expose gaps!)
+        if (Math.abs(bonkHeadDropY) > 0.1 || Math.abs(bonkHeadRoll) > 0.0002 || Math.abs(shakeX) > 0.1) {
+          const impactZoom = 1 + Math.abs(bonkHeadRoll) * 1.6 + Math.abs(bonkHeadDropY) * 0.0014;
+          ctx.translate(CANVAS_W * 0.5 + shakeX, CANVAS_H * 0.5 + shakeY + bonkHeadDropY * 0.65);
+          ctx.rotate(bonkHeadRoll);
+          ctx.scale(impactZoom, impactZoom);
+          ctx.translate(-CANVAS_W * 0.5, -CANVAS_H * 0.5);
+        }
 
         const imgA = getLoadedFrame(cam.frameIndexA);
         const imgB = getLoadedFrame(cam.frameIndexB);
@@ -293,39 +320,51 @@ export function FunctionForgeCinematicCamera({
         let smithOffsetY = camTiltOffsetY;
         let smithScale = camZoomRatio;
         let smithRot = 0;
+        let bonkStrikeMotion = 0; // [0..1] for downward hammer speed streaks
+        let handshakePumpY = 0;
+        let handshakeClaspP = 0;
 
         if (outcome === 'victory') {
           // 0.00s -> 2.15s: Already standing still in the workshop with crossed arms (undecided)
-          // 2.15s -> 3.35s: Proud grin + Thumbs Up (crisp, grounded stance)
-          // 3.35s -> forever: Warm smile + Extended Handshake -> glides left when info panel opens
+          // 2.15s -> 3.30s: Proud grin + Thumbs Up (crisp, grounded stance)
+          // 3.30s -> 5.20s: Warm smile + REAL Clasped Handshake with 2 firm synchronized pumps
+          // 5.05s -> forever: Glides smoothly to left third while SUCCESS info panel slides in
           if (tMs < 2150) {
             poseA = 'smithUndecided';
             poseB = 'smithUndecided';
-          } else if (tMs < 3350) {
+          } else if (tMs < 3300) {
             poseA = 'smithUndecided';
             poseB = 'smithThumbsUp';
             poseBlend = easeInOutCubic((tMs - 2150) / 200);
-            // Subtle, grounded chest-lift settle on approval (no swaying)
             const lift = Math.sin(clamp01((tMs - 2150) / 340) * Math.PI);
             smithOffsetY -= lift * 3.5;
           } else {
             poseA = 'smithThumbsUp';
             poseB = 'smithHandshake';
-            poseBlend = easeInOutCubic((tMs - 3350) / 220);
+            poseBlend = easeInOutCubic((tMs - 3300) / 210);
 
-            // Step/lean slightly forward to meet the adventurer's hand during handshake (3.35s..5.10s)
-            const reachIn = easeOutCubic((tMs - 3350) / 420);
+            // Step slightly right-of-center & forward so his extended right hand meets the adventurer's palm cleanly
+            const reachIn = easeOutCubic((tMs - 3300) / 400);
             const reachOut = easeInOutCubic((tMs - 5050) / 520);
             const handshakeFocus = clamp01(reachIn * (1 - reachOut));
-            smithCenterX += CANVAS_W * 0.065 * handshakeFocus;
-            smithScale *= 1 + 0.045 * handshakeFocus;
+            smithCenterX += CANVAS_W * 0.165 * handshakeFocus;
+            smithScale *= 1 + 0.065 * handshakeFocus;
 
-            // Two synchronized hearty handshake pumps (4.10s -> 5.00s)
-            if (tMs >= 4100 && tMs <= 5050) {
-              const pumpP = (tMs - 4100) / 950;
+            // Clasp engagement (4.00s -> 5.02s): interlocked grip + 2 firm real-world downward-upward shakes!
+            const claspIn = easeOutCubic((tMs - 3980) / 110);
+            const claspOut = easeInOutCubic((tMs - 4980) / 160);
+            handshakeClaspP = clamp01(claspIn * (1 - claspOut));
+
+            if (tMs >= 4060 && tMs <= 4980) {
+              // 2 firm, weighted handshake pumps (down-stroke heavier than up-stroke)
+              const pumpP = (tMs - 4060) / 920;
               const pumpEnv = Math.sin(clamp01(pumpP) * Math.PI);
-              const pumpWave = Math.sin(pumpP * Math.PI * 4);
-              smithOffsetY += pumpWave * 5.5 * pumpEnv;
+              // Asymmetric real-world handshake wave: brisk firm dip down, smooth pull up
+              const wave = Math.sin(pumpP * Math.PI * 4);
+              handshakePumpY = (wave * 15 + Math.max(0, wave) * 5) * pumpEnv;
+              // Master Runesmith's shoulder/torso responds subtly to the firm grip
+              smithOffsetY += handshakePumpY * 0.36;
+              smithRot = (handshakePumpY / 20) * 0.012;
             }
           }
 
@@ -336,40 +375,57 @@ export function FunctionForgeCinematicCamera({
         } else {
           // DEFEAT / FAILED CHOREOGRAPHY:
           // 0.00s -> 2.15s: Already standing still in the workshop with crossed arms (pissed)
-          // 2.15s -> 3.25s: Stern angry Thumbs Down (grounded, zero swaying)
-          // 3.25s -> 4.15s: Comic Fist-Hammer Head-Bonk!
-          // 4.15s -> forever: Back to still glaring crossed arms while adventurer nurses sore head
+          // 2.15s -> 3.15s: Stern angry Thumbs Down (grounded, zero swaying)
+          // 3.15s -> 4.25s: REAL Downward Hammer Head-Bonk (wind-up -> explosive downward slam onto head -> hit-stop -> pullback!)
+          // 4.25s -> forever: Back to still glaring crossed arms while adventurer tends his sore head
           if (tMs < 2150) {
             poseA = 'smithPissed';
             poseB = 'smithPissed';
-          } else if (tMs < 3250) {
+          } else if (tMs < 3150) {
             poseA = 'smithPissed';
             poseB = 'smithThumbsDown';
             poseBlend = easeInOutCubic((tMs - 2150) / 190);
             const drop = Math.sin(clamp01((tMs - 2150) / 320) * Math.PI);
             smithOffsetY += drop * 4;
-          } else if (tMs < 4150) {
+          } else if (tMs < 4280) {
             poseA = 'smithThumbsDown';
             poseB = 'smithBonk';
-            poseBlend = easeInOutCubic((tMs - 3250) / 160);
-            // Wind-up anticipation (3.25s -> 3.65s) -> WHAM lunge forward (3.65s -> 3.85s) -> recoil
-            if (tMs < 3650) {
-              const wind = easeOutCubic((tMs - 3250) / 400);
-              smithOffsetY -= wind * 12;
-              smithScale *= 1 + wind * 0.055;
-              smithRot = -wind * 0.025;
+            poseBlend = easeInOutCubic((tMs - 3150) / 150);
+
+            if (tMs < 3550) {
+              // Phase 1: Wind-up anticipation (3.15s -> 3.55s) — cocks fist high up & steps in!
+              const wind = easeOutCubic((tMs - 3150) / 400);
+              smithCenterX += wind * 55;
+              smithOffsetY -= wind * 18;
+              smithScale *= 1 + wind * 0.10;
+              smithRot = -wind * 0.045;
+            } else if (tMs < 3740) {
+              // Phase 2: EXPLOSIVE DOWNWARD HAMMER SLAM (3.55s -> 3.74s) — fist drives straight onto top of player's head!
+              const rawS = clamp01((tMs - 3550) / 190);
+              const accel = rawS * rawS; // Quadratic acceleration like a real heavy hammer swing!
+              bonkStrikeMotion = Math.sin(rawS * Math.PI);
+              smithCenterX += 55 + accel * 115; // Aligns raised fist (31% X) dead-center over player's head!
+              smithOffsetY += -18 + accel * 158; // Slams fist straight down through the top of the camera!
+              smithScale *= 1.10 + accel * 0.44; // Looms huge into first-person space on impact!
+              smithRot = -0.045 + accel * 0.21; // Full downward hammer-arc wrist/arm follow-through!
+            } else if (tMs < 3810) {
+              // Phase 3: 70ms Heavy Impact Hit-Stop (makes the bonk feel weighty & real!)
+              smithCenterX += 170;
+              smithOffsetY += 140;
+              smithScale *= 1.54;
+              smithRot = 0.165;
             } else {
-              const strike = clamp01((tMs - 3650) / 170);
-              const lunge = easeOutCubic(strike);
-              const recoil = easeInOutCubic((tMs - 3840) / 310);
-              smithOffsetY += (-12 + lunge * 32) * (1 - recoil * 0.72);
-              smithScale *= 1 + (0.055 + lunge * 0.13) * (1 - recoil * 0.82);
-              smithRot = (-0.025 + lunge * 0.06) * (1 - recoil);
+              // Phase 4: Recoil & step back to standing stance (3.81s -> 4.28s)
+              const rec = easeInOutCubic((tMs - 3810) / 470);
+              smithCenterX += 170 * (1 - rec);
+              smithOffsetY += 140 * (1 - rec);
+              smithScale *= 1 + 0.54 * (1 - rec);
+              smithRot = 0.165 * (1 - rec);
             }
           } else {
             poseA = 'smithBonk';
             poseB = 'smithPissed';
-            poseBlend = easeInOutCubic((tMs - 4150) / 240);
+            poseBlend = easeInOutCubic((tMs - 4220) / 240);
           }
 
           // Smoothly glide Master Runesmith to the left third so FAILED info card sits beside him
@@ -478,115 +534,198 @@ export function FunctionForgeCinematicCamera({
             ctx.fillRect(gx - 85, gy - 85, 170, 170);
             ctx.restore();
           }
+
+          // 5) Failed downward hammer-strike motion streaks behind the slamming fist!
+          if (outcome === 'defeat' && bonkStrikeMotion > 0.05) {
+            ctx.save();
+            ctx.globalAlpha = bonkStrikeMotion * 0.65;
+            ctx.strokeStyle = '#fef3c7';
+            ctx.lineCap = 'round';
+            const fx = CANVAS_W * 0.50;
+            for (let i = -2; i <= 2; i++) {
+              ctx.lineWidth = i === 0 ? 4 : 2.5;
+              ctx.beginPath();
+              ctx.moveTo(fx + i * 38, -20);
+              ctx.lineTo(fx + i * 26, 95 + Math.abs(i) * 14);
+              ctx.stroke();
+            }
+            ctx.restore();
+          }
         }
 
         // ===================================================================
-        // FIRST-PERSON ADVENTURER HAND OVERLAY (Handshake / Holding Sore Head)
+        // FIRST-PERSON ADVENTURER HAND OVERLAY (Real Clasped Handshake / Tending Sore Head)
         // ===================================================================
-        if (outcome === 'victory' && tMs >= 3600 && tMs <= 5800) {
+        if (outcome === 'victory' && tMs >= 3520 && tMs <= 5650) {
           const handImg = getEndingSprite('adventurerHandshake');
+          const smithHandImg = getEndingSprite('smithHandshake');
           if (handImg) {
-            const enterP = easeOutBack((tMs - 3600) / 520);
-            const exitP = easeInOutCubic((tMs - 5080) / 620);
-            const vis = clamp01((tMs - 3600) / 140) * (1 - exitP);
+            const reachP = easeOutCubic((tMs - 3520) / 480);
+            const releaseP = easeInOutCubic((tMs - 5000) / 560);
+            const vis = clamp01((tMs - 3520) / 130) * (1 - releaseP);
 
-            // Synchronized double handshake pump (4.10s -> 5.05s)
-            let pumpY = 0;
-            let pumpRot = 0;
-            if (tMs >= 4100 && tMs <= 5050) {
-              const pumpP = (tMs - 4100) / 950;
-              const pumpEnv = Math.sin(clamp01(pumpP) * Math.PI);
-              const pumpWave = Math.sin(pumpP * Math.PI * 4);
-              pumpY = pumpWave * 14 * pumpEnv;
-              pumpRot = pumpWave * 0.032 * pumpEnv;
-            }
+            // Exact palm-to-palm target anchored to Master Runesmith's extended leather glove!
+            // In smith-handshake.webp, his palm center is at (0.245, 0.77).
+            const smithPalmX = smithX + baseSmithW * 0.245;
+            const smithPalmY = smithY + baseSmithH * 0.77;
 
-            const handW = 1120;
+            // In adventurer-handshake.webp, the adventurer's palm center is at (0.48, 0.48).
+            const handW = 1280;
             const handH = handW * (756 / 1344);
-            const targetX = 270;
-            const targetY = CANVAS_H - handH + 148;
-            const drawX = targetX + (1 - enterP) * 290 + exitP * 320;
-            const drawY = targetY + (1 - enterP) * 195 + exitP * 220 + pumpY;
+            const claspedX = smithPalmX - handW * 0.48;
+            const claspedY = smithPalmY - handH * 0.48;
 
-            // Warm golden handshake clasp glow right where both hands meet
-            if (tMs >= 4050 && tMs <= 5150) {
-              const cEnv = Math.sin(clamp01((tMs - 4050) / 1100) * Math.PI);
-              const cx = 635;
-              const cy = 295 + pumpY * 0.6;
+            const drawX = claspedX + (1 - reachP) * 340 + releaseP * 360;
+            const drawY = claspedY + (1 - reachP) * 185 + releaseP * 210 + handshakePumpY;
+            const pumpRot = (handshakePumpY / 20) * 0.036;
+            // Subtle wrist pitch inward as the two palms lock into a firm grip
+            const claspTilt = -0.055 * handshakeClaspP;
+
+            // Draw the adventurer's reaching & clasping right arm
+            ctx.save();
+            ctx.globalAlpha = vis;
+            ctx.shadowColor = 'rgba(4, 8, 16, 0.68)';
+            ctx.shadowBlur = 16;
+            ctx.shadowOffsetX = -6;
+            ctx.shadowOffsetY = 6;
+            ctx.translate(CANVAS_W, CANVAS_H);
+            ctx.rotate((1 - reachP) * 0.14 + releaseP * 0.16 + claspTilt + pumpRot);
+            ctx.drawImage(handImg, drawX - CANVAS_W, drawY - CANVAS_H, handW, handH);
+            ctx.restore();
+
+            // TRUE INTERLOCKING HANDSHAKE LAYER:
+            // Once palms meet (handshakeClaspP > 0), composite Master Runesmith's leather-gloved
+            // thumb & lower fingers OVER the adventurer's palm so their hands physically interlock!
+            if (smithHandImg && handshakeClaspP > 0.01) {
+              ctx.save();
+              ctx.globalAlpha = handshakeClaspP * vis;
+              // Soft clip around Master Runesmith's leather glove fingers & thumb
+              ctx.beginPath();
+              ctx.ellipse(
+                smithPalmX + 6,
+                smithPalmY + 8 + handshakePumpY * 0.64,
+                baseSmithW * 0.068,
+                baseSmithH * 0.135,
+                -0.18,
+                0,
+                Math.PI * 2
+              );
+              ctx.clip();
+              // Contact shadow where leather glove wraps over the adventurer's hand
+              ctx.shadowColor = 'rgba(18, 10, 4, 0.72)';
+              ctx.shadowBlur = 8;
+              ctx.shadowOffsetX = 3;
+              ctx.shadowOffsetY = 3;
+              ctx.drawImage(
+                smithHandImg,
+                smithX,
+                smithY + handshakePumpY * 0.64,
+                baseSmithW,
+                baseSmithH
+              );
+              ctx.restore();
+
+              // Warm subtle approval shimmer right at the clasped hands
+              const cEnv = Math.sin(clamp01((tMs - 4000) / 1020) * Math.PI);
+              if (cEnv > 0.02) {
+                ctx.save();
+                ctx.globalCompositeOperation = 'lighter';
+                const cx = smithPalmX + 4;
+                const cy = smithPalmY + handshakePumpY * 0.65;
+                const claspGrad = ctx.createRadialGradient(cx, cy, 4, cx, cy, 78);
+                claspGrad.addColorStop(0, `rgba(254, 240, 138, ${0.42 * cEnv})`);
+                claspGrad.addColorStop(0.55, `rgba(52, 211, 153, ${0.16 * cEnv})`);
+                claspGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                ctx.fillStyle = claspGrad;
+                ctx.fillRect(cx - 85, cy - 85, 170, 170);
+                ctx.restore();
+              }
+            }
+          }
+        } else if (outcome === 'defeat' && tMs >= 3880 && tMs <= 5850) {
+          const painImg = getEndingSprite('adventurerHeadPain');
+          if (painImg) {
+            // Fast reflexive wince-grab straight UP to the top of the head right after impact!
+            const grabP = easeOutCubic((tMs - 3880) / 300);
+            const lowerP = easeInOutCubic((tMs - 5200) / 600);
+            const vis = clamp01((tMs - 3880) / 90) * (1 - lowerP);
+
+            // Tender circular rubbing of the bonked spot on top of the adventurer's head!
+            const rubT = Math.max(0, tMs - 4120) * 0.0085;
+            const rubEnv = clamp01((tMs - 4120) / 240) * (1 - lowerP);
+            const rubX = Math.cos(rubT) * 11 * rubEnv;
+            const rubY = Math.sin(rubT * 1.5) * 8 * rubEnv;
+            const rubRot = Math.sin(rubT * 1.1) * 0.022 * rubEnv;
+
+            // Positioned HIGH so the curled fingers physically clutch the very top of the viewport (own head/forehead)!
+            const handW = 1180;
+            const handH = handW * (756 / 1344);
+            const targetX = 245;
+            const targetY = -155;
+            const drawX = targetX + (1 - grabP) * 190 + lowerP * 240 + rubX;
+            const drawY = targetY + (1 - grabP) * 340 + lowerP * 360 + rubY;
+
+            // Subtle throbbing sore-bump pulse right where his hand clutches the top of his head
+            if (rubEnv > 0.1) {
+              const pulse = 0.5 + 0.5 * Math.sin(rubT * 2.2);
+              const px = 940 + rubX * 0.5;
+              const py = 18;
               ctx.save();
               ctx.globalCompositeOperation = 'lighter';
-              const claspGrad = ctx.createRadialGradient(cx, cy, 4, cx, cy, 95);
-              claspGrad.addColorStop(0, `rgba(254, 240, 138, ${0.55 * cEnv})`);
-              claspGrad.addColorStop(0.5, `rgba(52, 211, 153, ${0.22 * cEnv})`);
-              claspGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-              ctx.fillStyle = claspGrad;
-              ctx.fillRect(cx - 105, cy - 105, 210, 210);
+              const painGrad = ctx.createRadialGradient(px, py, 6, px, py, 95);
+              painGrad.addColorStop(0, `rgba(251, 113, 133, ${0.32 * pulse * rubEnv})`);
+              painGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+              ctx.fillStyle = painGrad;
+              ctx.fillRect(px - 100, -20, 200, 120);
               ctx.restore();
             }
 
             ctx.save();
             ctx.globalAlpha = vis;
-            ctx.shadowColor = 'rgba(4, 8, 16, 0.72)';
-            ctx.shadowBlur = 18;
-            ctx.shadowOffsetX = -8;
-            ctx.shadowOffsetY = 8;
-            ctx.translate(CANVAS_W, CANVAS_H);
-            ctx.rotate((1 - enterP) * 0.14 + exitP * 0.16 + pumpRot);
-            ctx.drawImage(handImg, drawX - CANVAS_W, drawY - CANVAS_H, handW, handH);
-            ctx.restore();
-          }
-        } else if (outcome === 'defeat' && tMs >= 3920 && tMs <= 5900) {
-          const painImg = getEndingSprite('adventurerHeadPain');
-          if (painImg) {
-            const enterP = easeOutBack((tMs - 3920) / 420);
-            const exitP = easeInOutCubic((tMs - 5180) / 650);
-            const vis = clamp01((tMs - 3920) / 120) * (1 - exitP);
-
-            // Comic sore-head rubbing & wincing tremble right after the head-bonk!
-            const rubT = Math.max(0, tMs - 4120) * 0.011;
-            const rubEnv = clamp01((tMs - 4120) / 260) * (1 - exitP);
-            const rubX = Math.cos(rubT) * 9 * rubEnv;
-            const rubY = Math.sin(rubT * 1.4) * 7 * rubEnv;
-            const rubRot = Math.sin(rubT * 1.2) * 0.025 * rubEnv;
-
-            const handW = 1020;
-            const handH = handW * (756 / 1344);
-            const targetX = CANVAS_W - handW + 46;
-            const targetY = CANVAS_H - handH + 148;
-            const drawX = targetX + (1 - enterP) * 210 + exitP * 260 + rubX;
-            const drawY = targetY + (1 - enterP) * 240 + exitP * 260 + rubY;
-
-            ctx.save();
-            ctx.globalAlpha = vis;
-            ctx.shadowColor = 'rgba(10, 4, 8, 0.76)';
+            ctx.shadowColor = 'rgba(10, 4, 8, 0.78)';
             ctx.shadowBlur = 18;
             ctx.shadowOffsetX = -6;
             ctx.shadowOffsetY = 6;
             ctx.translate(CANVAS_W, CANVAS_H);
-            ctx.rotate((1 - enterP) * 0.18 + exitP * 0.16 + rubRot);
+            ctx.rotate((1 - grabP) * 0.16 + lowerP * 0.18 + rubRot);
             ctx.drawImage(painImg, drawX - CANVAS_W, drawY - CANVAS_H, handW, handH);
             ctx.restore();
           }
         }
 
-        // Comic head-bonk impact radial burst at top-center of viewport!
+        // Comic head-bonk impact radial burst + impact star rays at top-center of viewport!
         if (bonkFlash > 0.01) {
           ctx.save();
           ctx.globalCompositeOperation = 'lighter';
           const burstGrad = ctx.createRadialGradient(
             CANVAS_W * 0.5,
-            24,
+            18,
             10,
             CANVAS_W * 0.5,
-            24,
-            420
+            18,
+            460
           );
-          burstGrad.addColorStop(0, `rgba(255, 250, 220, ${0.85 * bonkFlash})`);
-          burstGrad.addColorStop(0.35, `rgba(251, 146, 60, ${0.42 * bonkFlash})`);
-          burstGrad.addColorStop(0.7, `rgba(244, 63, 94, ${0.22 * bonkFlash})`);
+          burstGrad.addColorStop(0, `rgba(255, 252, 230, ${0.95 * bonkFlash})`);
+          burstGrad.addColorStop(0.32, `rgba(251, 146, 60, ${0.52 * bonkFlash})`);
+          burstGrad.addColorStop(0.68, `rgba(244, 63, 94, ${0.28 * bonkFlash})`);
           burstGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
           ctx.fillStyle = burstGrad;
-          ctx.fillRect(-30, -30, CANVAS_W + 60, CANVAS_H + 60);
+          ctx.fillRect(-40, -40, CANVAS_W + 80, CANVAS_H + 80);
+
+          // Crisp comic impact shock-rays radiating downward from the bonk point
+          ctx.strokeStyle = `rgba(255, 250, 215, ${0.85 * bonkFlash})`;
+          ctx.lineWidth = 4;
+          ctx.lineCap = 'round';
+          const rayCount = 9;
+          for (let i = 0; i < rayCount; i++) {
+            const ang = (Math.PI * 0.12) + (i / (rayCount - 1)) * (Math.PI * 0.76);
+            const r1 = 42 + (1 - bonkFlash) * 70;
+            const r2 = r1 + 85 + (i % 2) * 35;
+            ctx.beginPath();
+            ctx.moveTo(CANVAS_W * 0.5 + Math.cos(ang) * r1, 14 + Math.sin(ang) * r1);
+            ctx.lineTo(CANVAS_W * 0.5 + Math.cos(ang) * r2, 14 + Math.sin(ang) * r2);
+            ctx.stroke();
+          }
           ctx.restore();
         }
 
