@@ -36,7 +36,7 @@ interface DepthDustMote {
   alpha: number;
 }
 
-// Matches FunctionForgeStage's EXACT panoramic aspect-[1820/560] ratio (zero screen/ratio jump!)
+// Matches FunctionForgeStage's EXACT panoramic 1820/560 ratio (1365x420) — zero screen/ratio jump!
 const CANVAS_W = 1365;
 const CANVAS_H = 420;
 
@@ -118,7 +118,6 @@ export function FunctionForgeCinematicCamera({
       const ctx = canvas?.getContext('2d');
       if (ctx) {
         ctx.save();
-        // High-quality crisp scaling on our 2x sharpened 672x378 workshop frames eliminates blocky shimmer
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = 'high';
         ctx.fillStyle = '#090d16';
@@ -128,32 +127,44 @@ export function FunctionForgeCinematicCamera({
         const imgB = getLoadedFrame(cam.frameIndexB);
         const srcW = imgA?.naturalWidth || 672;
         const srcH = imgA?.naturalHeight || 378;
-        const rect = clampCameraViewport(
+
+        // Motion-compensated optical pan rects: imgA glides smoothly out while imgB glides in lockstep!
+        const rectA = clampCameraViewport(
           srcW,
           srcH,
           cam.zoom,
-          cam.panNormX,
+          cam.shiftNormA,
+          cam.alignY,
+          CANVAS_W,
+          CANVAS_H
+        );
+        const rectB = clampCameraViewport(
+          srcW,
+          srcH,
+          cam.zoom,
+          cam.shiftNormB,
           cam.alignY,
           CANVAS_W,
           CANVAS_H
         );
 
         if (imgA) {
-          ctx.drawImage(imgA, rect.drawX, rect.drawY, rect.drawW, rect.drawH);
+          ctx.drawImage(imgA, rectA.drawX, rectA.drawY, rectA.drawW, rectA.drawH);
         }
 
         if (imgB && cam.frameIndexB !== cam.frameIndexA && cam.frameBlend > 0.01) {
           ctx.save();
           ctx.globalAlpha = cam.frameBlend;
-          ctx.drawImage(imgB, rect.drawX, rect.drawY, rect.drawW, rect.drawH);
+          ctx.drawImage(imgB, rectB.drawX, rectB.drawY, rectB.drawW, rectB.drawH);
           ctx.restore();
         }
 
         // Subtle atmospheric fireplace hearth glow tracked to the fireplace inside the cover-fit rect
         const revealStrength = Math.max(0, Math.min(1, (cam.progress - 0.45) / 0.55));
         if (revealStrength > 0.02) {
-          const hearthX = rect.drawX + rect.drawW * 0.365;
-          const hearthY = rect.drawY + rect.drawH * 0.515;
+          const activeRect = cam.frameBlend > 0.5 ? rectB : rectA;
+          const hearthX = activeRect.drawX + activeRect.drawW * 0.365;
+          const hearthY = activeRect.drawY + activeRect.drawH * 0.515;
           const flicker =
             0.86 +
             0.14 * Math.sin(cam.ambientMs * 0.0065) * Math.cos(cam.ambientMs * 0.0029);
@@ -183,7 +194,7 @@ export function FunctionForgeCinematicCamera({
         }
 
         // 3-layer parallax forge embers / ambient workshop dust motes
-        const parallaxShiftX = cam.velocityX * 15;
+        const parallaxShiftX = cam.velocityX * 16;
         const parallaxShiftY = cam.velocityY * 260;
         ctx.save();
         for (const m of motes) {
@@ -245,8 +256,11 @@ export function FunctionForgeCinematicCamera({
         outcome === 'victory' ? 'border-emerald-400/85' : 'border-rose-500/85'
       }`}
     >
-      {/* Retains the EXACT panoramic aspect-[1820/560] ratio of the gameplay stage */}
-      <div className="relative aspect-[1820/560] w-full overflow-hidden">
+      {/* Inline aspectRatio strictly guarantees the EXACT panoramic 1820/560 gameplay stage scale & ratio */}
+      <div
+        className="relative w-full overflow-hidden"
+        style={{ aspectRatio: '1820 / 560' }}
+      >
         <canvas
           ref={canvasRef}
           width={CANVAS_W}
