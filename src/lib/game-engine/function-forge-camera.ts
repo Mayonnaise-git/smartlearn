@@ -215,11 +215,11 @@ export function stepWorkshopCamera(
   state.ambientMs += safeDt;
 
   if (state.settled) {
-    // Gentle living cinematic drift after settling so the camera never snaps to a frozen stop!
-    const t = Math.max(0, state.ambientMs - state.durationMs) * 0.00055;
-    state.zoom = 1.015 + 0.006 * Math.sin(t);
-    state.alignY = 0.34 + 0.012 * Math.sin(t * 0.75);
-    state.shiftNormA = 0.0045 * Math.sin(t * 0.6);
+    // Calm, grounded first-person micro-presence after settling (coupled 1:1 with Master Runesmith)
+    const t = Math.max(0, state.ambientMs - state.durationMs) * 0.00045;
+    state.zoom = 1.015 + 0.003 * Math.sin(t);
+    state.alignY = 0.34 + 0.005 * Math.sin(t * 0.75);
+    state.shiftNormA = 0.0022 * Math.sin(t * 0.6);
     state.shiftNormB = state.shiftNormA;
     state.velocityX = 0;
     state.velocityY = 0;
@@ -292,6 +292,29 @@ export function stepWorkshopCamera(
   }
 
   return false;
+}
+
+/**
+ * Returns the remaining horizontal optical pan (as a fraction of `drawW`) from the
+ * camera's current continuous frame to the final establishing shot.
+ * Anchoring world-space subjects (like Master Runesmith) to this offset makes them
+ * enter from the right edge of the frame at the exact angular velocity of the room
+ * so they appear physically standing in the workshop rather than fading/teleporting in.
+ */
+export function getWorkshopRemainingPanNorm(state: WorkshopCameraState): number {
+  if (state.settled) {
+    return state.shiftNormA;
+  }
+  const idxA = state.frameIndexA;
+  const rawFrac = state.frameBlend;
+  let remaining = 0;
+  if (idxA < WORKSHOP_FRAME_PAN_STEPS.length) {
+    remaining += (1 - rawFrac) * -WORKSHOP_FRAME_PAN_STEPS[idxA];
+  }
+  for (let i = idxA + 1; i < WORKSHOP_FRAME_PAN_STEPS.length; i++) {
+    remaining += -WORKSHOP_FRAME_PAN_STEPS[i];
+  }
+  return remaining;
 }
 
 /**
