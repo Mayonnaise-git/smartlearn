@@ -107,8 +107,9 @@ export type ForgeEndingSpriteKey = keyof typeof FORGE_ENDING_SPRITE_URLS;
 
 let endingSpritesPreloaded = false;
 const endingSpriteCache = new Map<ForgeEndingSpriteKey, HTMLImageElement>();
+const endingSpriteBitmapCache = new Map<ForgeEndingSpriteKey, ImageBitmap>();
 
-/** Preloads all 8 HD ending sprites (Runesmith + Adventurer POV hands) into memory */
+/** Preloads & GPU-decodes all 9 HD ending sprites into ImageBitmaps for zero-stutter 60 FPS blits */
 export function preloadForgeEndingSprites(): Map<ForgeEndingSpriteKey, HTMLImageElement> {
   if (typeof window === 'undefined') return endingSpriteCache;
   if (!endingSpritesPreloaded) {
@@ -118,13 +119,35 @@ export function preloadForgeEndingSprites(): Map<ForgeEndingSpriteKey, HTMLImage
         if (!endingSpriteCache.has(key)) {
           const img = new Image();
           img.decoding = 'async';
+          const promoteToBitmap = () => {
+            if (typeof createImageBitmap === 'function' && !endingSpriteBitmapCache.has(key)) {
+              createImageBitmap(img)
+                .then((bmp) => endingSpriteBitmapCache.set(key, bmp))
+                .catch(() => {});
+            }
+          };
+          img.onload = promoteToBitmap;
           img.src = src;
+          if (img.complete && img.naturalWidth > 0) {
+            promoteToBitmap();
+          }
           endingSpriteCache.set(key, img);
         }
       }
     );
   }
   return endingSpriteCache;
+}
+
+/** Returns a GPU-decoded ImageBitmap when ready, or the loaded HTMLImageElement fallback */
+export function getForgeEndingDrawable(
+  key: ForgeEndingSpriteKey
+): ImageBitmap | HTMLImageElement | null {
+  const bmp = endingSpriteBitmapCache.get(key);
+  if (bmp) return bmp;
+  const img = endingSpriteCache.get(key);
+  if (img && img.complete && img.naturalWidth > 0) return img;
+  return null;
 }
 
 export type WorkshopCameraPhase = 'pov' | 'pullback' | 'reveal' | 'establishing';
@@ -167,8 +190,9 @@ export const FORGE_WORKSHOP_CAMERA_FRAMES: readonly WorkshopCameraFrameAsset[] =
 
 let workshopFramesPreloaded = false;
 const workshopImageCache = new Map<string, HTMLImageElement>();
+const workshopBitmapCache = new Map<string, ImageBitmap>();
 
-/** Preloads all 16 workshop camera frames into memory without blocking gameplay */
+/** Preloads & GPU-decodes all 30 workshop camera frames into ImageBitmaps for zero-stutter 60 FPS panning */
 export function preloadWorkshopCameraFrames(): Map<string, HTMLImageElement> {
   if (typeof window === 'undefined') return workshopImageCache;
   if (!workshopFramesPreloaded) {
@@ -177,12 +201,35 @@ export function preloadWorkshopCameraFrames(): Map<string, HTMLImageElement> {
       if (!workshopImageCache.has(frame.src)) {
         const img = new Image();
         img.decoding = 'async';
-        img.src = frame.src;
-        workshopImageCache.set(frame.src, img);
+        const src = frame.src;
+        const promoteToBitmap = () => {
+          if (typeof createImageBitmap === 'function' && !workshopBitmapCache.has(src)) {
+            createImageBitmap(img)
+              .then((bmp) => workshopBitmapCache.set(src, bmp))
+              .catch(() => {});
+          }
+        };
+        img.onload = promoteToBitmap;
+        img.src = src;
+        if (img.complete && img.naturalWidth > 0) {
+          promoteToBitmap();
+        }
+        workshopImageCache.set(src, img);
       }
     }
   }
   return workshopImageCache;
+}
+
+/** Returns a GPU-decoded ImageBitmap for a workshop frame when ready, or HTMLImageElement fallback */
+export function getWorkshopFrameDrawable(
+  src: string
+): ImageBitmap | HTMLImageElement | null {
+  const bmp = workshopBitmapCache.get(src);
+  if (bmp) return bmp;
+  const img = workshopImageCache.get(src);
+  if (img && img.complete && img.naturalWidth > 0) return img;
+  return null;
 }
 
 export const FORGE_ELEMENTS: Record<ForgeElement, ForgeElementMeta> = {

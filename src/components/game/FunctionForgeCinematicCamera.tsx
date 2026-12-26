@@ -4,6 +4,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { FastForward } from 'lucide-react';
 import {
   FORGE_WORKSHOP_CAMERA_FRAMES,
+  getForgeEndingDrawable,
+  getWorkshopFrameDrawable,
   preloadForgeEndingSprites,
   preloadWorkshopCameraFrames,
   type ForgeEndingSpriteKey,
@@ -112,8 +114,8 @@ export function FunctionForgeCinematicCamera({
   };
 
   useEffect(() => {
-    const images = preloadWorkshopCameraFrames();
-    const endingSprites = preloadForgeEndingSprites();
+    preloadWorkshopCameraFrames();
+    preloadForgeEndingSprites();
     const cam = createWorkshopCamera(outcome, durationMs);
     startWorkshopCameraTransition(cam);
     cameraRef.current = cam;
@@ -121,23 +123,45 @@ export function FunctionForgeCinematicCamera({
     settledFiredRef.current = false;
     setIsSettled(false);
 
+    // Pre-bake static cinematic vignette ONCE onto an offscreen canvas (zero per-frame gradient allocation!)
+    const vignetteCanvas = document.createElement('canvas');
+    vignetteCanvas.width = CANVAS_W;
+    vignetteCanvas.height = CANVAS_H;
+    const vigCtx = vignetteCanvas.getContext('2d');
+    if (vigCtx) {
+      const vig = vigCtx.createRadialGradient(
+        CANVAS_W * 0.5,
+        CANVAS_H * 0.5,
+        CANVAS_W * 0.30,
+        CANVAS_W * 0.5,
+        CANVAS_H * 0.5,
+        CANVAS_W * 0.68
+      );
+      vig.addColorStop(0, 'rgba(0,0,0,0)');
+      vig.addColorStop(1, outcome === 'victory' ? 'rgba(5, 8, 15, 0.36)' : 'rgba(12, 4, 8, 0.54)');
+      vigCtx.fillStyle = vig;
+      vigCtx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+    }
+
     const motes = createDepthMotes();
     let rafId = 0;
     let lastNow = performance.now();
 
-    const getLoadedFrame = (idx: number): HTMLImageElement | null => {
+    const getLoadedFrame = (idx: number): ImageBitmap | HTMLImageElement | null => {
       const meta = FORGE_WORKSHOP_CAMERA_FRAMES[idx];
       if (!meta) return null;
-      const img = images.get(meta.src);
-      if (img && img.complete && img.naturalWidth > 0) return img;
-      return null;
+      return getWorkshopFrameDrawable(meta.src);
     };
 
-    const getEndingSprite = (key: ForgeEndingSpriteKey): HTMLImageElement | null => {
-      const img = endingSprites.get(key);
-      if (img && img.complete && img.naturalWidth > 0) return img;
-      return null;
+    const getDrawableDims = (d: ImageBitmap | HTMLImageElement | null): [number, number] => {
+      if (!d) return [1280, 720];
+      if ('naturalWidth' in d) return [d.naturalWidth || 1280, d.naturalHeight || 720];
+      return [d.width || 1280, d.height || 720];
     };
+
+    const canvasEl = canvasRef.current;
+    // Opaque 2D context skips DOM alpha compositing every frame for locked 60 FPS
+    const ctx = canvasEl?.getContext('2d', { alpha: false }) ?? null;
 
     const render = (now: number) => {
       const rawDt = now - lastNow;
@@ -154,12 +178,10 @@ export function FunctionForgeCinematicCamera({
         onSettledRef.current?.();
       }
 
-      const canvas = canvasRef.current;
-      const ctx = canvas?.getContext('2d');
       if (ctx) {
         ctx.save();
         ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high';
+        ctx.imageSmoothingQuality = 'medium';
         ctx.fillStyle = '#090d16';
         ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
@@ -206,8 +228,7 @@ export function FunctionForgeCinematicCamera({
 
         const imgA = getLoadedFrame(cam.frameIndexA);
         const imgB = getLoadedFrame(cam.frameIndexB);
-        const srcW = imgA?.naturalWidth || 1280;
-        const srcH = imgA?.naturalHeight || 720;
+        const [srcW, srcH] = getDrawableDims(imgA);
 
         // Motion-compensated optical pan rects: imgA glides smoothly out while imgB glides in lockstep!
         const rectA = clampCameraViewport(
@@ -275,10 +296,12 @@ export function FunctionForgeCinematicCamera({
           ctx.restore();
         }
 
-        // Background dust motes (behind Master Runesmith for true 3D depth)
+        // Background dust motes (batched in a single save/restore for zero state-stack overhead)
         const parallaxShiftX = cam.velocityX * 16;
         const parallaxShiftY = cam.velocityY * 260;
         const stepScale = dtMs / 16.67;
+        ctx.save();
+        ctx.fillStyle = outcome === 'victory' ? '#fde68a' : '#fca5a5';
         for (const m of motes) {
           m.x -= parallaxShiftX * m.depth;
           m.y += m.vy * stepScale - parallaxShiftY * m.depth;
@@ -290,13 +313,12 @@ export function FunctionForgeCinematicCamera({
           if (m.depth < 0.8) {
             const sway = Math.sin(cam.ambientMs * 0.0018 + m.phase) * 4 * m.depth;
             const twinkle = 0.55 + 0.45 * Math.sin(cam.ambientMs * 0.0032 + m.phase * 1.7);
-            ctx.save();
             ctx.globalAlpha = m.alpha * twinkle;
-            ctx.fillStyle = outcome === 'victory' ? '#fde68a' : '#fca5a5';
-            ctx.fillRect(Math.round(m.x + sway), Math.round(m.y), Math.max(1, Math.round(m.size)), Math.max(1, Math.round(m.size)));
-            ctx.restore();
+            const sz = Math.max(1, Math.round(m.size));
+            ctx.fillRect(Math.round(m.x + sway), Math.round(m.y), sz, sz);
           }
         }
+        ctx.restore();
 
         // =====================================================================
         // EMBEDDED MASTER RUNESMITH + FIRST-PERSON ADVENTURER ANIMATION LAYER
@@ -454,20 +476,12 @@ export function FunctionForgeCinematicCamera({
           ctx.fillRect(smithX, 0, baseSmithW, CANVAS_H);
           ctx.restore();
 
-          // 2) Draw pixel-locked Master Runesmith with smooth cross-dissolve between poses
+          // 2) Draw pixel-locked Master Runesmith (zero expensive shadowBlur — grounded ambient shadow handles depth at 60 FPS!)
           const drawSmithImg = (key: ForgeEndingSpriteKey, alpha: number) => {
-            const img = getEndingSprite(key);
+            const img = getForgeEndingDrawable(key);
             if (!img || alpha <= 0.005) return;
             ctx.save();
             ctx.globalAlpha = alpha;
-            // Subtle warm forge drop shadow for physical depth integration
-            ctx.shadowColor =
-              outcome === 'victory'
-                ? 'rgba(18, 10, 4, 0.68)'
-                : 'rgba(15, 4, 8, 0.78)';
-            ctx.shadowBlur = 22;
-            ctx.shadowOffsetX = -6;
-            ctx.shadowOffsetY = 6;
             if (Math.abs(smithRot) > 0.0005) {
               ctx.translate(smithCenterX, CANVAS_H);
               ctx.rotate(smithRot);
@@ -553,7 +567,7 @@ export function FunctionForgeCinematicCamera({
         // Defeat:  reflexive head-grab & tender rubbing right after the bonk!
         // ===================================================================
         if (outcome === 'victory') {
-          const handImg = getEndingSprite('adventurerHandshake');
+          const handImg = getForgeEndingDrawable('adventurerHandshake');
           // 1) Warm subtle approval shimmer right over the real interlocked clasp (4.00s -> 4.98s)
           if (tMs >= 3980 && tMs <= 5000) {
             const cEnv = Math.sin(clamp01((tMs - 3980) / 1020) * Math.PI);
@@ -589,16 +603,12 @@ export function FunctionForgeCinematicCamera({
 
               ctx.save();
               ctx.globalAlpha = vis;
-              ctx.shadowColor = 'rgba(4, 8, 16, 0.6)';
-              ctx.shadowBlur = 14;
-              ctx.shadowOffsetX = -5;
-              ctx.shadowOffsetY = 5;
               ctx.drawImage(handImg, drawX, drawY, handW, handH);
               ctx.restore();
             }
           }
         } else if (outcome === 'defeat' && tMs >= 3880 && tMs <= 5850) {
-          const painImg = getEndingSprite('adventurerHeadPain');
+          const painImg = getForgeEndingDrawable('adventurerHeadPain');
           if (painImg) {
             // Fast reflexive wince-grab straight UP to the top of the head right after impact!
             const grabP = easeOutCubic((tMs - 3880) / 300);
@@ -637,10 +647,6 @@ export function FunctionForgeCinematicCamera({
 
             ctx.save();
             ctx.globalAlpha = vis;
-            ctx.shadowColor = 'rgba(10, 4, 8, 0.78)';
-            ctx.shadowBlur = 18;
-            ctx.shadowOffsetX = -6;
-            ctx.shadowOffsetY = 6;
             ctx.translate(CANVAS_W, CANVAS_H);
             ctx.rotate((1 - grabP) * 0.16 + lowerP * 0.18 + rubRot);
             ctx.drawImage(painImg, drawX - CANVAS_W, drawY - CANVAS_H, handW, handH);
@@ -707,19 +713,8 @@ export function FunctionForgeCinematicCamera({
           ctx.fillRect(-30, -30, CANVAS_W + 60, CANVAS_H + 60);
         }
 
-        // Subtle cinematic vignette
-        const vig = ctx.createRadialGradient(
-          CANVAS_W * 0.5,
-          CANVAS_H * 0.5,
-          CANVAS_W * 0.30,
-          CANVAS_W * 0.5,
-          CANVAS_H * 0.5,
-          CANVAS_W * 0.68
-        );
-        vig.addColorStop(0, 'rgba(0,0,0,0)');
-        vig.addColorStop(1, outcome === 'victory' ? 'rgba(5, 8, 15, 0.36)' : 'rgba(12, 4, 8, 0.54)');
-        ctx.fillStyle = vig;
-        ctx.fillRect(-30, -30, CANVAS_W + 60, CANVAS_H + 60);
+        // Pre-baked cinematic vignette (1 fast GPU blit, zero per-frame gradient allocation!)
+        ctx.drawImage(vignetteCanvas, 0, 0);
 
         ctx.restore();
       }
@@ -757,7 +752,7 @@ export function FunctionForgeCinematicCamera({
           <button
             type="button"
             onClick={handleSkip}
-            className="absolute bottom-2.5 right-2.5 z-20 inline-flex items-center gap-1.5 rounded-sm border border-amber-400/70 bg-[#080d18]/85 px-3 py-1.5 font-mono text-[10px] font-black uppercase tracking-wider text-amber-200 shadow-lg backdrop-blur-xs hover:bg-amber-950/90 transition"
+            className="absolute bottom-2.5 right-2.5 z-20 inline-flex items-center gap-1.5 rounded-sm border border-amber-400/70 bg-[#080d18]/90 px-3 py-1.5 font-mono text-[10px] font-black uppercase tracking-wider text-amber-200 shadow-lg hover:bg-amber-950/95 transition"
           >
             Skip Scene <FastForward size={12} />
           </button>

@@ -173,7 +173,7 @@ export function FunctionForgeVictoryScreen({
 
   return (
     <FunctionForgeCinematicCamera outcome="victory">
-      <div className="w-full max-w-lg rounded-sm border-2 border-emerald-400/90 bg-[#06120f]/82 px-4 py-3 sm:px-5 sm:py-4 shadow-[0_12px_36px_rgba(0,0,0,0.72)] backdrop-blur-[2px]">
+      <div className="w-full max-w-lg rounded-sm border-2 border-emerald-400/90 bg-[#06120f]/90 px-4 py-3 sm:px-5 sm:py-4 shadow-[0_12px_36px_rgba(0,0,0,0.72)]">
         <div className="flex flex-col gap-2 text-center sm:text-left">
           <div className="flex flex-wrap items-center justify-center sm:justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-sm border border-emerald-300/80 bg-emerald-950/90 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-widest text-emerald-200">
@@ -258,7 +258,7 @@ export function FunctionForgeDefeatScreen({
 }: DefeatProps) {
   return (
     <FunctionForgeCinematicCamera outcome="defeat">
-      <div className="w-full max-w-lg rounded-sm border-2 border-rose-500/90 bg-[#15080c]/84 px-4 py-3 sm:px-5 sm:py-4 shadow-[0_12px_36px_rgba(0,0,0,0.78)] backdrop-blur-[2px]">
+      <div className="w-full max-w-lg rounded-sm border-2 border-rose-500/90 bg-[#15080c]/92 px-4 py-3 sm:px-5 sm:py-4 shadow-[0_12px_36px_rgba(0,0,0,0.78)]">
         <div className="flex flex-col gap-2 text-center sm:text-left">
           <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-sm border border-rose-400/85 bg-rose-950/90 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-widest text-rose-200">
