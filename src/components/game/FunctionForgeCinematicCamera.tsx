@@ -772,3 +772,339 @@ export function FunctionForgeCinematicCamera({
     </div>
   );
 }
+
+interface FunctionForgeIntroCameraProps {
+  /** When flipped true, Master Runesmith gives a quick thumbs-up and the camera pans 90° left onto the workbench POV */
+  launching: boolean;
+  /** Called the instant the reverse 90° camera pan lands on the workbench POV */
+  onPanComplete: () => void;
+  /** Briefing card rendered cleanly on the right side beside Master Runesmith */
+  children?: React.ReactNode;
+}
+
+/**
+ * First-Person Cinematic Intro Camera for Realm 04: Function Forge.
+ * Opens facing Master Runesmith standing in his living workshop (exact 1820/560 panoramic ratio).
+ * On launch, he gives a crisp Thumbs Up and the camera executes a silky 60 FPS reverse 90° pan
+ * straight onto the workbench POV, seamlessly handing off to Order #1's weapon & runestone delivery!
+ */
+export function FunctionForgeIntroCamera({
+  launching,
+  onPanComplete,
+  children,
+}: FunctionForgeIntroCameraProps) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const cameraRef = useRef<WorkshopCameraState>(
+    createWorkshopCamera('victory', 1240, 'reverse')
+  );
+  const launchingRef = useRef(launching);
+  const launchElapsedRef = useRef(0);
+  const panStartedRef = useRef(false);
+  const completedRef = useRef(false);
+  const onPanCompleteRef = useRef(onPanComplete);
+  onPanCompleteRef.current = onPanComplete;
+
+  useEffect(() => {
+    launchingRef.current = launching;
+  }, [launching]);
+
+  const handleSkipIntro = () => {
+    if (!completedRef.current) {
+      completedRef.current = true;
+      skipWorkshopCameraToEnd(cameraRef.current);
+      onPanCompleteRef.current();
+    }
+  };
+
+  useEffect(() => {
+    preloadWorkshopCameraFrames();
+    preloadForgeEndingSprites();
+
+    const cam = createWorkshopCamera('victory', 1240, 'reverse');
+    cameraRef.current = cam;
+    launchElapsedRef.current = 0;
+    panStartedRef.current = false;
+    completedRef.current = false;
+
+    const vignetteCanvas = document.createElement('canvas');
+    vignetteCanvas.width = CANVAS_W;
+    vignetteCanvas.height = CANVAS_H;
+    const vigCtx = vignetteCanvas.getContext('2d');
+    if (vigCtx) {
+      const vig = vigCtx.createRadialGradient(
+        CANVAS_W * 0.5,
+        CANVAS_H * 0.5,
+        CANVAS_W * 0.30,
+        CANVAS_W * 0.5,
+        CANVAS_H * 0.5,
+        CANVAS_W * 0.68
+      );
+      vig.addColorStop(0, 'rgba(0,0,0,0)');
+      vig.addColorStop(1, 'rgba(5, 8, 15, 0.38)');
+      vigCtx.fillStyle = vig;
+      vigCtx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+    }
+
+    const motes = createDepthMotes();
+    let rafId = 0;
+    let lastNow = performance.now();
+
+    const getLoadedFrame = (idx: number): ImageBitmap | HTMLImageElement | null => {
+      const meta = FORGE_WORKSHOP_CAMERA_FRAMES[idx];
+      if (!meta) return null;
+      return getWorkshopFrameDrawable(meta.src);
+    };
+
+    const getDrawableDims = (d: ImageBitmap | HTMLImageElement | null): [number, number] => {
+      if (!d) return [1280, 720];
+      if ('naturalWidth' in d) return [d.naturalWidth || 1280, d.naturalHeight || 720];
+      return [d.width || 1280, d.height || 720];
+    };
+
+    const canvasEl = canvasRef.current;
+    const ctx = canvasEl?.getContext('2d', { alpha: false }) ?? null;
+
+    const render = (now: number) => {
+      const rawDt = now - lastNow;
+      lastNow = now;
+      const dtMs = Math.max(0, Math.min(50, rawDt));
+
+      if (launchingRef.current) {
+        launchElapsedRef.current += dtMs;
+        // Brief 360ms proud thumbs-up beat from Master Runesmith, then silky 90° left pan onto workbench!
+        if (launchElapsedRef.current >= 360 && !panStartedRef.current) {
+          panStartedRef.current = true;
+          startWorkshopCameraTransition(cam);
+        }
+      }
+
+      const justSettled = stepWorkshopCamera(cam, dtMs);
+      if (justSettled && !completedRef.current) {
+        completedRef.current = true;
+        onPanCompleteRef.current();
+      }
+
+      if (ctx) {
+        ctx.save();
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'medium';
+        ctx.fillStyle = '#090d16';
+        ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+        const imgA = getLoadedFrame(cam.frameIndexA);
+        const imgB = getLoadedFrame(cam.frameIndexB);
+        const [srcW, srcH] = getDrawableDims(imgA);
+
+        const rectA = clampCameraViewport(
+          srcW,
+          srcH,
+          cam.zoom,
+          cam.shiftNormA,
+          cam.alignY,
+          CANVAS_W,
+          CANVAS_H
+        );
+        const rectB = clampCameraViewport(
+          srcW,
+          srcH,
+          cam.zoom,
+          cam.shiftNormB,
+          cam.alignY,
+          CANVAS_W,
+          CANVAS_H
+        );
+
+        if (imgA) {
+          ctx.drawImage(imgA, rectA.drawX, rectA.drawY, rectA.drawW, rectA.drawH);
+        }
+        if (imgB && cam.frameIndexB !== cam.frameIndexA && cam.frameBlend > 0.01) {
+          ctx.save();
+          ctx.globalAlpha = cam.frameBlend;
+          ctx.drawImage(imgB, rectB.drawX, rectB.drawY, rectB.drawW, rectB.drawH);
+          ctx.restore();
+        }
+
+        // Warm fireplace hearth glow (fades naturally as camera turns left away from the hearth toward the workbench)
+        const workshopVis = panStartedRef.current ? clamp01(1 - cam.progress * 1.45) : 1;
+        const activeRect = cam.frameBlend > 0.5 ? rectB : rectA;
+        const flicker =
+          0.86 +
+          0.14 * Math.sin(cam.ambientMs * 0.0065) * Math.cos(cam.ambientMs * 0.0029);
+
+        if (workshopVis > 0.02) {
+          const hearthX = activeRect.drawX + activeRect.drawW * 0.365;
+          const hearthY = activeRect.drawY + activeRect.drawH * 0.515;
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          const hearthGrad = ctx.createRadialGradient(hearthX, hearthY, 10, hearthX, hearthY, 240);
+          hearthGrad.addColorStop(0, `rgba(254, 215, 110, ${0.22 * workshopVis * flicker})`);
+          hearthGrad.addColorStop(0.5, `rgba(245, 158, 11, ${0.10 * workshopVis * flicker})`);
+          hearthGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = hearthGrad;
+          ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+          ctx.restore();
+        }
+
+        // Background dust motes (batched)
+        const parallaxShiftX = cam.velocityX * 16;
+        const parallaxShiftY = cam.velocityY * 260;
+        const stepScale = dtMs / 16.67;
+        ctx.save();
+        ctx.fillStyle = '#fde68a';
+        for (const m of motes) {
+          m.x -= parallaxShiftX * m.depth;
+          m.y += m.vy * stepScale - parallaxShiftY * m.depth;
+          if (m.x < -8) m.x += CANVAS_W + 16;
+          if (m.x > CANVAS_W + 8) m.x -= CANVAS_W + 16;
+          if (m.y < -8) m.y += CANVAS_H + 16;
+          if (m.y > CANVAS_H + 8) m.y -= CANVAS_H + 16;
+
+          if (m.depth < 0.8) {
+            const sway = Math.sin(cam.ambientMs * 0.0018 + m.phase) * 4 * m.depth;
+            const twinkle = 0.55 + 0.45 * Math.sin(cam.ambientMs * 0.0032 + m.phase * 1.7);
+            ctx.globalAlpha = m.alpha * twinkle;
+            const sz = Math.max(1, Math.round(m.size));
+            ctx.fillRect(Math.round(m.x + sway), Math.round(m.y), sz, sz);
+          }
+        }
+        ctx.restore();
+
+        // World-anchored Master Runesmith standing on the left third during briefing,
+        // giving a crisp Thumbs Up on launch and naturally sweeping off to the right as you turn left to the workbench!
+        const remainingPanNorm = getWorkshopRemainingPanNorm(cam);
+        const camZoomRatio = cam.zoom / 1.015;
+        const camTiltOffsetY = Math.min(4, (0.34 - cam.alignY) * 42);
+        const smithCenterX = CANVAS_W * 0.225 + remainingPanNorm * activeRect.drawW;
+        const baseSmithH = 446 * 0.96 * camZoomRatio;
+        const baseSmithW = baseSmithH * (1344 / 756);
+        const smithX = smithCenterX - baseSmithW * 0.5;
+        const smithY = CANVAS_H - baseSmithH + 16 + camTiltOffsetY;
+
+        if (smithX < CANVAS_W + 40 && smithX + baseSmithW > -40) {
+          // Grounded ambient shadow
+          ctx.save();
+          ctx.globalAlpha = 0.55;
+          const shadowGrad = ctx.createRadialGradient(
+            smithCenterX,
+            CANVAS_H * 0.64,
+            24,
+            smithCenterX,
+            CANVAS_H * 0.64,
+            baseSmithW * 0.34
+          );
+          shadowGrad.addColorStop(0, 'rgba(4, 6, 12, 0.82)');
+          shadowGrad.addColorStop(0.6, 'rgba(6, 9, 18, 0.34)');
+          shadowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = shadowGrad;
+          ctx.fillRect(smithX, 0, baseSmithW, CANVAS_H);
+          ctx.restore();
+
+          const thumbBlend = launchingRef.current
+            ? easeInOutCubic(launchElapsedRef.current / 180)
+            : 0;
+          const imgIdle = getForgeEndingDrawable('smithUndecided');
+          const imgThumb = getForgeEndingDrawable('smithThumbsUp');
+
+          if (thumbBlend <= 0.01 && imgIdle) {
+            ctx.drawImage(imgIdle, smithX, smithY, baseSmithW, baseSmithH);
+          } else if (thumbBlend >= 0.99 && imgThumb) {
+            ctx.drawImage(imgThumb, smithX, smithY, baseSmithW, baseSmithH);
+          } else {
+            if (imgIdle) {
+              ctx.save();
+              ctx.globalAlpha = 1 - thumbBlend;
+              ctx.drawImage(imgIdle, smithX, smithY, baseSmithW, baseSmithH);
+              ctx.restore();
+            }
+            if (imgThumb) {
+              ctx.save();
+              ctx.globalAlpha = thumbBlend;
+              ctx.drawImage(imgThumb, smithX, smithY, baseSmithW, baseSmithH);
+              ctx.restore();
+            }
+          }
+
+          // Quick golden glint on his thumbs-up right before you turn to the workbench!
+          if (launchingRef.current && launchElapsedRef.current >= 90 && launchElapsedRef.current <= 620) {
+            const gEnv = Math.sin(clamp01((launchElapsedRef.current - 90) / 530) * Math.PI);
+            const gx = smithCenterX - baseSmithW * 0.21;
+            const gy = smithY + baseSmithH * 0.44;
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            const glGrad = ctx.createRadialGradient(gx, gy, 2, gx, gy, 68 * (0.6 + 0.4 * gEnv));
+            glGrad.addColorStop(0, `rgba(254, 249, 195, ${0.72 * gEnv})`);
+            glGrad.addColorStop(0.45, `rgba(251, 191, 36, ${0.30 * gEnv})`);
+            glGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = glGrad;
+            ctx.fillRect(gx - 80, gy - 80, 160, 160);
+            ctx.restore();
+          }
+        }
+
+        // Foreground embers
+        ctx.save();
+        ctx.fillStyle = '#fde68a';
+        for (const m of motes) {
+          if (m.depth >= 0.8) {
+            const sway = Math.sin(cam.ambientMs * 0.0018 + m.phase) * 4 * m.depth;
+            const twinkle = 0.55 + 0.45 * Math.sin(cam.ambientMs * 0.0032 + m.phase * 1.7);
+            ctx.globalAlpha = m.alpha * twinkle;
+            const sz = Math.max(1, Math.round(m.size));
+            ctx.fillRect(Math.round(m.x + sway), Math.round(m.y), sz, sz);
+          }
+        }
+        ctx.restore();
+
+        // Pre-baked cinematic vignette
+        ctx.drawImage(vignetteCanvas, 0, 0);
+        ctx.restore();
+      }
+
+      rafId = requestAnimationFrame(render);
+    };
+
+    rafId = requestAnimationFrame(render);
+    return () => {
+      cancelAnimationFrame(rafId);
+      cancelWorkshopCamera(cam);
+    };
+  }, []);
+
+  return (
+    <div className="relative w-full overflow-hidden rounded-sm border-2 border-amber-500/85 bg-[#090d16] shadow-[0_8px_0_#04070d]">
+      {/* Exact panoramic 1820/560 gameplay stage ratio — zero screen/ratio jump into gameplay! */}
+      <div
+        className="relative w-full overflow-hidden"
+        style={{ aspectRatio: '1820 / 560' }}
+      >
+        <canvas
+          ref={canvasRef}
+          width={CANVAS_W}
+          height={CANVAS_H}
+          className="block h-full w-full"
+        />
+
+        {launching && (
+          <button
+            type="button"
+            onClick={handleSkipIntro}
+            className="absolute bottom-2.5 right-2.5 z-20 inline-flex items-center gap-1.5 rounded-sm border border-amber-400/70 bg-[#080d18]/90 px-3 py-1.5 font-mono text-[10px] font-black uppercase tracking-wider text-amber-200 shadow-lg hover:bg-amber-950/95 transition"
+          >
+            Skip <FastForward size={12} />
+          </button>
+        )}
+
+        {/* Briefing card sits cleanly on the right beside Master Runesmith, fading smoothly as you turn to the workbench */}
+        <div
+          className={`absolute inset-0 z-10 flex items-center justify-center sm:justify-end p-2.5 sm:pr-5 sm:pl-4 transition-all duration-300 ${
+            launching
+              ? 'opacity-0 translate-x-5 pointer-events-none'
+              : 'opacity-100 translate-x-0 pointer-events-auto'
+          }`}
+        >
+          {children}
+        </div>
+      </div>
+    </div>
+  );
+}

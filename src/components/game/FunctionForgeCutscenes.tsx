@@ -1,15 +1,14 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { Flame, Hammer, RotateCcw, ShieldAlert, Sparkles, Trophy, ArrowRight } from 'lucide-react';
 import type { GameDifficultyTier } from '@/lib/game-engine/types';
-import {
-  PixelCharacter,
-  type CharacterConfig,
-} from '@/components/character/PixelCharacter';
-import { FORGE_STATIC_ASSETS } from '@/lib/game-engine/function-forge-assets';
+import type { CharacterConfig } from '@/components/character/PixelCharacter';
 import { FORGE_TIERS } from '@/lib/game-engine/function-forge-bank';
-import { FunctionForgeCinematicCamera } from '@/components/game/FunctionForgeCinematicCamera';
+import {
+  FunctionForgeCinematicCamera,
+  FunctionForgeIntroCamera,
+} from '@/components/game/FunctionForgeCinematicCamera';
 
 interface IntroProps {
   tier: GameDifficultyTier;
@@ -21,130 +20,97 @@ interface IntroProps {
 
 export function FunctionForgeIntroCutscene({
   tier,
-  characterConfig,
   isAlreadyPurified = false,
   onStart,
   onExit,
 }: IntroProps) {
+  const [launching, setLaunching] = useState(false);
   const cfg = FORGE_TIERS[tier];
   const displayLabel = isAlreadyPurified
     ? `EDEN FORGE · ${tier.toUpperCase()}`
     : cfg.realmLabel;
   const displayBadgeClass = isAlreadyPurified
-    ? 'border-emerald-400/80 bg-emerald-950/85 text-emerald-200'
+    ? 'border-emerald-400/80 bg-emerald-950/90 text-emerald-200'
     : cfg.badgeClass;
   const displayTitle = isAlreadyPurified ? 'Eden Cleansing Workbench' : cfg.forgeTitle;
   const briefing = isAlreadyPurified
-    ? `Welcome to the Purified Eden Forge! Every weapon arrives bound in abyssal chains—carve ${cfg.questionCount} C++ Eden Purity runes to shatter each curse and transform every blade into a gleaming Cleansed Eden weapon!`
+    ? `Every weapon arrives bound in abyssal chains—carve ${cfg.questionCount} C++ Eden Purity runes to shatter each curse and forge gleaming Cleansed Eden blades!`
     : tier === 'easy'
-      ? 'Welcome to the Dusk Forge! Carve 10 foundational C++ function runes—signatures, void helpers, prototypes, and return values—and socket each into a freshly forged Dusk weapon.'
+      ? 'Carve 10 foundational C++ function runes—signatures, void helpers, prototypes, and return values—and socket each into a freshly forged Dusk weapon.'
       : tier === 'intermediate'
-        ? 'The Dread Forge burns hot! Master 15 intermediate C++ function trials—pass-by-reference (&), live mutations, default parameters, and overloading—to temper Dread weapons.'
-        : 'Blight corruption has reached the anvil! Forge 20 Blight runes across scope (::), pointers (->), arrays, and recursion to temper every Blight weapon!';
+        ? 'Master 15 intermediate C++ function trials—pass-by-reference (&), live mutations, default parameters, and overloading—to temper Dread weapons.'
+        : 'Forge 20 Blight runes across scope (::), pointers (->), arrays, and recursion to temper every Blight weapon at the anvil!';
 
   return (
-    <div className="relative overflow-hidden rounded-sm border-2 border-amber-500/80 bg-[#0b1220] shadow-[0_8px_0_#05080f]">
-      <div className="relative min-h-[340px] w-full overflow-hidden">
-        <img
-          src={FORGE_STATIC_ASSETS.workbenchBg}
-          alt="Function Forge Workbench"
-          className="absolute inset-0 h-full w-full object-cover"
-          style={{ imageRendering: 'pixelated' }}
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#060a14] via-[#060a14]/72 to-[#060a14]/35" />
-
-        <div className="relative z-10 flex min-h-[340px] flex-col justify-between gap-4 p-4 sm:p-7">
+    <FunctionForgeIntroCamera launching={launching} onPanComplete={onStart}>
+      <div className="w-full max-w-xl rounded-sm border-2 border-amber-500/90 bg-[#080d19]/92 px-4 py-3 sm:px-5 sm:py-4 shadow-[0_12px_36px_rgba(0,0,0,0.78)]">
+        <div className="flex flex-col gap-2">
           {/* Top badges */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex items-center gap-2 rounded-sm border border-amber-400/80 bg-amber-950/90 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-amber-200 shadow-md">
-              <Hammer size={13} /> REALM 04 · FUNCTION FORGE
-            </div>
-            <span className={`rounded-sm border px-2.5 py-1 font-mono text-[10px] font-black uppercase shadow-md ${displayBadgeClass}`}>
+            <span className="inline-flex items-center gap-1.5 rounded-sm border border-amber-400/80 bg-amber-950/90 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-widest text-amber-200">
+              <Hammer size={11} /> REALM 04 · MASTER RUNESMITH
+            </span>
+            <span
+              className={`rounded-sm border px-2 py-0.5 font-mono text-[10px] font-black uppercase ${displayBadgeClass}`}
+            >
               {displayLabel} · {cfg.questionCount} FORGES
             </span>
           </div>
 
-          {/* Center Characters + Master Runesmith Briefing */}
-          <div className="my-auto grid grid-cols-1 items-center gap-4 sm:grid-cols-12">
-            <div className="hidden sm:flex sm:col-span-3 justify-center">
-              <div className="relative flex flex-col items-center">
-                <div className="rounded-sm border-2 border-amber-400/90 bg-[#1a100a] p-0.5 shadow-[0_0_24px_rgba(245,158,11,0.3)]">
-                  <img
-                    src={FORGE_STATIC_ASSETS.professorCard}
-                    alt="Master Runesmith"
-                    className="h-36 w-36 rounded-sm object-cover"
-                    style={{ imageRendering: 'pixelated' }}
-                  />
-                </div>
-                <span className="mt-1.5 rounded-sm border border-amber-500/80 bg-[#120b07]/95 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-amber-300 shadow">
-                  Master Runesmith
-                </span>
-              </div>
-            </div>
+          {/* Title + Briefing */}
+          <div className="flex items-center gap-1.5 text-amber-300">
+            <Sparkles size={15} />
+            <h2 className="text-base sm:text-lg font-black uppercase tracking-wide text-amber-100">
+              {displayTitle}
+            </h2>
+          </div>
+          <p className="text-[11px] sm:text-xs leading-snug text-slate-200">
+            &ldquo;{briefing}&rdquo;
+          </p>
 
-            <div className="sm:col-span-6 space-y-3 rounded-sm border-2 border-amber-500/80 bg-[#080d19]/92 p-4 sm:p-5 shadow-2xl backdrop-blur-sm">
-              <div className="flex items-center gap-2 text-amber-300">
-                <Sparkles size={16} />
-                <h2 className="text-base sm:text-lg font-black uppercase tracking-wide text-amber-100">
-                  {displayTitle}
-                </h2>
-              </div>
-              <p className="text-xs sm:text-[13px] leading-relaxed text-slate-200">
-                {briefing}
-              </p>
-              <div className="flex flex-wrap gap-1.5 text-[10px] font-mono text-slate-200">
-                <span className="rounded-sm border border-amber-500/50 bg-amber-950/60 px-2 py-0.5 text-amber-200">
-                  1. Carve C++ Rune
-                </span>
-                <span className="rounded-sm border border-sky-500/50 bg-sky-950/60 px-2 py-0.5 text-sky-200">
-                  2. Socket Weapon
-                </span>
-                <span className="rounded-sm border border-emerald-500/50 bg-emerald-950/60 px-2 py-0.5 text-emerald-200">
-                  3. Stow in Chest
-                </span>
-                <span className="rounded-sm border border-slate-700 bg-slate-900/90 px-2 py-0.5 text-slate-300">
-                  3 Forge Shields
-                </span>
-                {isAlreadyPurified && (
-                  <span className="rounded-sm border border-emerald-400/80 bg-emerald-950/85 px-2 py-0.5 font-bold text-emerald-200">
-                    ★ Sanctuary Purified
-                  </span>
-                )}
-              </div>
-            </div>
-
-            <div className="hidden sm:flex sm:col-span-3 flex-col items-center">
-              <div className="relative h-32 w-28 overflow-hidden rounded-sm border-2 border-sky-400/80 bg-[#0d172a]/95 shadow-[0_0_20px_rgba(56,189,248,0.22)]">
-                <div className="absolute left-1/2 top-2 -translate-x-1/2">
-                  <PixelCharacter config={characterConfig} size={0.36} animate={true} />
-                </div>
-              </div>
-              <span className="mt-1.5 rounded-sm border border-sky-500/80 bg-[#0a1324]/95 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-sky-200 shadow">
-                Apprentice Smith
+          {/* Compact 3-Step Flow Chips */}
+          <div className="flex flex-wrap gap-1.5 text-[10px] font-mono text-slate-200">
+            <span className="rounded-sm border border-amber-500/50 bg-amber-950/65 px-2 py-0.5 text-amber-200">
+              1. Carve C++ Rune
+            </span>
+            <span className="rounded-sm border border-sky-500/50 bg-sky-950/65 px-2 py-0.5 text-sky-200">
+              2. Socket Weapon
+            </span>
+            <span className="rounded-sm border border-emerald-500/50 bg-emerald-950/65 px-2 py-0.5 text-emerald-200">
+              3. Stow in Chest
+            </span>
+            <span className="rounded-sm border border-slate-700 bg-slate-900/90 px-2 py-0.5 text-slate-300">
+              3 Forge Shields
+            </span>
+            {isAlreadyPurified && (
+              <span className="rounded-sm border border-emerald-400/80 bg-emerald-950/85 px-2 py-0.5 font-bold text-emerald-200">
+                ★ Sanctuary Purified
               </span>
-            </div>
+            )}
           </div>
 
-          {/* Bottom Controls */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          {/* Controls */}
+          <div className="mt-1 flex flex-wrap items-center justify-between gap-2 pt-1">
             <button
               type="button"
               onClick={onExit}
-              className="rounded-sm border border-slate-600 bg-slate-900/90 px-4 py-2 text-xs font-bold uppercase text-slate-200 hover:border-amber-400 hover:text-amber-200 transition"
+              disabled={launching}
+              className="rounded-sm border border-slate-600 bg-slate-900/90 px-3.5 py-1.5 text-[11px] font-bold uppercase text-slate-200 hover:border-amber-400 hover:text-amber-200 transition disabled:opacity-50"
             >
               Back to Hub
             </button>
             <button
               type="button"
-              onClick={onStart}
-              className="inline-flex items-center gap-2 rounded-sm border-2 border-amber-300 bg-amber-400 px-6 py-2.5 text-xs sm:text-sm font-black uppercase tracking-wider text-amber-950 shadow-[0_4px_0_#78350f] hover:bg-amber-300 active:translate-y-0.5 transition"
+              onClick={() => setLaunching(true)}
+              disabled={launching}
+              className="inline-flex items-center gap-2 rounded-sm border-2 border-amber-300 bg-amber-400 px-5 py-2 text-xs font-black uppercase tracking-wider text-amber-950 shadow-[0_3px_0_#78350f] hover:bg-amber-300 active:translate-y-0.5 transition disabled:opacity-60"
             >
-              <Hammer size={16} /> Begin Forging <ArrowRight size={15} />
+              <Hammer size={14} /> Begin Forging <ArrowRight size={14} />
             </button>
           </div>
         </div>
       </div>
-    </div>
+    </FunctionForgeIntroCamera>
   );
 }
 

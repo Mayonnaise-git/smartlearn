@@ -13,6 +13,7 @@ import {
 } from './function-forge-assets';
 
 export type ForgeCinematicOutcome = 'victory' | 'defeat';
+export type WorkshopCameraDirection = 'forward' | 'reverse';
 
 /**
  * 3-tap-smoothed horizontal optical pan steps (fraction of drawW) across all 29
@@ -53,6 +54,7 @@ export const WORKSHOP_FRAME_PAN_STEPS: readonly number[] = [
 
 export interface WorkshopCameraState {
   outcome: ForgeCinematicOutcome;
+  direction: WorkshopCameraDirection;
   active: boolean;
   cancelled: boolean;
   settled: boolean;
@@ -119,74 +121,82 @@ function smootherstep(t: number): number {
   return c * c * c * (c * (c * 6 - 15) + 10);
 }
 
-/** Initializes a fresh camera state matching FunctionForgeStage's exact workbench POV */
+/** Initializes a fresh camera state (forward = workbench POV -> workshop; reverse = workshop -> workbench POV) */
 export function createWorkshopCamera(
   outcome: ForgeCinematicOutcome,
-  durationMs = DEFAULT_CAMERA_DURATION_MS
+  durationMs = DEFAULT_CAMERA_DURATION_MS,
+  direction: WorkshopCameraDirection = 'forward'
 ): WorkshopCameraState {
+  const isReverse = direction === 'reverse';
+  const initFrame = isReverse ? LAST_FRAME_IDX : START_FRAME_IDX;
   return {
     outcome,
+    direction,
     active: false,
     cancelled: false,
     settled: false,
     elapsedMs: 0,
     durationMs: Math.max(600, durationMs),
     progress: 0,
-    phase: 'pov',
-    frameFloat: START_FRAME_IDX,
-    frameIndexA: START_FRAME_IDX,
-    frameIndexB: START_FRAME_IDX,
+    phase: isReverse ? 'establishing' : 'pov',
+    frameFloat: initFrame,
+    frameIndexA: initFrame,
+    frameIndexB: initFrame,
     frameBlend: 0,
     shiftNormA: 0,
     shiftNormB: 0,
-    zoom: 1.11,
-    alignY: 0.88,
+    zoom: isReverse ? 1.015 : 1.11,
+    alignY: isReverse ? 0.34 : 0.88,
     velocityX: 0,
     velocityY: 0,
     ambientMs: 0,
   };
 }
 
-/** Starts (or restarts) the cinematic pullback transition */
+/** Starts (or restarts) the cinematic pan transition */
 export function startWorkshopCameraTransition(
   state: WorkshopCameraState
 ): WorkshopCameraState {
+  const isReverse = state.direction === 'reverse';
+  const initFrame = isReverse ? LAST_FRAME_IDX : START_FRAME_IDX;
   state.active = true;
   state.cancelled = false;
   state.settled = false;
   state.elapsedMs = 0;
   state.progress = 0;
-  state.phase = 'pov';
-  state.frameFloat = START_FRAME_IDX;
-  state.frameIndexA = START_FRAME_IDX;
-  state.frameIndexB = START_FRAME_IDX;
+  state.phase = isReverse ? 'establishing' : 'pov';
+  state.frameFloat = initFrame;
+  state.frameIndexA = initFrame;
+  state.frameIndexB = initFrame;
   state.frameBlend = 0;
   state.shiftNormA = 0;
   state.shiftNormB = 0;
-  state.zoom = 1.11;
-  state.alignY = 0.88;
+  state.zoom = isReverse ? 1.015 : 1.11;
+  state.alignY = isReverse ? 0.34 : 0.88;
   state.velocityX = 0;
   state.velocityY = 0;
   return state;
 }
 
-/** Immediately settles the camera onto the final establishing shot */
+/** Immediately settles the camera onto its target end frame */
 export function skipWorkshopCameraToEnd(
   state: WorkshopCameraState
 ): WorkshopCameraState {
+  const isReverse = state.direction === 'reverse';
+  const endFrame = isReverse ? START_FRAME_IDX : LAST_FRAME_IDX;
   state.active = true;
   state.cancelled = false;
   state.elapsedMs = state.durationMs;
   state.progress = 1;
-  state.phase = 'establishing';
-  state.frameFloat = LAST_FRAME_IDX;
-  state.frameIndexA = LAST_FRAME_IDX;
-  state.frameIndexB = LAST_FRAME_IDX;
+  state.phase = isReverse ? 'pov' : 'establishing';
+  state.frameFloat = endFrame;
+  state.frameIndexA = endFrame;
+  state.frameIndexB = endFrame;
   state.frameBlend = 0;
   state.shiftNormA = 0;
   state.shiftNormB = 0;
-  state.zoom = 1.015;
-  state.alignY = 0.34;
+  state.zoom = isReverse ? 1.06 : 1.015;
+  state.alignY = isReverse ? 0.88 : 0.34;
   state.velocityX = 0;
   state.velocityY = 0;
   state.settled = true;
@@ -209,18 +219,34 @@ export function stepWorkshopCamera(
   state: WorkshopCameraState,
   dtMs: number
 ): boolean {
-  if (!state.active || state.cancelled) return false;
+  if (state.cancelled) return false;
 
   const safeDt = Math.max(0, Math.min(50, dtMs));
   state.ambientMs += safeDt;
 
+  // Idle ambient presence before a reverse intro pan has been triggered
+  if (!state.active) {
+    if (state.direction === 'reverse') {
+      const t = state.ambientMs * 0.00045;
+      state.zoom = 1.015 + 0.003 * Math.sin(t);
+      state.alignY = 0.34 + 0.005 * Math.sin(t * 0.75);
+      state.shiftNormA = 0.0022 * Math.sin(t * 0.6);
+      state.shiftNormB = state.shiftNormA;
+    }
+    return false;
+  }
+
+  const isReverse = state.direction === 'reverse';
+
   if (state.settled) {
-    // Calm, grounded first-person micro-presence after settling (coupled 1:1 with Master Runesmith)
-    const t = Math.max(0, state.ambientMs - state.durationMs) * 0.00045;
-    state.zoom = 1.015 + 0.003 * Math.sin(t);
-    state.alignY = 0.34 + 0.005 * Math.sin(t * 0.75);
-    state.shiftNormA = 0.0022 * Math.sin(t * 0.6);
-    state.shiftNormB = state.shiftNormA;
+    if (!isReverse) {
+      // Calm, grounded first-person micro-presence after settling (coupled 1:1 with Master Runesmith)
+      const t = Math.max(0, state.ambientMs - state.durationMs) * 0.00045;
+      state.zoom = 1.015 + 0.003 * Math.sin(t);
+      state.alignY = 0.34 + 0.005 * Math.sin(t * 0.75);
+      state.shiftNormA = 0.0022 * Math.sin(t * 0.6);
+      state.shiftNormB = state.shiftNormA;
+    }
     state.velocityX = 0;
     state.velocityY = 0;
     return false;
@@ -232,28 +258,38 @@ export function stepWorkshopCamera(
   const p = clamp01(state.elapsedMs / state.durationMs);
   state.progress = p;
 
-  if (p < 0.10) {
-    state.phase = 'pov';
-  } else if (p < 0.78) {
-    state.phase = 'pullback';
-  } else if (p < 0.94) {
-    state.phase = 'reveal';
+  if (isReverse) {
+    state.phase = p < 0.15 ? 'establishing' : p < 0.85 ? 'pullback' : 'pov';
+    // Pure linear reverse progression across active frames 29..5
+    state.frameFloat = LAST_FRAME_IDX - p * (LAST_FRAME_IDX - START_FRAME_IDX);
+    const midBell = Math.sin(p * Math.PI);
+    const baseZoom = 1.015 + 0.045 * easeOutCubic(p);
+    state.zoom = baseZoom + 0.135 * midBell * midBell;
+    // Smooth downward tilt from workshop (0.34) directly onto workbench POV (0.88)
+    state.alignY = 0.34 + 0.54 * easeInOutSine(p);
   } else {
-    state.phase = 'establishing';
+    if (p < 0.10) {
+      state.phase = 'pov';
+    } else if (p < 0.78) {
+      state.phase = 'pullback';
+    } else if (p < 0.94) {
+      state.phase = 'reveal';
+    } else {
+      state.phase = 'establishing';
+    }
+
+    // Pure linear frame progression across active frames 5..29
+    state.frameFloat = START_FRAME_IDX + p * (LAST_FRAME_IDX - START_FRAME_IDX);
+
+    // Dynamic zoom envelope: swells smoothly up to 1.19x during peak middle pan speed so 100%
+    // of every frame's true optical shift is unclipped (zero ghosting!), then glides cleanly to 1.015x!
+    const midBell = Math.sin(p * Math.PI);
+    const baseZoom = 1.06 - 0.045 * easeOutCubic(p);
+    state.zoom = baseZoom + 0.135 * midBell * midBell;
+
+    // Smooth upward camera tilt from workbench POV (0.88) to upper-centered workshop (0.34)
+    state.alignY = 0.88 - 0.54 * easeInOutSine(p);
   }
-
-  // Pure linear frame progression across active frames 5..29 (the GIF's own optical pan
-  // already has a natural ease-in / ease-out bell curve, so linear time avoids double-slowdown!)
-  state.frameFloat = START_FRAME_IDX + p * (LAST_FRAME_IDX - START_FRAME_IDX);
-
-  // Dynamic zoom envelope: swells smoothly up to 1.19x during peak middle pan speed so 100%
-  // of every frame's true optical shift is unclipped (zero ghosting!), then glides cleanly to 1.015x!
-  const midBell = Math.sin(p * Math.PI);
-  const baseZoom = 1.06 - 0.045 * easeOutCubic(p);
-  state.zoom = baseZoom + 0.135 * midBell * midBell;
-
-  // Smooth upward camera tilt from workbench POV (0.88) to upper-centered workshop (0.34)
-  state.alignY = 0.88 - 0.54 * easeInOutSine(p);
 
   const idxA = Math.max(START_FRAME_IDX, Math.min(LAST_FRAME_IDX, Math.floor(state.frameFloat)));
   const idxB = Math.max(START_FRAME_IDX, Math.min(LAST_FRAME_IDX, idxA + 1));
@@ -263,7 +299,7 @@ export function stepWorkshopCamera(
   state.frameIndexB = idxB;
   state.frameBlend = idxA === idxB ? 0 : rawFrac;
 
-  // 100% unclipped 60 FPS motion-compensated sub-frame optical synthesis:
+  // 100% unclipped 60 FPS motion-compensated sub-frame optical synthesis (works identically forward & reverse!):
   const stepX = idxA < WORKSHOP_FRAME_PAN_STEPS.length ? WORKSHOP_FRAME_PAN_STEPS[idxA] : 0;
   const maxSafeShift = Math.max(0, (state.zoom - 1) * 0.495);
   const clampedStep = Math.max(-maxSafeShift, Math.min(maxSafeShift, stepX));
@@ -276,16 +312,17 @@ export function stepWorkshopCamera(
   state.velocityY = safeDt > 0 ? (deltaAlign / safeDt) * 16.67 : 0;
 
   if (p >= 1) {
+    const endFrame = isReverse ? START_FRAME_IDX : LAST_FRAME_IDX;
     state.settled = true;
-    state.phase = 'establishing';
-    state.frameFloat = LAST_FRAME_IDX;
-    state.frameIndexA = LAST_FRAME_IDX;
-    state.frameIndexB = LAST_FRAME_IDX;
+    state.phase = isReverse ? 'pov' : 'establishing';
+    state.frameFloat = endFrame;
+    state.frameIndexA = endFrame;
+    state.frameIndexB = endFrame;
     state.frameBlend = 0;
     state.shiftNormA = 0;
     state.shiftNormB = 0;
-    state.zoom = 1.015;
-    state.alignY = 0.34;
+    state.zoom = isReverse ? 1.06 : 1.015;
+    state.alignY = isReverse ? 0.88 : 0.34;
     state.velocityX = 0;
     state.velocityY = 0;
     return true;
@@ -302,7 +339,10 @@ export function stepWorkshopCamera(
  * so they appear physically standing in the workshop rather than fading/teleporting in.
  */
 export function getWorkshopRemainingPanNorm(state: WorkshopCameraState): number {
-  if (state.settled) {
+  if (!state.active && state.direction === 'reverse') {
+    return state.shiftNormA;
+  }
+  if (state.settled && state.direction === 'forward') {
     return state.shiftNormA;
   }
   const idxA = state.frameIndexA;
