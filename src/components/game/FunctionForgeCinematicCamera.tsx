@@ -343,28 +343,26 @@ export function FunctionForgeCinematicCamera({
             poseB = 'smithHandshake';
             poseBlend = easeInOutCubic((tMs - 3300) / 210);
 
-            // Step slightly right-of-center & forward so his extended right hand meets the adventurer's palm cleanly
+            // Step slightly right-of-center & forward so his extended right hand is clearly framed to meet the adventurer's arm
             const reachIn = easeOutCubic((tMs - 3300) / 400);
             const reachOut = easeInOutCubic((tMs - 5050) / 520);
             const handshakeFocus = clamp01(reachIn * (1 - reachOut));
-            smithCenterX += CANVAS_W * 0.165 * handshakeFocus;
-            smithScale *= 1 + 0.065 * handshakeFocus;
+            smithCenterX += CANVAS_W * 0.06 * handshakeFocus;
+            smithScale *= 1 + 0.06 * handshakeFocus;
 
-            // Clasp engagement (4.00s -> 5.02s): interlocked grip + 2 firm real-world downward-upward shakes!
-            const claspIn = easeOutCubic((tMs - 3980) / 110);
-            const claspOut = easeInOutCubic((tMs - 4980) / 160);
+            // Clasp engagement (3.98s -> 5.00s): interlocked grip + 2 firm real-world downward-upward shakes!
+            const claspIn = easeOutCubic((tMs - 3960) / 100);
+            const claspOut = easeInOutCubic((tMs - 4980) / 140);
             handshakeClaspP = clamp01(claspIn * (1 - claspOut));
 
             if (tMs >= 4060 && tMs <= 4980) {
               // 2 firm, weighted handshake pumps (down-stroke heavier than up-stroke)
               const pumpP = (tMs - 4060) / 920;
               const pumpEnv = Math.sin(clamp01(pumpP) * Math.PI);
-              // Asymmetric real-world handshake wave: brisk firm dip down, smooth pull up
               const wave = Math.sin(pumpP * Math.PI * 4);
-              handshakePumpY = (wave * 15 + Math.max(0, wave) * 5) * pumpEnv;
-              // Master Runesmith's shoulder/torso responds subtly to the firm grip
-              smithOffsetY += handshakePumpY * 0.36;
-              smithRot = (handshakePumpY / 20) * 0.012;
+              handshakePumpY = (wave * 14 + Math.max(0, wave) * 4) * pumpEnv;
+              // Master Runesmith's arm & torso move with the firm shake; adventurer's hand locks 1:1 to smithPalmY!
+              smithOffsetY += handshakePumpY * 0.65;
             }
           }
 
@@ -556,88 +554,95 @@ export function FunctionForgeCinematicCamera({
         // ===================================================================
         // FIRST-PERSON ADVENTURER HAND OVERLAY (Real Clasped Handshake / Tending Sore Head)
         // ===================================================================
-        if (outcome === 'victory' && tMs >= 3520 && tMs <= 5650) {
+        if (outcome === 'victory' && tMs >= 3540 && tMs <= 5620) {
           const handImg = getEndingSprite('adventurerHandshake');
           const smithHandImg = getEndingSprite('smithHandshake');
           if (handImg) {
-            const reachP = easeOutCubic((tMs - 3520) / 480);
+            const reachP = easeOutCubic((tMs - 3540) / 440);
             const releaseP = easeInOutCubic((tMs - 5000) / 560);
-            const vis = clamp01((tMs - 3520) / 130) * (1 - releaseP);
+            const vis = clamp01((tMs - 3540) / 120) * (1 - releaseP);
 
             // Exact palm-to-palm target anchored to Master Runesmith's extended leather glove!
-            // In smith-handshake.webp, his palm center is at (0.245, 0.77).
-            const smithPalmX = smithX + baseSmithW * 0.245;
+            // In smith-handshake.webp, his palm/thumb-web center is at (0.252, 0.77).
+            const smithPalmX = smithX + baseSmithW * 0.252;
             const smithPalmY = smithY + baseSmithH * 0.77;
 
-            // In adventurer-handshake.webp, the adventurer's palm center is at (0.48, 0.48).
-            const handW = 1280;
+            // Natural first-person arm scale (940x529): sleeve exits cleanly off the bottom edge
+            // and palm size matches Master Runesmith's glove realistically without giant pass-through!
+            const handW = 940;
             const handH = handW * (756 / 1344);
-            const claspedX = smithPalmX - handW * 0.48;
-            const claspedY = smithPalmY - handH * 0.48;
+            // Align the adventurer's thumb-web/palm (0.49, 0.46) directly to Master Runesmith's glove palm
+            const claspedX = smithPalmX - handW * 0.49;
+            const claspedY = smithPalmY - handH * 0.46;
 
-            const drawX = claspedX + (1 - reachP) * 340 + releaseP * 360;
-            const drawY = claspedY + (1 - reachP) * 185 + releaseP * 210 + handshakePumpY;
-            const pumpRot = (handshakePumpY / 20) * 0.036;
-            // Subtle wrist pitch inward as the two palms lock into a firm grip
-            const claspTilt = -0.055 * handshakeClaspP;
+            const drawX = claspedX + (1 - reachP) * 290 + releaseP * 320;
+            const drawY = claspedY + (1 - reachP) * 170 + releaseP * 200;
 
-            // Draw the adventurer's reaching & clasping right arm
+            // Pivot gently around the adventurer's lower forearm/elbow so the palm stays 1:1 glued to Runesmith's glove!
+            const elbowPivotX = drawX + handW * 0.74;
+            const elbowPivotY = CANVAS_H + 65;
+            const reachRot = (1 - reachP) * 0.14 + releaseP * 0.16;
+            const pumpRot = (handshakePumpY / 18) * 0.015;
+
+            // Draw the adventurer's extended right arm.
+            // Once palms clasp (handshakeClaspP > 0), clip the far-left fingertips along the back edge
+            // of Master Runesmith's leather glove so his fingers wrap BEHIND the glove with ZERO pass-through!
             ctx.save();
             ctx.globalAlpha = vis;
-            ctx.shadowColor = 'rgba(4, 8, 16, 0.68)';
-            ctx.shadowBlur = 16;
-            ctx.shadowOffsetX = -6;
-            ctx.shadowOffsetY = 6;
-            ctx.translate(CANVAS_W, CANVAS_H);
-            ctx.rotate((1 - reachP) * 0.14 + releaseP * 0.16 + claspTilt + pumpRot);
-            ctx.drawImage(handImg, drawX - CANVAS_W, drawY - CANVAS_H, handW, handH);
+            if (handshakeClaspP > 0.01) {
+              const clipLeftX =
+                (smithPalmX - 38) * handshakeClaspP + (-100) * (1 - handshakeClaspP);
+              ctx.beginPath();
+              ctx.rect(clipLeftX, -40, CANVAS_W - clipLeftX + 100, CANVAS_H + 120);
+              ctx.clip();
+            }
+            ctx.shadowColor = 'rgba(4, 8, 16, 0.65)';
+            ctx.shadowBlur = 14;
+            ctx.shadowOffsetX = -5;
+            ctx.shadowOffsetY = 5;
+            ctx.translate(elbowPivotX, elbowPivotY);
+            ctx.rotate(reachRot + pumpRot);
+            ctx.drawImage(handImg, drawX - elbowPivotX, drawY - elbowPivotY, handW, handH);
             ctx.restore();
 
             // TRUE INTERLOCKING HANDSHAKE LAYER:
-            // Once palms meet (handshakeClaspP > 0), composite Master Runesmith's leather-gloved
-            // thumb & lower fingers OVER the adventurer's palm so their hands physically interlock!
+            // Composite Master Runesmith's leather-gloved thumb & wrapped fingers OVER the adventurer's palm
+            // so both hands visibly grip each other in lockstep!
             if (smithHandImg && handshakeClaspP > 0.01) {
               ctx.save();
               ctx.globalAlpha = handshakeClaspP * vis;
-              // Soft clip around Master Runesmith's leather glove fingers & thumb
+              // Tight clip around Master Runesmith's leather glove palm & thumb (excludes his torso/arm)
               ctx.beginPath();
               ctx.ellipse(
-                smithPalmX + 6,
-                smithPalmY + 8 + handshakePumpY * 0.64,
-                baseSmithW * 0.068,
-                baseSmithH * 0.135,
-                -0.18,
+                smithPalmX - 4,
+                smithPalmY + 4,
+                baseSmithW * 0.058,
+                baseSmithH * 0.125,
+                -0.22,
                 0,
                 Math.PI * 2
               );
               ctx.clip();
-              // Contact shadow where leather glove wraps over the adventurer's hand
               ctx.shadowColor = 'rgba(18, 10, 4, 0.72)';
-              ctx.shadowBlur = 8;
-              ctx.shadowOffsetX = 3;
-              ctx.shadowOffsetY = 3;
-              ctx.drawImage(
-                smithHandImg,
-                smithX,
-                smithY + handshakePumpY * 0.64,
-                baseSmithW,
-                baseSmithH
-              );
+              ctx.shadowBlur = 6;
+              ctx.shadowOffsetX = 2;
+              ctx.shadowOffsetY = 2;
+              ctx.drawImage(smithHandImg, smithX, smithY, baseSmithW, baseSmithH);
               ctx.restore();
 
               // Warm subtle approval shimmer right at the clasped hands
-              const cEnv = Math.sin(clamp01((tMs - 4000) / 1020) * Math.PI);
+              const cEnv = Math.sin(clamp01((tMs - 4000) / 1000) * Math.PI);
               if (cEnv > 0.02) {
                 ctx.save();
                 ctx.globalCompositeOperation = 'lighter';
-                const cx = smithPalmX + 4;
-                const cy = smithPalmY + handshakePumpY * 0.65;
-                const claspGrad = ctx.createRadialGradient(cx, cy, 4, cx, cy, 78);
-                claspGrad.addColorStop(0, `rgba(254, 240, 138, ${0.42 * cEnv})`);
-                claspGrad.addColorStop(0.55, `rgba(52, 211, 153, ${0.16 * cEnv})`);
+                const cx = smithPalmX + 2;
+                const cy = smithPalmY + 2;
+                const claspGrad = ctx.createRadialGradient(cx, cy, 4, cx, cy, 72);
+                claspGrad.addColorStop(0, `rgba(254, 240, 138, ${0.38 * cEnv})`);
+                claspGrad.addColorStop(0.55, `rgba(52, 211, 153, ${0.14 * cEnv})`);
                 claspGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
                 ctx.fillStyle = claspGrad;
-                ctx.fillRect(cx - 85, cy - 85, 170, 170);
+                ctx.fillRect(cx - 80, cy - 80, 160, 160);
                 ctx.restore();
               }
             }
