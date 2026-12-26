@@ -27,7 +27,10 @@ import {
   generateFunctionForgeRun,
   type GeneratedForgeOrder,
 } from '@/lib/game-engine/function-forge-bank';
-import { preloadWorkshopCameraFrames } from '@/lib/game-engine/function-forge-assets';
+import {
+  preloadForgeEndingSprites,
+  preloadWorkshopCameraFrames,
+} from '@/lib/game-engine/function-forge-assets';
 import {
   FunctionForgeStage,
   type ForgeStageAnimState,
@@ -108,6 +111,7 @@ export function FunctionForgeGame({
   // Preload all 16 cinematic workshop pullback frames in background so Victory/Defeat transitions start with 0ms stutter
   useEffect(() => {
     preloadWorkshopCameraFrames();
+    preloadForgeEndingSprites();
   }, []);
 
   // Stop any lingering BGM on unmount

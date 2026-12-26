@@ -80,7 +80,50 @@ export const FORGE_STATIC_ASSETS = {
   professorCard: '/images/prof-smith-card.png',
   realmCursedThumb: '/images/realms/function-forge-easy-cursed.png',
   realmPurifiedThumb: '/images/realms/function-forge-easy-purified.png',
+  endingSmithUndecided: '/images/function-forge/endings/smith-undecided.webp',
+  endingSmithThumbsUp: '/images/function-forge/endings/smith-thumbs-up.webp',
+  endingSmithHandshake: '/images/function-forge/endings/smith-handshake.webp',
+  endingAdventurerHandshake: '/images/function-forge/endings/adventurer-handshake.webp',
+  endingSmithPissed: '/images/function-forge/endings/smith-pissed.webp',
+  endingSmithThumbsDown: '/images/function-forge/endings/smith-thumbs-down.webp',
+  endingSmithBonk: '/images/function-forge/endings/smith-bonk.webp',
+  endingAdventurerHeadPain: '/images/function-forge/endings/adventurer-head-pain.webp',
 } as const;
+
+export const FORGE_ENDING_SPRITE_URLS = {
+  smithUndecided: FORGE_STATIC_ASSETS.endingSmithUndecided,
+  smithThumbsUp: FORGE_STATIC_ASSETS.endingSmithThumbsUp,
+  smithHandshake: FORGE_STATIC_ASSETS.endingSmithHandshake,
+  adventurerHandshake: FORGE_STATIC_ASSETS.endingAdventurerHandshake,
+  smithPissed: FORGE_STATIC_ASSETS.endingSmithPissed,
+  smithThumbsDown: FORGE_STATIC_ASSETS.endingSmithThumbsDown,
+  smithBonk: FORGE_STATIC_ASSETS.endingSmithBonk,
+  adventurerHeadPain: FORGE_STATIC_ASSETS.endingAdventurerHeadPain,
+} as const;
+
+export type ForgeEndingSpriteKey = keyof typeof FORGE_ENDING_SPRITE_URLS;
+
+let endingSpritesPreloaded = false;
+const endingSpriteCache = new Map<ForgeEndingSpriteKey, HTMLImageElement>();
+
+/** Preloads all 8 HD ending sprites (Runesmith + Adventurer POV hands) into memory */
+export function preloadForgeEndingSprites(): Map<ForgeEndingSpriteKey, HTMLImageElement> {
+  if (typeof window === 'undefined') return endingSpriteCache;
+  if (!endingSpritesPreloaded) {
+    endingSpritesPreloaded = true;
+    (Object.entries(FORGE_ENDING_SPRITE_URLS) as [ForgeEndingSpriteKey, string][]).forEach(
+      ([key, src]) => {
+        if (!endingSpriteCache.has(key)) {
+          const img = new Image();
+          img.decoding = 'async';
+          img.src = src;
+          endingSpriteCache.set(key, img);
+        }
+      }
+    );
+  }
+  return endingSpriteCache;
+}
 
 export type WorkshopCameraPhase = 'pov' | 'pullback' | 'reveal' | 'establishing';
 
