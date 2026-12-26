@@ -83,8 +83,8 @@ export interface ClampedCameraRect {
 const FRAME_COUNT = FORGE_WORKSHOP_CAMERA_FRAMES.length;
 const LAST_FRAME_IDX = FRAME_COUNT - 1;
 
-/** Smooth, cinematic 3.1s duration for both Victory and Defeat */
-export const DEFAULT_CAMERA_DURATION_MS = 3100;
+/** Smooth, cinematic 2.8s duration across all 30 native GIF frames */
+export const DEFAULT_CAMERA_DURATION_MS = 2800;
 
 function clamp01(v: number): number {
   return Math.max(0, Math.min(1, v));
@@ -125,8 +125,8 @@ export function createWorkshopCamera(
     frameBlend: 0,
     shiftNormA: 0,
     shiftNormB: 0,
-    zoom: 1.12,
-    alignY: 0.90,
+    zoom: 1.04,
+    alignY: 0.88,
     velocityX: 0,
     velocityY: 0,
     ambientMs: 0,
@@ -149,8 +149,8 @@ export function startWorkshopCameraTransition(
   state.frameBlend = 0;
   state.shiftNormA = 0;
   state.shiftNormB = 0;
-  state.zoom = 1.12;
-  state.alignY = 0.90;
+  state.zoom = 1.04;
+  state.alignY = 0.88;
   state.velocityX = 0;
   state.velocityY = 0;
   return state;
@@ -172,7 +172,7 @@ export function skipWorkshopCameraToEnd(
   state.shiftNormA = 0;
   state.shiftNormB = 0;
   state.zoom = 1;
-  state.alignY = 0.50;
+  state.alignY = 0.34;
   state.velocityX = 0;
   state.velocityY = 0;
   state.settled = true;
@@ -222,18 +222,18 @@ export function stepWorkshopCamera(
     state.phase = 'establishing';
   }
 
-  // Smooth continuous travel across all 16 frames
-  const travelT = easeInOutSine(clamp01((p - 0.04) / 0.88));
+  // Smooth continuous travel across all 30 native pan frames
+  const travelT = easeInOutSine(clamp01((p - 0.03) / 0.91));
   state.frameFloat = travelT * LAST_FRAME_IDX;
 
-  // Keep 1.12x zoom slack during active optical pan so shifted frames NEVER expose empty edges,
-  // then smoothly ease out to 1.00x during the final establishing settle!
-  const settleZoomT = easeOutCubic(clamp01((p - 0.76) / 0.24));
-  state.zoom = 1.12 - 0.12 * settleZoomT;
+  // Gentle uniform pullback ease (1.04 -> 1.00) with zero distortion
+  const settleZoomT = easeOutCubic(p);
+  state.zoom = 1.04 - 0.04 * settleZoomT;
 
-  // Smooth physical upward camera tilt from workbench POV (0.90) to centered wide workshop (0.50)
-  const tiltT = smootherstep(clamp01((p - 0.08) / 0.86));
-  state.alignY = 0.90 - 0.40 * tiltT;
+  // Smooth upward camera tilt from workbench POV (0.88) to upper-centered workshop (0.34)
+  // cleanly framing out the bottom table edge so no second table appears!
+  const tiltT = smootherstep(clamp01((p - 0.10) / 0.82));
+  state.alignY = 0.88 - 0.54 * tiltT;
 
   const idxA = Math.max(0, Math.min(LAST_FRAME_IDX, Math.floor(state.frameFloat)));
   const idxB = Math.max(0, Math.min(LAST_FRAME_IDX, idxA + 1));
@@ -243,16 +243,9 @@ export function stepWorkshopCamera(
   state.frameIndexA = idxA;
   state.frameIndexB = idxB;
   state.frameBlend = blend;
-
-  // Motion-compensated optical shift:
-  // imgA glides along the pan vector by (rawFrac * step), while imgB arrives from (-1 + rawFrac) * step
-  // so matching workshop features overlap cleanly during the crossfade!
-  const stepX = idxA < WORKSHOP_FRAME_PAN_STEPS.length ? WORKSHOP_FRAME_PAN_STEPS[idxA] : 0;
-  // Scale shift down gracefully as zoom settles toward 1.0 so we stay 100% inside safe horizontal slack
-  const maxSafeShift = Math.max(0, (state.zoom - 1) * 0.48);
-  const clampedStep = Math.max(-maxSafeShift, Math.min(maxSafeShift, stepX * 0.55));
-  state.shiftNormA = idxA === idxB ? 0 : rawFrac * clampedStep;
-  state.shiftNormB = idxA === idxB ? 0 : (rawFrac - 1) * clampedStep;
+  // Native 30-frame GIF already encodes true continuous camera motion (zero artificial shift needed)
+  state.shiftNormA = 0;
+  state.shiftNormB = 0;
 
   const deltaFrame = state.frameFloat - prevFrameFloat;
   const deltaAlign = state.alignY - prevAlignY;
@@ -269,7 +262,7 @@ export function stepWorkshopCamera(
     state.shiftNormA = 0;
     state.shiftNormB = 0;
     state.zoom = 1;
-    state.alignY = 0.50;
+    state.alignY = 0.34;
     state.velocityX = 0;
     state.velocityY = 0;
     return true;
