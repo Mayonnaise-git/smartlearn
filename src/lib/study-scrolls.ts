@@ -258,7 +258,7 @@ int main() {
   },
   cp1_arrays: {
     topicId: 'cp1_arrays',
-    realmTitle: 'Array Catacombs',
+    realmTitle: 'Array Apothecary',
     cloCode: 'CLO5',
     summary:
       'Arrays store a fixed-size sequence of elements of the same type in contiguous memory blocks, accessed in O(1) time via zero-based indices [0] through [n - 1].',
@@ -1156,7 +1156,7 @@ for (int i = 1; i < 4; i++) {
     cloCode: 'CLO5',
     lessonTitle: 'Week 16 · Multi-Dimensional (2D) Arrays & Finals Synthesis',
     notesSummary:
-      'Week 16 Lecture Notes (CLO5): Model tables and grids using 2D arrays (grid[row][col]) with nested for loops and complete the Array Catacombs readiness checklist.',
+      'Week 16 Lecture Notes (CLO5): Model tables and grids using 2D arrays (grid[row][col]) with nested for loops and complete the Array Apothecary readiness checklist.',
     codeSnippet: `int grid[2][3] = {{1, 2, 3}, {4, 5, 6}};
 for (int r = 0; r < 2; r++) {
     for (int c = 0; c < 3; c++) cout << grid[r][c] << " ";

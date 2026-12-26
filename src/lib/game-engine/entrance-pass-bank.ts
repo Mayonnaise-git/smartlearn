@@ -164,7 +164,7 @@ export const REALM_PROFESSORS: Record<Cp1TopicId, RealmProfessorProfile> = {
   },
   cp1_arrays: {
     name: 'Grand Astral Archivist',
-    title: 'Array Catacombs Oracle',
+    title: 'Array Apothecary Maestro',
     iconImage: '/images/prof-archivist-icon.png',
     cardImage: '/images/prof-archivist-card.png',
     hallImage: '/images/entrance-exam-archivist.jpg',
@@ -187,7 +187,7 @@ export const REALM_PROFESSORS: Record<Cp1TopicId, RealmProfessorProfile> = {
     ],
     wrongLines: [
       'Oh! A sneaky index slipped past? Worry not—this diagnostic merely lights our study map!',
-      'Arrays hold many hidden stars—we shall explore that exact concept in the Catacombs!',
+      'Arrays hold many hidden notes—we shall explore that exact concept in the Apothecary!',
       'A curious guess! Take this little archive note with thee to the next scroll!',
       'No discouragement here, dear scholar—discovering gaps is how mastery begins!',
     ],

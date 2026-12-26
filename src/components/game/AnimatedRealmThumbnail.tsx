@@ -479,14 +479,14 @@ export const REALM_THUMBNAIL_ASSETS: Partial<Record<string, RealmThumbnailSet>> 
   },
   cp1_arrays: {
     cursed: {
-      easy: '/images/realms/array-catacombs-easy-cursed.png',
-      intermediate: '/images/realms/array-catacombs-intermediate-cursed.png',
-      advanced: '/images/realms/array-catacombs-advanced-cursed.png',
+      easy: '/images/realms/array-apothecary-easy-cursed.png',
+      intermediate: '/images/realms/array-apothecary-intermediate-cursed.png',
+      advanced: '/images/realms/array-apothecary-advanced-cursed.png',
     },
     purified: {
-      easy: '/images/realms/array-catacombs-easy-purified.png',
-      intermediate: '/images/realms/array-catacombs-intermediate-purified.png',
-      advanced: '/images/realms/array-catacombs-advanced-purified.png',
+      easy: '/images/realms/array-apothecary-easy-purified.png',
+      intermediate: '/images/realms/array-apothecary-intermediate-purified.png',
+      advanced: '/images/realms/array-apothecary-advanced-purified.png',
     },
   },
 };

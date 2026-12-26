@@ -106,7 +106,7 @@ export const CANONICAL_TOPICS: Topic[] = [
     name: 'Arrays & Memory Blocks',
     description: 'Linear arrays, indexing, boundary checks, zero-indexing, and multidimensional matrix storage.',
     order_index: 5,
-    realm_title: 'Array Catacombs',
+    realm_title: 'Array Apothecary',
     icon_name: 'Layers',
   },
 ];
