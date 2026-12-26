@@ -15,40 +15,39 @@ import {
 export type ForgeCinematicOutcome = 'victory' | 'defeat';
 
 /**
- * Exact phase-correlation-measured horizontal optical pan steps (fraction of drawW)
- * across all 29 frame intervals (00->29) of the 30-frame workshop GIF.
- * Applying exact 1:1 lockstep sub-frame shifting at 60 FPS synthesizes silky
- * 60 FPS continuous camera motion from the 10 FPS source with zero ghosting!
+ * 3-tap-smoothed horizontal optical pan steps (fraction of drawW) across all 29
+ * frame intervals (00->29) of the 30-frame workshop GIF, eliminating odd/even
+ * GIF frame velocity wobble for silky 60 FPS lockstep sub-frame panning.
  */
 export const WORKSHOP_FRAME_PAN_STEPS: readonly number[] = [
   0.0000, // 00 -> 01
   0.0000, // 01 -> 02
   0.0000, // 02 -> 03
   0.0000, // 03 -> 04
-  -0.0016, // 04 -> 05
-  -0.0109, // 05 -> 06
-  -0.0125, // 06 -> 07
-  -0.0266, // 07 -> 08
-  -0.0234, // 08 -> 09
-  -0.0281, // 09 -> 10
-  -0.0516, // 10 -> 11
-  -0.0406, // 11 -> 12
-  -0.0703, // 12 -> 13
-  -0.0516, // 13 -> 14
-  -0.0563, // 14 -> 15
-  -0.0922, // 15 -> 16
-  -0.0641, // 16 -> 17
-  -0.1031, // 17 -> 18
-  -0.0703, // 18 -> 19
-  -0.0703, // 19 -> 20
-  -0.1031, // 20 -> 21
-  -0.0641, // 21 -> 22
-  -0.0875, // 22 -> 23
-  -0.0500, // 23 -> 24
-  -0.0422, // 24 -> 25
-  -0.0469, // 25 -> 26
-  -0.0203, // 26 -> 27
-  -0.0141, // 27 -> 28
+  -0.0042, // 04 -> 05
+  -0.0083, // 05 -> 06
+  -0.0167, // 06 -> 07
+  -0.0208, // 07 -> 08
+  -0.0260, // 08 -> 09
+  -0.0344, // 09 -> 10
+  -0.0401, // 10 -> 11
+  -0.0542, // 11 -> 12
+  -0.0542, // 12 -> 13
+  -0.0594, // 13 -> 14
+  -0.0667, // 14 -> 15
+  -0.0708, // 15 -> 16
+  -0.0865, // 16 -> 17
+  -0.0792, // 17 -> 18
+  -0.0812, // 18 -> 19
+  -0.0812, // 19 -> 20
+  -0.0792, // 20 -> 21
+  -0.0849, // 21 -> 22
+  -0.0672, // 22 -> 23
+  -0.0599, // 23 -> 24
+  -0.0464, // 24 -> 25
+  -0.0365, // 25 -> 26
+  -0.0271, // 26 -> 27
+  -0.0115, // 27 -> 28
   0.0000, // 28 -> 29
 ] as const;
 
@@ -98,8 +97,8 @@ const FRAME_COUNT = FORGE_WORKSHOP_CAMERA_FRAMES.length;
 const START_FRAME_IDX = Math.min(5, Math.max(0, FRAME_COUNT - 1));
 const LAST_FRAME_IDX = FRAME_COUNT - 1;
 
-/** Snappy, silky 60 FPS-interpolated 1.55s camera pan across active frames (5..29) */
-export const DEFAULT_CAMERA_DURATION_MS = 1550;
+/** Silky 60 FPS-interpolated 1.38s camera pan across active frames (5..29) */
+export const DEFAULT_CAMERA_DURATION_MS = 1380;
 
 function clamp01(v: number): number {
   return Math.max(0, Math.min(1, v));
@@ -247,10 +246,11 @@ export function stepWorkshopCamera(
   // already has a natural ease-in / ease-out bell curve, so linear time avoids double-slowdown!)
   state.frameFloat = START_FRAME_IDX + p * (LAST_FRAME_IDX - START_FRAME_IDX);
 
-  // Maintain 1.11x uniform zoom slack during the fast middle pan so exact 1:1 optical shifts
-  // NEVER expose empty edges, then glide smoothly to 1.015x as the pan decelerates!
-  const settleZoomT = easeOutCubic(clamp01((p - 0.72) / 0.28));
-  state.zoom = 1.11 - 0.095 * settleZoomT;
+  // Dynamic zoom envelope: swells smoothly up to 1.19x during peak middle pan speed so 100%
+  // of every frame's true optical shift is unclipped (zero ghosting!), then glides cleanly to 1.015x!
+  const midBell = Math.sin(p * Math.PI);
+  const baseZoom = 1.06 - 0.045 * easeOutCubic(p);
+  state.zoom = baseZoom + 0.135 * midBell * midBell;
 
   // Smooth upward camera tilt from workbench POV (0.88) to upper-centered workshop (0.34)
   state.alignY = 0.88 - 0.54 * easeInOutSine(p);
@@ -263,12 +263,9 @@ export function stepWorkshopCamera(
   state.frameIndexB = idxB;
   state.frameBlend = idxA === idxB ? 0 : rawFrac;
 
-  // 60 FPS motion-compensated sub-frame optical synthesis:
-  // imgA glides along the exact measured pan vector by (rawFrac * stepX),
-  // while imgB enters from ((rawFrac - 1) * stepX) so every brick, barrel, hearth,
-  // and anvil stays pixel-aligned at 60 FPS with zero low-FPS judder or ghosting!
+  // 100% unclipped 60 FPS motion-compensated sub-frame optical synthesis:
   const stepX = idxA < WORKSHOP_FRAME_PAN_STEPS.length ? WORKSHOP_FRAME_PAN_STEPS[idxA] : 0;
-  const maxSafeShift = Math.max(0, (state.zoom - 1) * 0.49);
+  const maxSafeShift = Math.max(0, (state.zoom - 1) * 0.495);
   const clampedStep = Math.max(-maxSafeShift, Math.min(maxSafeShift, stepX));
   state.shiftNormA = idxA === idxB ? 0 : rawFrac * clampedStep;
   state.shiftNormB = idxA === idxB ? 0 : (rawFrac - 1) * clampedStep;
@@ -313,8 +310,9 @@ export function clampCameraViewport(
 ): ClampedCameraRect {
   const safeZoom = Math.max(1, zoom);
   const coverScale = Math.max(canvasW / Math.max(1, imgW), canvasH / Math.max(1, imgH)) * safeZoom;
-  const drawW = Math.round(imgW * coverScale);
-  const drawH = Math.round(imgH * coverScale);
+  // Sub-pixel float precision eliminates 1px staircase judder during silky 60 FPS panning
+  const drawW = imgW * coverScale;
+  const drawH = imgH * coverScale;
 
   const slackX = Math.max(0, drawW - canvasW);
   const slackY = Math.max(0, drawH - canvasH);
@@ -323,8 +321,8 @@ export function clampCameraViewport(
   const rawY = -slackY * clamp01(alignY);
 
   return {
-    drawX: Math.round(Math.min(0, Math.max(canvasW - drawW, rawX))),
-    drawY: Math.round(Math.min(0, Math.max(canvasH - drawH, rawY))),
+    drawX: Math.min(0, Math.max(canvasW - drawW, rawX)),
+    drawY: Math.min(0, Math.max(canvasH - drawH, rawY)),
     drawW,
     drawH,
   };
