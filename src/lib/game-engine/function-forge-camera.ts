@@ -81,10 +81,11 @@ export interface ClampedCameraRect {
 }
 
 const FRAME_COUNT = FORGE_WORKSHOP_CAMERA_FRAMES.length;
+const START_FRAME_IDX = Math.min(4, Math.max(0, FRAME_COUNT - 1));
 const LAST_FRAME_IDX = FRAME_COUNT - 1;
 
-/** Smooth, cinematic 2.8s duration across all 30 native GIF frames */
-export const DEFAULT_CAMERA_DURATION_MS = 2800;
+/** Smooth, continuous 2.45s camera pan across the active frames (4..29) */
+export const DEFAULT_CAMERA_DURATION_MS = 2450;
 
 function clamp01(v: number): number {
   return Math.max(0, Math.min(1, v));
@@ -119,13 +120,13 @@ export function createWorkshopCamera(
     durationMs: Math.max(600, durationMs),
     progress: 0,
     phase: 'pov',
-    frameFloat: 0,
-    frameIndexA: 0,
-    frameIndexB: 0,
+    frameFloat: START_FRAME_IDX,
+    frameIndexA: START_FRAME_IDX,
+    frameIndexB: START_FRAME_IDX,
     frameBlend: 0,
     shiftNormA: 0,
     shiftNormB: 0,
-    zoom: 1.04,
+    zoom: 1.045,
     alignY: 0.88,
     velocityX: 0,
     velocityY: 0,
@@ -143,13 +144,13 @@ export function startWorkshopCameraTransition(
   state.elapsedMs = 0;
   state.progress = 0;
   state.phase = 'pov';
-  state.frameFloat = 0;
-  state.frameIndexA = 0;
-  state.frameIndexB = 0;
+  state.frameFloat = START_FRAME_IDX;
+  state.frameIndexA = START_FRAME_IDX;
+  state.frameIndexB = START_FRAME_IDX;
   state.frameBlend = 0;
   state.shiftNormA = 0;
   state.shiftNormB = 0;
-  state.zoom = 1.04;
+  state.zoom = 1.045;
   state.alignY = 0.88;
   state.velocityX = 0;
   state.velocityY = 0;
@@ -171,7 +172,7 @@ export function skipWorkshopCameraToEnd(
   state.frameBlend = 0;
   state.shiftNormA = 0;
   state.shiftNormB = 0;
-  state.zoom = 1;
+  state.zoom = 1.015;
   state.alignY = 0.34;
   state.velocityX = 0;
   state.velocityY = 0;
@@ -201,6 +202,12 @@ export function stepWorkshopCamera(
   state.ambientMs += safeDt;
 
   if (state.settled) {
+    // Gentle living cinematic drift after settling so the camera never snaps to a frozen stop!
+    const t = Math.max(0, state.ambientMs - state.durationMs) * 0.00055;
+    state.zoom = 1.015 + 0.006 * Math.sin(t);
+    state.alignY = 0.34 + 0.012 * Math.sin(t * 0.75);
+    state.shiftNormA = 0.0045 * Math.sin(t * 0.6);
+    state.shiftNormB = state.shiftNormA;
     state.velocityX = 0;
     state.velocityY = 0;
     return false;
@@ -212,38 +219,35 @@ export function stepWorkshopCamera(
   const p = clamp01(state.elapsedMs / state.durationMs);
   state.progress = p;
 
-  if (p < 0.12) {
+  if (p < 0.10) {
     state.phase = 'pov';
   } else if (p < 0.78) {
     state.phase = 'pullback';
-  } else if (p < 0.92) {
+  } else if (p < 0.94) {
     state.phase = 'reveal';
   } else {
     state.phase = 'establishing';
   }
 
-  // Smooth continuous travel across all 30 native pan frames
-  const travelT = easeInOutSine(clamp01((p - 0.03) / 0.91));
-  state.frameFloat = travelT * LAST_FRAME_IDX;
+  // Constant-velocity continuous glide across active frames 4..29 (zero start pause, zero per-frame micro-stops!)
+  // Uses a very gentle tail ease so the camera glides organically into the living drift without snapping
+  const travelT = 0.82 * p + 0.18 * easeOutCubic(p);
+  state.frameFloat = START_FRAME_IDX + travelT * (LAST_FRAME_IDX - START_FRAME_IDX);
 
-  // Gentle uniform pullback ease (1.04 -> 1.00) with zero distortion
-  const settleZoomT = easeOutCubic(p);
-  state.zoom = 1.04 - 0.04 * settleZoomT;
+  // Smooth uniform pullback (1.045 -> 1.015) matching the settled living drift baseline
+  state.zoom = 1.045 - 0.030 * easeOutCubic(p);
 
   // Smooth upward camera tilt from workbench POV (0.88) to upper-centered workshop (0.34)
-  // cleanly framing out the bottom table edge so no second table appears!
-  const tiltT = smootherstep(clamp01((p - 0.10) / 0.82));
-  state.alignY = 0.88 - 0.54 * tiltT;
+  state.alignY = 0.88 - 0.54 * easeInOutSine(p);
 
-  const idxA = Math.max(0, Math.min(LAST_FRAME_IDX, Math.floor(state.frameFloat)));
-  const idxB = Math.max(0, Math.min(LAST_FRAME_IDX, idxA + 1));
+  const idxA = Math.max(START_FRAME_IDX, Math.min(LAST_FRAME_IDX, Math.floor(state.frameFloat)));
+  const idxB = Math.max(START_FRAME_IDX, Math.min(LAST_FRAME_IDX, idxA + 1));
   const rawFrac = state.frameFloat - idxA;
-  const blend = idxA === idxB ? 0 : smootherstep(rawFrac);
 
   state.frameIndexA = idxA;
   state.frameIndexB = idxB;
-  state.frameBlend = blend;
-  // Native 30-frame GIF already encodes true continuous camera motion (zero artificial shift needed)
+  // Linear inter-frame blend keeps constant motion velocity across frame boundaries (eliminates 0.1s stops!)
+  state.frameBlend = idxA === idxB ? 0 : rawFrac;
   state.shiftNormA = 0;
   state.shiftNormB = 0;
 
@@ -261,7 +265,7 @@ export function stepWorkshopCamera(
     state.frameBlend = 0;
     state.shiftNormA = 0;
     state.shiftNormB = 0;
-    state.zoom = 1;
+    state.zoom = 1.015;
     state.alignY = 0.34;
     state.velocityX = 0;
     state.velocityY = 0;
