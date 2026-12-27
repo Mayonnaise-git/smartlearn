@@ -101,6 +101,7 @@ export function ArrayApothecaryGame({
 
   const completedRef = useRef(false);
   const beatPhaseRef = useRef(0);
+  const beatCountRef = useRef(0);
   const sweepTimersRef = useRef<number[]>([]);
   const calloutIdRef = useRef(0);
   const shatterIdRef = useRef(0);
@@ -155,6 +156,7 @@ export function ArrayApothecaryGame({
     const tick = (now: number) => {
       const elapsed = now - startTs;
       beatPhaseRef.current = (elapsed % beatMs) / beatMs;
+      beatCountRef.current = Math.floor(elapsed / beatMs);
       const eighthCount = Math.floor(elapsed / eighthMs);
       if (eighthCount !== lastEighth) {
         lastEighth = eighthCount;
@@ -599,6 +601,7 @@ export function ArrayApothecaryGame({
           encounter={currentEncounter}
           bpm={tierCfg.bpm}
           beatPhaseRef={beatPhaseRef}
+          beatCountRef={beatCountRef}
           activeSweepIndex={activeSweepIndex}
           selectedVialIndex={selectedVial}
           sequenceProgress={sequenceProgress}
