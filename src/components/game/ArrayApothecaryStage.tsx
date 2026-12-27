@@ -260,22 +260,28 @@ export function ArrayApothecaryStage({
     onGlassRestore,
   };
 
-  // Load stage background
+  // Load stage background (set ref immediately & attach onload before src to avoid cached-image race!)
   useEffect(() => {
     const bgSrc = isPurified ? tierCfg.stageBgPurified : tierCfg.stageBgCursed;
     const bg = new Image();
-    bg.src = bgSrc;
     bg.onload = () => {
       bgImgRef.current = bg;
     };
+    bg.src = bgSrc;
+    if (bg.complete && bg.naturalWidth > 0) {
+      bgImgRef.current = bg;
+    }
   }, [isPurified, tierCfg.stageBgCursed, tierCfg.stageBgPurified]);
 
-  // Load organ props & 4 glowing pixel-art musical note sprites
+  // Load organ props & 4 glowing pixel-art musical note sprites (cache-safe!)
   useEffect(() => {
     const loadImg = (src: string, onLoad: (img: HTMLImageElement) => void) => {
       const img = new Image();
-      img.src = src;
       img.onload = () => onLoad(img);
+      img.src = src;
+      if (img.complete && img.naturalWidth > 0) {
+        onLoad(img);
+      }
     };
     loadImg('/images/array-apothecary/organ-console.png', (i) => (consoleImgRef.current = i));
     loadImg('/images/array-apothecary/crystal-cylinder.png', (i) => (cylinderImgRef.current = i));
