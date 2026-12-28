@@ -148,10 +148,10 @@ const VALVE_CX = CONSOLE_X + CONSOLE_W * 0.026;
 const VALVE_CY = CONSOLE_Y + CONSOLE_H * 0.5256;
 const VALVE_SIZE = CONSOLE_W * 0.0535;
 
-// Levitating Musical Grimoire floating on the right side of the central stone dais
-const GRIMOIRE_X = 1236;
-const GRIMOIRE_Y = 368;
-const GRIMOIRE_W = 104;
+// Levitating Musical Grimoire floating cleanly beside the organ's right brass elbow pipe
+const GRIMOIRE_X = 1208;
+const GRIMOIRE_Y = 398;
+const GRIMOIRE_W = 84;
 
 // Wall torch light bloom anchors across the conservatory arches (left & right flanks)
 const TORCH_SPOTS = [
@@ -171,7 +171,7 @@ const SHELF_GLINTS = [
   { x: 1295, y: 215, phase: 2.3 },
 ];
 
-// Floating Enchanted Candles framing the wide left & right gothic stone arches
+// Asymmetric, architecturally grounded Floating Enchanted Candles tucked inside open alcoves, vaults & bays
 const FLOATING_CANDLES: Array<{
   x: number;
   y: number;
@@ -179,13 +179,23 @@ const FLOATING_CANDLES: Array<{
   kind: CandleSpriteKind;
   phase: number;
   flameOffsetFrac: number;
+  glowRadius: number;
+  swayAmp: number;
 }> = [
-  { x: 178, y: 306, h: 76, kind: 'candleTall', phase: 0.2, flameOffsetFrac: -0.3 },
-  { x: 314, y: 232, h: 62, kind: 'candlePair', phase: 1.5, flameOffsetFrac: -0.26 },
-  { x: 406, y: 326, h: 64, kind: 'candleHalo', phase: 2.8, flameOffsetFrac: -0.24 },
-  { x: 1414, y: 326, h: 64, kind: 'candleHalo', phase: 0.9, flameOffsetFrac: -0.24 },
-  { x: 1506, y: 232, h: 62, kind: 'candlePair', phase: 2.1, flameOffsetFrac: -0.26 },
-  { x: 1642, y: 306, h: 76, kind: 'candleTall', phase: 3.4, flameOffsetFrac: -0.3 },
+  // Left far pointed stone alcove (hovering gently above the stone ledge & flasks)
+  { x: 158, y: 304, h: 50, kind: 'candleTall', phase: 0.3, flameOffsetFrac: -0.32, glowRadius: 56, swayAmp: 0.025 },
+  // Left vaulted ceiling bay above the wooden bookshelf
+  { x: 338, y: 162, h: 50, kind: 'candlePair', phase: 1.7, flameOffsetFrac: -0.26, glowRadius: 62, swayAmp: 0.032 },
+  // Left open stone floor bay beside the organ dais (warm counterweight to the grimoire)
+  { x: 604, y: 406, h: 50, kind: 'candleHalo', phase: 2.9, flameOffsetFrac: -0.25, glowRadius: 60, swayAmp: 0.028 },
+  // High left arch spandrel beside the stained-glass window
+  { x: 658, y: 186, h: 40, kind: 'candleHalo', phase: 4.1, flameOffsetFrac: -0.24, glowRadius: 48, swayAmp: 0.038 },
+  // High right arch spandrel beside the stained-glass window (asymmetric height)
+  { x: 1168, y: 158, h: 46, kind: 'candleTall', phase: 0.9, flameOffsetFrac: -0.3, glowRadius: 52, swayAmp: 0.034 },
+  // Right vaulted ceiling bay above the wooden bookshelf (lower & closer to arch)
+  { x: 1484, y: 188, h: 48, kind: 'candlePair', phase: 2.4, flameOffsetFrac: -0.26, glowRadius: 60, swayAmp: 0.03 },
+  // Right far pointed stone alcove (hovering softly above the flasks)
+  { x: 1656, y: 282, h: 48, kind: 'candleTall', phase: 3.6, flameOffsetFrac: -0.32, glowRadius: 54, swayAmp: 0.026 },
 ];
 
 // Stained-glass equalizer bars inside the gothic arched window
@@ -219,6 +229,10 @@ export function ArrayApothecaryStage({
   const cylinderImgRef = useRef<HTMLImageElement | null>(null);
   const grimoireImgRef = useRef<HTMLImageElement | null>(null);
   const grimoirePulseRef = useRef(0);
+  const grimoireJellyYRef = useRef(1);
+  const grimoireJellyVelRef = useRef(0);
+  const candleJellyYRef = useRef(1);
+  const candleJellyVelRef = useRef(0);
   const noteSpritesRef = useRef<Record<NoteSpriteKind, HTMLImageElement | null>>({
     eighth: null,
     beamed: null,
@@ -569,10 +583,12 @@ export function ArrayApothecaryStage({
         // #2 Whole-organ crisp jelly bop on kick (beats 1 & 3), gentle lift on snare (2 & 4)
         consoleBopVelRef.current = isKick ? -0.42 : 0.22;
 
-        // Subtle rhythmic jelly micro-bounce across all 5 vials
+        // Subtle rhythmic jelly micro-bounce across all 5 vials, floating candles & grimoire
         for (let i = 0; i < 5; i++) {
           jellyVelYRef.current[i] += isKick ? -0.48 : 0.24;
         }
+        candleJellyVelRef.current += isKick ? -0.55 : 0.3;
+        grimoireJellyVelRef.current += isKick ? -0.68 : 0.36;
 
         // #1 Stained-glass equalizer beat pulse (kick boosts center bass bars, snare boosts outer sparkle bars)
         for (let e = 0; e < EQ_COUNT; e++) {
@@ -668,6 +684,21 @@ export function ArrayApothecaryStage({
       consoleBopYRef.current += consoleBopVelRef.current * dt;
       const cScaleY = Math.max(0.96, Math.min(1.035, consoleBopYRef.current));
       const cScaleX = 1 / Math.sqrt(cScaleY);
+
+      // Extra-smooth underdamped jelly spring updates for floating candles & levitating grimoire
+      const canForce = (1 - candleJellyYRef.current) * 190;
+      const canDamp = -candleJellyVelRef.current * 9.8;
+      candleJellyVelRef.current += (canForce + canDamp) * dt;
+      candleJellyYRef.current += candleJellyVelRef.current * dt;
+      const candleSy = Math.max(0.91, Math.min(1.11, candleJellyYRef.current));
+      const candleSx = 1 / Math.sqrt(candleSy);
+
+      const grForce = (1 - grimoireJellyYRef.current) * 205;
+      const grDamp = -grimoireJellyVelRef.current * 9.2;
+      grimoireJellyVelRef.current += (grForce + grDamp) * dt;
+      grimoireJellyYRef.current += grimoireJellyVelRef.current * dt;
+      const grimoireSy = Math.max(0.88, Math.min(1.15, grimoireJellyYRef.current));
+      const grimoireSx = 1 / Math.sqrt(grimoireSy);
 
       // Smooth ticking pressure gauge needle & spinning left brass valve wheel
       const targetNeedle = beatInBar % 2 === 0 ? -0.78 : 0.78;
@@ -985,22 +1016,32 @@ export function ArrayApothecaryStage({
         }
       }
 
-      // Floating Enchanted Candles in the Left & Right Gothic Arches (bob to beat + warm flickering aura!)
+      // Floating Enchanted Candles in real gothic alcoves, vaults & bays (warm bounce light + jelly beat-breathing!)
       {
-        const correctBoost = curOutcome === 'correct' ? 0.14 : 0;
+        const correctBoost = curOutcome === 'correct' ? 0.16 : 0;
         for (const fc of FLOATING_CANDLES) {
           const cImg = vfxSpritesRef.current[fc.kind];
-          const cy = fc.y + Math.sin(t * 1.9 + fc.phase) * 7 - beatPulse * 4.5;
-          const cx = fc.x + Math.sin(t * 1.1 + fc.phase) * 2.5;
-          const flicker = 0.88 + 0.12 * Math.sin(t * 11.5 + fc.phase * 3.1);
-          const scale = 1 + beatPulse * 0.045;
-          const drawH = fc.h * scale;
+          const bob = Math.sin(t * 1.75 + fc.phase) * 5.2 + Math.cos(t * 0.9 + fc.phase) * 1.6 - beatPulse * 3.8;
+          const cy = fc.y + bob;
+          const cx = fc.x + Math.sin(t * 1.05 + fc.phase) * 2.1;
+          const flicker = 0.87 + 0.13 * Math.sin(t * 11.2 + fc.phase * 3.3);
+          const drawH = fc.h * (1 + beatPulse * 0.03);
           const glowY = cy + drawH * fc.flameOffsetFrac;
-          const glowR = (44 + beatPulse * 14 + Math.min(18, curStreak * 2.5)) * flicker;
+          const glowR = (fc.glowRadius + beatPulse * 14 + Math.min(18, curStreak * 2.5)) * flicker;
 
+          // Broad soft warm bounce-light onto the surrounding stone wall / alcove
+          const bounce = ctx.createRadialGradient(cx, glowY + 8, 4, cx, glowY + 8, glowR * 1.65);
+          bounce.addColorStop(0, `rgba(251, 191, 36, ${0.14 + beatPulse * 0.08 + correctBoost * 0.6})`);
+          bounce.addColorStop(1, 'rgba(251, 146, 60, 0)');
+          ctx.fillStyle = bounce;
+          ctx.beginPath();
+          ctx.arc(cx, glowY + 8, glowR * 1.65, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Tight bright golden flame core glow
           const fg = ctx.createRadialGradient(cx, glowY, 2, cx, glowY, glowR);
-          fg.addColorStop(0, `rgba(254, 240, 138, ${0.38 + beatPulse * 0.18 + correctBoost})`);
-          fg.addColorStop(0.42, `rgba(251, 146, 60, ${0.16 + beatPulse * 0.08})`);
+          fg.addColorStop(0, `rgba(254, 240, 138, ${0.42 + beatPulse * 0.18 + correctBoost})`);
+          fg.addColorStop(0.45, `rgba(251, 146, 60, ${0.18 + beatPulse * 0.08})`);
           fg.addColorStop(1, 'rgba(251, 146, 60, 0)');
           ctx.fillStyle = fg;
           ctx.beginPath();
@@ -1011,7 +1052,8 @@ export function ArrayApothecaryStage({
             const drawW = drawH * (cImg.naturalWidth / cImg.naturalHeight);
             ctx.save();
             ctx.translate(cx, cy);
-            ctx.rotate(Math.sin(t * 1.25 + fc.phase) * 0.032);
+            ctx.rotate(Math.sin(t * 1.15 + fc.phase) * fc.swayAmp);
+            ctx.scale(candleSx, candleSy);
             ctx.drawImage(cImg, -drawW / 2, -drawH / 2, drawW, drawH);
             ctx.restore();
           }
@@ -1213,42 +1255,45 @@ export function ArrayApothecaryStage({
       );
       ctx.fill();
 
-      // Levitating Musical Grimoire on the right side of the stone dais (bobs to beat + page-turn pulse!)
+      // Levitating Musical Grimoire beside the organ's right brass elbow (grounded dais shadow + jelly bounce + page-turn flare!)
       {
-        grimoirePulseRef.current = Math.max(0, grimoirePulseRef.current - dt * 1.6);
+        grimoirePulseRef.current = Math.max(0, grimoirePulseRef.current - dt * 1.5);
         const gp = grimoirePulseRef.current;
-        const gx = GRIMOIRE_X + Math.sin(t * 1.15) * 4;
-        const gy = GRIMOIRE_Y + Math.sin(t * 2.2) * 7 - beatPulse * 6;
+        const bob = Math.sin(t * 2.05) * 6 - beatPulse * 5.2;
+        const gx = GRIMOIRE_X + Math.sin(t * 1.1) * 2.8;
+        const gy = GRIMOIRE_Y + bob;
         const gImg = grimoireImgRef.current;
 
-        // Soft levitation shadow on the dais
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
+        // Soft levitation shadow grounded naturally on the stone floor right beneath the book
+        const shadowScale = 1 - bob * 0.015;
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
         ctx.beginPath();
-        ctx.ellipse(GRIMOIRE_X, 466, 36 - Math.sin(t * 2.2) * 4, 9, 0, 0, Math.PI * 2);
+        ctx.ellipse(GRIMOIRE_X, 464, 30 * shadowScale, 7.5, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // Magical cyan-gold aura glow behind the open pages
-        const gGlowR = 64 + beatPulse * 14 + gp * 34;
-        const gGlow = ctx.createRadialGradient(gx, gy - 6, 8, gx, gy - 6, gGlowR);
+        // Magical cyan-gold aura glow rising from the open pages
+        const gGlowR = 54 + beatPulse * 14 + gp * 34;
+        const gGlow = ctx.createRadialGradient(gx, gy - 8, 6, gx, gy - 8, gGlowR);
         gGlow.addColorStop(
           0,
           gp > 0.1
-            ? `rgba(254, 240, 138, ${0.28 + gp * 0.42})`
-            : `rgba(56, 189, 248, ${0.18 + beatPulse * 0.1})`
+            ? `rgba(254, 240, 138, ${0.32 + gp * 0.4})`
+            : `rgba(56, 189, 248, ${0.22 + beatPulse * 0.12})`
         );
         gGlow.addColorStop(1, 'rgba(56, 189, 248, 0)');
         ctx.fillStyle = gGlow;
         ctx.beginPath();
-        ctx.arc(gx, gy - 6, gGlowR, 0, Math.PI * 2);
+        ctx.arc(gx, gy - 8, gGlowR, 0, Math.PI * 2);
         ctx.fill();
 
         if (gImg && gImg.complete && gImg.naturalWidth > 0) {
-          const gScale = 1 + beatPulse * 0.045 + gp * 0.14;
+          const gScale = 1 + beatPulse * 0.035 + gp * 0.13;
           const gw = GRIMOIRE_W * gScale;
           const gh = gw * (gImg.naturalHeight / gImg.naturalWidth);
           ctx.save();
           ctx.translate(gx, gy);
-          ctx.rotate(Math.sin(t * 1.4) * 0.045 + gp * Math.sin(t * 18) * 0.06);
+          ctx.rotate(Math.sin(t * 1.35) * 0.042 + gp * Math.sin(t * 18) * 0.06);
+          ctx.scale(grimoireSx, grimoireSy);
           ctx.drawImage(gImg, -gw / 2, -gh / 2, gw, gh);
           ctx.restore();
         }
@@ -1768,8 +1813,11 @@ export function ArrayApothecaryStage({
     const { x, y } = getLogicalPos(e);
     const hit = hitTestVial(x, y);
     if (hit !== null) {
-      // Snappy jelly squash-and-rebound + liquid slosh + valve spin + equalizer spike + staff star-note!
+      // Snappy jelly squash-and-rebound + liquid slosh + valve spin + grimoire/candle bounce + equalizer spike!
       jellyVelYRef.current[hit] = -3.6;
+      grimoireJellyVelRef.current += 2.2;
+      candleJellyVelRef.current += 1.4;
+      grimoirePulseRef.current = Math.max(grimoirePulseRef.current, 0.45);
       vialSplashRef.current[hit] = 1;
       liquidTiltRef.current[hit] = (Math.random() > 0.5 ? 1 : -1) * 6.5;
       valveVelRef.current += 9.5;
