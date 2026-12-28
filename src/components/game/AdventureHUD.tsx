@@ -36,9 +36,22 @@ export function AdventureHUD({
       <div className="flex flex-wrap items-center justify-between gap-4">
         {/* Left: Player Avatar + Realm Info */}
         <div className="flex items-center gap-3">
-          <div className="relative h-14 w-12 shrink-0 overflow-hidden border-2 border-amber-600 bg-[#24140a]">
-            <div className="absolute -top-3 left-1/2 -translate-x-1/2 scale-75">
-              <PixelCharacter config={characterConfig} size={0.5} animate={true} />
+          <div
+            className="relative h-14 w-14 shrink-0 overflow-hidden border-2 border-amber-500"
+            style={{
+              background: 'linear-gradient(180deg, #2b547e 0%, #1a324d 62%, #131e2a 100%)',
+              boxShadow: 'inset 0 0 8px rgba(0,0,0,0.65)',
+            }}
+          >
+            <img
+              src="/images/character/wardrobe-plmun-bg.webp"
+              alt=""
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 w-full h-full object-cover opacity-40"
+              style={{ imageRendering: 'pixelated' }}
+            />
+            <div className="relative z-10 w-full h-full pt-0.5">
+              <PixelCharacter config={characterConfig} variant="portrait" animate={true} />
             </div>
           </div>
           <div>

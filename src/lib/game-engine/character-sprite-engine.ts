@@ -1,5 +1,6 @@
 import type {
   CharacterConfig,
+  Expression,
   EyeColor,
   Gender,
   HairColor,
@@ -16,7 +17,8 @@ export type CharacterSpritePose =
   | 'hurt'
   | 'cheer';
 
-export const CHARACTER_SPRITE_SIZE = 128;
+// Razor-sharp 2x integer-scaled 16-bit lossless WebP canvas size
+export const CHARACTER_SPRITE_SIZE = 160;
 
 interface RGB {
   r: number;
@@ -38,6 +40,11 @@ function hexToRgb(hex: string): RGB {
     g: parseInt(clean.slice(2, 4), 16),
     b: parseInt(clean.slice(4, 6), 16),
   };
+}
+
+function rgbToHex(rgb: RGB): string {
+  const toHex = (n: number) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0');
+  return `#${toHex(rgb.r)}${toHex(rgb.g)}${toHex(rgb.b)}`;
 }
 
 function darken(rgb: RGB, factor: number): RGB {
@@ -159,43 +166,44 @@ interface HairAnchor {
   hasBackLayer?: boolean;
 }
 
+// Exact crown-measured anchors on the 160x160 lossless 16-bit sprites
 const BODY_ANCHORS: Record<Gender, Record<CharacterSpritePose, BodyAnchor>> = {
   male: {
-    idle: { headCx: 64, headTopY: 20 },
-    walk1: { headCx: 64, headTopY: 20 },
-    walk2: { headCx: 63, headTopY: 20 },
-    sheepish: { headCx: 60, headTopY: 20 },
-    action: { headCx: 59, headTopY: 25 },
-    jump: { headCx: 69, headTopY: 21 },
-    hurt: { headCx: 50, headTopY: 24 },
-    cheer: { headCx: 64, headTopY: 22 },
+    idle: { headCx: 80, headTopY: 28 },
+    walk1: { headCx: 80, headTopY: 28 },
+    walk2: { headCx: 80, headTopY: 28 },
+    sheepish: { headCx: 76, headTopY: 28 },
+    action: { headCx: 74, headTopY: 34 },
+    jump: { headCx: 86, headTopY: 30 },
+    hurt: { headCx: 64, headTopY: 32 },
+    cheer: { headCx: 80, headTopY: 30 },
   },
   female: {
-    idle: { headCx: 64, headTopY: 20 },
-    walk1: { headCx: 64, headTopY: 20 },
-    walk2: { headCx: 63, headTopY: 20 },
-    sheepish: { headCx: 60, headTopY: 20 },
-    action: { headCx: 59, headTopY: 25 },
-    jump: { headCx: 69, headTopY: 21 },
-    hurt: { headCx: 50, headTopY: 24 },
-    cheer: { headCx: 63, headTopY: 22 },
+    idle: { headCx: 80, headTopY: 28 },
+    walk1: { headCx: 78, headTopY: 28 },
+    walk2: { headCx: 78, headTopY: 28 },
+    sheepish: { headCx: 76, headTopY: 28 },
+    action: { headCx: 74, headTopY: 34 },
+    jump: { headCx: 86, headTopY: 30 },
+    hurt: { headCx: 64, headTopY: 32 },
+    cheer: { headCx: 80, headTopY: 30 },
   },
 };
 
 const HAIR_ANCHORS: Record<Gender, Record<string, HairAnchor>> = {
   male: {
-    short: { anchorCx: 64, anchorTopY: 12, offsetX: 0, offsetY: -2 },
-    swept: { anchorCx: 63, anchorTopY: 12, offsetX: 0, offsetY: -2 },
-    spiky: { anchorCx: 65, anchorTopY: 12, offsetX: 0, offsetY: -6 },
-    curly: { anchorCx: 58, anchorTopY: 12, offsetX: -1, offsetY: -5 },
-    wavy: { anchorCx: 64, anchorTopY: 12, offsetX: 0, offsetY: -2 },
+    short: { anchorCx: 80, anchorTopY: 14, offsetX: 0, offsetY: -4 },
+    swept: { anchorCx: 80, anchorTopY: 14, offsetX: 0, offsetY: -4 },
+    spiky: { anchorCx: 80, anchorTopY: 14, offsetX: 0, offsetY: -10 },
+    curly: { anchorCx: 80, anchorTopY: 14, offsetX: -1, offsetY: -8 },
+    wavy: { anchorCx: 80, anchorTopY: 14, offsetX: -1, offsetY: -4 },
   },
   female: {
-    bob: { anchorCx: 64, anchorTopY: 12, offsetX: 0, offsetY: -2 },
-    long: { anchorCx: 66, anchorTopY: 12, offsetX: 1, offsetY: -2, hasBackLayer: true },
-    ponytail: { anchorCx: 64, anchorTopY: 12, offsetX: -3, offsetY: -5 },
-    braids: { anchorCx: 64, anchorTopY: 12, offsetX: 0, offsetY: -2 },
-    pixie: { anchorCx: 63, anchorTopY: 12, offsetX: 0, offsetY: -2 },
+    bob: { anchorCx: 80, anchorTopY: 14, offsetX: -1, offsetY: -4 },
+    long: { anchorCx: 82, anchorTopY: 14, offsetX: 0, offsetY: -4, hasBackLayer: true },
+    ponytail: { anchorCx: 80, anchorTopY: 14, offsetX: -4, offsetY: -8 },
+    braids: { anchorCx: 80, anchorTopY: 14, offsetX: 0, offsetY: -4 },
+    pixie: { anchorCx: 80, anchorTopY: 14, offsetX: 0, offsetY: -4 },
   },
 };
 
@@ -209,6 +217,9 @@ const ALL_POSES: CharacterSpritePose[] = [
   'hurt',
   'cheer',
 ];
+
+// Cache-busting version string so browsers immediately pick up crisp 160x160 lossless WebPs
+const ASSET_V = 'v2';
 
 const imageCache = new Map<string, HTMLImageElement>();
 const compositeCache = new Map<string, HTMLCanvasElement>();
@@ -249,11 +260,11 @@ export function preloadCharacterSprites(config: CharacterConfig): void {
   const gender: Gender = config.gender === 'female' ? 'female' : 'male';
   const hairStyle = resolveValidHairStyle(gender, config.hairStyle);
   for (const pose of ALL_POSES) {
-    loadImg(`/images/character/${gender}/${pose}.webp`);
+    loadImg(`/images/character/${gender}/${pose}.webp?${ASSET_V}`);
   }
-  loadImg(`/images/character/hair/${gender}/${hairStyle}.webp`);
+  loadImg(`/images/character/hair/${gender}/${hairStyle}.webp?${ASSET_V}`);
   if (HAIR_ANCHORS[gender][hairStyle]?.hasBackLayer) {
-    loadImg(`/images/character/hair/${gender}/${hairStyle}-back.webp`);
+    loadImg(`/images/character/hair/${gender}/${hairStyle}-back.webp?${ASSET_V}`);
   }
 }
 
@@ -271,6 +282,7 @@ function tintBodyCanvas(
   bodyImg: HTMLImageElement,
   skinTone: SkinTone,
   eyeColor: EyeColor,
+  hairColor: HairColor,
   pose: CharacterSpritePose,
   headCx: number,
   headTopY: number
@@ -287,14 +299,21 @@ function tintBodyCanvas(
   const imgData = ctx.getImageData(0, 0, CHARACTER_SPRITE_SIZE, CHARACTER_SPRITE_SIZE);
   const data = imgData.data;
   const ramp = SKIN_RAMPS[skinTone] ?? SKIN_RAMPS.medium_light;
+  const browColor = (HAIR_RAMPS[hairColor] ?? HAIR_RAMPS.black).shadow;
   const iris = EYE_COLORS[eyeColor] ?? EYE_COLORS.dark;
   const tintEyes = eyeColor !== 'dark' && (pose === 'idle' || pose === 'walk1' || pose === 'walk2');
+  const tintBrows = pose === 'idle' || pose === 'walk1' || pose === 'walk2';
 
-  // Eye bounding window relative to head anchor
-  const eyeX0 = headCx - 8;
-  const eyeX1 = headCx + 15;
-  const eyeY0 = headTopY + 13;
-  const eyeY1 = headTopY + 23;
+  // Exact pixel-mapped face regions on 160x160 sprites:
+  // Eyebrows: dy = 18..21  |  Top Eyelash: dy = 24..25  |  Iris/Pupil: dy = 26..31
+  const browY0 = headTopY + 17;
+  const browY1 = headTopY + 21;
+  const eyeY0 = headTopY + 26;
+  const eyeY1 = headTopY + 31;
+  const leftEyeX0 = headCx - 4;
+  const leftEyeX1 = headCx + 5;
+  const rightEyeX0 = headCx + 9;
+  const rightEyeX1 = headCx + 16;
 
   for (let y = 0; y < CHARACTER_SPRITE_SIZE; y++) {
     const row = y * CHARACTER_SPRITE_SIZE;
@@ -306,20 +325,41 @@ function tintBodyCanvas(
       const r = data[idx];
       const g = data[idx + 1];
       const b = data[idx + 2];
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
 
-      // Optional subtle eye-iris tinting on dark pupil pixels inside eye region
-      if (tintEyes && x >= eyeX0 && x <= eyeX1 && y >= eyeY0 && y <= eyeY1) {
-        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-        if (lum < 72 && r >= b - 8) {
-          // Tint lower/mid iris while keeping dark top eyelash contrast
-          data[idx] = Math.round(r * 0.25 + iris.r * 0.75);
-          data[idx + 1] = Math.round(g * 0.25 + iris.g * 0.75);
-          data[idx + 2] = Math.round(b * 0.25 + iris.b * 0.75);
+      // 1. Sync eyebrows subtly with hair color (never eye color!)
+      if (
+        tintBrows &&
+        y >= browY0 &&
+        y <= browY1 &&
+        x >= headCx - 6 &&
+        x <= headCx + 17 &&
+        lum < 125
+      ) {
+        data[idx] = Math.round(r * 0.25 + browColor.r * 0.75);
+        data[idx + 1] = Math.round(g * 0.25 + browColor.g * 0.75);
+        data[idx + 2] = Math.round(b * 0.25 + browColor.b * 0.75);
+        continue;
+      }
+
+      // 2. Surgical eye-iris tinting strictly inside the iris band (dy=26..31, never eyebrows or upper lid!)
+      const inEyeX =
+        (x >= leftEyeX0 && x <= leftEyeX1) || (x >= rightEyeX0 && x <= rightEyeX1);
+      if (tintEyes && inEyeX && y >= eyeY0 && y <= eyeY1) {
+        // Skip eye-white pixels (bright) and warm skin pixels
+        const isEyeWhite = r > 205 && g > 205 && b > 205;
+        const isSkinPixel = r > 175 && g > 120 && r - b > 35;
+        if (!isEyeWhite && !isSkinPixel && lum < 125) {
+          // Keep lower/mid iris rich in chosen eye color while keeping dark depth
+          const blend = y >= headTopY + 28 ? 0.85 : 0.65;
+          data[idx] = Math.round(r * (1 - blend) + iris.r * blend);
+          data[idx + 1] = Math.round(g * (1 - blend) + iris.g * blend);
+          data[idx + 2] = Math.round(b * (1 - blend) + iris.b * blend);
           continue;
         }
       }
 
-      // Skin pixel detection: strictly warm peach (R > G >= B), excludes white shirt (low S),
+      // 3. Skin pixel detection: strictly warm peach (R > G >= B), excludes white shirt (low S),
       // olive green pants/skirt/bow (G >= R), black shoes & dark outlines (low V).
       if (r <= g || g < b) continue;
       const rf = r / 255;
@@ -350,6 +390,98 @@ function tintBodyCanvas(
 
   ctx.putImageData(imgData, 0, 0);
   return canvas;
+}
+
+/**
+ * Renders crisp 16-bit facial expression overlays directly on the character's face
+ * (aligned to the exact 2x logical pixel grid of the 160x160 sprite).
+ */
+function applyFacialExpression(
+  ctx: CanvasRenderingContext2D,
+  expression: Expression,
+  skinTone: SkinTone,
+  hairColor: HairColor,
+  headCx: number,
+  headTopY: number
+): void {
+  if (expression === 'classic') return;
+
+  const skin = SKIN_RAMPS[skinTone] ?? SKIN_RAMPS.medium_light;
+  const brow = (HAIR_RAMPS[hairColor] ?? HAIR_RAMPS.black).deepShadow;
+  const skinBaseHex = rgbToHex(skin.base);
+  const skinShadowHex = rgbToHex(skin.shadow);
+  const browHex = rgbToHex(brow);
+
+  if (expression === 'cheerful') {
+    // Warm rosy cheek pixel blushes
+    ctx.fillStyle = 'rgba(244, 114, 182, 0.36)';
+    ctx.fillRect(headCx - 6, headTopY + 32, 4, 2);
+    ctx.fillRect(headCx + 12, headTopY + 32, 4, 2);
+
+    // Bright happy 16-bit open smile (replaces neutral straight mouth at dy=36..39)
+    ctx.fillStyle = skinBaseHex;
+    ctx.fillRect(headCx + 1, headTopY + 36, 10, 4);
+    ctx.fillStyle = '#3B1D14';
+    ctx.fillRect(headCx + 1, headTopY + 36, 10, 2);
+    ctx.fillRect(headCx + 2, headTopY + 38, 8, 2);
+    ctx.fillStyle = '#FFF7ED';
+    ctx.fillRect(headCx + 2, headTopY + 36, 8, 2);
+    ctx.fillStyle = '#F87171';
+    ctx.fillRect(headCx + 4, headTopY + 38, 4, 2);
+    return;
+  }
+
+  if (expression === 'focused') {
+    // Clear neutral brows cleanly with skin tone, then draw sharp determined angled brows
+    ctx.fillStyle = skinBaseHex;
+    ctx.fillRect(headCx - 6, headTopY + 18, 10, 4);
+    ctx.fillRect(headCx + 10, headTopY + 18, 8, 4);
+
+    ctx.fillStyle = browHex;
+    // Left angled brow (sloping down toward bridge of nose)
+    ctx.fillRect(headCx - 4, headTopY + 18, 6, 2);
+    ctx.fillRect(headCx + 0, headTopY + 20, 6, 2);
+    // Right angled brow (sloping down toward bridge of nose)
+    ctx.fillRect(headCx + 10, headTopY + 20, 6, 2);
+    ctx.fillRect(headCx + 12, headTopY + 18, 6, 2);
+
+    // Determined confident half-smirk
+    ctx.fillStyle = skinBaseHex;
+    ctx.fillRect(headCx + 2, headTopY + 36, 8, 4);
+    ctx.fillStyle = skinShadowHex;
+    ctx.fillRect(headCx + 2, headTopY + 38, 6, 2);
+    ctx.fillStyle = '#3B1D14';
+    ctx.fillRect(headCx + 6, headTopY + 36, 4, 2);
+    return;
+  }
+
+  if (expression === 'cool') {
+    // Crisp 16-bit retro sunglasses aligned cleanly over both eyes (dy=24..31)
+    const sx = headCx - 6;
+    const sy = headTopY + 24;
+    // Dark rim & bridge
+    ctx.fillStyle = '#0F172A';
+    ctx.fillRect(sx, sy, 24, 2);          // top frame bar
+    ctx.fillRect(sx + 1, sy + 2, 10, 6);  // left lens
+    ctx.fillRect(sx + 13, sy + 2, 10, 6); // right lens
+    ctx.fillRect(sx + 11, sy + 2, 2, 2);  // nose bridge
+    // Deep slate lens interior
+    ctx.fillStyle = '#1E293B';
+    ctx.fillRect(sx + 2, sy + 2, 8, 4);
+    ctx.fillRect(sx + 14, sy + 2, 8, 4);
+    // Crisp cyan diagonal pixel lens glints
+    ctx.fillStyle = '#38BDF8';
+    ctx.fillRect(sx + 3, sy + 2, 4, 2);
+    ctx.fillRect(sx + 5, sy + 4, 2, 2);
+    ctx.fillRect(sx + 15, sy + 2, 4, 2);
+    ctx.fillRect(sx + 17, sy + 4, 2, 2);
+    // Cool subtle smirk
+    ctx.fillStyle = skinBaseHex;
+    ctx.fillRect(headCx + 2, headTopY + 36, 8, 4);
+    ctx.fillStyle = '#3B1D14';
+    ctx.fillRect(headCx + 3, headTopY + 38, 6, 2);
+    ctx.fillRect(headCx + 9, headTopY + 36, 2, 2);
+  }
 }
 
 function tintHairCanvas(
@@ -394,7 +526,7 @@ function tintHairCanvas(
 }
 
 /**
- * Returns a cached 128x128 composited 16-bit character canvas for the given
+ * Returns a cached 160x160 composited 16-bit character canvas for the given
  * customization config & pose, or `null` while sprites are still loading.
  */
 export function getCompositeCharacterCanvas(
@@ -408,16 +540,17 @@ export function getCompositeCharacterCanvas(
   const hairStyle = resolveValidHairStyle(gender, config.hairStyle);
   const hairColor: HairColor = config.hairColor || 'black';
   const eyeColor: EyeColor = config.eyeColor || 'dark';
+  const expression: Expression = config.expression || 'classic';
 
-  const key = `${gender}|${pose}|${skinTone}|${hairStyle}|${hairColor}|${eyeColor}`;
+  const key = `${gender}|${pose}|${skinTone}|${hairStyle}|${hairColor}|${eyeColor}|${expression}`;
   const cached = compositeCache.get(key);
   if (cached) return cached;
 
-  const bodyImg = loadImg(`/images/character/${gender}/${pose}.webp`);
-  const hairImg = loadImg(`/images/character/hair/${gender}/${hairStyle}.webp`);
+  const bodyImg = loadImg(`/images/character/${gender}/${pose}.webp?${ASSET_V}`);
+  const hairImg = loadImg(`/images/character/hair/${gender}/${hairStyle}.webp?${ASSET_V}`);
   const hairAnchor = HAIR_ANCHORS[gender][hairStyle];
   const backHairImg = hairAnchor?.hasBackLayer
-    ? loadImg(`/images/character/hair/${gender}/${hairStyle}-back.webp`)
+    ? loadImg(`/images/character/hair/${gender}/${hairStyle}-back.webp?${ASSET_V}`)
     : null;
 
   if (!bodyImg || !hairImg || (hairAnchor?.hasBackLayer && !backHairImg)) {
@@ -441,18 +574,31 @@ export function getCompositeCharacterCanvas(
     ctx.drawImage(tintedBack, hairDx, hairDy);
   }
 
-  // 2. Skin-tinted & eye-tinted body pose
+  // 2. Skin-tinted, brow-synced & iris-tinted body pose
   const tintedBody = tintBodyCanvas(
     bodyImg,
     skinTone,
     eyeColor,
+    hairColor,
     pose,
     bodyAnchor.headCx,
     bodyAnchor.headTopY
   );
   ctx.drawImage(tintedBody, 0, 0);
 
-  // 3. Hair-tinted front hairpiece locked to head anchor
+  // 3. Facial expression overlay on neutral/walk poses (drawn beneath front bangs!)
+  if (pose === 'idle' || pose === 'walk1' || pose === 'walk2') {
+    applyFacialExpression(
+      ctx,
+      expression,
+      skinTone,
+      hairColor,
+      bodyAnchor.headCx,
+      bodyAnchor.headTopY
+    );
+  }
+
+  // 4. Hair-tinted front hairpiece locked to head anchor
   const tintedHair = tintHairCanvas(hairImg, hairColor);
   ctx.drawImage(tintedHair, hairDx, hairDy);
 

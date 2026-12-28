@@ -4,6 +4,7 @@ import React, { useEffect, useRef } from 'react';
 import type { CharacterConfig } from '@/components/character/PixelCharacter';
 import type { HeroAnimState } from '@/lib/game-engine/syntax-valley-physics';
 import {
+  CHARACTER_SPRITE_SIZE,
   getCompositeCharacterCanvas,
   preloadCharacterSprites,
   subscribeCharacterSpritesLoaded,
@@ -34,9 +35,9 @@ type InternalHeroAnimState = HeroAnimState | 'KNEEL_WEEP' | 'SHEEPISH';
 const DISPLAY_BASE_W = 66;
 const DISPLAY_BASE_H = 60;
 
-// High-density 16-bit internal canvas matching exact 66:60 aspect ratio
-const CW = 140;
-const CH = 128;
+// High-density crisp 16-bit internal canvas matching exact 66:60 aspect ratio (accommodates 160x160 sprites + weapon arc)
+const CW = 176;
+const CH = 160;
 
 const propImageCache = new Map<string, HTMLImageElement>();
 function getPropImage(src: string): HTMLImageElement | null {
@@ -119,6 +120,7 @@ function drawHeroFrame(
   config: CharacterConfig,
   state: InternalHeroAnimState,
   frame: number,
+  tSec: number,
   hasSword: boolean,
   damageLevel: 0 | 1 | 2 | 3,
   hasStaff: boolean
@@ -130,7 +132,7 @@ function drawHeroFrame(
   const sprite = getCompositeCharacterCanvas(config, spritePose);
   if (!sprite) return;
 
-  // Dynamic per-state micro-motion (grounded flush at y = CH)
+  // Smooth 60 FPS volume-preserving "jelly" squash-and-stretch (feet grounded flush at CH - 4)
   let offsetX = 0;
   let offsetY = 0;
   let scaleX = 1;
@@ -138,66 +140,103 @@ function drawHeroFrame(
   let rotRad = 0;
 
   if (state === 'IDLE' || state === 'CASUAL') {
-    offsetY = frame % 4 < 2 ? 0 : 1.5;
+    // Grounded jelly breathing — feet stay 100% planted (ZERO upward sway!)
+    const breath = Math.sin(tSec * 2.6);
+    scaleY = 1 + breath * 0.024;
+    scaleX = 1 - breath * 0.02;
+  } else if (state === 'SHEEPISH') {
+    const breath = Math.sin(tSec * 3.1);
+    scaleY = 1 + breath * 0.02;
+    scaleX = 1 - breath * 0.016;
+    rotRad = Math.sin(tSec * 2.2) * 0.015;
   } else if (state === 'WALK') {
-    offsetY = frame % 2 === 0 ? -2 : 0;
+    const stride = Math.sin(tSec * 12);
+    const bounce = Math.abs(stride);
+    offsetY = -bounce * 3.2;
+    scaleY = 1 + (bounce - 0.5) * 0.06;
+    scaleX = 1 - (bounce - 0.5) * 0.05;
+    rotRad = stride * 0.025;
   } else if (state === 'RUN') {
-    offsetY = frame % 2 === 0 ? -4 : 0;
-    rotRad = 0.05;
+    const stride = Math.sin(tSec * 17);
+    const bounce = Math.abs(stride);
+    offsetY = -bounce * 5.0;
+    scaleY = 1 + (bounce - 0.5) * 0.09;
+    scaleX = 1 - (bounce - 0.5) * 0.075;
+    rotRad = 0.055 + stride * 0.03;
   } else if (state === 'JUMP') {
-    offsetY = -5;
-    scaleY = 1.04;
-    scaleX = 0.96;
+    offsetY = -6;
+    scaleY = 1.07;
+    scaleX = 0.93;
   } else if (state === 'FALL') {
     offsetY = -2;
-    rotRad = 0.04;
+    scaleY = 1.04;
+    scaleX = 0.96;
+    rotRad = 0.035;
   } else if (state === 'LAND') {
-    scaleX = 1.08;
-    scaleY = 0.92;
+    scaleX = 1.13;
+    scaleY = 0.88;
   } else if (state === 'SWING' || state === 'QUICK_SLICE' || state === 'JUMP_ATTACK') {
     const f = frame % 5;
-    offsetX = f === 1 || f === 2 ? 6 : f === 3 ? 3 : 0;
-    offsetY = state === 'JUMP_ATTACK' ? -4 : 0;
-    rotRad = f === 1 ? 0.06 : f === 2 ? 0.03 : 0;
+    if (f === 0) {
+      // Anticipation squash back
+      offsetX = -3;
+      scaleX = 1.06;
+      scaleY = 0.94;
+      rotRad = -0.04;
+    } else if (f === 1 || f === 2) {
+      // Snappy forward strike stretch
+      offsetX = 8;
+      scaleX = 1.07;
+      scaleY = 0.95;
+      rotRad = f === 1 ? 0.065 : 0.03;
+    } else {
+      // Elastic settle
+      offsetX = 3;
+      scaleX = 0.98;
+      scaleY = 1.02;
+    }
+    if (state === 'JUMP_ATTACK') offsetY = -5;
   } else if (state === 'HURT' || state === 'SHOCKED') {
-    offsetX = frame % 2 === 0 ? -3 : -1;
-    rotRad = -0.05;
+    const shake = Math.sin(tSec * 28);
+    offsetX = -3 + shake * 2;
+    scaleX = 1.07;
+    scaleY = 0.93;
+    rotRad = -0.055;
   } else if (state === 'KNEEL_WEEP') {
+    const sob = Math.sin(tSec * 7);
     offsetY = 6;
-    scaleY = 0.92;
+    scaleY = 0.91 + sob * 0.025;
+    scaleX = 1.06 - sob * 0.02;
   } else if (state === 'CHEER') {
-    offsetY = frame % 2 === 0 ? -5 : 0;
+    const hop = Math.max(0, Math.sin(tSec * 7.5));
+    offsetY = -hop * 6.5;
+    scaleY = 1 + (hop - 0.35) * 0.08;
+    scaleX = 1 - (hop - 0.35) * 0.065;
   } else if (state === 'DANCE') {
-    offsetY = frame % 2 === 0 ? -4 : 0;
-    rotRad = frame % 4 < 2 ? -0.05 : 0.05;
+    const groove = Math.sin(tSec * 8.5);
+    const hop = Math.abs(groove);
+    offsetY = -hop * 4.5;
+    scaleY = 1 + (hop - 0.4) * 0.08;
+    scaleX = 1 - (hop - 0.4) * 0.065;
+    rotRad = groove * 0.055;
   }
 
   // Soft grounded shadow under feet
   ctx.save();
   ctx.fillStyle = 'rgba(8, 12, 22, 0.34)';
   ctx.beginPath();
-  ctx.ellipse(CW / 2 + offsetX * 0.4, CH - 3, 24 * scaleX, 5, 0, 0, Math.PI * 2);
+  const shadowScale = Math.max(0.75, 1 + offsetY * 0.025);
+  ctx.ellipse(CW / 2 + offsetX * 0.4, CH - 4, 28 * scaleX * shadowScale, 6, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 
-  // Draw the 16-bit composited character grounded at bottom center
+  // Draw the razor-sharp 160x160 16-bit composited character grounded at bottom center
   ctx.save();
-  ctx.translate(CW / 2 + offsetX, CH - 2 + offsetY);
+  ctx.translate(CW / 2 + offsetX, CH - 4 + offsetY);
   if (rotRad !== 0) ctx.rotate(rotRad);
   ctx.scale(scaleX, scaleY);
-  ctx.drawImage(sprite, -64, -124, 128, 128);
-
-  // Subtle pixel shades for 'cool' expression on neutral/walk poses
-  if (
-    config.expression === 'cool' &&
-    (spritePose === 'idle' || spritePose === 'walk1' || spritePose === 'walk2')
-  ) {
-    ctx.fillStyle = '#0F172A';
-    ctx.fillRect(-3, -90, 19, 5);
-    ctx.fillStyle = '#38BDF8';
-    ctx.fillRect(-1, -89, 5, 2);
-    ctx.fillRect(9, -89, 5, 2);
-  }
+  // Feet in the 160x160 sprite sit at y = 154 -> draw at -154 so feet touch (0, 0) flush!
+  ctx.drawImage(sprite, -CHARACTER_SPRITE_SIZE / 2, -154, CHARACTER_SPRITE_SIZE, CHARACTER_SPRITE_SIZE);
 
   // Weapon / Staff overlay in hand (Realm 1 Arcane Blade & Realm 2 Arcane Staff)
   const isAttacking =
@@ -220,16 +259,16 @@ function drawHeroFrame(
       if (isAttacking) {
         const f = frame % 5;
         const swingAngle = f === 0 ? -1.1 : f === 1 ? -0.15 : f === 2 ? 0.85 : 0.45;
-        ctx.translate(22, -60);
+        ctx.translate(28, -74);
         ctx.rotate(swingAngle);
-        const wSz = hasStaff ? 54 : 46;
-        ctx.drawImage(weaponImg, -6, -wSz + 10, wSz, wSz);
+        const wSz = hasStaff ? 66 : 56;
+        ctx.drawImage(weaponImg, -8, -wSz + 12, wSz, wSz);
       } else {
         // Ready-stance weapon held naturally at right hand
-        ctx.translate(16, -54);
+        ctx.translate(20, -66);
         ctx.rotate(hasStaff ? 0.12 : 0.28);
-        const wSz = hasStaff ? 48 : 36;
-        ctx.drawImage(weaponImg, -4, -wSz + 10, wSz, wSz);
+        const wSz = hasStaff ? 58 : 44;
+        ctx.drawImage(weaponImg, -5, -wSz + 12, wSz, wSz);
       }
       ctx.restore();
     }
@@ -239,10 +278,10 @@ function drawHeroFrame(
   if (isAttacking && (frame % 5 === 1 || frame % 5 === 2)) {
     ctx.save();
     ctx.strokeStyle = frame % 5 === 1 ? '#E0F2FE' : '#38BDF8';
-    ctx.lineWidth = frame % 5 === 1 ? 6 : 4;
+    ctx.lineWidth = frame % 5 === 1 ? 7 : 5;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.arc(24, -62, 34, -Math.PI * 0.48, Math.PI * 0.42);
+    ctx.arc(30, -76, 42, -Math.PI * 0.48, Math.PI * 0.42);
     ctx.stroke();
     ctx.restore();
   }
@@ -250,10 +289,10 @@ function drawHeroFrame(
   ctx.restore();
 
   // Subtle red battle-damage flash tint when hurt
-  if (state === 'HURT' && frame % 2 === 0) {
+  if (state === 'HURT' && Math.floor(tSec * 12) % 2 === 0) {
     ctx.save();
     ctx.globalCompositeOperation = 'source-atop';
-    ctx.fillStyle = 'rgba(244, 63, 94, 0.35)';
+    ctx.fillStyle = 'rgba(244, 63, 94, 0.32)';
     ctx.fillRect(0, 0, CW, CH);
     ctx.restore();
   }
@@ -261,35 +300,35 @@ function drawHeroFrame(
   // Damage scrape marks when hearts are low
   if (damageLevel >= 2 && state !== 'CHEER' && state !== 'DANCE') {
     ctx.fillStyle = 'rgba(239, 68, 68, 0.85)';
-    ctx.fillRect(CW / 2 + 6, 46, 5, 2);
+    ctx.fillRect(CW / 2 + 8, 56, 6, 2);
     if (damageLevel >= 3) {
-      ctx.fillRect(CW / 2 - 12, 62, 4, 2);
+      ctx.fillRect(CW / 2 - 14, 76, 5, 2);
     }
   }
 
   // Sheepish confession pale-blue sweat drop (Realm 5 Defeat!)
   if (state === 'SHEEPISH') {
-    const dropY = 26 + (frame % 2) * 3;
+    const dropY = 32 + Math.round((Math.sin(tSec * 5) * 0.5 + 0.5) * 4);
     ctx.fillStyle = '#0284C7';
-    ctx.fillRect(CW / 2 + 17, dropY, 4, 7);
+    ctx.fillRect(CW / 2 + 22, dropY, 4, 8);
     ctx.fillStyle = '#BAE6FD';
-    ctx.fillRect(CW / 2 + 18, dropY + 1, 2, 5);
+    ctx.fillRect(CW / 2 + 23, dropY + 1, 2, 6);
   }
 
   // Celebratory sparkles & music notes for Cheer / Dance
   if (state === 'CHEER' || state === 'DANCE') {
-    const sp = frame % 2 === 0 ? 0 : -4;
+    const sp = Math.round(Math.sin(tSec * 6) * 4);
     ctx.fillStyle = '#FEF08A';
-    ctx.fillRect(CW / 2 - 34, 20 + sp, 6, 2);
-    ctx.fillRect(CW / 2 - 32, 18 + sp, 2, 6);
-    ctx.fillRect(CW / 2 + 30, 14 - sp, 6, 2);
-    ctx.fillRect(CW / 2 + 32, 12 - sp, 2, 6);
+    ctx.fillRect(CW / 2 - 42, 24 + sp, 6, 2);
+    ctx.fillRect(CW / 2 - 40, 22 + sp, 2, 6);
+    ctx.fillRect(CW / 2 + 38, 18 - sp, 6, 2);
+    ctx.fillRect(CW / 2 + 40, 16 - sp, 2, 6);
     if (state === 'DANCE') {
-      const ny = 10 + (frame % 4 < 2 ? 0 : -4);
+      const ny = 14 + Math.round(Math.sin(tSec * 5) * 4);
       ctx.fillStyle = '#34D399';
-      ctx.fillRect(CW / 2 + 26, ny, 3, 9);
-      ctx.fillRect(CW / 2 + 26, ny, 8, 2);
-      ctx.fillRect(CW / 2 + 22, ny + 7, 6, 4);
+      ctx.fillRect(CW / 2 + 32, ny, 3, 10);
+      ctx.fillRect(CW / 2 + 32, ny, 9, 2);
+      ctx.fillRect(CW / 2 + 28, ny + 8, 6, 4);
     }
   }
 }
@@ -310,7 +349,7 @@ export function BattlePixelHero({
   pose?: BattleHeroPose;
   /** Optional physics-driven state (overrides `pose` when provided) */
   animState?: HeroAnimState;
-  /** Optional physics-driven frame index (disables internal interval timer when provided) */
+  /** Optional physics-driven frame index (disables internal pose cycling when provided) */
   animFrame?: number;
   facing?: 1 | -1;
   hasSword?: boolean;
@@ -320,30 +359,19 @@ export function BattlePixelHero({
   className?: string;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const startRef = useRef<number>(0);
   const resolvedState = animState ?? mapPoseToAnimState(pose);
 
   useEffect(() => {
     preloadCharacterSprites(config);
   }, [config]);
 
-  // Physics-driven immediate draw when animFrame is supplied
+  // Smooth 60 FPS requestAnimationFrame loop for fluid jelly squash-and-stretch
+  // (respects physics-driven `animFrame` when supplied, or cycles poses automatically in cutscenes)
   useEffect(() => {
-    if (animFrame === undefined) return;
-    const draw = () => {
-      const canvas = canvasRef.current;
-      if (!canvas) return;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-      drawHeroFrame(ctx, config, resolvedState, animFrame, hasSword, damageLevel, hasStaff);
-    };
-    draw();
-    return subscribeCharacterSpritesLoaded(draw);
-  }, [config, resolvedState, animFrame, hasSword, hasStaff, damageLevel]);
+    startRef.current = performance.now();
+    let rafId = 0;
 
-  // Self-timed fallback loop (used in intro/victory/defeat cutscenes)
-  useEffect(() => {
-    if (animFrame !== undefined) return;
-    let localFrame = 0;
     const maxFrames =
       resolvedState === 'WALK' || resolvedState === 'RUN'
         ? 6
@@ -352,35 +380,56 @@ export function BattlePixelHero({
             resolvedState === 'JUMP_ATTACK'
           ? 5
           : 4;
-    const speedMs =
+    const speedSec =
       resolvedState === 'RUN'
-        ? 95
+        ? 0.095
         : resolvedState === 'WALK'
-          ? 145
+          ? 0.145
           : resolvedState === 'DANCE'
-            ? 210
+            ? 0.21
             : resolvedState === 'SWING' || resolvedState === 'QUICK_SLICE'
-              ? 110
-              : 400;
+              ? 0.11
+              : 0.36;
 
-    const draw = () => {
+    const render = (now: number) => {
       const canvas = canvasRef.current;
-      if (!canvas) return;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-      drawHeroFrame(ctx, config, resolvedState, localFrame, hasSword, damageLevel, hasStaff);
+      if (canvas) {
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          const tSec = (now - startRef.current) / 1000;
+          const activeFrame =
+            animFrame !== undefined ? animFrame : Math.floor(tSec / speedSec) % maxFrames;
+          drawHeroFrame(
+            ctx,
+            config,
+            resolvedState,
+            activeFrame,
+            tSec,
+            hasSword,
+            damageLevel,
+            hasStaff
+          );
+        }
+      }
+      rafId = requestAnimationFrame(render);
     };
 
-    draw();
-    const unsub = subscribeCharacterSpritesLoaded(draw);
-    const timer = window.setInterval(() => {
-      localFrame = (localFrame + 1) % maxFrames;
-      draw();
-    }, speedMs);
+    const unsub = subscribeCharacterSpritesLoaded(() => {
+      const canvas = canvasRef.current;
+      const ctx = canvas?.getContext('2d');
+      if (ctx) {
+        const tSec = (performance.now() - startRef.current) / 1000;
+        const activeFrame =
+          animFrame !== undefined ? animFrame : Math.floor(tSec / speedSec) % maxFrames;
+        drawHeroFrame(ctx, config, resolvedState, activeFrame, tSec, hasSword, damageLevel, hasStaff);
+      }
+    });
+
+    rafId = requestAnimationFrame(render);
 
     return () => {
       unsub();
-      window.clearInterval(timer);
+      cancelAnimationFrame(rafId);
     };
   }, [config, resolvedState, animFrame, hasSword, hasStaff, damageLevel]);
 

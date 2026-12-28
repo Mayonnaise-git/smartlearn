@@ -196,27 +196,34 @@ export function PixelHUD({
         <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
           {/* Left: Character Portrait & Name */}
           <div className="flex items-center gap-3">
-            {/* Character Slot Frame */}
+            {/* Character Slot Frame (Crisp Head-and-Shoulders Portrait) */}
             <div
-              className="relative p-1 shrink-0 flex items-start justify-center cursor-pointer group overflow-hidden"
+              className="relative shrink-0 flex items-end justify-center cursor-pointer group overflow-hidden"
               onClick={() => setIsWardrobeOpen(true)}
               title="Click to Customize Character"
               style={{
-                background: 'linear-gradient(135deg, #25394b 0%, #101c26 100%)',
-                boxShadow: 'inset 0 0 0 2px #4b6f8f, inset 0 0 8px rgba(0,0,0,0.8)',
+                background: 'linear-gradient(180deg, #2d5a88 0%, #1d3a5c 58%, #142230 100%)',
+                boxShadow: 'inset 0 0 0 2px #5c88b0, inset 0 0 10px rgba(0,0,0,0.65)',
                 border: '2px solid #1a2733',
                 width: 68,
-                height: 46,
+                height: 54,
               }}
             >
+              <img
+                src="/images/character/wardrobe-plmun-bg.webp"
+                alt=""
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 w-full h-full object-cover opacity-35"
+                style={{ imageRendering: 'pixelated' }}
+              />
               {characterReady ? (
-                <div className="absolute top-0 left-1/2 -translate-x-1/2">
-                  <PixelCharacter config={characterConfig} size={0.25} animate />
+                <div className="relative z-10 w-full h-full pt-0.5">
+                  <PixelCharacter config={characterConfig} variant="portrait" animate />
                 </div>
               ) : (
                 <div className="h-full w-full animate-pulse bg-sky-900/30" aria-label="Loading avatar" />
               )}
-              <div className="absolute inset-0 bg-amber-400/0 group-hover:bg-amber-400/20 transition-colors flex items-center justify-center">
+              <div className="absolute inset-0 z-20 bg-amber-400/0 group-hover:bg-amber-400/20 transition-colors flex items-center justify-center">
                 <Shirt className="w-4 h-4 text-amber-300 opacity-0 group-hover:opacity-100 drop-shadow" />
               </div>
             </div>

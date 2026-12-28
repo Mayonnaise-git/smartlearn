@@ -87,19 +87,35 @@ export function CharacterCustomizer({ onConfirm, initial = DEFAULT_CHARACTER }: 
 
       {/* Main Preview & Controls Grid */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-stretch">
-        {/* Left Column: Character Stage & Platform (5 cols) */}
+        {/* Left Column: Character Stage & Retro PLMUN Campus Backdrop (5 cols) */}
         <div
-          className="md:col-span-5 flex flex-col items-center justify-between p-4 relative"
+          className="md:col-span-5 flex flex-col items-center justify-between p-4 relative overflow-hidden"
           style={{
-            background: 'radial-gradient(circle at center, #1f2e3d 0%, #0d1620 100%)',
-            boxShadow: 'inset 0 0 0 2px #44617c, inset 0 0 16px rgba(0,0,0,0.6)',
+            background: 'linear-gradient(180deg, #1b3654 0%, #0d1620 100%)',
+            boxShadow: 'inset 0 0 0 2px #44617c, inset 0 0 18px rgba(0,0,0,0.65)',
             border: '2px solid #1a2733',
           }}
         >
+          {/* Retro 16-bit Pixelated PLMUN Campus Backdrop */}
+          <img
+            src="/images/character/wardrobe-plmun-bg.webp"
+            alt="Retro pixel-art Pamantasan ng Lungsod ng Muntinlupa campus"
+            className="pointer-events-none select-none absolute inset-0 w-full h-full object-cover object-center opacity-85"
+            style={{ imageRendering: 'pixelated' }}
+          />
+          {/* Subtle top/bottom RPG vignette so controls & character stay crisp and readable */}
+          <div
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background:
+                'linear-gradient(180deg, rgba(11,19,29,0.72) 0%, rgba(11,19,29,0.14) 36%, rgba(11,19,29,0.22) 66%, rgba(11,19,29,0.88) 100%)',
+            }}
+          />
+
           {/* Gender Selector Badge */}
-          <div className="w-full flex items-center justify-between gap-2 mb-2">
+          <div className="relative z-10 w-full flex items-center justify-between gap-2 mb-2">
             <span
-              className="text-[8px] text-sky-300 uppercase tracking-wider"
+              className="text-[8px] text-sky-200 uppercase tracking-wider drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]"
               style={{ fontFamily: "'Press Start 2P', monospace" }}
             >
               Model Variant
@@ -114,7 +130,7 @@ export function CharacterCustomizer({ onConfirm, initial = DEFAULT_CHARACTER }: 
                   className={`min-h-[42px] min-w-[88px] px-3 py-2 text-[10px] sm:text-[11px] font-bold uppercase transition-all flex items-center justify-center gap-1.5 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0d1620] ${
                     config.gender === g
                       ? 'bg-amber-500 text-amber-950 font-extrabold'
-                      : 'bg-[#152330] text-sky-300 hover:text-white'
+                      : 'bg-[#152330]/90 text-sky-200 hover:text-white'
                   }`} 
                   style={{
                     fontFamily: "'Press Start 2P', monospace",
@@ -128,30 +144,33 @@ export function CharacterCustomizer({ onConfirm, initial = DEFAULT_CHARACTER }: 
             </div>
           </div>
 
-          {/* Character Canvas Stage */}
-          <div className="relative my-4 flex flex-col items-center">
-            {/* Lighting Glow */}
-            <div className="absolute inset-0 rounded-full blur-2xl bg-amber-400/10 scale-125" />
-            <PixelCharacter config={config} size={0.7} animate className="relative z-10" />
+          {/* Character Canvas Stage (grounded on wooden pedestal in front of PLMUN) */}
+          <div className="relative z-10 my-3 flex flex-col items-center">
+            {/* Soft warm rim glow behind character */}
+            <div className="pointer-events-none absolute inset-4 rounded-full blur-2xl bg-amber-300/20" />
+            <PixelCharacter config={config} size={0.62} animate className="relative z-10 drop-shadow-[0_4px_6px_rgba(0,0,0,0.55)]" />
+
+            {/* Grounded shadow oval right under shoes */}
+            <div className="relative z-10 -mt-2 h-2.5 w-24 rounded-full bg-black/50 blur-[1px]" />
 
             {/* Wooden Platform block underneath */}
             <div
-              className="w-32 h-4 mt-1 flex items-center justify-center relative"
+              className="w-36 h-4 -mt-1 flex items-center justify-center relative z-0"
               style={{
-                background: 'linear-gradient(180deg, #78502d 0%, #462e18 100%)',
-                boxShadow: '0 4px 0 #180d06, inset 0 1px 0 #9e6d40',
+                background: 'linear-gradient(180deg, #8a5c34 0%, #4b3019 100%)',
+                boxShadow: '0 4px 0 #180d06, inset 0 1px 0 #b8824d',
                 border: '1px solid #2a1b10',
               }}
             >
-              <div className="w-full h-1 bg-amber-400/20 absolute top-0" />
+              <div className="w-full h-1 bg-amber-300/25 absolute top-0" />
             </div>
           </div>
 
           {/* Uniform Preset Status Card */}
           <div
-            className="w-full p-2.5 flex items-center gap-2 rounded-none mt-2"
+            className="relative z-10 w-full p-2.5 flex items-center gap-2 rounded-none mt-2 backdrop-blur-[1px]"
             style={{
-              background: 'rgba(24, 13, 6, 0.85)',
+              background: 'rgba(20, 11, 5, 0.90)',
               boxShadow: 'inset 0 0 0 1px #78502d',
             }}
           >

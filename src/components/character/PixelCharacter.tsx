@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef } from 'react';
 import {
+  CHARACTER_SPRITE_SIZE,
   getCompositeCharacterCanvas,
   preloadCharacterSprites,
   subscribeCharacterSpritesLoaded,
@@ -15,6 +16,7 @@ export type FemaleHairStyle = 'bob' | 'long' | 'ponytail' | 'braids' | 'pixie';
 export type EyeColor = 'dark' | 'brown' | 'blue' | 'emerald' | 'amber' | 'violet';
 export type Expression = 'classic' | 'cheerful' | 'focused' | 'cool';
 export type Gender = 'male' | 'female';
+export type CharacterFraming = 'full' | 'portrait' | 'bust';
 
 export interface CharacterConfig {
   gender: Gender;
@@ -25,82 +27,159 @@ export interface CharacterConfig {
   expression?: Expression;
 }
 
-// Preserved display scaling constants so Wardrobe, Dashboard, Navbar & HUD keep exact sizes
+// Preserved display scaling constants for 'full' mode so Wardrobe, Register & World stay sized cleanly
 const BASE_W = 32;
 const BASE_H = 58;
 export const DISPLAY_SCALE = 8; // 1 logical unit = 8 CSS px (default size=1 -> 256x464px)
 
-// High-density 16-bit internal canvas matching exact 32:58 aspect ratio
-const CANVAS_W = 76;
-const CANVAS_H = 138;
+// Crisp internal canvas dimensions per framing variant (zero non-square stretching!)
+const VARIANT_SPECS: Record<
+  CharacterFraming,
+  {
+    canvasW: number;
+    canvasH: number;
+    srcX: number;
+    srcY: number;
+    srcW: number;
+    srcH: number;
+  }
+> = {
+  // Full body grounded flush at bottom, 1:1 square pixel ratio
+  full: {
+    canvasW: 112,
+    canvasH: 152,
+    srcX: 24,
+    srcY: 6,
+    srcW: 112,
+    srcH: 152,
+  },
+  // Compact HUD portrait: centered head, hair, eyes, collar & ID lanyard
+  portrait: {
+    canvasW: 96,
+    canvasH: 76,
+    srcX: 32,
+    srcY: 10,
+    srcW: 96,
+    srcH: 76,
+  },
+  // RPG Adventurer Card bust: head + shoulders + PLMUN polo/blouse & ID card
+  bust: {
+    canvasW: 96,
+    canvasH: 108,
+    srcX: 32,
+    srcY: 10,
+    srcW: 96,
+    srcH: 108,
+  },
+};
 
 // ─── React Component ──────────────────────────────────────────────────────────
 interface PixelCharacterProps {
   config: CharacterConfig;
-  size?: number; // display size multiplier (default 1 = 256×464px display)
+  size?: number; // display size multiplier (for 'full' mode; ignored when variant fills container)
+  variant?: CharacterFraming;
   className?: string;
-  animate?: boolean; // idle breathing bob animation
+  animate?: boolean; // grounded smooth jelly squash-and-stretch breathing (no upward swaying!)
 }
 
 export function PixelCharacter({
   config,
   size = 1,
+  variant = 'full',
   className,
   animate = false,
 }: PixelCharacterProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const animRef = useRef<number | null>(null);
-  const tickRef = useRef(0);
+  const startRef = useRef<number>(0);
+  // Playful damped jelly-pop impulse whenever the student swaps hair/skin/gender/expression
+  const popStartRef = useRef<number>(0);
+  const prevKeyRef = useRef<string>('');
+
+  const spec = VARIANT_SPECS[variant];
+  const configKey = `${config.gender}|${config.skinTone}|${config.hairStyle}|${config.hairColor}|${config.eyeColor}|${config.expression}`;
 
   useEffect(() => {
     preloadCharacterSprites(config);
   }, [config]);
 
   useEffect(() => {
-    const draw = (bobY = 0) => {
+    if (prevKeyRef.current && prevKeyRef.current !== configKey) {
+      popStartRef.current = performance.now();
+    }
+    prevKeyRef.current = configKey;
+  }, [configKey]);
+
+  useEffect(() => {
+    startRef.current = performance.now();
+
+    const draw = (now: number) => {
       const canvas = canvasRef.current;
       if (!canvas) return;
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
 
-      ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+      ctx.clearRect(0, 0, spec.canvasW, spec.canvasH);
       ctx.imageSmoothingEnabled = false;
 
-      const pose = config.expression === 'cheerful' ? 'cheer' : 'idle';
-      const sprite = getCompositeCharacterCanvas(config, pose);
+      // Always keep the crisp neutral standing pose in UI/Wardrobe/HUD;
+      // all 4 expressions (classic/cheerful/focused/cool) are rendered directly on the face!
+      const sprite = getCompositeCharacterCanvas(config, 'idle');
       if (!sprite) return;
 
-      // Center the 128x128 16-bit sprite cleanly inside the 76x138 portrait/full-body box
-      const drawW = 134;
-      const drawH = 134;
-      const dx = Math.round((CANVAS_W - drawW) / 2);
-      const dy = Math.round(CANVAS_H - drawH - 2 + bobY);
+      const t = (now - startRef.current) / 1000;
 
-      ctx.drawImage(sprite, dx, dy, drawW, drawH);
-
-      // Subtle expression overlays for 'cool' (pixel shades) & 'focused' (determined brow glint)
-      if (config.expression === 'cool') {
-        const sx = dx + 60;
-        const sy = dy + 35;
-        ctx.fillStyle = '#0F172A';
-        ctx.fillRect(sx, sy, 20, 6);
-        ctx.fillStyle = '#38BDF8';
-        ctx.fillRect(sx + 2, sy + 1, 5, 2);
-        ctx.fillRect(sx + 12, sy + 1, 5, 2);
+      // Grounded volume-preserving "jelly" breathing — feet stay 100% planted (ZERO upward sway!)
+      let scaleX = 1;
+      let scaleY = 1;
+      if (animate) {
+        const breath = Math.sin(t * 2.4);
+        const amp = variant === 'full' ? 0.022 : 0.015;
+        scaleY = 1 + breath * amp;
+        scaleX = 1 - breath * amp * 0.82;
       }
+
+      // Soft elastic jelly pop when customization options change
+      if (popStartRef.current > 0) {
+        const dtPop = (now - popStartRef.current) / 1000;
+        if (dtPop >= 0 && dtPop < 0.45) {
+          const decay = Math.exp(-dtPop * 7.5);
+          const wave = Math.sin(dtPop * 26) * 0.085 * decay;
+          scaleY += wave;
+          scaleX -= wave * 0.85;
+        }
+      }
+
+      // Anchor strictly at bottom-center so the feet/shoulders NEVER float upward!
+      const anchorX = spec.canvasW / 2;
+      const anchorY = spec.canvasH;
+
+      ctx.save();
+      ctx.translate(anchorX, anchorY);
+      ctx.scale(scaleX, scaleY);
+      ctx.drawImage(
+        sprite,
+        spec.srcX,
+        spec.srcY,
+        Math.min(spec.srcW, CHARACTER_SPRITE_SIZE - spec.srcX),
+        Math.min(spec.srcH, CHARACTER_SPRITE_SIZE - spec.srcY),
+        -spec.canvasW / 2,
+        -spec.canvasH,
+        spec.canvasW,
+        spec.canvasH
+      );
+      ctx.restore();
     };
 
-    draw(0);
-    const unsub = subscribeCharacterSpritesLoaded(() => draw(0));
+    draw(performance.now());
+    const unsub = subscribeCharacterSpritesLoaded(() => draw(performance.now()));
 
     if (!animate) {
       return () => unsub();
     }
 
-    const tick = () => {
-      tickRef.current += 0.05;
-      const bob = Math.round(Math.sin(tickRef.current) * 1.8);
-      draw(bob);
+    const tick = (now: number) => {
+      draw(now);
       animRef.current = requestAnimationFrame(tick);
     };
     animRef.current = requestAnimationFrame(tick);
@@ -109,16 +188,32 @@ export function PixelCharacter({
       unsub();
       if (animRef.current) cancelAnimationFrame(animRef.current);
     };
-  }, [animate, config]);
+  }, [animate, config, spec, variant]);
 
-  const displayW = BASE_W * DISPLAY_SCALE * size;
-  const displayH = BASE_H * DISPLAY_SCALE * size;
+  // For 'portrait' and 'bust', fill the parent frame cleanly; for 'full', preserve exact size scaling
+  if (variant === 'portrait' || variant === 'bust') {
+    return (
+      <canvas
+        ref={canvasRef}
+        width={spec.canvasW}
+        height={spec.canvasH}
+        style={{
+          imageRendering: 'pixelated',
+        }}
+        className={`w-full h-full object-contain block ${className ?? ''}`}
+      />
+    );
+  }
+
+  // Exact square-pixel display width/height for 'full' mode (no distortion!)
+  const displayH = Math.round(BASE_H * DISPLAY_SCALE * size);
+  const displayW = Math.round((displayH * spec.canvasW) / spec.canvasH);
 
   return (
     <canvas
       ref={canvasRef}
-      width={CANVAS_W}
-      height={CANVAS_H}
+      width={spec.canvasW}
+      height={spec.canvasH}
       style={{
         width: displayW,
         height: displayH,

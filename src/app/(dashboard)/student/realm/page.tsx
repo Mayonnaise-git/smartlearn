@@ -1003,10 +1003,23 @@ export default function GameRealmPage() {
 
               {/* Character Card / Practice Trophy Summary */}
               <div className="flex items-center gap-4 border-2 border-amber-700 bg-[#1e1008] p-3 shadow-[0_4px_0_#0d0603]">
-                <div className="h-16 w-14 overflow-hidden border border-amber-500 bg-[#2d180c] relative shrink-0">
+                <div
+                  className="h-20 w-16 overflow-hidden border-2 border-amber-500 relative shrink-0"
+                  style={{
+                    background: 'linear-gradient(180deg, #2b547e 0%, #1c3550 60%, #141f2c 100%)',
+                    boxShadow: 'inset 0 0 0 1px #fcd34d, inset 0 0 10px rgba(0,0,0,0.6)',
+                  }}
+                >
+                  <img
+                    src="/images/character/wardrobe-plmun-bg.webp"
+                    alt=""
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 w-full h-full object-cover opacity-45"
+                    style={{ imageRendering: 'pixelated' }}
+                  />
                   {characterReady ? (
-                    <div className="absolute top-0 left-1/2 -translate-x-1/2">
-                      <PixelCharacter config={characterConfig} size={0.25} animate={true} />
+                    <div className="relative z-10 w-full h-full pt-0.5">
+                      <PixelCharacter config={characterConfig} variant="bust" animate={true} />
                     </div>
                   ) : (
                     <div className="h-full w-full animate-pulse bg-amber-900/30" aria-label="Loading avatar" />

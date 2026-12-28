@@ -1,154 +1,155 @@
 {
+  "spriteSize": 160,
   "bodies": {
     "male": {
       "idle": {
-        "headCx": 64,
-        "headTopY": 20,
-        "headW": 34
+        "headCx": 80,
+        "headTopY": 28,
+        "headW": 42
       },
       "walk1": {
-        "headCx": 64,
-        "headTopY": 20,
-        "headW": 34
+        "headCx": 80,
+        "headTopY": 28,
+        "headW": 44
       },
       "walk2": {
-        "headCx": 63,
-        "headTopY": 20,
-        "headW": 35
+        "headCx": 80,
+        "headTopY": 28,
+        "headW": 44
       },
       "sheepish": {
-        "headCx": 60,
-        "headTopY": 20,
-        "headW": 41
+        "headCx": 84,
+        "headTopY": 28,
+        "headW": 60
       },
       "action": {
-        "headCx": 59,
-        "headTopY": 25,
-        "headW": 35
+        "headCx": 74,
+        "headTopY": 34,
+        "headW": 44
       },
       "jump": {
-        "headCx": 69,
-        "headTopY": 21,
-        "headW": 35
+        "headCx": 82,
+        "headTopY": 30,
+        "headW": 50
       },
       "hurt": {
-        "headCx": 50,
-        "headTopY": 24,
-        "headW": 36
+        "headCx": 78,
+        "headTopY": 32,
+        "headW": 74
       },
       "cheer": {
-        "headCx": 64,
-        "headTopY": 22,
-        "headW": 34
+        "headCx": 80,
+        "headTopY": 30,
+        "headW": 96
       }
     },
     "female": {
       "idle": {
-        "headCx": 64,
-        "headTopY": 20,
-        "headW": 34
+        "headCx": 80,
+        "headTopY": 28,
+        "headW": 42
       },
       "walk1": {
-        "headCx": 64,
-        "headTopY": 20,
-        "headW": 34
+        "headCx": 80,
+        "headTopY": 28,
+        "headW": 44
       },
       "walk2": {
-        "headCx": 63,
-        "headTopY": 20,
-        "headW": 35
+        "headCx": 80,
+        "headTopY": 28,
+        "headW": 44
       },
       "sheepish": {
-        "headCx": 60,
-        "headTopY": 20,
-        "headW": 41
+        "headCx": 84,
+        "headTopY": 28,
+        "headW": 60
       },
       "action": {
-        "headCx": 59,
-        "headTopY": 25,
-        "headW": 35
+        "headCx": 74,
+        "headTopY": 34,
+        "headW": 44
       },
       "jump": {
-        "headCx": 69,
-        "headTopY": 21,
-        "headW": 35
+        "headCx": 82,
+        "headTopY": 30,
+        "headW": 50
       },
       "hurt": {
-        "headCx": 50,
-        "headTopY": 24,
-        "headW": 36
+        "headCx": 78,
+        "headTopY": 32,
+        "headW": 74
       },
       "cheer": {
-        "headCx": 63,
-        "headTopY": 22,
-        "headW": 35
+        "headCx": 80,
+        "headTopY": 30,
+        "headW": 96
       }
     }
   },
   "hairs": {
     "male": {
       "short": {
-        "anchorCx": 64,
-        "anchorTopY": 12,
+        "anchorCx": 80,
+        "anchorTopY": 14,
         "offsetX": 0,
-        "offsetY": -2
+        "offsetY": -4
       },
       "swept": {
-        "anchorCx": 63,
-        "anchorTopY": 12,
+        "anchorCx": 80,
+        "anchorTopY": 14,
         "offsetX": 0,
-        "offsetY": -2
+        "offsetY": -4
       },
       "spiky": {
-        "anchorCx": 65,
-        "anchorTopY": 12,
+        "anchorCx": 80,
+        "anchorTopY": 14,
         "offsetX": 0,
-        "offsetY": -6
+        "offsetY": -10
       },
       "curly": {
-        "anchorCx": 58,
-        "anchorTopY": 12,
+        "anchorCx": 80,
+        "anchorTopY": 14,
         "offsetX": -1,
-        "offsetY": -5
+        "offsetY": -8
       },
       "wavy": {
-        "anchorCx": 64,
-        "anchorTopY": 12,
-        "offsetX": 0,
-        "offsetY": -2
+        "anchorCx": 80,
+        "anchorTopY": 14,
+        "offsetX": -1,
+        "offsetY": -4
       }
     },
     "female": {
       "bob": {
-        "anchorCx": 64,
-        "anchorTopY": 12,
-        "offsetX": 0,
-        "offsetY": -2
+        "anchorCx": 80,
+        "anchorTopY": 14,
+        "offsetX": -1,
+        "offsetY": -4
       },
       "long": {
-        "anchorCx": 66,
-        "anchorTopY": 12,
-        "offsetX": 1,
-        "offsetY": -2,
+        "anchorCx": 82,
+        "anchorTopY": 14,
+        "offsetX": 0,
+        "offsetY": -4,
         "hasBackLayer": true
       },
       "ponytail": {
-        "anchorCx": 64,
-        "anchorTopY": 12,
-        "offsetX": -3,
-        "offsetY": -5
+        "anchorCx": 80,
+        "anchorTopY": 14,
+        "offsetX": -4,
+        "offsetY": -8
       },
       "braids": {
-        "anchorCx": 64,
-        "anchorTopY": 12,
+        "anchorCx": 80,
+        "anchorTopY": 14,
         "offsetX": 0,
-        "offsetY": -2
+        "offsetY": -4
       },
       "pixie": {
-        "anchorCx": 63,
-        "anchorTopY": 12,
+        "anchorCx": 80,
+        "anchorTopY": 14,
         "offsetX": 0,
-        "offsetY": -2
+        "offsetY": -4
       }
     }
   }
