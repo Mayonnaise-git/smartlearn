@@ -465,12 +465,243 @@ function ApothecaryCutsceneStage({
 }
 
 /* ─────────────────────────────────────────────────────────────────────────── */
+/* SHARED GRAND LIBRARY LIVELY BACKGROUND STUDENTS & JELLY KEYFRAMES           */
+/* ─────────────────────────────────────────────────────────────────────────── */
+const LIBRARY_STYLES = `
+  @keyframes realm5JellyBreath {
+    0%, 100% { transform: scaleX(1) scaleY(1); }
+    50% { transform: scaleX(0.985) scaleY(1.024); }
+  }
+  @keyframes realm5JellyShout {
+    0% { transform: scaleX(1.12) scaleY(0.88) translateY(3px); }
+    22% { transform: scaleX(0.93) scaleY(1.12) translateY(-5px); }
+    45% { transform: scaleX(1.05) scaleY(0.96) translateY(1px); }
+    70% { transform: scaleX(0.98) scaleY(1.04) translateY(-2px); }
+    100% { transform: scaleX(1.01) scaleY(0.99) translateY(0); }
+  }
+  @keyframes realm5JellySigh {
+    0% { transform: scaleX(1.02) scaleY(1.03); }
+    50% { transform: scaleX(1.04) scaleY(0.95) translateY(2px); }
+    100% { transform: scaleX(1) scaleY(1) translateY(0); }
+  }
+  @keyframes realm5JellyShockPop {
+    0% { transform: translateX(-50%) scaleX(1.16) scaleY(0.84); }
+    35% { transform: translateX(-50%) scaleX(0.92) scaleY(1.12) translateY(-8px); }
+    70% { transform: translateX(-50%) scaleX(1.04) scaleY(0.96) translateY(0); }
+    100% { transform: translateX(-50%) scaleX(1) scaleY(1) translateY(0); }
+  }
+  @keyframes realm5Shake {
+    0%, 100% { transform: translate3d(0, 0, 0); }
+    15% { transform: translate3d(-8px, -3px, 0); }
+    30% { transform: translate3d(8px, 3px, 0); }
+    45% { transform: translate3d(-6px, 2px, 0); }
+    60% { transform: translate3d(6px, -2px, 0); }
+    75% { transform: translate3d(-3px, 1px, 0); }
+  }
+  @keyframes realm5MoteFloat {
+    0%, 100% { transform: translateY(0px); opacity: 0.35; }
+    50% { transform: translateY(-10px); opacity: 0.85; }
+  }
+`;
+
+const LIBRARY_NPC_STUDENTS: Array<{
+  id: string;
+  config: CharacterConfig;
+  introLeft: string;
+  defeatLeft: string;
+  bottom: string;
+  scale: number;
+  baseFacing: 1 | -1;
+  strolls?: boolean;
+}> = [
+  {
+    id: 'scholar-a',
+    config: {
+      gender: 'female',
+      skinTone: 'medium',
+      hairStyle: 'long',
+      hairColor: 'black',
+      eyeColor: 'brown',
+      expression: 'classic',
+    },
+    introLeft: '24%',
+    defeatLeft: '24%',
+    bottom: '19%',
+    scale: 1.05,
+    baseFacing: -1,
+  },
+  {
+    id: 'scholar-b',
+    config: {
+      gender: 'male',
+      skinTone: 'tan',
+      hairStyle: 'spiky',
+      hairColor: 'brown',
+      eyeColor: 'amber',
+      expression: 'focused',
+    },
+    introLeft: '40%',
+    defeatLeft: '39%',
+    bottom: '20%',
+    scale: 1.02,
+    baseFacing: 1,
+  },
+  {
+    id: 'scholar-c',
+    config: {
+      gender: 'female',
+      skinTone: 'light',
+      hairStyle: 'bob',
+      hairColor: 'blonde',
+      eyeColor: 'blue',
+      expression: 'cheerful',
+    },
+    introLeft: '17%',
+    defeatLeft: '17%',
+    bottom: '12.5%',
+    scale: 1.18,
+    baseFacing: 1,
+    strolls: true,
+  },
+  {
+    id: 'scholar-d',
+    config: {
+      gender: 'male',
+      skinTone: 'medium_light',
+      hairStyle: 'wavy',
+      hairColor: 'auburn',
+      eyeColor: 'emerald',
+      expression: 'cool',
+    },
+    introLeft: '77%',
+    defeatLeft: '51%',
+    bottom: '20%',
+    scale: 1.0,
+    baseFacing: 1,
+  },
+];
+
+function GrandLibraryStudents({
+  scene,
+  mood,
+}: {
+  scene: 'intro' | 'defeat';
+  mood: 'normal' | 'shocked' | 'concerned';
+}) {
+  // Smooth gentle stroll loop for Scholar C along the stone corridor when mood === 'normal'
+  const [strollStep, setStrollStep] = useState<0 | 1 | 2 | 3>(0);
+
+  useEffect(() => {
+    if (mood !== 'normal') return;
+    const id = window.setInterval(() => {
+      setStrollStep((prev) => ((prev + 1) % 4) as 0 | 1 | 2 | 3);
+    }, 2600);
+    return () => window.clearInterval(id);
+  }, [mood]);
+
+  return (
+    <>
+      {LIBRARY_NPC_STUDENTS.map((npc) => {
+        const isStroller = Boolean(npc.strolls);
+        const strollWalking = isStroller && mood === 'normal' && (strollStep === 1 || strollStep === 3);
+        const strollLeft = isStroller
+          ? strollStep === 1 || strollStep === 2
+            ? '31%'
+            : '17%'
+          : scene === 'intro'
+            ? npc.introLeft
+            : npc.defeatLeft;
+
+        // During shout / concern, all students turn to face the Grand Archivist's desk (at x=65.6%)
+        const numericLeft = parseFloat(strollLeft);
+        const faceDesk: 1 | -1 = numericLeft < 65 ? 1 : -1;
+        const facing: 1 | -1 =
+          mood !== 'normal'
+            ? faceDesk
+            : isStroller
+              ? strollStep === 3
+                ? -1
+                : 1
+              : npc.baseFacing;
+
+        const pose =
+          mood === 'shocked'
+            ? 'shocked'
+            : mood === 'concerned'
+              ? 'casual'
+              : strollWalking
+                ? 'walk'
+                : 'casual';
+
+        return (
+          <div
+            key={npc.id}
+            className="pointer-events-none absolute z-10 flex flex-col items-center justify-end"
+            style={{
+              left: strollLeft,
+              bottom: npc.bottom,
+              transform: 'translateX(-50%)',
+              transition: isStroller ? 'left 2.4s ease-in-out' : 'left 0.4s ease-out',
+              animation: mood === 'shocked' ? 'realm5JellyShockPop 0.42s ease-out both' : undefined,
+            }}
+          >
+            {/* Expressive pixel speech/reaction bubble */}
+            {mood === 'shocked' && (
+              <div className="mb-0.5 rounded-sm border border-amber-300 bg-rose-950/95 px-1.5 py-0.5 font-mono text-[10px] font-black leading-none text-amber-200 shadow-md">
+                !
+              </div>
+            )}
+            {mood === 'concerned' && (
+              <div className="mb-0.5 rounded-sm border border-sky-300/80 bg-[#0b132b]/90 px-1.5 py-0.5 font-mono text-[9px] font-bold leading-none text-sky-200 shadow-md">
+                …
+              </div>
+            )}
+            <BattlePixelHero
+              config={npc.config}
+              pose={pose}
+              facing={facing}
+              hasSword={false}
+              scale={npc.scale}
+            />
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+function GrandLibraryAmbientMotes() {
+  const motes = [
+    { left: '16%', top: '26%', delay: '0s', dur: '4.2s' },
+    { left: '34%', top: '18%', delay: '1.1s', dur: '5.0s' },
+    { left: '54%', top: '24%', delay: '0.6s', dur: '4.6s' },
+    { left: '72%', top: '20%', delay: '1.8s', dur: '4.8s' },
+    { left: '89%', top: '34%', delay: '0.4s', dur: '3.6s' },
+  ];
+  return (
+    <>
+      {motes.map((m, idx) => (
+        <span
+          key={idx}
+          className="pointer-events-none absolute z-20 h-1 w-1 rounded-full bg-amber-200/80 shadow-[0_0_6px_rgba(253,224,71,0.9)]"
+          style={{
+            left: m.left,
+            top: m.top,
+            animation: `realm5MoteFloat ${m.dur} ease-in-out ${m.delay} infinite`,
+          }}
+        />
+      ))}
+    </>
+  );
+}
+
+/* ─────────────────────────────────────────────────────────────────────────── */
 /* 1. INTRO — "THE GRAND LIBRARY BRIEFING"                                     */
 /* ─────────────────────────────────────────────────────────────────────────── */
 const INTRO_BEATS = [
   {
     speaker: 'Grand Archivist',
-    text: 'Ah, you have arrived! Beyond that violet chamber door rests the Grand Pipe Organ — its C++ array buffers have fallen terribly out of tune.',
+    text: 'Ah, thank goodness you are here! Beyond that glowing violet door rests the Grand Pipe Organ — its C++ array buffers have fallen terribly out of tune, and I need your help to restore it.',
   },
   {
     speaker: 'Grand Archivist',
@@ -494,11 +725,13 @@ export function ArrayApothecaryIntroCutscene({
   const tierCfg = APOTHECARY_TIERS[tier];
   // phase: 'walk_in' -> 'brief_0' -> 'brief_1' -> 'depart'
   const [phase, setPhase] = useState<'walk_in' | 'brief_0' | 'brief_1' | 'depart'>('walk_in');
+  const [walkStarted, setWalkStarted] = useState(false);
   const [countIn, setCountIn] = useState<number | null>(null);
   const startedRef = useRef(false);
 
-  // Subtle ascending arpeggio once audio is unlocked + hero walks from archway to desk
+  // Start walking immediately on first paint (10% -> 53%) and arrive at desk after 1.65s
   useEffect(() => {
+    const raf = requestAnimationFrame(() => setWalkStarted(true));
     const audioTimer = window.setTimeout(() => {
       if (apothecaryAudio.isAudioRunning()) {
         apothecaryAudio.playOvertureArpeggio();
@@ -506,8 +739,9 @@ export function ArrayApothecaryIntroCutscene({
     }, 320);
     const arriveTimer = window.setTimeout(() => {
       setPhase((prev) => (prev === 'walk_in' ? 'brief_0' : prev));
-    }, 1550);
+    }, 1700);
     return () => {
+      cancelAnimationFrame(raf);
       window.clearTimeout(audioTimer);
       window.clearTimeout(arriveTimer);
     };
@@ -519,7 +753,7 @@ export function ArrayApothecaryIntroCutscene({
     setPhase('depart');
     apothecaryAudio.unlock();
     apothecaryAudio.playOvertureArpeggio();
-    const beatMs = Math.max(240, Math.round((60000 / tierCfg.bpm) * 0.62));
+    const beatMs = Math.max(260, Math.round((60000 / tierCfg.bpm) * 0.65));
     setCountIn(1);
     apothecaryAudio.playCountInTick(true);
     window.setTimeout(() => {
@@ -573,8 +807,15 @@ export function ArrayApothecaryIntroCutscene({
         ? 'Dread Conservatory Symphony'
         : 'Blight Conservatory Finale';
 
+  // Adventurer walks unarmed from left archway (10%) -> front-left of desk (53%) -> glowing organ door (88%)
   const heroLeft =
-    phase === 'walk_in' ? '9%' : phase === 'depart' ? '85%' : '45%';
+    phase === 'walk_in'
+      ? walkStarted
+        ? '53%'
+        : '10%'
+      : phase === 'depart'
+        ? '88%'
+        : '53%';
   const heroPose =
     phase === 'walk_in' || phase === 'depart' ? 'walk' : 'casual';
   const currentDialogue =
@@ -583,14 +824,17 @@ export function ArrayApothecaryIntroCutscene({
       : phase === 'depart'
         ? {
             speaker: 'Grand Archivist',
-            text: `Step into the Conservatory and strike ${tierCfg.notesPerEncounter} crystal vials in exact array order on the beat. Good luck!`,
+            text: `Head right through the violet Organ Chamber door and strike ${tierCfg.notesPerEncounter} crystal vials in exact array order on the beat. Good luck!`,
           }
         : INTRO_BEATS[0];
 
   return (
     <div className="flex flex-col overflow-hidden rounded-sm border-2 border-indigo-500/80 bg-[#050814] shadow-[0_10px_0_#03050d]">
+      <style>{LIBRARY_STYLES}</style>
+
       {/* Grand Library Wide Pixel-Art Stage (1280×427 = exact 3:1 aspect) */}
       <div className="relative w-full aspect-[3/1] overflow-hidden bg-[#0a0f1f] select-none">
+        {/* Layer 0: Full Grand Library Backdrop */}
         <img
           src="/images/array-apothecary/bg-grand-library.webp"
           alt="The Grand Library"
@@ -598,11 +842,72 @@ export function ArrayApothecaryIntroCutscene({
           style={{ imageRendering: 'pixelated' }}
         />
 
-        {/* Subtle warm torchlight & purple chamber door glow */}
+        {/* Subtle purple chamber door glow on right */}
         <div
           className="pointer-events-none absolute right-[4%] bottom-[12%] h-[46%] w-[14%] rounded-full opacity-55 blur-xl animate-pulse"
           style={{ background: 'radial-gradient(circle, rgba(168,85,247,0.75) 0%, transparent 72%)' }}
         />
+
+        {/* Lively Library Student-Adventurers studying & strolling */}
+        <GrandLibraryStudents scene="intro" mood="normal" />
+
+        {/* Layer 10: Grand Archivist seated/standing BEHIND her wooden desk at exact camera distance */}
+        <div
+          className="pointer-events-none absolute z-10 flex items-end justify-center"
+          style={{
+            left: '65.6%',
+            bottom: '21.5%',
+            height: '29%',
+            transform: 'translateX(-50%)',
+          }}
+        >
+          <img
+            src="/images/array-apothecary/archivist-briefing.webp"
+            alt="Grand Archivist"
+            className="h-full w-auto object-contain object-bottom -scale-x-100 drop-shadow-[0_4px_8px_rgba(0,0,0,0.6)]"
+            style={{
+              imageRendering: 'pixelated',
+              transformOrigin: 'bottom center',
+              animation: 'realm5JellyBreath 3.2s ease-in-out infinite',
+            }}
+          />
+        </div>
+
+        {/* Layer 15: Exact pixel-aligned Wooden Desk + Crystal Orb + Books Foreground Occluder */}
+        <img
+          src="/images/array-apothecary/bg-grand-library-desk-fg.webp"
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-[15] h-full w-full object-cover"
+          style={{ imageRendering: 'pixelated' }}
+        />
+
+        {/* Layer 20: Player's Live Customized 16-bit Adventurer (UNARMED!) walking archway -> desk -> organ door */}
+        <div
+          className="pointer-events-none absolute z-20 flex items-end justify-center"
+          style={{
+            left: heroLeft,
+            bottom: '11.5%',
+            transform: 'translateX(-50%)',
+            transition:
+              phase === 'walk_in'
+                ? 'left 1.65s cubic-bezier(0.25, 0.1, 0.25, 1)'
+                : phase === 'depart'
+                  ? 'left 1.35s cubic-bezier(0.4, 0, 0.2, 1)'
+                  : 'left 0.35s ease-out',
+          }}
+        >
+          <BattlePixelHero
+            config={characterConfig}
+            pose={heroPose}
+            facing={1}
+            hasSword={false}
+            scale={1.32}
+          />
+        </div>
+
+        {/* Ambient floating library dust motes */}
+        <GrandLibraryAmbientMotes />
 
         {/* Top-Left Realm Badge */}
         <div className="absolute left-3 top-3 z-20 flex flex-wrap items-center gap-1.5">
@@ -632,50 +937,20 @@ export function ArrayApothecaryIntroCutscene({
           </button>
         </div>
 
-        {/* Grand Archivist behind/beside her wooden library desk (facing left toward hero) */}
-        <div
-          className="pointer-events-none absolute z-10 flex items-end justify-center"
-          style={{ left: '61%', bottom: '15%', height: '50%' }}
-        >
-          <img
-            src="/images/array-apothecary/archivist-briefing.webp"
-            alt="Grand Archivist"
-            className="h-full w-auto object-contain object-bottom -scale-x-100 drop-shadow-[0_6px_12px_rgba(0,0,0,0.7)]"
-            style={{ imageRendering: 'pixelated' }}
-          />
-        </div>
-
-        {/* Player's Live Customized 16-bit Adventurer walking from archway -> desk -> purple organ door */}
-        <div
-          className="pointer-events-none absolute z-20 flex items-end justify-center"
-          style={{
-            left: heroLeft,
-            bottom: '11%',
-            transform: 'translateX(-50%)',
-            transition: phase === 'walk_in' ? 'left 1.5s linear' : phase === 'depart' ? 'left 1.2s ease-in' : 'left 0.4s ease-out',
-          }}
-        >
-          <BattlePixelHero
-            config={characterConfig}
-            pose={heroPose}
-            scale={1.65}
-          />
-        </div>
-
-        {/* Conductor's Baton Count-In Overlay during departure */}
+        {/* Conductor's Baton Count-In Badge (top-center so you still watch your hero walk to the organ door!) */}
         {countIn !== null && (
-          <div className="absolute inset-0 z-30 flex items-center justify-center bg-[#050814]/45 backdrop-blur-[1px]">
-            <div className="flex flex-col items-center gap-1.5 rounded-sm border-2 border-amber-300/90 bg-[#070d20]/90 px-7 py-4 shadow-2xl">
+          <div className="pointer-events-none absolute left-1/2 top-4 z-30 -translate-x-1/2">
+            <div className="flex items-center gap-3 rounded-sm border-2 border-amber-300/90 bg-[#070d20]/92 px-5 py-2.5 shadow-2xl">
               <img
                 src="/images/array-apothecary/emblem-baton.webp"
                 alt="Grand Conductor's Baton"
-                className="h-12 w-12 object-contain animate-bounce"
+                className="h-9 w-9 object-contain animate-bounce"
               />
-              <div className="font-mono text-4xl font-black tracking-widest text-amber-200">
+              <div className="font-mono text-2xl font-black tracking-widest text-amber-200">
                 {countIn}
               </div>
               <div className="font-mono text-[10px] font-bold uppercase tracking-widest text-sky-200">
-                Entering Conservatory…
+                Entering Organ Chamber…
               </div>
             </div>
           </div>
@@ -714,7 +989,7 @@ export function ArrayApothecaryIntroCutscene({
               disabled={countIn !== null}
               className="inline-flex items-center gap-1.5 rounded-sm border-2 border-amber-300 bg-amber-400 px-5 py-2 text-xs font-black uppercase tracking-wider text-amber-950 shadow-[0_3px_0_#78350f] transition hover:bg-amber-300 active:translate-y-0.5 disabled:opacity-60"
             >
-              <Play size={14} className="fill-amber-950" /> Raise the Baton
+              <Play size={14} className="fill-amber-950" /> Enter Organ Room
             </button>
           )}
         </div>
@@ -778,6 +1053,7 @@ export function ArrayApothecaryVictoryCutscene({
 
   return (
     <div className="flex flex-col overflow-hidden rounded-sm border-2 border-amber-400/90 bg-[#050814] shadow-[0_10px_0_#040712]">
+      <style>{LIBRARY_STYLES}</style>
       <div className="relative overflow-hidden">
         <ApothecaryCutsceneStage
           mode="victory"
@@ -808,7 +1084,7 @@ export function ArrayApothecaryVictoryCutscene({
           </div>
         )}
 
-        {/* Live Customized Adventurer chanting -> dancing on the left */}
+        {/* Live Customized Adventurer (UNARMED!) chanting -> dancing on the left */}
         <div
           className="pointer-events-none absolute z-20 flex items-end justify-center"
           style={{ left: '16%', bottom: '8%', transform: 'translateX(-50%)' }}
@@ -816,20 +1092,26 @@ export function ArrayApothecaryVictoryCutscene({
           <BattlePixelHero
             config={characterConfig}
             pose={purified ? 'dance' : 'chant'}
-            scale={1.65}
+            facing={1}
+            hasSword={false}
+            scale={1.55}
           />
         </div>
 
         {/* Grand Archivist beaming proudly on the right */}
         <div
           className="pointer-events-none absolute z-20 flex items-end justify-center"
-          style={{ right: '10%', bottom: '6%', height: '54%' }}
+          style={{ right: '11%', bottom: '6%', height: '42%' }}
         >
           <img
             src="/images/array-apothecary/archivist-briefing.webp"
             alt="Grand Archivist celebrating"
             className="h-full w-auto object-contain object-bottom -scale-x-100 drop-shadow-[0_6px_14px_rgba(0,0,0,0.7)]"
-            style={{ imageRendering: 'pixelated' }}
+            style={{
+              imageRendering: 'pixelated',
+              transformOrigin: 'bottom center',
+              animation: 'realm5JellyBreath 2.4s ease-in-out infinite',
+            }}
           />
         </div>
 
@@ -922,6 +1204,8 @@ export function ArrayApothecaryVictoryCutscene({
 /* ─────────────────────────────────────────────────────────────────────────── */
 /* 3. DEFEAT — "GRAND ARCHIVIST'S LIBRARY RANT"                                */
 /* ─────────────────────────────────────────────────────────────────────────── */
+type DefeatPhase = 'exit_walk' | 'confess' | 'shout' | 'sigh_concerned' | 'resume';
+
 export function ArrayApothecaryDefeatCutscene({
   characterConfig,
   failReason,
@@ -943,53 +1227,98 @@ export function ArrayApothecaryDefeatCutscene({
   onRestart: () => void;
   onExit: () => void;
 }) {
-  // beat 0: sheepish confession + archivist stunned
-  // beat 1: "YOU BROKE WHAT?!" + screen shake + archivist furious + hero shocked
-  // beat 2: archivist exhausted pinching nose bridge + stats & retry
-  const [beat, setBeat] = useState<0 | 1 | 2>(0);
+  // exit_walk (0-1.5s): hero walks out of purple Organ door (right) to desk
+  // confess (1.5-4.5s): hero sheepish confession + archivist stunned behind desk
+  // shout (4.5-7.6s): "YOU BROKE WHAT?!" + screen shake + archivist furious + ALL library students shocked!
+  // sigh_concerned (7.6-9.8s): archivist sighs exhausted + students look concerned (...)
+  // resume (9.8s+): students smoothly return to studying/strolling while retry bar is active
+  const [phase, setPhase] = useState<DefeatPhase>('exit_walk');
+  const [walkStarted, setWalkStarted] = useState(false);
   const [shaking, setShaking] = useState(false);
 
   useEffect(() => {
     apothecaryAudio.playBrokenCadence();
-    const t1 = window.setTimeout(() => {
-      setBeat(1);
+    const raf = requestAnimationFrame(() => setWalkStarted(true));
+    const tConfess = window.setTimeout(() => setPhase('confess'), 1450);
+    const tShout = window.setTimeout(() => {
+      setPhase('shout');
       setShaking(true);
-    }, 3000);
-    const tShakeEnd = window.setTimeout(() => setShaking(false), 3650);
-    const t2 = window.setTimeout(() => setBeat(2), 5800);
+    }, 4300);
+    const tShakeEnd = window.setTimeout(() => setShaking(false), 4950);
+    const tSigh = window.setTimeout(() => setPhase('sigh_concerned'), 7500);
+    const tResume = window.setTimeout(() => setPhase('resume'), 9800);
     return () => {
-      window.clearTimeout(t1);
+      cancelAnimationFrame(raf);
+      window.clearTimeout(tConfess);
+      window.clearTimeout(tShout);
       window.clearTimeout(tShakeEnd);
-      window.clearTimeout(t2);
+      window.clearTimeout(tSigh);
+      window.clearTimeout(tResume);
     };
   }, []);
 
   const handleNextBeat = () => {
-    if (beat === 0) {
-      setBeat(1);
+    if (phase === 'exit_walk') {
+      setPhase('confess');
+    } else if (phase === 'confess') {
+      setPhase('shout');
       setShaking(true);
       window.setTimeout(() => setShaking(false), 600);
-    } else if (beat === 1) {
-      setBeat(2);
+    } else if (phase === 'shout') {
+      setPhase('sigh_concerned');
+    } else if (phase === 'sigh_concerned') {
+      setPhase('resume');
     }
   };
 
   const archivistSprite =
-    beat === 0
-      ? '/images/array-apothecary/archivist-stunned.webp'
-      : beat === 1
-        ? '/images/array-apothecary/archivist-furious.webp'
-        : '/images/array-apothecary/archivist-exhausted.webp';
+    phase === 'exit_walk'
+      ? '/images/array-apothecary/archivist-briefing.webp'
+      : phase === 'confess'
+        ? '/images/array-apothecary/archivist-stunned.webp'
+        : phase === 'shout'
+          ? '/images/array-apothecary/archivist-furious.webp'
+          : '/images/array-apothecary/archivist-exhausted.webp';
 
-  const heroPose = beat === 1 ? 'shocked' : 'sheepish';
-  const heroLeft = beat === 1 ? '36%' : '45%';
+  const archivistAnim =
+    phase === 'shout'
+      ? 'realm5JellyShout 0.55s cubic-bezier(0.22, 1, 0.36, 1) both'
+      : phase === 'sigh_concerned' || phase === 'resume'
+        ? 'realm5JellySigh 2.8s ease-in-out infinite'
+        : 'realm5JellyBreath 3.2s ease-in-out infinite';
+
+  const heroLeft =
+    phase === 'exit_walk'
+      ? walkStarted
+        ? '76.5%'
+        : '88%'
+      : phase === 'shout'
+        ? '83%'
+        : '76.5%';
+  const heroPose =
+    phase === 'exit_walk'
+      ? 'walk'
+      : phase === 'shout'
+        ? 'shocked'
+        : 'sheepish';
+
+  const studentMood: 'normal' | 'shocked' | 'concerned' =
+    phase === 'shout'
+      ? 'shocked'
+      : phase === 'sigh_concerned'
+        ? 'concerned'
+        : 'normal';
+
+  const showControls = phase === 'sigh_concerned' || phase === 'resume';
 
   return (
     <div
       className={`flex flex-col overflow-hidden rounded-sm border-2 ${
-        beat === 1 ? 'border-rose-500/95' : 'border-indigo-400/75'
+        phase === 'shout' ? 'border-rose-500/95' : 'border-indigo-400/75'
       } bg-[#050814] shadow-[0_10px_0_#040712] transition-colors duration-300`}
     >
+      <style>{LIBRARY_STYLES}</style>
+
       {/* Grand Library Defeat Stage */}
       <div
         className="relative w-full aspect-[3/1] overflow-hidden bg-[#0a0f1f] select-none"
@@ -997,34 +1326,85 @@ export function ArrayApothecaryDefeatCutscene({
           animation: shaking ? 'realm5Shake 0.45s cubic-bezier(.36,.07,.19,.97) both' : undefined,
         }}
       >
-        <style>{`
-          @keyframes realm5Shake {
-            0%, 100% { transform: translate3d(0, 0, 0); }
-            15% { transform: translate3d(-8px, -3px, 0); }
-            30% { transform: translate3d(8px, 3px, 0); }
-            45% { transform: translate3d(-6px, 2px, 0); }
-            60% { transform: translate3d(6px, -2px, 0); }
-            75% { transform: translate3d(-3px, 1px, 0); }
-          }
-        `}</style>
-
+        {/* Layer 0: Grand Library Backdrop */}
         <img
           src="/images/array-apothecary/bg-grand-library.webp"
           alt="The Grand Library"
-          className="h-full w-full object-cover brightness-90"
+          className="h-full w-full object-cover brightness-95"
           style={{ imageRendering: 'pixelated' }}
         />
 
-        {/* Crimson eruption flash on Beat 1 */}
-        {beat === 1 && (
+        {/* Crimson shock vignette on Shout */}
+        {phase === 'shout' && (
           <div
-            className="pointer-events-none absolute inset-0 z-10"
+            className="pointer-events-none absolute inset-0 z-[12]"
             style={{
               background:
-                'radial-gradient(circle at 65% 48%, rgba(244,63,94,0.34) 0%, rgba(127,29,29,0.28) 55%, rgba(0,0,0,0.45) 100%)',
+                'radial-gradient(circle at 65% 48%, rgba(244,63,94,0.30) 0%, rgba(127,29,29,0.22) 55%, rgba(0,0,0,0.40) 100%)',
             }}
           />
         )}
+
+        {/* Lively Library Students: peaceful -> SHOCKED (!) on shout -> concerned (...) on sigh -> back to studying! */}
+        <GrandLibraryStudents scene="defeat" mood={studentMood} />
+
+        {/* Layer 10: Grand Archivist BEHIND her wooden desk at exact camera distance */}
+        <div
+          className="pointer-events-none absolute z-10 flex items-end justify-center transition-all duration-200"
+          style={{
+            left: '65.6%',
+            bottom: '21.5%',
+            height: phase === 'shout' ? '31.5%' : '29%',
+            transform: 'translateX(-50%)',
+          }}
+        >
+          <img
+            src={archivistSprite}
+            alt="Grand Archivist"
+            className="h-full w-auto object-contain object-bottom drop-shadow-[0_4px_10px_rgba(0,0,0,0.72)]"
+            style={{
+              imageRendering: 'pixelated',
+              transformOrigin: 'bottom center',
+              animation: archivistAnim,
+            }}
+          />
+        </div>
+
+        {/* Layer 15: Exact pixel-aligned Wooden Desk Foreground Occluder */}
+        <img
+          src="/images/array-apothecary/bg-grand-library-desk-fg.webp"
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-[15] h-full w-full object-cover"
+          style={{ imageRendering: 'pixelated' }}
+        />
+
+        {/* Layer 20: Live Customized Adventurer (UNARMED!) exiting purple Organ door -> desk -> flinching back */}
+        <div
+          className="pointer-events-none absolute z-20 flex items-end justify-center"
+          style={{
+            left: heroLeft,
+            bottom: '11.5%',
+            transform: 'translateX(-50%)',
+            transition:
+              phase === 'exit_walk'
+                ? 'left 1.4s cubic-bezier(0.25, 0.1, 0.25, 1)'
+                : phase === 'shout'
+                  ? 'left 0.22s cubic-bezier(0.22, 1, 0.36, 1)'
+                  : 'left 0.35s ease-out',
+            animation: phase === 'shout' ? 'realm5JellyShockPop 0.38s ease-out both' : undefined,
+          }}
+        >
+          <BattlePixelHero
+            config={characterConfig}
+            pose={heroPose}
+            facing={-1}
+            hasSword={false}
+            scale={1.32}
+          />
+        </div>
+
+        <GrandLibraryAmbientMotes />
 
         {/* Top-Left Status Pill */}
         <div className="absolute left-3 top-3 z-20 flex items-center gap-2">
@@ -1034,65 +1414,41 @@ export function ArrayApothecaryDefeatCutscene({
         </div>
 
         {/* Top-Right Skip to Retry */}
-        {beat < 2 && (
+        {!showControls && (
           <button
             type="button"
-            onClick={() => setBeat(2)}
+            onClick={() => setPhase('resume')}
             className="absolute right-3 top-3 z-20 inline-flex items-center gap-1 rounded-sm border border-slate-500/80 bg-[#070d20]/90 px-2.5 py-1 font-mono text-[10px] font-black uppercase tracking-wider text-slate-200 transition hover:border-amber-400"
           >
             <FastForward size={11} /> Skip
           </button>
         )}
 
-        {/* Grand Archivist behind her wooden desk — swaps cleanly between stunned -> furious -> exhausted */}
-        <div
-          className="pointer-events-none absolute z-20 flex items-end justify-center transition-transform duration-200"
-          style={{
-            left: '61%',
-            bottom: '15%',
-            height: beat === 1 ? '55%' : '50%',
-            transform: beat === 1 ? 'scale(1.06)' : 'scale(1)',
-          }}
-        >
-          <img
-            src={archivistSprite}
-            alt="Grand Archivist"
-            className="h-full w-auto object-contain object-bottom drop-shadow-[0_6px_14px_rgba(0,0,0,0.78)]"
-            style={{ imageRendering: 'pixelated' }}
-          />
-        </div>
-
-        {/* Live Customized Adventurer: sheepish confession -> shocked flinch back -> sheepish */}
-        <div
-          className="pointer-events-none absolute z-20 flex items-end justify-center transition-all duration-300"
-          style={{
-            left: heroLeft,
-            bottom: '11%',
-            transform: 'translateX(-50%)',
-          }}
-        >
-          <BattlePixelHero
-            config={characterConfig}
-            pose={heroPose}
-            scale={1.65}
-          />
-        </div>
-
-        {/* Dramatic Comic Shout Callout on Beat 1 */}
-        {beat === 1 && (
-          <div className="pointer-events-none absolute left-[52%] top-[10%] z-30 -translate-x-1/2 rounded-sm border-2 border-amber-300 bg-rose-950/95 px-4 py-1.5 shadow-[0_6px_20px_rgba(244,63,94,0.65)]">
-            <span className="font-mono text-base sm:text-xl font-black uppercase tracking-wider text-amber-200">
+        {/* Dramatic Comic Shout Callout right above the Archivist's desk on Shout */}
+        {phase === 'shout' && (
+          <div className="pointer-events-none absolute left-[65.6%] top-[16%] z-30 -translate-x-1/2 rounded-sm border-2 border-amber-300 bg-rose-950/95 px-4 py-1.5 shadow-[0_6px_22px_rgba(244,63,94,0.75)]">
+            <span className="font-mono text-sm sm:text-lg font-black uppercase tracking-wider text-amber-200">
               &ldquo;YOU BROKE WHAT?!&rdquo;
             </span>
           </div>
         )}
       </div>
 
-      {/* Bottom Dialogue + Beat 2 Stats & Action Bar */}
+      {/* Bottom Dialogue + Beat 3/4 Stats & Action Bar */}
       <div className="flex flex-col gap-3 border-t-2 border-indigo-500/50 bg-[#080d20] px-4 py-3.5">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div className="min-w-0 flex-1">
-            {beat === 0 && (
+            {phase === 'exit_walk' && (
+              <>
+                <span className="rounded-sm border border-indigo-400/60 bg-indigo-950/80 px-2 py-0.5 font-mono text-[10px] font-black uppercase tracking-widest text-indigo-200">
+                  The Grand Library
+                </span>
+                <p className="mt-1.5 text-xs sm:text-sm leading-relaxed text-indigo-100/90">
+                  You quietly slip back out of the Organ Chamber and walk up to the Grand Archivist&apos;s desk…
+                </p>
+              </>
+            )}
+            {phase === 'confess' && (
               <>
                 <span className="rounded-sm border border-sky-400/60 bg-sky-950/80 px-2 py-0.5 font-mono text-[10px] font-black uppercase tracking-widest text-sky-200">
                   You
@@ -1102,7 +1458,7 @@ export function ArrayApothecaryDefeatCutscene({
                 </p>
               </>
             )}
-            {beat === 1 && (
+            {phase === 'shout' && (
               <>
                 <span className="rounded-sm border border-rose-400/80 bg-rose-950/90 px-2 py-0.5 font-mono text-[10px] font-black uppercase tracking-widest text-rose-200">
                   Grand Archivist
@@ -1112,19 +1468,19 @@ export function ArrayApothecaryDefeatCutscene({
                 </p>
               </>
             )}
-            {beat === 2 && (
+            {(phase === 'sigh_concerned' || phase === 'resume') && (
               <>
                 <span className="rounded-sm border border-amber-400/60 bg-amber-950/80 px-2 py-0.5 font-mono text-[10px] font-black uppercase tracking-widest text-amber-200">
-                  Grand Archivist (Exhausted)
+                  Grand Archivist (Sighs)
                 </span>
                 <p className="mt-1.5 text-xs sm:text-sm leading-relaxed text-indigo-100">
-                  &ldquo;Three centuries of C++ arrays… reduced to discordant brass. Go back in there and retune it before the Dean hears!&rdquo;
+                  &ldquo;*Sigh…* Three centuries of C++ arrays… reduced to discordant brass. Go back in there and retune it before the Dean hears!&rdquo;
                 </p>
               </>
             )}
           </div>
 
-          {beat < 2 && (
+          {!showControls && (
             <button
               type="button"
               onClick={handleNextBeat}
@@ -1135,7 +1491,7 @@ export function ArrayApothecaryDefeatCutscene({
           )}
         </div>
 
-        {beat === 2 && (
+        {showControls && (
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-t border-indigo-500/35 pt-3">
             <div className="flex items-center gap-2.5">
               <img
