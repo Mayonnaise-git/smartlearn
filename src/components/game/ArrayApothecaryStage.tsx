@@ -187,6 +187,14 @@ const GRIMOIRE_LAYOUTS: Record<StageThemeKey, GrimoirePlacement> = {
   eden: { x: 1218, y: 390, w: 86, shadowY: 464 },
 };
 
+// Symmetrical Ornate Golden Fire Braziers (left & right flanks across all 4 Conservatory stages!)
+const BRAZIER_SPOTS = [
+  { x: 172, botY: 550, w: 126, h: 189, frameOffset: 0 },
+  { x: 1648, botY: 550, w: 126, h: 189, frameOffset: 3 },
+];
+const BRAZIER_BOT_FRAC = 388 / 396;
+const BRAZIER_FRAME_COUNT = 6;
+
 // Wall torch light bloom anchors across the conservatory arches (left & right flanks)
 const TORCH_SPOTS = [
   { x: 95, y: 245 },
@@ -284,6 +292,9 @@ export function ArrayApothecaryStage({
   const grimoireJellyVelRef = useRef(0);
   const candleJellyYRef = useRef(1);
   const candleJellyVelRef = useRef(0);
+  const brazierFramesRef = useRef<(HTMLImageElement | null)[]>(Array(BRAZIER_FRAME_COUNT).fill(null));
+  const brazierJellyYRef = useRef(1);
+  const brazierJellyVelRef = useRef(0);
   const noteSpritesRef = useRef<Record<NoteSpriteKind, HTMLImageElement | null>>({
     eighth: null,
     beamed: null,
@@ -413,6 +424,12 @@ export function ArrayApothecaryStage({
     loadImg('/images/array-apothecary/candle-tall.webp', (i) => (vfxSpritesRef.current.candleTall = i));
     loadImg('/images/array-apothecary/candle-pair.webp', (i) => (vfxSpritesRef.current.candlePair = i));
     loadImg('/images/array-apothecary/candle-halo.webp', (i) => (vfxSpritesRef.current.candleHalo = i));
+    for (let f = 0; f < BRAZIER_FRAME_COUNT; f++) {
+      const idx = f;
+      loadImg(`/images/array-apothecary/brazier-${idx + 1}.webp`, (i) => {
+        brazierFramesRef.current[idx] = i;
+      });
+    }
   }, []);
 
   // Spawn glass shatter -> magical rewind animation when a wrong note hits
@@ -640,6 +657,7 @@ export function ArrayApothecaryStage({
         }
         candleJellyVelRef.current += isKick ? -0.55 : 0.3;
         grimoireJellyVelRef.current += isKick ? -0.68 : 0.36;
+        brazierJellyVelRef.current += isKick ? -0.72 : 0.42;
 
         // #1 Stained-glass equalizer beat pulse (kick boosts center bass bars, snare boosts outer sparkle bars)
         for (let e = 0; e < EQ_COUNT; e++) {
@@ -750,6 +768,14 @@ export function ArrayApothecaryStage({
       grimoireJellyYRef.current += grimoireJellyVelRef.current * dt;
       const grimoireSy = Math.max(0.88, Math.min(1.15, grimoireJellyYRef.current));
       const grimoireSx = 1 / Math.sqrt(grimoireSy);
+
+      // Beat-synced underdamped jelly spring for the left & right animated fire braziers
+      const brForce = (1 - brazierJellyYRef.current) * 215;
+      const brDamp = -brazierJellyVelRef.current * 9.6;
+      brazierJellyVelRef.current += (brForce + brDamp) * dt;
+      brazierJellyYRef.current += brazierJellyVelRef.current * dt;
+      const brazierSy = Math.max(0.92, Math.min(1.1, brazierJellyYRef.current));
+      const brazierSx = 1 / Math.sqrt(brazierSy);
 
       // Smooth ticking pressure gauge needle & spinning left brass valve wheel
       const targetNeedle = beatInBar % 2 === 0 ? -0.78 : 0.78;
@@ -1116,6 +1142,62 @@ export function ArrayApothecaryStage({
             ctx.rotate(Math.sin(t * 1.15 + fc.phase) * fc.swayAmp);
             ctx.scale(candleSx, candleSy);
             ctx.drawImage(cImg, -drawW / 2, -drawH / 2, drawW, drawH);
+            ctx.restore();
+          }
+        }
+      }
+
+      // Animated 6-Frame Ornate Fire Braziers (left & right flanks, dead-centered, beat-synced jelly & smooth crossfade!)
+      {
+        const bFrames = brazierFramesRef.current;
+        const speedMult = curStreak >= 4 ? 2.6 : 2.0; // frames per beat (smooth 6-frame loop following the game's BPM!)
+        const continuousFrame = (beatCount + beatPhase) * speedMult;
+        const correctBoost = curOutcome === 'correct' ? 0.22 : 0;
+
+        for (const br of BRAZIER_SPOTS) {
+          const fPos = (continuousFrame + br.frameOffset) % BRAZIER_FRAME_COUNT;
+          const idxA = Math.floor(fPos) % BRAZIER_FRAME_COUNT;
+          const idxB = (idxA + 1) % BRAZIER_FRAME_COUNT;
+          const frac = fPos - Math.floor(fPos);
+          // Smoothly crossfade during the final 30% of each frame slot for ultra-fluid flame motion
+          const blendB = frac > 0.7 ? (frac - 0.7) / 0.3 : 0;
+          const imgA = bFrames[idxA];
+          const imgB = bFrames[idxB];
+
+          // Grounded contact shadow directly beneath the brass pedestal
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.44)';
+          ctx.beginPath();
+          ctx.ellipse(br.x, br.botY - 1, br.w * 0.34 * brazierSx, 8.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Warm beat-pulsing firelight bloom cast onto surrounding shelves & stone floor
+          const flameY = br.botY - br.h * 0.68;
+          const flicker = 0.9 + 0.1 * Math.sin(t * 13.5 + br.frameOffset * 2.1);
+          const glowR = (108 + beatPulse * 28 + Math.min(26, curStreak * 3.5)) * flicker;
+          const bglow = ctx.createRadialGradient(br.x, flameY, 6, br.x, flameY, glowR);
+          bglow.addColorStop(0, `rgba(254, 240, 138, ${0.32 + beatPulse * 0.16 + correctBoost})`);
+          bglow.addColorStop(0.45, `rgba(251, 146, 60, ${0.18 + beatPulse * 0.1 + correctBoost * 0.5})`);
+          bglow.addColorStop(1, 'rgba(245, 158, 11, 0)');
+          ctx.fillStyle = bglow;
+          ctx.beginPath();
+          ctx.arc(br.x, flameY, glowR, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Draw brazier pivoted at exact pedestal floor anchor (br.x, br.botY) with volume-preserving jelly bounce
+          if (imgA && imgA.complete && imgA.naturalWidth > 0) {
+            const drawX = -br.w / 2;
+            const drawY = -br.h * BRAZIER_BOT_FRAC;
+            ctx.save();
+            ctx.translate(br.x, br.botY);
+            ctx.scale(brazierSx, brazierSy);
+            if (blendB > 0.01 && imgB && imgB.complete && imgB.naturalWidth > 0) {
+              ctx.globalAlpha = 1 - blendB * 0.5;
+              ctx.drawImage(imgA, drawX, drawY, br.w, br.h);
+              ctx.globalAlpha = blendB;
+              ctx.drawImage(imgB, drawX, drawY, br.w, br.h);
+            } else {
+              ctx.drawImage(imgA, drawX, drawY, br.w, br.h);
+            }
             ctx.restore();
           }
         }
@@ -1884,10 +1966,11 @@ export function ArrayApothecaryStage({
     const { x, y } = getLogicalPos(e);
     const hit = hitTestVial(x, y);
     if (hit !== null) {
-      // Snappy jelly squash-and-rebound + liquid slosh + valve spin + grimoire/candle bounce + equalizer spike!
+      // Snappy jelly squash-and-rebound + liquid slosh + valve spin + grimoire/candle/brazier bounce + equalizer spike!
       jellyVelYRef.current[hit] = -3.6;
       grimoireJellyVelRef.current += 2.2;
       candleJellyVelRef.current += 1.4;
+      brazierJellyVelRef.current += 1.85;
       grimoirePulseRef.current = Math.max(grimoirePulseRef.current, 0.45);
       vialSplashRef.current[hit] = 1;
       liquidTiltRef.current[hit] = (Math.random() > 0.5 ? 1 : -1) * 6.5;

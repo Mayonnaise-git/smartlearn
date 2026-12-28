@@ -52,6 +52,13 @@ const CANDLE_POSITIONS = [
   { x: 1648, y: 202, h: 48, phase: 3.3 },
 ];
 
+const BRAZIER_SPOTS = [
+  { x: 172, botY: 550, w: 126, h: 189, frameOffset: 0 },
+  { x: 1648, botY: 550, w: 126, h: 189, frameOffset: 3 },
+];
+const BRAZIER_BOT_FRAC = 388 / 396;
+const BRAZIER_FRAME_COUNT = 6;
+
 interface LiveStageProps {
   mode: CutsceneMode;
   tier: GameDifficultyTier;
@@ -113,6 +120,9 @@ function ApothecaryCutsceneStage({
     load('beamed', '/images/array-apothecary/note-beamed.png');
     load('star', '/images/array-apothecary/note-star.png');
     load('steam', '/images/array-apothecary/steam-cloud.png');
+    for (let f = 1; f <= BRAZIER_FRAME_COUNT; f++) {
+      load(`brazier${f}`, `/images/array-apothecary/brazier-${f}.webp`);
+    }
 
     const particles: FloatingParticle[] = [];
     const fillFrac = [0.05, 0.05, 0.05, 0.05, 0.05];
@@ -259,6 +269,55 @@ function ApothecaryCutsceneStage({
           ctx.restore();
         }
       });
+
+      // 2b. Animated 6-Frame Ornate Fire Braziers (left & right flanks, smooth crossfade + gentle jelly breath)
+      {
+        const brSpeed = curMode === 'victory' ? 5.2 : 3.8;
+        const sy = 1 + Math.sin(elapsed * 4.2) * 0.028;
+        const sx = 1 / Math.sqrt(sy);
+        for (const br of BRAZIER_SPOTS) {
+          const fPos = (elapsed * brSpeed + br.frameOffset) % BRAZIER_FRAME_COUNT;
+          const idxA = (Math.floor(fPos) % BRAZIER_FRAME_COUNT) + 1;
+          const idxB = (idxA % BRAZIER_FRAME_COUNT) + 1;
+          const frac = fPos - Math.floor(fPos);
+          const blendB = frac > 0.7 ? (frac - 0.7) / 0.3 : 0;
+          const imgA = imgs[`brazier${idxA}`];
+          const imgB = imgs[`brazier${idxB}`];
+
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+          ctx.beginPath();
+          ctx.ellipse(br.x, br.botY - 1, br.w * 0.34 * sx, 8.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          const flameY = br.botY - br.h * 0.68;
+          const glowR = (curMode === 'victory' ? 124 : 96) * (0.92 + 0.08 * Math.sin(elapsed * 11 + br.frameOffset));
+          const bglow = ctx.createRadialGradient(br.x, flameY, 6, br.x, flameY, glowR);
+          bglow.addColorStop(0, 'rgba(254, 240, 138, 0.36)');
+          bglow.addColorStop(0.5, 'rgba(251, 146, 60, 0.18)');
+          bglow.addColorStop(1, 'rgba(245, 158, 11, 0)');
+          ctx.fillStyle = bglow;
+          ctx.beginPath();
+          ctx.arc(br.x, flameY, glowR, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (imgA) {
+            const drawX = -br.w / 2;
+            const drawY = -br.h * BRAZIER_BOT_FRAC;
+            ctx.save();
+            ctx.translate(br.x, br.botY);
+            ctx.scale(sx, sy);
+            if (blendB > 0.01 && imgB) {
+              ctx.globalAlpha = 1 - blendB * 0.5;
+              ctx.drawImage(imgA, drawX, drawY, br.w, br.h);
+              ctx.globalAlpha = blendB;
+              ctx.drawImage(imgB, drawX, drawY, br.w, br.h);
+            } else {
+              ctx.drawImage(imgA, drawX, drawY, br.w, br.h);
+            }
+            ctx.restore();
+          }
+        }
+      }
 
       // 3. Organ Console Base
       ctx.fillStyle = 'rgba(0, 0, 0, 0.46)';
