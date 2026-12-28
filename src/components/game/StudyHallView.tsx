@@ -621,7 +621,7 @@ export function StudyHallView({
                 >
                   {/* Authentic Transparent 16-bit Pixel-Art Parchment Scroll Frame */}
                   <img
-                    src="/images/study-scroll-frame.png"
+                    src="/images/study-scroll-frame.webp"
                     alt=""
                     aria-hidden="true"
                     className="pointer-events-none absolute inset-0 h-full w-full object-fill drop-shadow-[0_10px_18px_rgba(0,0,0,0.65)]"

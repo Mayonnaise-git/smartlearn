@@ -8,7 +8,8 @@ export type ApothecaryStageOutcome = 'idle' | 'sweeping' | 'correct' | 'wrong';
 
 type NoteSpriteKind = 'eighth' | 'beamed' | 'clef' | 'star';
 type SteamSpriteKind = 'steamCloud' | 'steamIvory' | 'mistCyan' | 'mistGold';
-type VfxSpriteKind = 'valve' | SteamSpriteKind | 'glint' | 'orb' | 'ember' | 'wisp';
+type CandleSpriteKind = 'candleTall' | 'candlePair' | 'candleHalo';
+type VfxSpriteKind = 'valve' | SteamSpriteKind | 'glint' | 'orb' | 'ember' | 'wisp' | CandleSpriteKind;
 
 interface SteamSpritePuff {
   x: number;
@@ -144,8 +145,13 @@ const GAUGE_CY = CONSOLE_Y + CONSOLE_H * 0.1396;
 const GAUGE_R = CONSOLE_W * 0.036;
 
 const VALVE_CX = CONSOLE_X + CONSOLE_W * 0.026;
-const VALVE_CY = CONSOLE_Y + CONSOLE_H * 0.5128;
-const VALVE_SIZE = CONSOLE_W * 0.056;
+const VALVE_CY = CONSOLE_Y + CONSOLE_H * 0.5256;
+const VALVE_SIZE = CONSOLE_W * 0.0535;
+
+// Levitating Musical Grimoire floating on the right side of the central stone dais
+const GRIMOIRE_X = 1236;
+const GRIMOIRE_Y = 368;
+const GRIMOIRE_W = 104;
 
 // Wall torch light bloom anchors across the conservatory arches (left & right flanks)
 const TORCH_SPOTS = [
@@ -163,6 +169,23 @@ const SHELF_GLINTS = [
   { x: 564, y: 294, phase: 1.6 },
   { x: 1255, y: 268, phase: 0.8 },
   { x: 1295, y: 215, phase: 2.3 },
+];
+
+// Floating Enchanted Candles framing the wide left & right gothic stone arches
+const FLOATING_CANDLES: Array<{
+  x: number;
+  y: number;
+  h: number;
+  kind: CandleSpriteKind;
+  phase: number;
+  flameOffsetFrac: number;
+}> = [
+  { x: 178, y: 306, h: 76, kind: 'candleTall', phase: 0.2, flameOffsetFrac: -0.3 },
+  { x: 314, y: 232, h: 62, kind: 'candlePair', phase: 1.5, flameOffsetFrac: -0.26 },
+  { x: 406, y: 326, h: 64, kind: 'candleHalo', phase: 2.8, flameOffsetFrac: -0.24 },
+  { x: 1414, y: 326, h: 64, kind: 'candleHalo', phase: 0.9, flameOffsetFrac: -0.24 },
+  { x: 1506, y: 232, h: 62, kind: 'candlePair', phase: 2.1, flameOffsetFrac: -0.26 },
+  { x: 1642, y: 306, h: 76, kind: 'candleTall', phase: 3.4, flameOffsetFrac: -0.3 },
 ];
 
 // Stained-glass equalizer bars inside the gothic arched window
@@ -194,6 +217,8 @@ export function ArrayApothecaryStage({
   const bgImgRef = useRef<HTMLImageElement | null>(null);
   const consoleImgRef = useRef<HTMLImageElement | null>(null);
   const cylinderImgRef = useRef<HTMLImageElement | null>(null);
+  const grimoireImgRef = useRef<HTMLImageElement | null>(null);
+  const grimoirePulseRef = useRef(0);
   const noteSpritesRef = useRef<Record<NoteSpriteKind, HTMLImageElement | null>>({
     eighth: null,
     beamed: null,
@@ -210,6 +235,9 @@ export function ArrayApothecaryStage({
     orb: null,
     ember: null,
     wisp: null,
+    candleTall: null,
+    candlePair: null,
+    candleHalo: null,
   });
 
   // Smooth spring-physics jelly state per vial [0..4] + whole-organ console bop
@@ -301,13 +329,14 @@ export function ArrayApothecaryStage({
         onLoad(img);
       }
     };
-    loadImg('/images/array-apothecary/organ-console.png', (i) => (consoleImgRef.current = i));
-    loadImg('/images/array-apothecary/crystal-cylinder.png', (i) => (cylinderImgRef.current = i));
+    loadImg('/images/array-apothecary/organ-console.webp', (i) => (consoleImgRef.current = i));
+    loadImg('/images/array-apothecary/crystal-cylinder.webp', (i) => (cylinderImgRef.current = i));
+    loadImg('/images/array-apothecary/grimoire.png', (i) => (grimoireImgRef.current = i));
     loadImg('/images/array-apothecary/note-eighth.png', (i) => (noteSpritesRef.current.eighth = i));
     loadImg('/images/array-apothecary/note-beamed.png', (i) => (noteSpritesRef.current.beamed = i));
     loadImg('/images/array-apothecary/note-clef.png', (i) => (noteSpritesRef.current.clef = i));
     loadImg('/images/array-apothecary/note-star.png', (i) => (noteSpritesRef.current.star = i));
-    loadImg('/images/array-apothecary/valve-wheel.png', (i) => (vfxSpritesRef.current.valve = i));
+    loadImg('/images/array-apothecary/valve-wheel.webp', (i) => (vfxSpritesRef.current.valve = i));
     loadImg('/images/array-apothecary/steam-cloud.png', (i) => (vfxSpritesRef.current.steamCloud = i));
     loadImg('/images/array-apothecary/steam-ivory.png', (i) => (vfxSpritesRef.current.steamIvory = i));
     loadImg('/images/array-apothecary/mist-cyan.png', (i) => (vfxSpritesRef.current.mistCyan = i));
@@ -316,6 +345,9 @@ export function ArrayApothecaryStage({
     loadImg('/images/array-apothecary/vfx-orb.png', (i) => (vfxSpritesRef.current.orb = i));
     loadImg('/images/array-apothecary/vfx-ember.png', (i) => (vfxSpritesRef.current.ember = i));
     loadImg('/images/array-apothecary/vfx-wisp.png', (i) => (vfxSpritesRef.current.wisp = i));
+    loadImg('/images/array-apothecary/candle-tall.webp', (i) => (vfxSpritesRef.current.candleTall = i));
+    loadImg('/images/array-apothecary/candle-pair.webp', (i) => (vfxSpritesRef.current.candlePair = i));
+    loadImg('/images/array-apothecary/candle-halo.webp', (i) => (vfxSpritesRef.current.candleHalo = i));
   }, []);
 
   // Spawn glass shatter -> magical rewind animation when a wrong note hits
@@ -423,6 +455,7 @@ export function ArrayApothecaryStage({
   // Celebratory golden pixel-art note shower on correct completion
   useEffect(() => {
     if (outcome === 'correct') {
+      grimoirePulseRef.current = 1;
       const kinds: NoteSpriteKind[] = ['eighth', 'beamed', 'star', 'clef'];
       for (let i = 0; i < 10; i++) {
         notesRef.current.push({
@@ -440,6 +473,11 @@ export function ArrayApothecaryStage({
       }
     }
   }, [outcome]);
+
+  // Trigger a magical page-turn flare on the Levitating Grimoire whenever the measure advances
+  useEffect(() => {
+    grimoirePulseRef.current = Math.max(grimoirePulseRef.current, 0.85);
+  }, [encounter.id]);
 
   // Trigger floating rhythm beat callout
   useEffect(() => {
@@ -861,6 +899,52 @@ export function ArrayApothecaryStage({
         ctx.fillRect(STAGE_W / 2 - 340, 0, 680, 520);
       }
 
+      // Volumetric Arch Light Beams & Soft Carved Pillar Runes across the wide flanks
+      {
+        const beamRGB = curPurified
+          ? '254, 240, 138'
+          : curTier === 'intermediate'
+            ? '251, 146, 60'
+            : curTier === 'advanced'
+              ? '216, 180, 254'
+              : '125, 211, 252';
+        ctx.save();
+        for (const side of [-1, 1]) {
+          const topX = side < 0 ? 230 : STAGE_W - 230;
+          const sway = Math.sin(t * 0.8 + side) * 22;
+          const bg = ctx.createLinearGradient(topX, 0, topX + side * -90 + sway, 460);
+          const alpha = 0.055 + beatPulse * 0.03 + (curOutcome === 'correct' ? 0.04 : 0);
+          bg.addColorStop(0, `rgba(${beamRGB}, ${alpha})`);
+          bg.addColorStop(1, `rgba(${beamRGB}, 0)`);
+          ctx.fillStyle = bg;
+          ctx.beginPath();
+          ctx.moveTo(topX - 45, 0);
+          ctx.lineTo(topX + 45, 0);
+          ctx.lineTo(topX + side * -170 + sway, 490);
+          ctx.lineTo(topX + side * -20 + sway, 490);
+          ctx.closePath();
+          ctx.fill();
+        }
+        // Subtle bass-reactive carved rune glints on the two front stone pillars
+        const runeAlpha = 0.14 + beatPulse * 0.24 + Math.min(0.28, curStreak * 0.04);
+        ctx.strokeStyle = `rgba(${beamRGB}, ${runeAlpha})`;
+        ctx.lineWidth = 1.6;
+        for (const px of [456, 1364]) {
+          for (let r = 0; r < 3; r++) {
+            const ry = 218 + r * 42;
+            const pulse = 1 + Math.sin(t * 2.2 + r + px) * 0.12;
+            ctx.beginPath();
+            ctx.moveTo(px, ry - 9 * pulse);
+            ctx.lineTo(px + 6 * pulse, ry);
+            ctx.lineTo(px, ry + 9 * pulse);
+            ctx.lineTo(px - 6 * pulse, ry);
+            ctx.closePath();
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+
       // #2 BEAT-PULSING TORCHLIGHT BLOOMS on the left & right wall sconces (flare on beats 2 & 4!)
       {
         const isSnareBeat = beatInBar === 1 || beatInBar === 3;
@@ -898,6 +982,39 @@ export function ArrayApothecaryStage({
             ctx.drawImage(gImg, gl.x - sz / 2, gl.y - sz / 2, sz, sz);
           }
           ctx.restore();
+        }
+      }
+
+      // Floating Enchanted Candles in the Left & Right Gothic Arches (bob to beat + warm flickering aura!)
+      {
+        const correctBoost = curOutcome === 'correct' ? 0.14 : 0;
+        for (const fc of FLOATING_CANDLES) {
+          const cImg = vfxSpritesRef.current[fc.kind];
+          const cy = fc.y + Math.sin(t * 1.9 + fc.phase) * 7 - beatPulse * 4.5;
+          const cx = fc.x + Math.sin(t * 1.1 + fc.phase) * 2.5;
+          const flicker = 0.88 + 0.12 * Math.sin(t * 11.5 + fc.phase * 3.1);
+          const scale = 1 + beatPulse * 0.045;
+          const drawH = fc.h * scale;
+          const glowY = cy + drawH * fc.flameOffsetFrac;
+          const glowR = (44 + beatPulse * 14 + Math.min(18, curStreak * 2.5)) * flicker;
+
+          const fg = ctx.createRadialGradient(cx, glowY, 2, cx, glowY, glowR);
+          fg.addColorStop(0, `rgba(254, 240, 138, ${0.38 + beatPulse * 0.18 + correctBoost})`);
+          fg.addColorStop(0.42, `rgba(251, 146, 60, ${0.16 + beatPulse * 0.08})`);
+          fg.addColorStop(1, 'rgba(251, 146, 60, 0)');
+          ctx.fillStyle = fg;
+          ctx.beginPath();
+          ctx.arc(cx, glowY, glowR, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (cImg && cImg.complete && cImg.naturalWidth > 0) {
+            const drawW = drawH * (cImg.naturalWidth / cImg.naturalHeight);
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(Math.sin(t * 1.25 + fc.phase) * 0.032);
+            ctx.drawImage(cImg, -drawW / 2, -drawH / 2, drawW, drawH);
+            ctx.restore();
+          }
         }
       }
 
@@ -1036,6 +1153,52 @@ export function ArrayApothecaryStage({
         }
       }
 
+      // Rotating Runic Resonance Circle projected on the stone dais beneath the organ console
+      {
+        const ringColor =
+          curOutcome === 'correct'
+            ? '110, 231, 183'
+            : curOutcome === 'wrong'
+              ? '251, 113, 133'
+              : curPurified
+                ? '253, 224, 71'
+                : curTier === 'intermediate'
+                  ? '251, 146, 60'
+                  : curTier === 'advanced'
+                    ? '216, 180, 254'
+                    : '125, 211, 252';
+        const rAlpha =
+          (curOutcome === 'correct' ? 0.55 : 0.24) + beatPulse * 0.18 + Math.min(0.16, curStreak * 0.025);
+        ctx.save();
+        ctx.translate(STAGE_W / 2, CONSOLE_Y + CONSOLE_H - 18);
+        ctx.scale(1, 0.165);
+        const outerR = 355 + beatPulse * 10;
+        ctx.strokeStyle = `rgba(${ringColor}, ${rAlpha})`;
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.arc(0, 0, outerR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.rotate(t * 0.26);
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([28, 20]);
+        ctx.beginPath();
+        ctx.arc(0, 0, outerR * 0.89, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        for (let k = 0; k < 8; k++) {
+          const ang = (k / 8) * Math.PI * 2;
+          const rx = Math.cos(ang) * outerR * 0.945;
+          const ry = Math.sin(ang) * outerR * 0.945;
+          ctx.fillStyle = `rgba(254, 243, 199, ${rAlpha * 1.15})`;
+          ctx.beginPath();
+          ctx.arc(rx, ry, 5.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
       // 3. Soft dais shadow
       ctx.fillStyle = 'rgba(0, 0, 0, 0.46)';
       ctx.beginPath();
@@ -1049,6 +1212,47 @@ export function ArrayApothecaryStage({
         Math.PI * 2
       );
       ctx.fill();
+
+      // Levitating Musical Grimoire on the right side of the stone dais (bobs to beat + page-turn pulse!)
+      {
+        grimoirePulseRef.current = Math.max(0, grimoirePulseRef.current - dt * 1.6);
+        const gp = grimoirePulseRef.current;
+        const gx = GRIMOIRE_X + Math.sin(t * 1.15) * 4;
+        const gy = GRIMOIRE_Y + Math.sin(t * 2.2) * 7 - beatPulse * 6;
+        const gImg = grimoireImgRef.current;
+
+        // Soft levitation shadow on the dais
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
+        ctx.beginPath();
+        ctx.ellipse(GRIMOIRE_X, 466, 36 - Math.sin(t * 2.2) * 4, 9, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Magical cyan-gold aura glow behind the open pages
+        const gGlowR = 64 + beatPulse * 14 + gp * 34;
+        const gGlow = ctx.createRadialGradient(gx, gy - 6, 8, gx, gy - 6, gGlowR);
+        gGlow.addColorStop(
+          0,
+          gp > 0.1
+            ? `rgba(254, 240, 138, ${0.28 + gp * 0.42})`
+            : `rgba(56, 189, 248, ${0.18 + beatPulse * 0.1})`
+        );
+        gGlow.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        ctx.fillStyle = gGlow;
+        ctx.beginPath();
+        ctx.arc(gx, gy - 6, gGlowR, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (gImg && gImg.complete && gImg.naturalWidth > 0) {
+          const gScale = 1 + beatPulse * 0.045 + gp * 0.14;
+          const gw = GRIMOIRE_W * gScale;
+          const gh = gw * (gImg.naturalHeight / gImg.naturalWidth);
+          ctx.save();
+          ctx.translate(gx, gy);
+          ctx.rotate(Math.sin(t * 1.4) * 0.045 + gp * Math.sin(t * 18) * 0.06);
+          ctx.drawImage(gImg, -gw / 2, -gh / 2, gw, gh);
+          ctx.restore();
+        }
+      }
 
       // ── WHOLE-ORGAN BEAT-BOUNCING GROUP (Console + Pressure Gauge + 4-Beat Jewels + 5 Cylinders!) ──
       ctx.save();
@@ -1065,12 +1269,14 @@ export function ArrayApothecaryStage({
         ctx.fillRect(CONSOLE_X + 30, CONSOLE_Y + 30, CONSOLE_W - 60, CONSOLE_H - 40);
       }
 
-      // Reactive Spinning Left Brass Pipe Valve Wheel Sprite!
+      // Reactive Spinning Left Brass Pipe Valve Wheel Sprite (dead-centered & perspective-matched!)
       {
         const vImg = vfxSpritesRef.current.valve;
         if (vImg && vImg.complete && vImg.naturalWidth > 0) {
           ctx.save();
           ctx.translate(VALVE_CX, VALVE_CY);
+          // Slight horizontal perspective squash to match the side pipe's 3/4 view
+          ctx.scale(0.92, 1.0);
           ctx.rotate(valveAngleRef.current);
           ctx.drawImage(vImg, -VALVE_SIZE / 2, -VALVE_SIZE / 2, VALVE_SIZE, VALVE_SIZE);
           ctx.restore();

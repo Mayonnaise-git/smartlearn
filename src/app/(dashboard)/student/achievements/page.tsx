@@ -366,7 +366,7 @@ export default function AchievementsPage() {
               description="Unmask and drop 5 disguised spies into the moat trapdoor in Logic Gate Keep."
               icon={
                 <img
-                  src="/images/logic-gate-keep/npc-citadel-judge.png"
+                  src="/images/logic-gate-keep/npc-citadel-judge.webp"
                   alt="Impostor Hunter"
                   className="w-9 h-9 object-contain"
                   style={{ imageRendering: 'pixelated' }}
@@ -396,7 +396,7 @@ export default function AchievementsPage() {
               description="Vanquish a towering 3x Final Boss with the Arcane Logic Staff."
               icon={
                 <img
-                  src="/images/logic-gate-keep/prop-arcane-staff.png"
+                  src="/images/logic-gate-keep/prop-arcane-staff.webp"
                   alt="Arcane Staff Master"
                   className="w-9 h-9 object-contain"
                   style={{ imageRendering: 'pixelated' }}

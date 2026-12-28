@@ -55,7 +55,7 @@ const WIZARD_WRONG_LINES = [
 const ARCANE_IDLE_RUNES = ['᚛', '✦', 'ᛟ', '◈', 'ᛉ', '✧'];
 
 /**
- * Full-Body Animated Pixel-Art Wizard Professor (/images/wizard-professor-full.png)
+ * Full-Body Animated Pixel-Art Wizard Professor (/images/wizard-professor-full.webp)
  * Matching the exact wizard head, royal violet robes, oak crystal staff (right hand),
  * and medieval wax/ink stamp (left hand) — with dynamic arcane orb glow & stamp motion!
  */
@@ -90,7 +90,7 @@ function AnimatedWizardProfessor({
 
       {/* Full-Body High-Craft Pixel-Art Wizard Professor (Staff in Right Hand, Stamp in Left Hand!) */}
       <img
-        src="/images/wizard-professor-full.png"
+        src="/images/wizard-professor-full.webp"
         alt="Archmage Wizard Professor holding Arcane Staff and Examination Stamp"
         className={`relative z-10 h-44 w-44 sm:h-48 sm:w-48 object-contain ${orbGlow}`}
         style={{ imageRendering: 'pixelated' }}
@@ -650,8 +650,8 @@ export function EntrancePassGame({
             <img
               src={
                 stampResult === 'correct'
-                  ? '/images/stamp-correct-seal.png'
-                  : '/images/stamp-wrong-seal.png'
+                  ? '/images/stamp-correct-seal.webp'
+                  : '/images/stamp-wrong-seal.webp'
               }
               alt={stampResult === 'correct' ? 'Correct — Royal Seal of Approval' : 'Wrong — Professor Evaluation'}
               className="stamp-slam-anim h-16 w-16 sm:h-20 sm:w-20 md:h-24 md:w-24 object-contain mix-blend-multiply opacity-95 select-none"

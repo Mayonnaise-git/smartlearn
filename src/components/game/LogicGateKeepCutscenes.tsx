@@ -128,7 +128,7 @@ export function LogicGateIntroCutscene({
     <div className="flex w-full flex-col gap-2.5">
       {step < 2 ? (
         <LogicGateCutsceneBackdrop
-          bgPath="/images/logic-gate-keep/bg-cutscene-intro.png"
+          bgPath="/images/logic-gate-keep/bg-cutscene-intro.webp"
           alt="Grand Citadel Tribunal Courtyard"
           borderClass="border-amber-500/85 shadow-[0_6px_0_#070b14]"
         >
@@ -156,7 +156,7 @@ export function LogicGateIntroCutscene({
                 }}
               >
                 <img
-                  src="/images/logic-gate-keep/npc-citadel-judge.png"
+                  src="/images/logic-gate-keep/npc-citadel-judge.webp"
                   alt="Grand Citadel Judge"
                   className="h-full w-auto object-contain object-bottom"
                   style={{ imageRendering: 'pixelated' }}
@@ -177,7 +177,7 @@ export function LogicGateIntroCutscene({
                   }}
                 >
                   <img
-                    src="/images/logic-gate-keep/prop-arcane-staff.png"
+                    src="/images/logic-gate-keep/prop-arcane-staff.webp"
                     alt="Arcane Logic Staff"
                     className="h-auto w-full animate-pulse"
                     style={{ imageRendering: 'pixelated' }}
@@ -364,7 +364,7 @@ export function LogicGateDefeatCutscene({
         />
       ) : (
         <LogicGateCutsceneBackdrop
-          bgPath="/images/logic-gate-keep/bg-cutscene-defeat.png"
+          bgPath="/images/logic-gate-keep/bg-cutscene-defeat.webp"
           alt="Grand Citadel Execution Courtyard"
           borderClass="border-red-600 shadow-[0_6px_0_#090204]"
           shaking={phase === 2}
@@ -425,7 +425,7 @@ export function LogicGateDefeatCutscene({
                 }}
               >
                 <img
-                  src="/images/logic-gate-keep/npc-citadel-judge.png"
+                  src="/images/logic-gate-keep/npc-citadel-judge.webp"
                   alt="Grand Citadel Judge"
                   className="h-full w-auto object-contain object-bottom"
                   style={{ imageRendering: 'pixelated' }}
@@ -717,7 +717,7 @@ export function LogicGateVictoryCelebrationStage({
 
   return (
     <LogicGateCutsceneBackdrop
-      bgPath="/images/logic-gate-keep/bg-cutscene-victory.png"
+      bgPath="/images/logic-gate-keep/bg-cutscene-victory.webp"
       alt="Royal Celebration Courtyard Victory"
       borderClass="border-amber-400 shadow-[0_6px_0_#0b1d28]"
     >
@@ -863,7 +863,7 @@ export function LogicGateVictoryCelebrationStage({
               </div>
             </div>
             <img
-              src="/images/logic-gate-keep/npc-citadel-judge.png"
+              src="/images/logic-gate-keep/npc-citadel-judge.webp"
               alt="Grand Citadel Judge congratulating"
               className="h-full w-auto max-w-none object-contain object-bottom"
               style={{ imageRendering: 'pixelated' }}

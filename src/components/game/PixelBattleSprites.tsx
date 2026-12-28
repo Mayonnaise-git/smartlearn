@@ -256,12 +256,12 @@ export function PixelForestStageBackdrop({
   scrollSpeed?: number;
 }) {
   const bgSrc = purified
-    ? '/images/syntax-valley/bg-purified-dawn.png'
+    ? '/images/syntax-valley/bg-purified-dawn.webp'
     : tier === 'advanced'
-      ? '/images/syntax-valley/bg-advanced-cursed.png'
+      ? '/images/syntax-valley/bg-advanced-cursed.webp'
       : tier === 'intermediate'
-        ? '/images/syntax-valley/bg-intermediate-cursed.png'
-        : '/images/syntax-valley/bg-easy-cursed.png';
+        ? '/images/syntax-valley/bg-intermediate-cursed.webp'
+        : '/images/syntax-valley/bg-easy-cursed.webp';
 
   const deepProgress = Math.min(1, Math.max(0, progressRatio));
 

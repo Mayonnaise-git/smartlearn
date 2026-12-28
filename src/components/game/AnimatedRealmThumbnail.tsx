@@ -11,7 +11,7 @@ export type RealmThumbnailVisualState =
   | 'locked'
   | 'mystery';
 
-export const REALM_MYSTERY_THUMBNAIL = '/images/realms/realm-mystery-void.png';
+export const REALM_MYSTERY_THUMBNAIL = '/images/realms/realm-mystery-void.webp';
 
 export const REALM_INCANTATION_SYMBOLS: Record<
   string,
@@ -480,13 +480,13 @@ export const REALM_THUMBNAIL_ASSETS: Partial<Record<string, RealmThumbnailSet>> 
   cp1_arrays: {
     cursed: {
       easy: '/images/realms/array-apothecary-easy-cursed.png',
-      intermediate: '/images/realms/array-apothecary-intermediate-cursed.png',
-      advanced: '/images/realms/array-apothecary-advanced-cursed.png',
+      intermediate: '/images/realms/array-apothecary-intermediate-cursed.webp',
+      advanced: '/images/realms/array-apothecary-advanced-cursed.webp',
     },
     purified: {
-      easy: '/images/realms/array-apothecary-easy-purified.png',
-      intermediate: '/images/realms/array-apothecary-intermediate-purified.png',
-      advanced: '/images/realms/array-apothecary-advanced-purified.png',
+      easy: '/images/realms/array-apothecary-easy-purified.webp',
+      intermediate: '/images/realms/array-apothecary-intermediate-purified.webp',
+      advanced: '/images/realms/array-apothecary-advanced-purified.webp',
     },
   },
 };

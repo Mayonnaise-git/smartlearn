@@ -1017,7 +1017,7 @@ export function LogicGateKeepGame({
       <div className="mx-auto max-w-3xl rounded-sm border-2 border-red-600 bg-[#18070b] p-6 text-center shadow-[0_8px_0_#090204]">
         <div className="mx-auto w-28">
           <img
-            src="/images/logic-gate-keep/npc-citadel-judge.png"
+            src="/images/logic-gate-keep/npc-citadel-judge.webp"
             alt="Grand Citadel Judge"
             className="h-auto w-full drop-shadow-[0_6px_12px_rgba(239,68,68,0.5)]"
             style={{ imageRendering: 'pixelated' }}

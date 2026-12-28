@@ -103,6 +103,7 @@ export function ArrayApothecaryGame({
   const beatPhaseRef = useRef(0);
   const beatCountRef = useRef(0);
   const sweepTimersRef = useRef<number[]>([]);
+  const autoSkipTimerRef = useRef<number | null>(null);
   const calloutIdRef = useRef(0);
   const shatterIdRef = useRef(0);
 
@@ -138,6 +139,10 @@ export function ArrayApothecaryGame({
   const clearSweepTimers = useCallback(() => {
     sweepTimersRef.current.forEach((id) => window.clearTimeout(id));
     sweepTimersRef.current = [];
+    if (autoSkipTimerRef.current !== null) {
+      window.clearTimeout(autoSkipTimerRef.current);
+      autoSkipTimerRef.current = null;
+    }
   }, []);
 
   useEffect(() => {
@@ -368,6 +373,24 @@ export function ArrayApothecaryGame({
     setShowHint(false);
     setFeedback(null);
   }, [clearSweepTimers, encIdx, encounters.length, onComplete, correctCount]);
+
+  // Auto-skip smoothly to the next measure when the player answers correctly (wrong answers stay paused for review!)
+  useEffect(() => {
+    if (status !== 'playing' || !answerLocked || !feedback?.isCorrect) return;
+    if (autoSkipTimerRef.current !== null) {
+      window.clearTimeout(autoSkipTimerRef.current);
+    }
+    autoSkipTimerRef.current = window.setTimeout(() => {
+      autoSkipTimerRef.current = null;
+      handleNext();
+    }, 1350);
+    return () => {
+      if (autoSkipTimerRef.current !== null) {
+        window.clearTimeout(autoSkipTimerRef.current);
+        autoSkipTimerRef.current = null;
+      }
+    };
+  }, [status, answerLocked, feedback?.isCorrect, handleNext]);
 
   // Hear full 5-pipe array scale
   const handlePreviewMelody = useCallback(() => {
@@ -723,6 +746,11 @@ export function ArrayApothecaryGame({
                       {feedback.beatLabel && (
                         <span className="rounded-sm border border-amber-300/60 bg-amber-950/60 px-1.5 py-0.5 font-mono text-[10px] text-amber-200">
                           {feedback.beatLabel}
+                        </span>
+                      )}
+                      {feedback.isCorrect && (
+                        <span className="rounded-sm border border-emerald-400/50 bg-emerald-950/60 px-1.5 py-0.5 font-mono text-[10px] text-emerald-200">
+                          Next in 1.3s…
                         </span>
                       )}
                     </div>

@@ -115,7 +115,7 @@ export const LOGIC_GATE_TIERS: Record<
     encounterCount: 10,
     defaultTimerSeconds: 8 * 60,
     codingProbability: 0.35,
-    bgPath: '/images/logic-gate-keep/bg-keep-easy.png',
+    bgPath: '/images/logic-gate-keep/bg-keep-easy.webp',
     spies: [
       {
         id: 'goblin',
@@ -143,7 +143,7 @@ export const LOGIC_GATE_TIERS: Record<
     encounterCount: 15,
     defaultTimerSeconds: 12 * 60,
     codingProbability: 0.45,
-    bgPath: '/images/logic-gate-keep/bg-keep-intermediate.png',
+    bgPath: '/images/logic-gate-keep/bg-keep-intermediate.webp',
     spies: [
       {
         id: 'skeleton',
@@ -162,7 +162,7 @@ export const LOGIC_GATE_TIERS: Record<
       id: 'minotaur',
       name: 'Minotaur Siegebreaker',
       role: 'FINAL BOSS · INTERMEDIATE TIER',
-      spritePath: '/images/logic-gate-keep/boss-minotaur.png',
+      spritePath: '/images/logic-gate-keep/boss-minotaur.webp',
     },
   },
   advanced: {
@@ -171,7 +171,7 @@ export const LOGIC_GATE_TIERS: Record<
     encounterCount: 20,
     defaultTimerSeconds: 15 * 60,
     codingProbability: 0.55,
-    bgPath: '/images/logic-gate-keep/bg-keep-advanced.png',
+    bgPath: '/images/logic-gate-keep/bg-keep-advanced.webp',
     spies: [
       {
         id: 'abomination',
@@ -190,7 +190,7 @@ export const LOGIC_GATE_TIERS: Record<
       id: 'dragon',
       name: 'Young Crimson Dragon',
       role: 'FINAL BOSS · ADVANCED TIER',
-      spritePath: '/images/logic-gate-keep/boss-dragon.png',
+      spritePath: '/images/logic-gate-keep/boss-dragon.webp',
     },
   },
 };

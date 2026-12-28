@@ -8,6 +8,8 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
+    "optimize:images": "py scripts/optimize-images.py",
+    "optimize:images:dry": "py scripts/optimize-images.py --dry-run",
     "validate:game-content": "node scripts/validate-game-content.cjs",
     "validate:gameplay-rules": "node scripts/validate-gameplay-rules.cjs",
     "validate:question-variety": "node scripts/validate-question-variety.cjs",

@@ -23,7 +23,7 @@
     /* Shared fantasy pixel-world backdrop for every SmartLearn screen. */
     background-image:
       linear-gradient(rgba(3, 12, 8, 0.52), rgba(3, 12, 8, 0.66)),
-      url('/images/smartlearn-world-bg.png');
+      url('/images/smartlearn-world-bg.webp');
     background-size: cover;
     background-position: center center;
     background-repeat: no-repeat;
