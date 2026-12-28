@@ -343,6 +343,92 @@ class ArrayApothecaryAudio {
       osc.stop(t0 + 0.3);
     });
   }
+
+  /** Crisp conductor's baton tap for the 1-2-3-4 count-in into Measure 1 */
+  public playCountInTick(isDownbeat = false) {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(isDownbeat ? 1046.5 : 783.99, now);
+    osc.frequency.exponentialRampToValueAtTime(isDownbeat ? 523.25 : 440, now + 0.06);
+    g.gain.setValueAtTime(isDownbeat ? 0.11 : 0.075, now);
+    g.gain.exponentialRampToValueAtTime(0.0008, now + 0.085);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.095);
+  }
+
+  /** Ascending 5-note crystal arpeggio for the Intro Awakening Overture */
+  public playOvertureArpeggio() {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const notes = [261.63, 329.63, 392.0, 523.25, 659.25];
+    notes.forEach((hz, idx) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      const t0 = now + idx * 0.11;
+      osc.frequency.setValueAtTime(hz, t0);
+      g.gain.setValueAtTime(0.001, t0);
+      g.gain.linearRampToValueAtTime(0.075, t0 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0008, t0 + 0.65);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + 0.7);
+    });
+  }
+
+  /** Radiant triumphant golden symphony swell for the Victory Eden wave */
+  public playVictorySymphony() {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const chord = [261.63, 329.63, 392.0, 523.25, 659.25, 783.99, 1046.5];
+    chord.forEach((hz, idx) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = idx < 2 ? 'triangle' : 'sine';
+      const t0 = now + idx * 0.065;
+      osc.frequency.setValueAtTime(hz, t0);
+      g.gain.setValueAtTime(0.001, t0);
+      g.gain.linearRampToValueAtTime(idx < 2 ? 0.06 : 0.072, t0 + 0.06);
+      g.gain.exponentialRampToValueAtTime(0.0006, t0 + 1.45);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + 1.5);
+    });
+  }
+
+  /** Gentle slowing music-box descending phrase for the Broken Cadence defeat scene */
+  public playBrokenCadence() {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const notes = [523.25, 493.88, 392.0, 329.63, 246.94];
+    let t0 = now;
+    notes.forEach((hz, idx) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(hz, t0);
+      osc.frequency.exponentialRampToValueAtTime(hz * 0.94, t0 + 0.55);
+      g.gain.setValueAtTime(0.001, t0);
+      g.gain.linearRampToValueAtTime(0.065 - idx * 0.008, t0 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0006, t0 + 0.62);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + 0.68);
+      t0 += 0.19 + idx * 0.075; // decelerates like a winding-down music box
+    });
+  }
 }
 
 export const apothecaryAudio = new ArrayApothecaryAudio();

@@ -11,7 +11,6 @@ import {
   Music,
   RotateCcw,
   Sparkles,
-  Trophy,
   Volume2,
   VolumeX,
   XCircle,
@@ -32,6 +31,11 @@ import {
   ArrayApothecaryStage,
   type ApothecaryStageOutcome,
 } from '@/components/game/ArrayApothecaryStage';
+import {
+  ArrayApothecaryDefeatCutscene,
+  ArrayApothecaryIntroCutscene,
+  ArrayApothecaryVictoryCutscene,
+} from '@/components/game/ArrayApothecaryCutscenes';
 
 interface ArrayApothecaryGameProps {
   tier: GameDifficultyTier;
@@ -48,7 +52,7 @@ interface ArrayApothecaryGameProps {
   onExit: () => void;
 }
 
-type RunStatus = 'playing' | 'victory' | 'defeat';
+type RunStatus = 'intro' | 'playing' | 'victory' | 'defeat';
 
 function formatClock(sec: number): string {
   const s = Math.max(0, Math.floor(sec));
@@ -67,12 +71,11 @@ export function ArrayApothecaryGame({
 }: ArrayApothecaryGameProps) {
   const tierCfg = APOTHECARY_TIERS[tier];
 
-  // Note: Intro / Victory / Defeat narrative cutscenes are deferred until narration is finalized.
   const [encounters, setEncounters] = useState<ApothecaryEncounter[]>(() =>
     generateArrayApothecaryRun(tier)
   );
   const [encIdx, setEncIdx] = useState(0);
-  const [status, setStatus] = useState<RunStatus>('playing');
+  const [status, setStatus] = useState<RunStatus>('intro');
   const [hearts, setHearts] = useState(3);
   const [correctCount, setCorrectCount] = useState(0);
   const [perfectBeats, setPerfectBeats] = useState(0);
@@ -444,75 +447,56 @@ export function ArrayApothecaryGame({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [status, answerLocked, hearts, handleNext, handleTapVial, handlePreviewMelody]);
 
-  const accuracyPct =
-    encounters.length > 0 ? Math.round((correctCount / encounters.length) * 100) : 0;
-
-  // Clean minimal functional results screen (narrative cutscenes deferred per user request)
-  if (status === 'victory' || status === 'defeat') {
-    const isWin = status === 'victory';
+  // Intro — "The Awakening Overture" (interactive curtain-up with Conductor's Baton count-in)
+  if (status === 'intro') {
     return (
       <div className={REALM_UI_TOKENS.rootStack}>
-        <div
-          className={`rounded-sm border-2 p-6 text-center shadow-[0_8px_0_#040712] ${
-            isWin
-              ? 'border-amber-400/80 bg-[#0b132b] text-amber-50'
-              : 'border-rose-500/80 bg-[#1a0d18] text-rose-50'
-          }`}
-        >
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-sm border-2 border-amber-400 bg-indigo-950/90">
-            {isWin ? (
-              <Trophy className="text-amber-300" size={30} />
-            ) : (
-              <XCircle className="text-rose-400" size={30} />
-            )}
-          </div>
-          <h2 className="mt-3 text-2xl font-black uppercase tracking-wide text-amber-200">
-            {isWin
-              ? 'Array Apothecary Harmonized!'
-              : failReason === 'timeout'
-                ? 'Tempo Expired'
-                : 'Organ Dissonance'}
-          </h2>
-          <p className="mt-1 font-mono text-xs uppercase tracking-wider text-indigo-200/80">
-            {tierCfg.label} · {tierCfg.subtitle}
-          </p>
+        <ArrayApothecaryIntroCutscene
+          tier={tier}
+          isAlreadyPurified={isAlreadyPurified}
+          onStart={() => {
+            if (apothecaryAudio.unlock()) setAudioUnlocked(true);
+            setStatus('playing');
+          }}
+          onExit={onExit}
+        />
+      </div>
+    );
+  }
 
-          <div className="mx-auto mt-5 grid max-w-lg grid-cols-3 gap-3">
-            <div className="rounded-sm border border-indigo-500/50 bg-[#070d1f] p-3">
-              <div className="text-2xl font-black text-emerald-300">
-                {correctCount}/{encounters.length}
-              </div>
-              <div className="text-[10px] font-bold uppercase text-slate-400">
-                Solved ({accuracyPct}%)
-              </div>
-            </div>
-            <div className="rounded-sm border border-indigo-500/50 bg-[#070d1f] p-3">
-              <div className="text-2xl font-black text-amber-300">{bestStreak}</div>
-              <div className="text-[10px] font-bold uppercase text-slate-400">Best Streak</div>
-            </div>
-            <div className="rounded-sm border border-indigo-500/50 bg-[#070d1f] p-3">
-              <div className="text-2xl font-black text-sky-300">{perfectBeats}</div>
-              <div className="text-[10px] font-bold uppercase text-slate-400">Perfect Beats</div>
-            </div>
-          </div>
+  // Victory — "The Grand Finale Symphony" (radial Eden Purification Wave + Maestro Seal)
+  if (status === 'victory') {
+    return (
+      <div className={REALM_UI_TOKENS.rootStack}>
+        <ArrayApothecaryVictoryCutscene
+          tier={tier}
+          isAlreadyPurified={isAlreadyPurified}
+          correctCount={correctCount}
+          totalEncounters={encounters.length}
+          bestStreak={bestStreak}
+          perfectBeats={perfectBeats}
+          onRestart={handleRestart}
+          onExit={onExit}
+        />
+      </div>
+    );
+  }
 
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-            <button
-              type="button"
-              onClick={handleRestart}
-              className="inline-flex items-center gap-1.5 rounded-sm border-2 border-amber-400 bg-amber-400 px-4 py-2 text-xs font-black uppercase tracking-wider text-amber-950 hover:bg-amber-300 transition"
-            >
-              <RotateCcw size={14} /> Play Again
-            </button>
-            <button
-              type="button"
-              onClick={onExit}
-              className="inline-flex items-center gap-1.5 rounded-sm border-2 border-slate-600 bg-slate-900 px-4 py-2 text-xs font-black uppercase tracking-wider text-slate-200 hover:border-amber-400 transition"
-            >
-              <LogOut size={14} /> Return to Hub
-            </button>
-          </div>
-        </div>
+  // Defeat — "The Broken Cadence" (slowing music-box ending + Cracked Tuning Fork)
+  if (status === 'defeat') {
+    return (
+      <div className={REALM_UI_TOKENS.rootStack}>
+        <ArrayApothecaryDefeatCutscene
+          tier={tier}
+          isAlreadyPurified={isAlreadyPurified}
+          failReason={failReason}
+          measureReached={Math.min(encounters.length, encIdx + 1)}
+          totalEncounters={encounters.length}
+          correctCount={correctCount}
+          bestStreak={bestStreak}
+          onRestart={handleRestart}
+          onExit={onExit}
+        />
       </div>
     );
   }
