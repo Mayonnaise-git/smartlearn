@@ -842,16 +842,16 @@ export function LoopingLabyrinthIntroCutscene({
 
               {/* Hero Operator (protected by Master Chrono's WHOLE spherical barrier — ONLY around the Hero, NOT the cannon!) */}
               <div
-                className="relative z-30 -mr-5 sm:-mr-6 mb-0.5 origin-bottom"
+                className="relative z-30 -mr-10 sm:-mr-12 mb-0.5 origin-bottom"
                 style={{
-                  transform: `translateX(${demoCannonRecoil ? -5 : isWinding ? 2 : 0}px)`,
+                  transform: `translateX(${demoCannonRecoil ? -4 : isWinding ? 4 : 2}px)`,
                 }}
               >
                 {isPushingCannon ? (
                   <div
                     className="relative flex items-end origin-bottom"
                     style={{
-                      transform: `translateX(8px)`,
+                      transform: `translateX(14px)`,
                     }}
                   >
                     <BattlePixelHero

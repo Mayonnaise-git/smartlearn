@@ -666,8 +666,9 @@ export function LogicGateKeepGame({
       };
     }
     if (machineState === 'ally_lever' || machineState === 'ally_walking_in') {
+      // Stand beside the Golden Lever (inner-right, facing left) so the lever stays 100% visible while pulled!
       return {
-        leftPct: b.goldenLeverX * 100,
+        leftPct: (b.goldenLeverX + 0.085) * 100,
         pose: 'pull_lever',
         facing: -1,
         showStaff: false,
@@ -679,10 +680,10 @@ export function LogicGateKeepGame({
       machineState === 'wrong_monster_entering'
     ) {
       return {
-        leftPct: b.goldenLeverX * 100,
+        leftPct: (b.goldenLeverX + 0.085) * 100,
         pose: machineState === 'wrong_monster_entering' ? 'shocked' : 'pull_lever',
         facing: -1,
-        showStaff: machineState === 'wrong_monster_entering',
+        showStaff: false,
         activeLever: 'golden',
       };
     }
@@ -692,8 +693,9 @@ export function LogicGateKeepGame({
       machineState === 'wrong_ally_lever' ||
       machineState === 'wrong_ally_falling'
     ) {
+      // Stand beside the Red Lever (inner-left, facing right) so the lever stays 100% visible while pulled!
       return {
-        leftPct: b.redLeverX * 100,
+        leftPct: (b.redLeverX - 0.085) * 100,
         pose: 'pull_lever',
         facing: 1,
         showStaff: false,
@@ -705,7 +707,7 @@ export function LogicGateKeepGame({
         leftPct: b.centerX * 100,
         pose: 'hurt',
         facing: -1,
-        showStaff: true,
+        showStaff: false,
         activeLever: 'none',
       };
     }
@@ -1640,24 +1642,49 @@ export function LogicGateKeepGame({
                     : 'Evaluate C++ Gate Condition'}
                 </span>
               </div>
-              <span className="text-[10px] sm:text-[11px] font-mono text-slate-400">
-                {currentEncounter.isBoss
-                  ? `Boss Phase ${bossPhase}/2 · Solve to fire the Arcane Logic Staff!`
-                  : 'TRUE -> Golden Lever (Open Gate) · FALSE -> Red Lever (Trapdoor)'}
-              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[10px] sm:text-[11px] font-mono text-slate-400 mr-1">
+                  {currentEncounter.isBoss
+                    ? `Boss Phase ${bossPhase}/2 · Arcane Staff`
+                    : 'TRUE -> Golden · FALSE -> Red'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowDecree((v) => !v)}
+                  className={`inline-flex items-center gap-1 rounded-sm border px-2 py-0.5 text-[10px] font-black uppercase tracking-wider transition ${
+                    showDecree
+                      ? 'border-amber-400 bg-amber-500 text-amber-950'
+                      : 'border-amber-500/60 bg-amber-950/70 text-amber-200 hover:bg-amber-400 hover:text-amber-950'
+                  }`}
+                  title="Open C++ Gate Decree Quick Reference"
+                >
+                  <BookOpen size={11} /> Decree
+                </button>
+                <button
+                  type="button"
+                  disabled={!canInteract}
+                  onClick={handleUseHint}
+                  className="inline-flex items-center gap-1 rounded-sm border border-amber-500/60 bg-amber-950/70 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-amber-200 hover:bg-amber-400 hover:text-amber-950 transition disabled:cursor-not-allowed disabled:opacity-45"
+                  title="Toggle Logic Gate Answer & Hint"
+                >
+                  <Lightbulb size={11} /> {hintActive ? 'Hide Hint' : 'Hint'}
+                </button>
+              </div>
             </div>
 
             {hintActive && !answerResolved && (
               <div className="flex items-start gap-2 rounded-sm border border-amber-500/70 bg-amber-950/60 px-2.5 py-1.5 text-[11px] text-amber-100">
                 <Lightbulb size={13} className="mt-0.5 shrink-0 text-amber-300" />
                 <span>
-                {getConceptHintTip(activeQuestion)}
-                {activeQuestion.codingChallenge?.sampleSolution
-                  ? ` — Pattern: ${activeQuestion.codingChallenge.sampleSolution.trim()}`
-                  : activeQuestion.explanation
-                    ? ` — ${activeQuestion.explanation}`
-                    : ''}
-              </span>
+                  <strong className="text-amber-300">
+                    Answer:{' '}
+                    {activeMode === 'coding' && activeQuestion.codingChallenge?.sampleSolution
+                      ? activeQuestion.codingChallenge.sampleSolution.trim()
+                      : activeOptions.find((o) => o.isCorrect)?.label ?? ''}
+                  </strong>
+                  {' — '}
+                  {activeQuestion.explanation || getConceptHintTip(activeQuestion)}
+                </span>
               </div>
             )}
 

@@ -15,7 +15,13 @@ export type CharacterSpritePose =
   | 'walk1'
   | 'walk2'
   | 'run1'
+  | 'run_pass1'
   | 'run2'
+  | 'run_pass2'
+  | 'inspect_pickup'
+  | 'combat_prep'
+  | 'cannon_reload'
+  | 'cannon_whack'
   | 'push'
   | 'pull_lever'
   | 'slash_high'
@@ -186,8 +192,14 @@ const BODY_ANCHORS: Record<Gender, Record<CharacterSpritePose, BodyAnchor>> = {
     cool: { headCx: 80, headTopY: 28 },
     walk1: { headCx: 80, headTopY: 28 },
     walk2: { headCx: 80, headTopY: 28 },
-    run1: { headCx: 86, headTopY: 28 },
-    run2: { headCx: 86, headTopY: 28 },
+    run1: { headCx: 80, headTopY: 28 },
+    run_pass1: { headCx: 78, headTopY: 28 },
+    run2: { headCx: 80, headTopY: 28 },
+    run_pass2: { headCx: 78, headTopY: 28 },
+    inspect_pickup: { headCx: 84, headTopY: 34 },
+    combat_prep: { headCx: 82, headTopY: 34 },
+    cannon_reload: { headCx: 78, headTopY: 32 },
+    cannon_whack: { headCx: 79, headTopY: 32 },
     push: { headCx: 80, headTopY: 32 },
     pull_lever: { headCx: 80, headTopY: 28 },
     slash_high: { headCx: 84, headTopY: 32 },
@@ -207,8 +219,14 @@ const BODY_ANCHORS: Record<Gender, Record<CharacterSpritePose, BodyAnchor>> = {
     cool: { headCx: 80, headTopY: 28 },
     walk1: { headCx: 78, headTopY: 28 },
     walk2: { headCx: 78, headTopY: 28 },
-    run1: { headCx: 86, headTopY: 30 },
-    run2: { headCx: 84, headTopY: 30 },
+    run1: { headCx: 80, headTopY: 28 },
+    run_pass1: { headCx: 80, headTopY: 28 },
+    run2: { headCx: 80, headTopY: 28 },
+    run_pass2: { headCx: 78, headTopY: 28 },
+    inspect_pickup: { headCx: 84, headTopY: 32 },
+    combat_prep: { headCx: 84, headTopY: 32 },
+    cannon_reload: { headCx: 78, headTopY: 30 },
+    cannon_whack: { headCx: 80, headTopY: 32 },
     push: { headCx: 82, headTopY: 34 },
     pull_lever: { headCx: 82, headTopY: 28 },
     slash_high: { headCx: 84, headTopY: 32 },
@@ -248,7 +266,13 @@ const ALL_POSES: CharacterSpritePose[] = [
   'walk1',
   'walk2',
   'run1',
+  'run_pass1',
   'run2',
+  'run_pass2',
+  'inspect_pickup',
+  'combat_prep',
+  'cannon_reload',
+  'cannon_whack',
   'push',
   'pull_lever',
   'slash_high',
@@ -263,7 +287,7 @@ const ALL_POSES: CharacterSpritePose[] = [
 ];
 
 // Cache-busting version string so browsers immediately pick up crisp 160x160 lossless WebPs
-const ASSET_V = 'v6';
+const ASSET_V = 'v7';
 
 const imageCache = new Map<string, HTMLImageElement>();
 const compositeCache = new Map<string, HTMLCanvasElement>();

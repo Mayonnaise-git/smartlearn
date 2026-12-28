@@ -683,12 +683,12 @@ export function SyntaxValleyGame({
       if (wrongOption) setEliminatedOptionId(wrongOption.id);
       const correctOption = currentEncounter.shuffledOptions.find((o) => o.isCorrect);
       setActiveHintText(
-        `Hint (${currentEncounter.question.concept}): One wrong choice is crossed out. Key clue: ${currentEncounter.question.explanation || (correctOption ? `Look closely at "${correctOption.label.slice(0, 28)}..."` : currentEncounter.question.concept)}`
+        `Answer: "${correctOption?.label ?? ''}" — ${currentEncounter.question.explanation || currentEncounter.question.concept}`
       );
     } else {
       const sample = currentEncounter.question.codingChallenge.sampleSolution.trim();
       setActiveHintText(
-        `Hint (${currentEncounter.question.concept}): Expected C++ pattern → \`${sample}\``
+        `Answer (${currentEncounter.question.concept}): ${sample}`
       );
     }
   };
@@ -1713,16 +1713,29 @@ export function SyntaxValleyGame({
                           : ''
                     }
                   >
-                    <BattlePixelHero
-                      config={characterConfig}
-                      pose={feedback?.isCorrect && currentEncounter.kind === 'npc' ? 'help_npc' : heroPose}
-                      animState={feedback?.isCorrect && currentEncounter.kind === 'npc' ? undefined : phys.heroState}
-                      animFrame={feedback?.isCorrect && currentEncounter.kind === 'npc' ? undefined : phys.heroAnimFrame}
-                      facing={phys.heroFacing}
-                      hasSword={currentEncounter.kind === 'monster' || banditSwordDrawn}
-                      damageLevel={heroDamageLevel}
-                      scale={2.05}
-                    />
+                    {(() => {
+                      const isStationary = phys.heroState === 'IDLE' || phys.heroState === 'CASUAL';
+                      const isHelpingNpc = Boolean(feedback?.isCorrect && currentEncounter.kind === 'npc' && isStationary);
+                      const isPreparingAttack = Boolean(
+                        !feedback &&
+                          scenePhase === 'active' &&
+                          isStationary &&
+                          studentCode.trim().length > 0 &&
+                          (currentEncounter.kind === 'monster' || banditSwordDrawn)
+                      );
+                      return (
+                        <BattlePixelHero
+                          config={characterConfig}
+                          pose={isHelpingNpc ? 'help_npc' : isPreparingAttack ? 'combat_prep' : heroPose}
+                          animState={isHelpingNpc || isPreparingAttack ? undefined : phys.heroState}
+                          animFrame={isHelpingNpc || isPreparingAttack ? undefined : phys.heroAnimFrame}
+                          facing={phys.heroFacing}
+                          hasSword={currentEncounter.kind === 'monster' || banditSwordDrawn}
+                          damageLevel={heroDamageLevel}
+                          scale={2.05}
+                        />
+                      );
+                    })()}
                   </div>
                 )}
                 {(vfxType === 'hurt' || vfxType === 'monster_claw' || vfxType === 'monster_slam' || vfxType === 'monster_blitz') && (
@@ -1915,11 +1928,22 @@ export function SyntaxValleyGame({
                     : 'Evaluate C++ Syntax Condition'}
                 </span>
               </div>
-              <span className={REALM_UI_TOKENS.terminalSubtitle}>
-                {currentEncounter.kind === 'npc'
-                  ? 'Villager Dialogue · Multiple Choice'
-                  : 'Monster Battle · Live C++ Coding (End statements with `;`)'}
-              </span>
+              <div className="flex items-center gap-2">
+                <span className={REALM_UI_TOKENS.terminalSubtitle}>
+                  {currentEncounter.kind === 'npc'
+                    ? 'Villager Dialogue · Multiple Choice'
+                    : 'Monster Battle · Live C++ Coding'}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleUseHintScroll}
+                  disabled={Boolean(feedback)}
+                  className="inline-flex items-center gap-1 rounded-sm border border-amber-500/60 bg-amber-950/70 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-amber-200 hover:bg-amber-400 hover:text-amber-950 transition disabled:cursor-not-allowed disabled:opacity-45"
+                  title="Toggle Stage Hint & Answer"
+                >
+                  <ScrollText size={11} /> {activeHintText ? 'Hide Hint' : 'Hint'}
+                </button>
+              </div>
             </div>
 
             {activeHintText && !feedback && (

@@ -762,7 +762,7 @@ export function LoopingLabyrinthStage({
       <div
         className="pointer-events-none absolute -translate-x-1/2 -translate-y-full"
         style={{
-          left: `${activeOperatorX}%`,
+          left: `${activeOperatorX + 2.8}%`,
           top: `${anchors.operatorPos.y}%`,
           zIndex: Math.round(anchors.cannonPos.y * 10) + 12,
           transform: isFleeing
@@ -786,6 +786,7 @@ export function LoopingLabyrinthStage({
                 ? 'idle'
                 : sim.operatorState
           }
+          isJammed={sim.cannonJamTimerSec > 0}
           cannonMode={sim.cannonMode}
           frozen={isMapFullyInverted}
           className="h-15 sm:h-[66px] w-auto"

@@ -22,6 +22,8 @@ export type BattleHeroPose =
   | 'swing'
   | 'jump_attack'
   | 'quick_slice'
+  | 'combat_prep'
+  | 'inspect_pickup'
   | 'hurt'
   | 'shocked'
   | 'cheer'
@@ -35,6 +37,8 @@ export type BattleHeroPose =
 
 type InternalHeroAnimState =
   | HeroAnimState
+  | 'COMBAT_PREP'
+  | 'INSPECT_PICKUP'
   | 'KNEEL_WEEP'
   | 'HELP_NPC'
   | 'PUSH'
@@ -83,6 +87,10 @@ function mapPoseToAnimState(pose: BattleHeroPose): InternalHeroAnimState {
       return 'JUMP_ATTACK';
     case 'quick_slice':
       return 'QUICK_SLICE';
+    case 'combat_prep':
+      return 'COMBAT_PREP';
+    case 'inspect_pickup':
+      return 'INSPECT_PICKUP';
     case 'hurt':
       return 'HURT';
     case 'shocked':
@@ -108,7 +116,8 @@ function mapPoseToAnimState(pose: BattleHeroPose): InternalHeroAnimState {
   }
 }
 
-const RUN_CYCLE: CharacterSpritePose[] = ['run1', 'walk2', 'run2', 'walk1'];
+// True 4-frame alternating sprint cycle (Right Contact -> Passing A -> Left Contact -> Passing B)
+const RUN_CYCLE: CharacterSpritePose[] = ['run1', 'run_pass1', 'run2', 'run_pass2'];
 
 function resolveSpritePose(state: InternalHeroAnimState, frame: number): CharacterSpritePose {
   switch (state) {
@@ -119,8 +128,12 @@ function resolveSpritePose(state: InternalHeroAnimState, frame: number): Charact
     case 'JUMP':
     case 'FALL':
       return 'jump';
+    case 'INSPECT_PICKUP':
+      return 'inspect_pickup';
+    case 'COMBAT_PREP':
+      return 'combat_prep';
     case 'PICKUP':
-      return frame % 2 === 0 ? 'pull_lever' : 'slash_high';
+      return frame === 0 ? 'inspect_pickup' : frame === 1 ? 'pull_lever' : 'slash_high';
     case 'SWING': {
       const f = frame % 5;
       if (f === 0) return 'slash_high';
@@ -129,7 +142,7 @@ function resolveSpritePose(state: InternalHeroAnimState, frame: number): Charact
     }
     case 'QUICK_SLICE': {
       const f = frame % 5;
-      if (f === 0) return 'action';
+      if (f === 0) return 'combat_prep';
       if (f === 1 || f === 2) return 'slash_low';
       return 'slash_high';
     }
@@ -196,13 +209,17 @@ function drawHeroStaticFrame(
   const drawY = CH - 158;
   ctx.drawImage(sprite, drawX, drawY, CHARACTER_SPRITE_SIZE, CHARACTER_SPRITE_SIZE);
 
-  // Weapon / Staff overlay in hand (Realm 1 Arcane Blade & Realm 2 Arcane Staff)
+  // Weapon / Staff overlay locked tightly to the actual hand grip (NEVER floating in thin air!)
   const isAttacking =
     state === 'SWING' || state === 'QUICK_SLICE' || state === 'JUMP_ATTACK';
   const showWeapon =
     (hasSword || hasStaff) &&
     state !== 'CASUAL' &&
     state !== 'SHEEPISH' &&
+    state !== 'INSPECT_PICKUP' &&
+    state !== 'PICKUP' &&
+    state !== 'SHOCKED' &&
+    state !== 'HURT' &&
     state !== 'KNEEL_WEEP' &&
     state !== 'HELP_NPC' &&
     state !== 'PUSH' &&
@@ -220,29 +237,36 @@ function drawHeroStaticFrame(
       ctx.save();
       ctx.translate(CW / 2, CH - 4);
       if (spritePose === 'slash_high') {
-        // Raised overhead blade windup!
-        ctx.translate(-32, -104);
-        ctx.rotate(-0.65);
-        const wSz = hasStaff ? 66 : 58;
-        ctx.drawImage(weaponImg, -10, -wSz + 16, wSz, wSz);
+        // Locked directly into the raised fist (x=-34, y=-98)
+        ctx.translate(-34, -98);
+        ctx.rotate(-0.55);
+        const wSz = hasStaff ? 64 : 56;
+        ctx.drawImage(weaponImg, -10, -wSz + 14, wSz, wSz);
       } else if (spritePose === 'slash_low') {
-        // Extended forward thrust / cleave!
-        ctx.translate(36, -68);
-        ctx.rotate(1.15);
-        const wSz = hasStaff ? 66 : 58;
-        ctx.drawImage(weaponImg, -8, -wSz + 14, wSz, wSz);
+        // Locked directly into the forward-thrusting fist (x=32, y=-68)
+        ctx.translate(32, -68);
+        ctx.rotate(1.18);
+        const wSz = hasStaff ? 64 : 58;
+        ctx.drawImage(weaponImg, -8, -wSz + 12, wSz, wSz);
+      } else if (spritePose === 'combat_prep') {
+        // Locked directly into both poised hands at waist/chest ready to cleave!
+        ctx.translate(6, -54);
+        ctx.rotate(0.42);
+        const wSz = hasStaff ? 60 : 52;
+        ctx.drawImage(weaponImg, -8, -wSz + 12, wSz, wSz);
       } else if (isAttacking) {
         const f = frame % 5;
-        const swingAngle = f === 0 ? -1.1 : f === 1 ? -0.15 : f === 2 ? 0.85 : 0.45;
-        ctx.translate(28, -74);
+        const swingAngle = f === 0 ? -1.0 : f === 1 ? -0.1 : f === 2 ? 0.85 : 0.45;
+        ctx.translate(22, -68);
         ctx.rotate(swingAngle);
-        const wSz = hasStaff ? 66 : 56;
+        const wSz = hasStaff ? 62 : 54;
         ctx.drawImage(weaponImg, -8, -wSz + 12, wSz, wSz);
       } else {
-        ctx.translate(20, -66);
-        ctx.rotate(hasStaff ? 0.12 : 0.28);
-        const wSz = hasStaff ? 58 : 44;
-        ctx.drawImage(weaponImg, -5, -wSz + 12, wSz, wSz);
+        // Locked snugly inside the right hanging fist (x=14, y=-48) — zero floating gap!
+        ctx.translate(14, -48);
+        ctx.rotate(hasStaff ? 0.14 : 0.32);
+        const wSz = hasStaff ? 54 : 42;
+        ctx.drawImage(weaponImg, -6, -wSz + 10, wSz, wSz);
       }
       ctx.restore();
     }

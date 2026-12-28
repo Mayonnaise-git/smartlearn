@@ -301,7 +301,7 @@ export function LogicGateDefeatCutscene({
   reason,
   onDone,
 }: LogicGateDefeatCutsceneProps) {
-  const [phase, setPhase] = useState<0 | 1 | 2>(0);
+  const [phase, setPhase] = useState<0 | 1 | 2 | 3>(0);
   const settingId = settingIdForTier(tier);
   const setting = LOGIC_GATE_SETTINGS[settingId];
 
@@ -309,18 +309,22 @@ export function LogicGateDefeatCutscene({
     const t1 = window.setTimeout(() => {
       setPhase(1);
       pixelSfx.playBossWarning();
-    }, 2200);
+    }, 2000);
     const t2 = window.setTimeout(() => {
       setPhase(2);
-      pixelSfx.playShieldBreak();
-    }, 5200);
+    }, 4200);
     const t3 = window.setTimeout(() => {
+      setPhase(3);
+      pixelSfx.playShieldBreak();
+    }, 5600);
+    const t4 = window.setTimeout(() => {
       onDone();
     }, 8800);
     return () => {
       window.clearTimeout(t1);
       window.clearTimeout(t2);
       window.clearTimeout(t3);
+      window.clearTimeout(t4);
     };
   }, [onDone]);
 
@@ -367,7 +371,7 @@ export function LogicGateDefeatCutscene({
           bgPath="/images/logic-gate-keep/bg-cutscene-defeat.webp"
           alt="Grand Citadel Execution Courtyard"
           borderClass="border-red-600 shadow-[0_6px_0_#090204]"
-          shaking={phase === 2}
+          shaking={phase === 3}
         >
           {(heroScale) => (
             <>
@@ -376,64 +380,80 @@ export function LogicGateDefeatCutscene({
                 className="pointer-events-none absolute inset-0 z-[5]"
                 style={{
                   background:
-                    phase === 2
-                      ? 'radial-gradient(circle at 50% 55%, rgba(220,38,38,0.22) 0%, rgba(10,2,4,0.58) 100%)'
+                    phase === 3
+                      ? 'radial-gradient(circle at 50% 55%, rgba(220,38,38,0.28) 0%, rgba(10,2,4,0.62) 100%)'
                       : 'radial-gradient(circle at 50% 55%, transparent 45%, rgba(8,2,5,0.48) 100%)',
                 }}
               />
 
-              {/* Defeated Student Adventurer standing on the execution scaffold */}
+              {/* Defeated Student Adventurer kneeling on the wooden execution scaffold */}
               <div
-                className="absolute z-20 transition-all duration-500"
+                className="absolute z-20 transition-all duration-300"
                 style={{
                   left: '44.5%',
                   bottom: '28%',
-                  transform: 'translateX(-50%)',
+                  transform: phase === 3 ? 'translateX(-50%) scaleY(0.92)' : 'translateX(-50%)',
                   transformOrigin: 'bottom center',
-                  opacity: phase === 2 ? 0.55 : 1,
+                  opacity: phase === 3 ? 0.5 : 1,
                   filter:
-                    phase === 2
-                      ? 'grayscale(0.75) brightness(0.65)'
+                    phase === 3
+                      ? 'grayscale(0.8) brightness(0.6)'
                       : 'drop-shadow(0 6px 8px rgba(0,0,0,0.9))',
                 }}
               >
                 <BattlePixelHero
                   config={characterConfig}
-                  pose={phase === 2 ? 'hurt' : 'shocked'}
+                  pose={phase === 1 ? 'kneel_weep' : phase === 2 ? 'shocked' : 'hurt'}
                   facing={1}
                   scale={heroScale(0.32)}
                   hasSword={false}
                 />
               </div>
 
-              {/* New Grand Citadel Judge standing on the scaffold pronouncing the Death Sentence */}
+              {/* Grand Citadel Judge 3-Stage Execution Animation: Verdict -> Raise Gavel High -> Slam Down! */}
               <div
-                className="absolute z-20 transition-all duration-500"
+                className="absolute z-20 transition-all duration-300"
                 style={{
-                  left: '58.5%',
+                  left: phase === 3 ? '53.5%' : phase === 2 ? '56%' : '58.5%',
                   bottom: '28%',
-                  height: '44%',
+                  height: phase === 2 ? '48%' : '45%',
                   transform:
-                    phase === 2
-                      ? 'translateX(-50%) scale(1.07) translateY(-2px)'
+                    phase === 3
+                      ? 'translateX(-50%) scale(1.06)'
                       : 'translateX(-50%) scale(1)',
                   transformOrigin: 'bottom center',
                   filter:
-                    phase === 2
+                    phase === 3
                       ? 'drop-shadow(0 0 18px rgba(239,68,68,0.95)) drop-shadow(0 6px 8px rgba(0,0,0,0.9))'
                       : 'drop-shadow(0 6px 8px rgba(0,0,0,0.9))',
                 }}
               >
                 <img
-                  src="/images/logic-gate-keep/npc-citadel-judge.webp"
-                  alt="Grand Citadel Judge"
+                  src={
+                    phase === 1
+                      ? '/images/logic-gate-keep/judge-verdict.webp'
+                      : phase === 2
+                        ? '/images/logic-gate-keep/judge-raise.webp'
+                        : '/images/logic-gate-keep/judge-slam.webp'
+                  }
+                  alt="Grand Citadel Judge executing verdict"
                   className="h-full w-auto object-contain object-bottom"
                   style={{ imageRendering: 'pixelated' }}
                 />
               </div>
 
+              {/* Execution Courtyard Spectators Foreground Crowd (Citadel Halberd Guards & Cloaked Townsfolk) */}
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex justify-center overflow-hidden">
+                <img
+                  src="/images/logic-gate-keep/execution-spectators.webp"
+                  alt="Citadel courtyard spectators and halberd guards"
+                  className="w-full max-w-[92%] h-auto object-contain object-bottom drop-shadow-[0_-4px_10px_rgba(0,0,0,0.85)]"
+                  style={{ imageRendering: 'pixelated' }}
+                />
+              </div>
+
               {/* Verdict Impact Strike VFX */}
-              {phase === 2 && (
+              {phase === 3 && (
                 <>
                   <div
                     className="pointer-events-none absolute z-30"
