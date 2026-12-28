@@ -3,11 +3,33 @@
 import React, { useEffect, useRef } from 'react';
 import type { GameDifficultyTier } from '@/lib/game-engine/types';
 import { APOTHECARY_TIERS, type ApothecaryEncounter } from '@/lib/game-engine/array-apothecary-bank';
-import { RealmStageHudOverlay } from '@/components/game/RealmUiStandard';
 
 export type ApothecaryStageOutcome = 'idle' | 'sweeping' | 'correct' | 'wrong';
 
 type NoteSpriteKind = 'eighth' | 'beamed' | 'clef' | 'star';
+type SteamSpriteKind = 'steamCloud' | 'steamIvory' | 'mistCyan' | 'mistGold';
+type VfxSpriteKind = 'valve' | SteamSpriteKind | 'glint' | 'orb' | 'ember' | 'wisp';
+
+interface SteamSpritePuff {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  kind: SteamSpriteKind;
+  size: number;
+  scale: number;
+  alpha: number;
+  rot: number;
+  vRot: number;
+}
+
+interface WindowSkyItem {
+  x: number;
+  y: number;
+  size: number;
+  phase: number;
+  speed: number;
+}
 
 interface FloatingNote {
   x: number;
@@ -121,6 +143,10 @@ const GAUGE_CX = CONSOLE_X + CONSOLE_W * 0.9447;
 const GAUGE_CY = CONSOLE_Y + CONSOLE_H * 0.1396;
 const GAUGE_R = CONSOLE_W * 0.036;
 
+const VALVE_CX = CONSOLE_X + CONSOLE_W * 0.026;
+const VALVE_CY = CONSOLE_Y + CONSOLE_H * 0.5128;
+const VALVE_SIZE = CONSOLE_W * 0.056;
+
 // Wall torch light bloom anchors across the conservatory arches (left & right flanks)
 const TORCH_SPOTS = [
   { x: 95, y: 245 },
@@ -129,6 +155,14 @@ const TORCH_SPOTS = [
   { x: 1320, y: 225 },
   { x: 1565, y: 250 },
   { x: 1725, y: 245 },
+];
+
+// Enchanted side-shelf glint landmarks (left hanging tuning forks + right brass armillary sphere)
+const SHELF_GLINTS = [
+  { x: 546, y: 274, phase: 0 },
+  { x: 564, y: 294, phase: 1.6 },
+  { x: 1255, y: 268, phase: 0.8 },
+  { x: 1295, y: 215, phase: 2.3 },
 ];
 
 // Stained-glass equalizer bars inside the gothic arched window
@@ -166,6 +200,17 @@ export function ArrayApothecaryStage({
     clef: null,
     star: null,
   });
+  const vfxSpritesRef = useRef<Record<VfxSpriteKind, HTMLImageElement | null>>({
+    valve: null,
+    steamCloud: null,
+    steamIvory: null,
+    mistCyan: null,
+    mistGold: null,
+    glint: null,
+    orb: null,
+    ember: null,
+    wisp: null,
+  });
 
   // Smooth spring-physics jelly state per vial [0..4] + whole-organ console bop
   const hoverVialRef = useRef<number | null>(null);
@@ -176,10 +221,13 @@ export function ArrayApothecaryStage({
   const vialSplashRef = useRef<number[]>([0, 0, 0, 0, 0]);
   const displayHeightsRef = useRef<number[]>([0.4, 0.5, 0.6, 0.45, 0.7]);
 
-  // Whole-organ beat bop & gauge needle spring physics
+  // Whole-organ beat bop, ticking gauge needle & spinning left brass valve wheel
   const consoleBopYRef = useRef(1);
   const consoleBopVelRef = useRef(0);
   const gaugeAngleRef = useRef(-0.65);
+  const valveAngleRef = useRef(0);
+  const valveVelRef = useRef(0);
+  const blightFlashRef = useRef(0);
   const lastProcessedBeatRef = useRef(-1);
 
   // Stained-glass equalizer bars (smooth spring heights)
@@ -193,11 +241,13 @@ export function ArrayApothecaryStage({
     { x: 0.82, pitchFrac: 0.48, kind: 'eighth', age: 0, isPlayerNote: false },
   ]);
 
-  // Shatter -> magical re-assembly, particles & rings
+  // Shatter -> magical re-assembly, particles, steam & window sky items
   const shatterRef = useRef<ShatterState | null>(null);
   const notesRef = useRef<FloatingNote[]>([]);
   const ringsRef = useRef<ChimeRing[]>([]);
   const motesRef = useRef<AmbientMote[]>([]);
+  const steamRef = useRef<SteamSpritePuff[]>([]);
+  const skyItemsRef = useRef<WindowSkyItem[]>([]);
   const shakeRef = useRef(0);
   const calloutRef = useRef<{ text: string; color: string; alpha: number; y: number } | null>(null);
 
@@ -232,18 +282,24 @@ export function ArrayApothecaryStage({
   useEffect(() => {
     const bgSrc = isPurified ? tierCfg.stageBgPurified : tierCfg.stageBgCursed;
     const bg = new Image();
-    bg.src = bgSrc;
     bg.onload = () => {
       bgImgRef.current = bg;
     };
+    bg.src = bgSrc;
+    if (bg.complete && bg.naturalWidth > 0) {
+      bgImgRef.current = bg;
+    }
   }, [isPurified, tierCfg.stageBgCursed, tierCfg.stageBgPurified]);
 
-  // Load organ console, crystal cylinder, and 4 glowing pixel-art musical note sprites
+  // Load organ console, crystal cylinder, 4 note sprites & 9 new pixel-art VFX sprites
   useEffect(() => {
     const loadImg = (src: string, onLoad: (img: HTMLImageElement) => void) => {
       const img = new Image();
-      img.src = src;
       img.onload = () => onLoad(img);
+      img.src = src;
+      if (img.complete && img.naturalWidth > 0) {
+        onLoad(img);
+      }
     };
     loadImg('/images/array-apothecary/organ-console.png', (i) => (consoleImgRef.current = i));
     loadImg('/images/array-apothecary/crystal-cylinder.png', (i) => (cylinderImgRef.current = i));
@@ -251,6 +307,15 @@ export function ArrayApothecaryStage({
     loadImg('/images/array-apothecary/note-beamed.png', (i) => (noteSpritesRef.current.beamed = i));
     loadImg('/images/array-apothecary/note-clef.png', (i) => (noteSpritesRef.current.clef = i));
     loadImg('/images/array-apothecary/note-star.png', (i) => (noteSpritesRef.current.star = i));
+    loadImg('/images/array-apothecary/valve-wheel.png', (i) => (vfxSpritesRef.current.valve = i));
+    loadImg('/images/array-apothecary/steam-cloud.png', (i) => (vfxSpritesRef.current.steamCloud = i));
+    loadImg('/images/array-apothecary/steam-ivory.png', (i) => (vfxSpritesRef.current.steamIvory = i));
+    loadImg('/images/array-apothecary/mist-cyan.png', (i) => (vfxSpritesRef.current.mistCyan = i));
+    loadImg('/images/array-apothecary/mist-gold.png', (i) => (vfxSpritesRef.current.mistGold = i));
+    loadImg('/images/array-apothecary/vfx-glint.png', (i) => (vfxSpritesRef.current.glint = i));
+    loadImg('/images/array-apothecary/vfx-orb.png', (i) => (vfxSpritesRef.current.orb = i));
+    loadImg('/images/array-apothecary/vfx-ember.png', (i) => (vfxSpritesRef.current.ember = i));
+    loadImg('/images/array-apothecary/vfx-wisp.png', (i) => (vfxSpritesRef.current.wisp = i));
   }, []);
 
   // Spawn glass shatter -> magical rewind animation when a wrong note hits
@@ -402,6 +467,18 @@ export function ArrayApothecaryStage({
       });
     }
     motesRef.current = arr;
+
+    const sky: WindowSkyItem[] = [];
+    for (let i = 0; i < 14; i++) {
+      sky.push({
+        x: STAGE_W / 2 - 205 + Math.random() * 410,
+        y: 70 + Math.random() * 195,
+        size: 14 + Math.random() * 12,
+        phase: Math.random() * Math.PI * 2,
+        speed: 1.5 + Math.random() * 2.2,
+      });
+    }
+    skyItemsRef.current = sky;
   }, []);
 
   // Main 60 FPS Sharpened & Jelly-Smooth Canvas Loop
@@ -468,6 +545,54 @@ export function ArrayApothecaryStage({
           eqTargetsRef.current[e] = Math.min(1, base * (curStreak >= 4 ? 1.15 : 1));
         }
 
+        // #2 Downbeat pixel-art steam puffs from gauge & valve + rising elixir mist from open cylinder rims!
+        if (beatInBar === 0) {
+          steamRef.current.push(
+            {
+              x: GAUGE_CX + 4,
+              y: GAUGE_CY - 12,
+              vx: 10 + Math.random() * 12,
+              vy: -32 - Math.random() * 14,
+              kind: 'steamCloud',
+              size: 26,
+              scale: 0.45,
+              alpha: 0.82,
+              rot: (Math.random() - 0.5) * 0.2,
+              vRot: (Math.random() - 0.5) * 0.4,
+            },
+            {
+              x: VALVE_CX - 6,
+              y: VALVE_CY - 10,
+              vx: -14 - Math.random() * 10,
+              vy: -28 - Math.random() * 12,
+              kind: 'steamIvory',
+              size: 32,
+              scale: 0.4,
+              alpha: 0.72,
+              rot: 0,
+              vRot: (Math.random() - 0.5) * 0.3,
+            }
+          );
+          if (!curPurified && curTier === 'advanced') {
+            blightFlashRef.current = 0.26;
+          }
+        }
+
+        const mistIdx = beatCount % 5;
+        const mCx = CONSOLE_X + CONSOLE_W * SOCKET_X_FRACS[mistIdx];
+        steamRef.current.push({
+          x: mCx + (Math.random() - 0.5) * 14,
+          y: TUBE_BASE_Y - TUBE_H + 4,
+          vx: (Math.random() - 0.5) * 8,
+          vy: -26 - Math.random() * 12,
+          kind: mistIdx % 2 === 0 ? 'mistGold' : 'mistCyan',
+          size: 30,
+          scale: 0.4,
+          alpha: 0.62,
+          rot: (Math.random() - 0.5) * 0.15,
+          vRot: (Math.random() - 0.5) * 0.25,
+        });
+
         // #5 Combo Fever 2x+: Expanding golden harmonic soundwave ring on every downbeat!
         if (curStreak >= 2 && beatInBar === 0) {
           ringsRef.current.push({
@@ -506,9 +631,16 @@ export function ArrayApothecaryStage({
       const cScaleY = Math.max(0.96, Math.min(1.035, consoleBopYRef.current));
       const cScaleX = 1 / Math.sqrt(cScaleY);
 
-      // Smooth ticking pressure gauge needle swinging left <-> right every beat
+      // Smooth ticking pressure gauge needle & spinning left brass valve wheel
       const targetNeedle = beatInBar % 2 === 0 ? -0.78 : 0.78;
       gaugeAngleRef.current += (targetNeedle - gaugeAngleRef.current) * Math.min(1, dt * 13);
+      valveAngleRef.current += valveVelRef.current * dt;
+      valveVelRef.current *= Math.pow(0.05, dt);
+      if (blightFlashRef.current > 0.005) {
+        blightFlashRef.current *= Math.pow(0.015, dt);
+      } else {
+        blightFlashRef.current = 0;
+      }
 
       // Smooth spring decay for stained-glass equalizer bars
       for (let e = 0; e < EQ_COUNT; e++) {
@@ -614,6 +746,62 @@ export function ArrayApothecaryStage({
         ctx.closePath();
         ctx.clip();
 
+        // Living Window Sky per tier using our custom pixel-art VFX sprites!
+        if (curPurified) {
+          for (let b = -1; b <= 1; b++) {
+            const bx = STAGE_W / 2 + b * 90 + Math.sin(t * 0.7 + b) * 18;
+            const sg = ctx.createLinearGradient(bx, 50, bx + 40, 310);
+            sg.addColorStop(0, `rgba(254, 240, 138, ${0.16 + beatPulse * 0.06})`);
+            sg.addColorStop(1, 'rgba(254, 240, 138, 0)');
+            ctx.fillStyle = sg;
+            ctx.beginPath();
+            ctx.moveTo(bx - 22, 40);
+            ctx.lineTo(bx + 22, 40);
+            ctx.lineTo(bx + 65, 315);
+            ctx.lineTo(bx - 15, 315);
+            ctx.closePath();
+            ctx.fill();
+          }
+        } else if (curTier === 'easy') {
+          const gImg = vfxSpritesRef.current.glint;
+          if (gImg && gImg.complete && gImg.naturalWidth > 0) {
+            for (const sk of skyItemsRef.current) {
+              const tw = Math.pow(0.5 + 0.5 * Math.sin(t * sk.speed + sk.phase), 3);
+              if (tw < 0.08) continue;
+              const sz = sk.size * (0.65 + tw * 0.55);
+              ctx.globalAlpha = tw * 0.72;
+              ctx.drawImage(gImg, sk.x - sz / 2, sk.y - sz / 2, sz, sz);
+            }
+          }
+        } else if (curTier === 'intermediate') {
+          const eImg = vfxSpritesRef.current.ember;
+          if (eImg && eImg.complete && eImg.naturalWidth > 0) {
+            for (const sk of skyItemsRef.current) {
+              const ey = 315 - ((t * 34 * (0.5 + sk.speed * 0.2) + sk.phase * 42) % 250);
+              const ex = sk.x + Math.sin(t * 2 + sk.phase) * 16;
+              const sz = sk.size * 0.95;
+              ctx.globalAlpha = 0.65 + beatPulse * 0.28;
+              ctx.drawImage(eImg, ex - sz / 2, ey - sz / 2, sz, sz * 1.2);
+            }
+          }
+        } else {
+          if (blightFlashRef.current > 0.01) {
+            ctx.fillStyle = `rgba(216, 180, 254, ${blightFlashRef.current})`;
+            ctx.fillRect(STAGE_W / 2 - 230, 50, 460, 265);
+          }
+          const wImg = vfxSpritesRef.current.wisp;
+          if (wImg && wImg.complete && wImg.naturalWidth > 0) {
+            for (const sk of skyItemsRef.current) {
+              const wy = sk.y + Math.sin(t * 1.4 + sk.phase) * 12;
+              const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * sk.speed + sk.phase));
+              const sz = sk.size * 1.05;
+              ctx.globalAlpha = tw * 0.68;
+              ctx.drawImage(wImg, sk.x - sz / 2, wy - sz / 2, sz, sz * 1.2);
+            }
+          }
+        }
+        ctx.globalAlpha = 1;
+
         for (let e = 0; e < EQ_COUNT; e++) {
           const h = eqHeightsRef.current[e] * eqMaxH;
           const bx = eqStartX + e * (barW + gap);
@@ -697,13 +885,29 @@ export function ArrayApothecaryStage({
         }
       }
 
-      // #3 GLOWING 5-LINE MUSICAL STAFF ACROSS THE UPPER GOTHIC ARCH (with pixel-art notes!)
+      // Enchanted Side-Shelf Pixel-Art Glints (Left tuning forks + Right armillary sphere)
       {
-        const staffLeft = STAGE_W / 2 - 230;
-        const staffRight = STAGE_W / 2 + 230;
+        const gImg = vfxSpritesRef.current.glint;
+        if (gImg && gImg.complete && gImg.naturalWidth > 0) {
+          ctx.save();
+          for (const gl of SHELF_GLINTS) {
+            const pulse = Math.pow(0.5 + 0.5 * Math.sin(t * 3.1 + gl.phase), 3) * (0.55 + beatPulse * 0.45);
+            if (pulse < 0.08) continue;
+            const sz = 18 + pulse * 14;
+            ctx.globalAlpha = pulse * 0.92;
+            ctx.drawImage(gImg, gl.x - sz / 2, gl.y - sz / 2, sz, sz);
+          }
+          ctx.restore();
+        }
+      }
+
+      // #3 GLOWING 5-LINE MUSICAL STAFF ACROSS THE UPPER GOTHIC ARCH (centered so top-left HUD never overlaps!)
+      {
+        const staffLeft = STAGE_W / 2 - 196;
+        const staffRight = STAGE_W / 2 + 196;
         const staffW = staffRight - staffLeft;
-        const staffTop = 50;
-        const lineGap = 11;
+        const staffTop = 36;
+        const lineGap = 10.5;
 
         ctx.save();
         // 5 delicate gently-curving golden staff lines
@@ -807,6 +1011,31 @@ export function ArrayApothecaryStage({
       }
       ctx.globalAlpha = 1;
 
+      // Pixel-Art Brass Steam Puffs & Rising Elixir Mist
+      for (let i = steamRef.current.length - 1; i >= 0; i--) {
+        const sp = steamRef.current[i];
+        sp.x += sp.vx * dt;
+        sp.y += sp.vy * dt;
+        sp.rot += sp.vRot * dt;
+        sp.scale += (1.25 - sp.scale) * Math.min(1, dt * 3.4);
+        sp.alpha -= 0.52 * dt;
+        if (sp.alpha <= 0.01) {
+          steamRef.current.splice(i, 1);
+          continue;
+        }
+        const img = vfxSpritesRef.current[sp.kind];
+        if (img && img.complete && img.naturalWidth > 0) {
+          const nh = sp.size * sp.scale;
+          const nw = nh * (img.naturalWidth / img.naturalHeight);
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, sp.alpha);
+          ctx.translate(sp.x, sp.y);
+          ctx.rotate(sp.rot);
+          ctx.drawImage(img, -nw / 2, -nh / 2, nw, nh);
+          ctx.restore();
+        }
+      }
+
       // 3. Soft dais shadow
       ctx.fillStyle = 'rgba(0, 0, 0, 0.46)';
       ctx.beginPath();
@@ -834,6 +1063,18 @@ export function ArrayApothecaryStage({
       } else {
         ctx.fillStyle = '#3b2416';
         ctx.fillRect(CONSOLE_X + 30, CONSOLE_Y + 30, CONSOLE_W - 60, CONSOLE_H - 40);
+      }
+
+      // Reactive Spinning Left Brass Pipe Valve Wheel Sprite!
+      {
+        const vImg = vfxSpritesRef.current.valve;
+        if (vImg && vImg.complete && vImg.naturalWidth > 0) {
+          ctx.save();
+          ctx.translate(VALVE_CX, VALVE_CY);
+          ctx.rotate(valveAngleRef.current);
+          ctx.drawImage(vImg, -VALVE_SIZE / 2, -VALVE_SIZE / 2, VALVE_SIZE, VALVE_SIZE);
+          ctx.restore();
+        }
       }
 
       // #2 TICKING BRASS PRESSURE GAUGE METRONOME NEEDLE on the console's right dial!
@@ -939,13 +1180,13 @@ export function ArrayApothecaryStage({
         hoverGlowRef.current[i] += (targetGlow - hoverGlowRef.current[i]) * Math.min(1, dt * 15);
         const glowAmt = hoverGlowRef.current[i];
 
-        // Extra-smooth underdamped spring-physics JELLY bounce (k = 210, damping = 11.5)
-        const restScaleY = isHovered ? 1.055 : 1 + beatPulse * 0.018 * feverBoost;
-        const springForce = (restScaleY - jellyScaleYRef.current[i]) * 210;
-        const damping = -jellyVelYRef.current[i] * 11.5;
+        // Extra-smooth underdamped spring-physics JELLY bounce (k = 225, damping = 10.6)
+        const restScaleY = isHovered ? 1.06 : 1 + beatPulse * 0.02 * feverBoost;
+        const springForce = (restScaleY - jellyScaleYRef.current[i]) * 225;
+        const damping = -jellyVelYRef.current[i] * 10.6;
         jellyVelYRef.current[i] += (springForce + damping) * dt;
         jellyScaleYRef.current[i] += jellyVelYRef.current[i] * dt;
-        const sy = Math.max(0.82, Math.min(1.18, jellyScaleYRef.current[i]));
+        const sy = Math.max(0.81, Math.min(1.19, jellyScaleYRef.current[i]));
         const sxScale = 1 / Math.sqrt(sy);
 
         const cx = CONSOLE_X + CONSOLE_W * SOCKET_X_FRACS[i];
@@ -1125,6 +1366,49 @@ export function ArrayApothecaryStage({
         }
       }
 
+      // Harmonic Energy Arcs linking played potions ([0] -> [2] -> [4]) with pixel-art Starlight Pulse Orb!
+      if (curSeq.length >= 2) {
+        ctx.save();
+        const rimY = TUBE_BASE_Y - TUBE_H + 10;
+        const orbImg = vfxSpritesRef.current.orb;
+        for (let s = 0; s < curSeq.length - 1; s++) {
+          const iA = curSeq[s];
+          const iB = curSeq[s + 1];
+          const xA = CONSOLE_X + CONSOLE_W * SOCKET_X_FRACS[iA];
+          const xB = CONSOLE_X + CONSOLE_W * SOCKET_X_FRACS[iB];
+          const midX = (xA + xB) / 2;
+          const arcLift = Math.max(26, Math.abs(xB - xA) * 0.28) + beatPulse * 6;
+          const ctrlY = rimY - arcLift;
+
+          const grad = ctx.createLinearGradient(xA, rimY, xB, rimY);
+          grad.addColorStop(0, '#fde047');
+          grad.addColorStop(0.5, '#7dd3fc');
+          grad.addColorStop(1, '#34d399');
+
+          ctx.shadowColor = '#fde047';
+          ctx.shadowBlur = 10;
+          ctx.strokeStyle = grad;
+          ctx.globalAlpha = 0.72 + beatPulse * 0.24;
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(xA, rimY);
+          ctx.quadraticCurveTo(midX, ctrlY, xB, rimY);
+          ctx.stroke();
+
+          const u = (t * 1.4 + s * 0.33) % 1;
+          const inv = 1 - u;
+          const px = inv * inv * xA + 2 * inv * u * midX + u * u * xB;
+          const py = inv * inv * rimY + 2 * inv * u * ctrlY + u * u * rimY;
+          if (orbImg && orbImg.complete && orbImg.naturalWidth > 0) {
+            const osz = 22 + beatPulse * 5;
+            ctx.shadowBlur = 0;
+            ctx.globalAlpha = 0.96;
+            ctx.drawImage(orbImg, px - osz / 2, py - osz / 2, osz, osz);
+          }
+        }
+        ctx.restore();
+      }
+
       ctx.restore(); // End Whole-Organ Beat-Bouncing Group
 
       // Flying glass shards & spilling elixir droplets during Shatter -> Re-Assembly
@@ -1278,10 +1562,11 @@ export function ArrayApothecaryStage({
     const { x, y } = getLogicalPos(e);
     const hit = hitTestVial(x, y);
     if (hit !== null) {
-      // Snappy jelly squash-and-rebound + liquid slosh + equalizer spike + staff star-note!
-      jellyVelYRef.current[hit] = -3.3;
+      // Snappy jelly squash-and-rebound + liquid slosh + valve spin + equalizer spike + staff star-note!
+      jellyVelYRef.current[hit] = -3.6;
       vialSplashRef.current[hit] = 1;
-      liquidTiltRef.current[hit] = (Math.random() > 0.5 ? 1 : -1) * 6;
+      liquidTiltRef.current[hit] = (Math.random() > 0.5 ? 1 : -1) * 6.5;
+      valveVelRef.current += 9.5;
 
       // Spike matching equalizer bars
       const eqCenter = Math.round(((hit + 0.5) / 5) * (EQ_COUNT - 1));
@@ -1344,23 +1629,28 @@ export function ArrayApothecaryStage({
         }`}
       />
 
-      {/* Unified Realm Stage HUD Overlay */}
-      <RealmStageHudOverlay
-        speaker={`Array Apothecary · ${encounter.title}`}
-        speakerClass="text-amber-300"
-        dialogue={encounter.dialogue}
-        cloLabel={tierCfg.cloCode}
-      />
+      {/* Translucent Frosted Stage HUD Overlays (low opacity so conservatory & musical staff stay unobstructed!) */}
+      <div className="pointer-events-none absolute left-2.5 top-2.5 z-30 max-w-[29%] rounded-sm border border-slate-500/40 bg-[#070d18]/45 px-2.5 py-1.5 shadow-md backdrop-blur-[3px]">
+        <div className="text-[10px] font-black uppercase tracking-wider leading-tight text-amber-300 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
+          Array Apothecary · {encounter.title}
+        </div>
+        <p className="mt-0.5 whitespace-normal break-words text-[10.5px] italic leading-snug text-amber-50/95 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
+          &ldquo;{encounter.dialogue}&rdquo;
+        </p>
+      </div>
+      <div className="pointer-events-none absolute right-2.5 top-2.5 z-30 max-w-[26%] rounded-sm border border-sky-500/40 bg-[#071526]/45 px-2.5 py-1 text-right text-[10px] font-bold text-sky-100 shadow-md backdrop-blur-[3px] drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
+        {tierCfg.cloCode}
+      </div>
 
-      {/* Subtle Mode Pill (bottom-left) */}
+      {/* Subtle Translucent Bottom Pills */}
       {interactive && (
-        <div className="pointer-events-none absolute bottom-2 left-2.5 z-20 rounded-sm border border-amber-400/50 bg-[#070d1d]/85 px-2.5 py-1 font-mono text-[10px] font-bold text-amber-200 backdrop-blur-[2px]">
+        <div className="pointer-events-none absolute bottom-2 left-2.5 z-20 rounded-sm border border-amber-400/35 bg-[#070d1d]/45 px-2.5 py-1 font-mono text-[10px] font-bold text-amber-100 backdrop-blur-[3px]">
           ♪ TAP {encounter.targetSequence.length} POTIONS IN ORDER ON THE BEAT (OR PRESS 0–4)
         </div>
       )}
 
       {/* BPM Tempo Pill (bottom-right) */}
-      <div className="pointer-events-none absolute bottom-2 right-2.5 z-20 rounded-sm border border-indigo-400/50 bg-[#070d1d]/85 px-2.5 py-1 font-mono text-[10px] font-bold text-sky-200 backdrop-blur-[2px]">
+      <div className="pointer-events-none absolute bottom-2 right-2.5 z-20 rounded-sm border border-indigo-400/35 bg-[#070d1d]/45 px-2.5 py-1 font-mono text-[10px] font-bold text-sky-100 backdrop-blur-[3px]">
         ♩ {bpm} BPM · POTION-ORGAN
       </div>
     </div>
