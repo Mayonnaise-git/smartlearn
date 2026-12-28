@@ -94,6 +94,7 @@ export function StudyHallView({
   const [selectedScroll, setSelectedScroll] = useState<StudyScrollMaterial | null>(null);
 
   // Only unlocked scrolls (Week <= activeWeek or professor Advance Study) — zero future spoilers!
+  // Sorted chronologically (Week 1 -> Week 2 -> ...) so past archive scrolls keep stable numbering 01, 02, 03...
   const unlockedMaterials = useMemo(
     () =>
       materials
@@ -101,9 +102,6 @@ export function StudyHallView({
         .sort((a, b) => {
           const wA = resolveScrollWeek(a);
           const wB = resolveScrollWeek(b);
-          const rA = wA === activeWeek ? 0 : wA > activeWeek ? 1 : 2;
-          const rB = wB === activeWeek ? 0 : wB > activeWeek ? 1 : 2;
-          if (rA !== rB) return rA - rB;
           if (wA !== wB) return wA - wB;
           const order: Record<string, number> = { notes: 0, slides: 1, video: 2, link: 3, handout: 4 };
           return (order[a.materialType] ?? 5) - (order[b.materialType] ?? 5);

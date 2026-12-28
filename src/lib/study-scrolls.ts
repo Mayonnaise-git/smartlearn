@@ -517,11 +517,32 @@ function buildDefaultBlueprintScrolls(): StudyScrollMaterial[] {
   }));
 }
 
+function mergeWithDefaultBlueprintScrolls(existing: StudyScrollMaterial[]): StudyScrollMaterial[] {
+  const defaults = buildDefaultBlueprintScrolls();
+  const merged = [...existing];
+
+  for (const def of defaults) {
+    const defWeek = resolveScrollWeek(def);
+    const alreadyHas = merged.some(
+      (m) =>
+        m.topicId === def.topicId &&
+        ((resolveScrollWeek(m) === defWeek && m.materialType === def.materialType) ||
+          m.title.trim().toLowerCase() === def.title.trim().toLowerCase())
+    );
+    if (!alreadyHas) {
+      merged.push(def);
+    }
+  }
+  return merged;
+}
+
 export async function loadStudyScrollMaterials(options?: {
   topicId?: string;
   publishedOnly?: boolean;
 }): Promise<StudyScrollMaterial[]> {
   const supabase = createClient();
+  let base: StudyScrollMaterial[] = [];
+
   try {
     let query = supabase
       .from('study_scroll_materials')
@@ -537,27 +558,30 @@ export async function loadStudyScrollMaterials(options?: {
 
     const { data, error } = await query;
     if (!error && Array.isArray(data) && data.length > 0) {
-      const mapped = data.map((row) => mapDbRow(row as Record<string, unknown>));
+      base = data.map((row) => mapDbRow(row as Record<string, unknown>));
       if (!options?.topicId && !options?.publishedOnly) {
-        writeLocalMaterials(mapped);
+        writeLocalMaterials(base);
       }
-      return mapped;
     }
   } catch {
-    // Fall back to local cache or built-in syllabus scrolls when table is empty / unmigrated
+    // Fall back to local cache + built-in syllabus scrolls when table is empty / unmigrated
   }
 
-  let local = readLocalMaterials();
-  if (local.length === 0) {
-    local = buildDefaultBlueprintScrolls();
+  if (base.length === 0) {
+    base = readLocalMaterials();
   }
+
+  // Always merge any missing built-in CP1 weekly syllabus scrolls so desktop & mobile
+  // stay 100% synced and never get stuck with a partial/stale localStorage cache!
+  let result = mergeWithDefaultBlueprintScrolls(base);
+
   if (options?.topicId) {
-    local = local.filter((m) => m.topicId === options.topicId);
+    result = result.filter((m) => m.topicId === options.topicId);
   }
   if (options?.publishedOnly) {
-    local = local.filter((m) => m.isPublished);
+    result = result.filter((m) => m.isPublished);
   }
-  return local;
+  return result;
 }
 
 export interface CreateStudyScrollInput {
