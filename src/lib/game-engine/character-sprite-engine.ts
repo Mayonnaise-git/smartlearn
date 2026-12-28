@@ -643,6 +643,60 @@ function tintHairCanvas(
   return canvas;
 }
 
+export interface LeftHandWeaponAnchor {
+  /** Exact X pixel coordinate of the closed left fist center on the 160x160 sprite */
+  x: number;
+  /** Exact Y pixel coordinate of the closed left fist center on the 160x160 sprite */
+  y: number;
+  /** Natural wrist rotation in radians (CW positive, matching Canvas2D rotate) */
+  angleRad: number;
+}
+
+/**
+ * Pixel-verified per-frame LEFT-HAND grip anchors on 160x160 motion sprites
+ * so the Arcane Blade handle passes strictly THROUGH the closed left fist (zero floating/drifting!).
+ */
+const LEFT_HAND_ANCHORS: Record<Gender, Partial<Record<CharacterSpritePose, LeftHandWeaponAnchor>>> = {
+  male: {
+    walk1:     { x: 111, y: 105, angleRad: (24 * Math.PI) / 180 },
+    walk2:     { x: 112, y: 110, angleRad: (32 * Math.PI) / 180 },
+    run1:      { x: 120, y: 83,  angleRad: (8 * Math.PI) / 180 },
+    run_pass1: { x: 115, y: 81,  angleRad: (14 * Math.PI) / 180 },
+    run2:      { x: 119, y: 83,  angleRad: (8 * Math.PI) / 180 },
+    run_pass2: { x: 115, y: 92,  angleRad: (18 * Math.PI) / 180 },
+    jump:      { x: 120, y: 89,  angleRad: (15 * Math.PI) / 180 },
+  },
+  female: {
+    walk1:     { x: 111, y: 105, angleRad: (24 * Math.PI) / 180 },
+    walk2:     { x: 112, y: 110, angleRad: (32 * Math.PI) / 180 },
+    run1:      { x: 119, y: 88,  angleRad: (10 * Math.PI) / 180 },
+    run_pass1: { x: 116, y: 82,  angleRad: (14 * Math.PI) / 180 },
+    run2:      { x: 118, y: 83,  angleRad: (8 * Math.PI) / 180 },
+    run_pass2: { x: 116, y: 84,  angleRad: (14 * Math.PI) / 180 },
+    jump:      { x: 119, y: 90,  angleRad: (15 * Math.PI) / 180 },
+  },
+};
+
+export function getLeftHandWeaponAnchor(
+  gender: Gender,
+  pose: CharacterSpritePose
+): LeftHandWeaponAnchor | null {
+  return LEFT_HAND_ANCHORS[gender === 'female' ? 'female' : 'male'][pose] ?? null;
+}
+
+export function getSkinToneHexRamp(skinTone: SkinTone): {
+  base: string;
+  highlight: string;
+  shadow: string;
+} {
+  const ramp = SKIN_RAMPS[skinTone] ?? SKIN_RAMPS.medium_light;
+  return {
+    base: rgbToHex(ramp.base),
+    highlight: rgbToHex(ramp.highlight),
+    shadow: rgbToHex(ramp.shadow),
+  };
+}
+
 /**
  * Returns a cached 160x160 composited 16-bit character canvas for the given
  * customization config & pose, or `null` while sprites are still loading.

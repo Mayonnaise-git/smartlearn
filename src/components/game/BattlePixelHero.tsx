@@ -6,6 +6,8 @@ import type { HeroAnimState } from '@/lib/game-engine/syntax-valley-physics';
 import {
   CHARACTER_SPRITE_SIZE,
   getCompositeCharacterCanvas,
+  getLeftHandWeaponAnchor,
+  getSkinToneHexRamp,
   preloadCharacterSprites,
   subscribeCharacterSpritesLoaded,
   type CharacterSpritePose,
@@ -227,19 +229,36 @@ function drawHeroStaticFrame(
   const drawY = CH - 158;
   ctx.drawImage(sprite, drawX, drawY, CHARACTER_SPRITE_SIZE, CHARACTER_SPRITE_SIZE);
 
-  // While sprinting/walking armed in Realm 1, lock the Arcane Blade hilt directly inside the front pumping fist!
-  if (hasSword && (state === 'RUN' || state === 'WALK')) {
+  // Per-frame LEFT-HAND weapon attachment system (walk, run, jump, fall):
+  // 1) Attach sword hilt strictly to the measured left-hand joint (hx, hy) at its natural wrist angle
+  // 2) Draw live skin-tinted wrapped pixel-art fingers OVER the handle so the handle passes THROUGH the closed fist!
+  if (
+    hasSword &&
+    (state === 'RUN' || state === 'WALK' || state === 'JUMP' || state === 'FALL')
+  ) {
+    const anchor = getLeftHandWeaponAnchor(config.gender, spritePose);
     const bladeImg = getPropImage('/images/syntax-valley/prop-arcane-blade.png');
-    if (bladeImg) {
-      const isPass = spritePose === 'run_pass1' || spritePose === 'run_pass2' || spritePose === 'walk2';
-      const handX = CW / 2 + (isPass ? 16 : 21);
-      const handY = CH - (isPass ? 65 : 69);
-      const tilt = state === 'RUN' ? (isPass ? 0.34 : 0.14) : isPass ? 0.28 : 0.16;
+    if (anchor && bladeImg) {
+      const hx = drawX + anchor.x;
+      const hy = drawY + anchor.y;
+      const skin = getSkinToneHexRamp(config.skinTone || 'medium_light');
+
+      // Layer 2: Sword anchored at its exact brown leather grip center (13, 43 inside 56x56 sprite)
       ctx.save();
-      ctx.translate(handX, handY);
-      ctx.rotate(tilt);
-      ctx.drawImage(bladeImg, -8, -48, 54, 54);
+      ctx.translate(hx, hy);
+      ctx.rotate(anchor.angleRad);
+      ctx.drawImage(bladeImg, -13, -43, 56, 56);
       ctx.restore();
+
+      // Layer 3: Wrapped 2x pixel-art gripping fingers & knuckle outline OVER the handle (live skin-synced!)
+      ctx.fillStyle = '#221814';
+      ctx.fillRect(hx - 4, hy - 2, 10, 8);
+      ctx.fillStyle = skin.base;
+      ctx.fillRect(hx - 2, hy - 2, 6, 6);
+      ctx.fillStyle = skin.highlight;
+      ctx.fillRect(hx - 2, hy - 2, 4, 4);
+      ctx.fillStyle = skin.shadow;
+      ctx.fillRect(hx + 2, hy + 2, 2, 2);
     }
   }
 
