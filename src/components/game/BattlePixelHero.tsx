@@ -332,6 +332,7 @@ export function BattlePixelHero({
   hasStaff = false,
   damageLevel = 0,
   scale = 2.15,
+  frameSpeedMultiplier = 1,
   className = '',
 }: {
   config: CharacterConfig;
@@ -345,6 +346,8 @@ export function BattlePixelHero({
   hasStaff?: boolean;
   damageLevel?: 0 | 1 | 2 | 3;
   scale?: number;
+  /** Optional multiplier (>1 slows down sprite frame cycling for calm library walks) */
+  frameSpeedMultiplier?: number;
   className?: string;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -370,7 +373,7 @@ export function BattlePixelHero({
             resolvedState === 'JUMP_ATTACK'
           ? 5
           : 4;
-    const speedSec =
+    const baseSpeedSec =
       resolvedState === 'RUN'
         ? 0.12
         : resolvedState === 'WALK'
@@ -380,6 +383,7 @@ export function BattlePixelHero({
             : resolvedState === 'SWING' || resolvedState === 'QUICK_SLICE'
               ? 0.115
               : 0.36;
+    const speedSec = baseSpeedSec * frameSpeedMultiplier;
 
     const redrawIfNeeded = (activeFrame: number, force = false) => {
       const canvas = canvasRef.current;

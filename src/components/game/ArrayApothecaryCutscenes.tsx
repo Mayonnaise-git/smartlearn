@@ -595,7 +595,7 @@ function GrandLibraryStudents({
     if (mood !== 'normal') return;
     const id = window.setInterval(() => {
       setStrollStep((prev) => ((prev + 1) % 4) as 0 | 1 | 2 | 3);
-    }, 2600);
+    }, 4400);
     return () => window.clearInterval(id);
   }, [mood]);
 
@@ -641,7 +641,8 @@ function GrandLibraryStudents({
               left: strollLeft,
               bottom: npc.bottom,
               transform: 'translateX(-50%)',
-              transition: isStroller ? 'left 2.4s ease-in-out' : 'left 0.4s ease-out',
+              transition: isStroller ? 'left 4.0s cubic-bezier(0.35, 0.05, 0.35, 1)' : 'left 0.5s ease-out',
+              willChange: isStroller ? 'left' : undefined,
               animation: mood === 'shocked' ? 'realm5JellyShockPop 0.42s ease-out both' : undefined,
             }}
           >
@@ -662,6 +663,7 @@ function GrandLibraryStudents({
               facing={facing}
               hasSword={false}
               scale={npc.scale}
+              frameSpeedMultiplier={1.55}
             />
           </div>
         );
@@ -729,9 +731,12 @@ export function ArrayApothecaryIntroCutscene({
   const [countIn, setCountIn] = useState<number | null>(null);
   const startedRef = useRef(false);
 
-  // Start walking immediately on first paint (10% -> 53%) and arrive at desk after 1.65s
+  // Start calm, silky-smooth walk on first paint (10% -> 53% over 3.1s) and arrive at desk
   useEffect(() => {
-    const raf = requestAnimationFrame(() => setWalkStarted(true));
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => setWalkStarted(true));
+    });
     const audioTimer = window.setTimeout(() => {
       if (apothecaryAudio.isAudioRunning()) {
         apothecaryAudio.playOvertureArpeggio();
@@ -739,9 +744,10 @@ export function ArrayApothecaryIntroCutscene({
     }, 320);
     const arriveTimer = window.setTimeout(() => {
       setPhase((prev) => (prev === 'walk_in' ? 'brief_0' : prev));
-    }, 1700);
+    }, 3200);
     return () => {
-      cancelAnimationFrame(raf);
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
       window.clearTimeout(audioTimer);
       window.clearTimeout(arriveTimer);
     };
@@ -753,7 +759,7 @@ export function ArrayApothecaryIntroCutscene({
     setPhase('depart');
     apothecaryAudio.unlock();
     apothecaryAudio.playOvertureArpeggio();
-    const beatMs = Math.max(260, Math.round((60000 / tierCfg.bpm) * 0.65));
+    const beatMs = Math.max(460, Math.round((60000 / tierCfg.bpm) * 0.95));
     setCountIn(1);
     apothecaryAudio.playCountInTick(true);
     window.setTimeout(() => {
@@ -851,13 +857,13 @@ export function ArrayApothecaryIntroCutscene({
         {/* Lively Library Student-Adventurers studying & strolling */}
         <GrandLibraryStudents scene="intro" mood="normal" />
 
-        {/* Layer 10: Grand Archivist seated/standing BEHIND her wooden desk at exact camera distance */}
+        {/* Layer 10: Grand Archivist behind her wooden desk — matched to hero scale, slightly elevated for respected authority */}
         <div
           className="pointer-events-none absolute z-10 flex items-end justify-center"
           style={{
             left: '65.6%',
-            bottom: '21.5%',
-            height: '29%',
+            bottom: '26.5%',
+            height: '19.5%',
             transform: 'translateX(-50%)',
           }}
         >
@@ -882,19 +888,20 @@ export function ArrayApothecaryIntroCutscene({
           style={{ imageRendering: 'pixelated' }}
         />
 
-        {/* Layer 20: Player's Live Customized 16-bit Adventurer (UNARMED!) walking archway -> desk -> organ door */}
+        {/* Layer 20: Player's Live Customized 16-bit Adventurer (UNARMED!) walking smoothly archway -> desk -> organ door */}
         <div
           className="pointer-events-none absolute z-20 flex items-end justify-center"
           style={{
             left: heroLeft,
             bottom: '11.5%',
             transform: 'translateX(-50%)',
+            willChange: 'left',
             transition:
               phase === 'walk_in'
-                ? 'left 1.65s cubic-bezier(0.25, 0.1, 0.25, 1)'
+                ? 'left 3.1s cubic-bezier(0.22, 0.05, 0.28, 1)'
                 : phase === 'depart'
-                  ? 'left 1.35s cubic-bezier(0.4, 0, 0.2, 1)'
-                  : 'left 0.35s ease-out',
+                  ? 'left 2.3s cubic-bezier(0.32, 0.05, 0.25, 1)'
+                  : 'left 0.45s ease-out',
           }}
         >
           <BattlePixelHero
@@ -903,6 +910,7 @@ export function ArrayApothecaryIntroCutscene({
             facing={1}
             hasSword={false}
             scale={1.32}
+            frameSpeedMultiplier={1.45}
           />
         </div>
 
@@ -1238,17 +1246,21 @@ export function ArrayApothecaryDefeatCutscene({
 
   useEffect(() => {
     apothecaryAudio.playBrokenCadence();
-    const raf = requestAnimationFrame(() => setWalkStarted(true));
-    const tConfess = window.setTimeout(() => setPhase('confess'), 1450);
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => setWalkStarted(true));
+    });
+    const tConfess = window.setTimeout(() => setPhase('confess'), 2500);
     const tShout = window.setTimeout(() => {
       setPhase('shout');
       setShaking(true);
-    }, 4300);
-    const tShakeEnd = window.setTimeout(() => setShaking(false), 4950);
-    const tSigh = window.setTimeout(() => setPhase('sigh_concerned'), 7500);
-    const tResume = window.setTimeout(() => setPhase('resume'), 9800);
+    }, 5400);
+    const tShakeEnd = window.setTimeout(() => setShaking(false), 6050);
+    const tSigh = window.setTimeout(() => setPhase('sigh_concerned'), 8600);
+    const tResume = window.setTimeout(() => setPhase('resume'), 10900);
     return () => {
-      cancelAnimationFrame(raf);
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
       window.clearTimeout(tConfess);
       window.clearTimeout(tShout);
       window.clearTimeout(tShakeEnd);
@@ -1348,13 +1360,13 @@ export function ArrayApothecaryDefeatCutscene({
         {/* Lively Library Students: peaceful -> SHOCKED (!) on shout -> concerned (...) on sigh -> back to studying! */}
         <GrandLibraryStudents scene="defeat" mood={studentMood} />
 
-        {/* Layer 10: Grand Archivist BEHIND her wooden desk at exact camera distance */}
+        {/* Layer 10: Grand Archivist BEHIND her wooden desk — matched to hero scale, slightly elevated */}
         <div
           className="pointer-events-none absolute z-10 flex items-end justify-center transition-all duration-200"
           style={{
             left: '65.6%',
-            bottom: '21.5%',
-            height: phase === 'shout' ? '31.5%' : '29%',
+            bottom: '26.5%',
+            height: phase === 'shout' ? '21.5%' : '19.5%',
             transform: 'translateX(-50%)',
           }}
         >
@@ -1379,19 +1391,20 @@ export function ArrayApothecaryDefeatCutscene({
           style={{ imageRendering: 'pixelated' }}
         />
 
-        {/* Layer 20: Live Customized Adventurer (UNARMED!) exiting purple Organ door -> desk -> flinching back */}
+        {/* Layer 20: Live Customized Adventurer (UNARMED!) slowly exiting purple Organ door -> desk -> flinching back */}
         <div
           className="pointer-events-none absolute z-20 flex items-end justify-center"
           style={{
             left: heroLeft,
             bottom: '11.5%',
             transform: 'translateX(-50%)',
+            willChange: 'left',
             transition:
               phase === 'exit_walk'
-                ? 'left 1.4s cubic-bezier(0.25, 0.1, 0.25, 1)'
+                ? 'left 2.4s cubic-bezier(0.22, 0.05, 0.28, 1)'
                 : phase === 'shout'
-                  ? 'left 0.22s cubic-bezier(0.22, 1, 0.36, 1)'
-                  : 'left 0.35s ease-out',
+                  ? 'left 0.25s cubic-bezier(0.22, 1, 0.36, 1)'
+                  : 'left 0.45s ease-out',
             animation: phase === 'shout' ? 'realm5JellyShockPop 0.38s ease-out both' : undefined,
           }}
         >
@@ -1401,6 +1414,7 @@ export function ArrayApothecaryDefeatCutscene({
             facing={-1}
             hasSword={false}
             scale={1.32}
+            frameSpeedMultiplier={1.5}
           />
         </div>
 
