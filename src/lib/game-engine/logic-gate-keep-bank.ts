@@ -86,7 +86,7 @@ export const LOGIC_GATE_ALLIES: GateTravelerAsset[] = [
     id: 'courier',
     name: 'Sir Aldric',
     role: 'Royal Courier Knight',
-    spritePath: '/images/logic-gate-keep/ally-courier.png',
+    spritePath: '/images/logic-gate-keep/ally-courier.webp',
   },
   {
     id: 'herbalist',
@@ -177,7 +177,7 @@ export const LOGIC_GATE_TIERS: Record<
         id: 'abomination',
         name: 'Risen Abomination',
         role: 'Cursed Siege Brute',
-        spritePath: '/images/logic-gate-keep/enemy-abomination.png',
+        spritePath: '/images/logic-gate-keep/enemy-abomination.webp',
       },
       {
         id: 'paladin',

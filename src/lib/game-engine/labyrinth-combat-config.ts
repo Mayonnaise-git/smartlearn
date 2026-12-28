@@ -451,7 +451,7 @@ export const LABYRINTH_ENEMY_STATS: Record<string, EnemyCombatConfig> = {
     locomotion: 'float',
     animFrames: {
       move: [`${ANIM}/aeon-glide-1.png`, `${ANIM}/aeon-glide-2.png`, `${ANIM}/aeon-glide-3.png`],
-      attack: [`${ANIM}/aeon-windup.png`, `${ANIM}/aeon-slash.png`],
+      attack: [`${ANIM}/aeon-windup.png`, `${ANIM}/aeon-slash.webp`],
       hit: `${ANIM}/aeon-hit.png`,
     },
   },

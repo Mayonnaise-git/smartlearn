@@ -748,7 +748,7 @@ export function LogicGateKeepGame({
     const isDisguisedNpc = Boolean(currentEncounter?.disguisedAsNpc) && !isUnmasked;
 
     const spriteSrc = isCloaked
-      ? '/images/logic-gate-keep/spy-cloaked.png'
+      ? '/images/logic-gate-keep/spy-cloaked.webp'
       : isDisguisedNpc && currentEncounter?.disguisedAsNpc
         ? currentEncounter.disguisedAsNpc.spritePath
         : currentEncounter?.traveler.spritePath || '/images/logic-gate-keep/ally-merchant.png';

@@ -479,7 +479,7 @@ export const REALM_THUMBNAIL_ASSETS: Partial<Record<string, RealmThumbnailSet>> 
   },
   cp1_arrays: {
     cursed: {
-      easy: '/images/realms/array-apothecary-easy-cursed.png',
+      easy: '/images/realms/array-apothecary-easy-cursed.webp',
       intermediate: '/images/realms/array-apothecary-intermediate-cursed.webp',
       advanced: '/images/realms/array-apothecary-advanced-cursed.webp',
     },

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { LogOut } from 'lucide-react';
@@ -8,87 +8,13 @@ import { UserRole } from '@/types';
 import { cn } from '@/lib/utils';
 import { SimulationBar } from './SimulationBar';
 import { NotificationDropdown } from './NotificationDropdown';
-import { CharacterConfig } from '@/components/character/PixelCharacter';
+import { PixelCharacter, CharacterConfig } from '@/components/character/PixelCharacter';
 import { useProfile } from '@/hooks/useProfile';
 
 export interface NavbarProps {
   role?: UserRole;
   userName?: string;
   avatarUrl?: string;
-}
-
-// Tiny inline pixel avatar renderer (no need to import full PixelCharacter for navbar)
-function TinyPixelAvatar({ config }: { config: CharacterConfig }) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    ctx.imageSmoothingEnabled = false;
-
-    // Draw placeholder that matches character
-    const tempCanvas = canvasRef.current;
-    if (!tempCanvas) return;
-    const tCtx = tempCanvas.getContext('2d');
-    if (!tCtx) return;
-    tCtx.imageSmoothingEnabled = false;
-
-    const skinColors: Record<string, string> = {
-      light: '#FDDBB4', medium_light: '#F1C27D', medium: '#C68642', tan: '#A0522D', dark: '#6B3A2A',
-    };
-    const hairColors: Record<string, string> = {
-      black: '#2A2118', brown: '#7A4A2A', dark_brown: '#3D2010', auburn: '#922B0C', blonde: '#D4A820', gray: '#888880',
-    };
-    const eyeColors: Record<string, string> = {
-      dark: '#1A1208', brown: '#7A4A2A', blue: '#2575FC', emerald: '#2E8B57', amber: '#D48806', violet: '#8A2BE2',
-    };
-    // Mini character: 8x14 at 4x scale = 32x56 rendered
-    tCtx.clearRect(0, 0, 32, 56);
-    // Hair
-    tCtx.fillStyle = hairColors[config.hairColor] || '#2A2118';
-    tCtx.fillRect(2, 0, 4, 3);
-    // Face
-    tCtx.fillStyle = skinColors[config.skinTone] || '#F1C27D';
-    tCtx.fillRect(2, 2, 4, 4);
-    // Eyes
-    tCtx.fillStyle = eyeColors[config.eyeColor || 'dark'] || '#1A1208';
-    tCtx.fillRect(2, 3, 1, 1);
-    tCtx.fillRect(4, 3, 1, 1);
-    // Shirt
-    tCtx.fillStyle = '#F2F0EE';
-    tCtx.fillRect(1, 6, 6, 4);
-    // Pants / skirt
-    tCtx.fillStyle = '#7B7C3A';
-    if (config.gender === 'female') {
-      tCtx.fillRect(0, 10, 8, 4);
-    } else {
-      tCtx.fillRect(1, 10, 2, 4);
-      tCtx.fillRect(5, 10, 2, 4);
-    }
-    // Shoes
-    tCtx.fillStyle = '#1C1C1A';
-    tCtx.fillRect(1, 14, 2, 1);
-    tCtx.fillRect(5, 14, 2, 1);
-    // Outline dots
-    tCtx.fillStyle = '#1A1208';
-    tCtx.fillRect(1, 2, 1, 4);
-    tCtx.fillRect(6, 2, 1, 4);
-  }, [config]);
-
-  return (
-    <canvas
-      ref={canvasRef}
-      width={8}
-      height={15}
-      style={{
-        width: 24,
-        height: 45,
-        imageRendering: 'pixelated',
-      }}
-    />
-  );
 }
 
 export function Navbar({ role = 'student', userName = 'Adventurer', avatarUrl }: NavbarProps) {
@@ -194,13 +120,25 @@ export function Navbar({ role = 'student', userName = 'Adventurer', avatarUrl }:
           <NotificationDropdown userId={profile?.id} />
 
           <div className="flex items-center gap-2.5 pl-2 border-l-2 border-amber-900">
-            {/* Avatar: pixel character or initials */}
+            {/* Avatar: crisp 16-bit character portrait or initials */}
             <div
-              className="w-8 h-8 bg-amber-900/60 flex items-center justify-center text-xs font-bold text-amber-100 overflow-hidden"
-              style={{ boxShadow: 'inset 0 0 0 2px rgba(251,191,36,0.4)', border: '1px solid #59391f' }}
+              className="relative w-9 h-9 bg-[#1b3654] flex items-center justify-center text-xs font-bold text-amber-100 overflow-hidden shrink-0"
+              style={{ boxShadow: 'inset 0 0 0 2px rgba(251,191,36,0.5)', border: '1px solid #59391f' }}
             >
               {characterConfig ? (
-                <TinyPixelAvatar config={characterConfig} />
+                <>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src="/images/character/wardrobe-plmun-bg.webp?v=2"
+                    alt=""
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 w-full h-full object-cover opacity-40"
+                    style={{ imageRendering: 'pixelated' }}
+                  />
+                  <div className="relative z-10 w-full h-full pt-0.5">
+                    <PixelCharacter config={characterConfig} variant="portrait" />
+                  </div>
+                </>
               ) : avatarUrl && !avatarUrl.startsWith('character:') ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={avatarUrl} alt={userName} className="w-full h-full object-cover" style={{ imageRendering: 'pixelated' }} />

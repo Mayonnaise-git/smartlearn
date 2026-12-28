@@ -47,7 +47,7 @@ export const REALM_PROFESSORS: Record<Cp1TopicId, RealmProfessorProfile> = {
     name: 'Archmage Wizard',
     title: 'Syntax Valley Examiner',
     iconImage: '/images/prof-wizard-icon.png',
-    cardImage: '/images/prof-wizard-card.png',
+    cardImage: '/images/prof-wizard-card.webp',
     hallImage: '/images/entrance-exam-exact-scene.jpg',
     animationFrames: {
       stamping: '/images/entrance-exam-stamping-frame.jpg',
@@ -76,7 +76,7 @@ export const REALM_PROFESSORS: Record<Cp1TopicId, RealmProfessorProfile> = {
     name: 'Grand Citadel Judge',
     title: 'Logic Gate Keep Arbiter',
     iconImage: '/images/prof-judge-icon.png',
-    cardImage: '/images/prof-judge-card.png',
+    cardImage: '/images/prof-judge-card.webp',
     hallImage: '/images/entrance-exam-judge.jpg',
     animationFrames: {
       stamping: '/images/entrance-exam-judge-stamping.jpg',
@@ -106,7 +106,7 @@ export const REALM_PROFESSORS: Record<Cp1TopicId, RealmProfessorProfile> = {
     name: 'Master Chronomancer',
     title: 'Looping Labyrinth Timekeeper',
     iconImage: '/images/prof-chrono-icon.png',
-    cardImage: '/images/prof-chrono-card.png',
+    cardImage: '/images/prof-chrono-card.webp',
     hallImage: '/images/entrance-exam-chrono.jpg',
     animationFrames: {
       stamping: '/images/entrance-exam-chrono-stamping.jpg',
@@ -136,7 +136,7 @@ export const REALM_PROFESSORS: Record<Cp1TopicId, RealmProfessorProfile> = {
     name: 'Master Runesmith',
     title: 'Function Forge Master',
     iconImage: '/images/prof-smith-icon.png',
-    cardImage: '/images/prof-smith-card.png',
+    cardImage: '/images/prof-smith-card.webp',
     hallImage: '/images/entrance-exam-smith.jpg',
     animationFrames: {
       stamping: '/images/entrance-exam-smith-stamping.jpg',
@@ -166,7 +166,7 @@ export const REALM_PROFESSORS: Record<Cp1TopicId, RealmProfessorProfile> = {
     name: 'Grand Astral Archivist',
     title: 'Array Apothecary Maestro',
     iconImage: '/images/prof-archivist-icon.png',
-    cardImage: '/images/prof-archivist-card.png',
+    cardImage: '/images/prof-archivist-card.webp',
     hallImage: '/images/entrance-exam-archivist.jpg',
     animationFrames: {
       stamping: '/images/entrance-exam-archivist-stamping.jpg',
