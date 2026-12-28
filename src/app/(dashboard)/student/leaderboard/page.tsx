@@ -4,6 +4,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { Trophy, Users, User, Filter } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
+import { StudentPortraitBadge } from '@/components/character/StudentPortraitBadge';
 import { useProfile } from '@/hooks/useProfile';
 import { fetchAllSubjects, fetchStudentLeaderboard, fetchGuildLeaderboard } from '@/lib/data-service';
 import { useRealtimeSubscription } from '@/lib/realtime';
@@ -51,6 +52,7 @@ export default function LeaderboardPage() {
           xp: totalXp,
           level,
           avatar: name.substring(0, 2).toUpperCase(),
+          avatarUrl: (student as any).avatar_url || (profile?.id === student.student_id ? profile?.avatar_url : null),
           isCurrentUser: profile?.id === student.student_id,
         };
       });
@@ -136,7 +138,7 @@ export default function LeaderboardPage() {
       </div>
 
       {/* Leaderboard Table Card */}
-      <Card glow className="p-6">
+      <Card glow className="p-3 sm:p-6">
         {activeTab === 'individual' ? (
           loading ? (
             <div className="p-8 text-center text-xs text-emerald-400">Loading live rankings...</div>
@@ -153,36 +155,39 @@ export default function LeaderboardPage() {
                 return (
                   <div
                     key={s.id}
-                    className={`flex items-center justify-between p-4 rounded-xl transition-all ${s.isCurrentUser
+                    className={`flex items-center justify-between gap-2 sm:gap-4 p-3 sm:p-4 rounded-xl transition-all ${s.isCurrentUser
                         ? 'bg-emerald-900/40 border-2 border-emerald-400/60 shadow-fairy-glow'
                         : 'bg-emerald-950/40 border border-emerald-900/50 hover:border-emerald-700/50'
                       }`}
                   >
-                    <div className="flex items-center gap-4">
+                    <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
                       {/* Rank Badge */}
                       <div
-                        className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold text-sm border ${isTop3 ? (medalColors as any)[s.rank] : 'bg-[#061710] border-emerald-950 text-emerald-500'
+                        className={`w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-xl flex items-center justify-center font-bold text-xs sm:text-sm border ${isTop3 ? (medalColors as any)[s.rank] : 'bg-[#061710] border-emerald-950 text-emerald-500'
                           }`}
                       >
                         {s.rank === 1 ? '🥇' : s.rank === 2 ? '🥈' : s.rank === 3 ? '🥉' : `#${s.rank}`}
                       </div>
 
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-lg bg-emerald-800/60 flex items-center justify-center text-xs font-bold text-emerald-100">
-                          {s.avatar}
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm font-bold text-white">{s.name}</span>
+                      <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                        <StudentPortraitBadge
+                          avatarUrl={s.avatarUrl}
+                          seedKey={String(s.id || s.name)}
+                          sizeClass="w-9 h-9 sm:w-10 sm:h-10"
+                          borderClass={s.isCurrentUser ? 'border-2 border-amber-400' : 'border border-emerald-500/50'}
+                        />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 sm:gap-2">
+                            <span className="text-xs sm:text-sm font-bold text-white truncate">{s.name}</span>
                             {s.isCurrentUser && <Badge variant="emerald">You</Badge>}
                           </div>
-                          <span className="text-xs text-emerald-400/70">Level {s.level} Adventurer</span>
+                          <span className="text-[11px] sm:text-xs text-emerald-400/70">Level {s.level} Adventurer</span>
                         </div>
                       </div>
                     </div>
 
-                    <div className="text-right">
-                      <span className="text-sm font-black text-lime-300">+{s.xp.toLocaleString()} XP</span>
+                    <div className="text-right shrink-0">
+                      <span className="text-xs sm:text-sm font-black text-lime-300">+{s.xp.toLocaleString()} XP</span>
                     </div>
                   </div>
                 );

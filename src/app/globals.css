@@ -38,6 +38,26 @@ button, input, textarea, select, option {
   font-family: 'Orbitron', system-ui, sans-serif;
 }
 
+button, a, [role="button"] {
+  touch-action: manipulation;
+}
+
+/* Mobile-only ergonomics (desktop >= 768px stays 100% identical) */
+@media (max-width: 767px) {
+  body {
+    /* Prevent mobile Safari/Chrome scroll jank caused by fixed full-screen backgrounds */
+    background-attachment: scroll;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  /* Prevent iOS Safari auto-zoom when focusing C++ editors or form inputs */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+
 /* ── Component Styles ─────────────────────────────────────────────────────── */
 @layer components {
 

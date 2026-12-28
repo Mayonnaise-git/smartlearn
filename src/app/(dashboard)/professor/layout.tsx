@@ -29,9 +29,9 @@ export default function ProfessorLayout({
   return (
     <div className="pixel-portal min-h-screen flex flex-col">
       <Navbar role="professor" userName={displayName} />
-      <div className="flex-1 flex max-w-[1500px] w-full mx-auto">
+      <div className="flex-1 flex max-w-[1500px] w-full mx-auto min-w-0">
         <Sidebar role="professor" />
-        <main className="flex-1 p-4 pt-16 sm:p-6 sm:pt-6 lg:p-8 overflow-y-auto">
+        <main className="flex-1 min-w-0 p-2.5 pt-16 sm:p-6 sm:pt-6 lg:p-8 overflow-y-auto overflow-x-hidden">
           {children}
         </main>
       </div>

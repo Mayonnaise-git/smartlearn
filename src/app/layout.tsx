@@ -1,9 +1,21 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import './globals.css';
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  themeColor: '#07130e',
+};
 
 export const metadata: Metadata = {
   title: 'SmartLearn — Gamified LMS for CITCS | PLMun',
   description: 'A scalable, gamified Learning Management System replacing traditional classrooms with quests, XP, badges, leaderboards, and guilds for CITCS programs at PLMun.',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'black-translucent',
+    title: 'SmartLearn',
+  },
 };
 
 export default function RootLayout({

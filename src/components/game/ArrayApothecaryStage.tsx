@@ -73,6 +73,17 @@ interface AmbientMote {
   phase: number;
 }
 
+interface BrazierSpark {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  alpha: number;
+  phase: number;
+  color: string;
+}
+
 interface GlassShard {
   originX: number;
   originY: number;
@@ -350,6 +361,7 @@ export function ArrayApothecaryStage({
   const notesRef = useRef<FloatingNote[]>([]);
   const ringsRef = useRef<ChimeRing[]>([]);
   const motesRef = useRef<AmbientMote[]>([]);
+  const brazierSparksRef = useRef<BrazierSpark[]>([]);
   const steamRef = useRef<SteamSpritePuff[]>([]);
   const skyItemsRef = useRef<WindowSkyItem[]>([]);
   const shakeRef = useRef(0);
@@ -658,6 +670,26 @@ export function ArrayApothecaryStage({
         candleJellyVelRef.current += isKick ? -0.55 : 0.3;
         grimoireJellyVelRef.current += isKick ? -0.68 : 0.36;
         brazierJellyVelRef.current += isKick ? -0.72 : 0.42;
+
+        // Spawn warm rising golden fire sparks from both animated braziers on the beat!
+        const sparkCount = isKick ? (curStreak >= 4 ? 3 : 2) : 1;
+        for (const br of BRAZIER_SPOTS) {
+          for (let s = 0; s < sparkCount; s++) {
+            brazierSparksRef.current.push({
+              x: br.x + (Math.random() - 0.5) * 44,
+              y: br.botY - br.h * 0.58 - Math.random() * 24,
+              vx: (Math.random() - 0.5) * 26,
+              vy: -42 - Math.random() * 48 - (isKick ? 14 : 0),
+              size: 2.2 + Math.random() * 2.4,
+              alpha: 0.92,
+              phase: Math.random() * Math.PI * 2,
+              color: s % 2 === 0 ? '#fef08a' : '#fb923c',
+            });
+          }
+        }
+        if (brazierSparksRef.current.length > 64) {
+          brazierSparksRef.current.splice(0, brazierSparksRef.current.length - 64);
+        }
 
         // #1 Stained-glass equalizer beat pulse (kick boosts center bass bars, snare boosts outer sparkle bars)
         for (let e = 0; e < EQ_COUNT; e++) {
@@ -1145,6 +1177,27 @@ export function ArrayApothecaryStage({
             ctx.restore();
           }
         }
+
+        // Render rising golden fire sparks from both braziers
+        for (let i = brazierSparksRef.current.length - 1; i >= 0; i--) {
+          const sp = brazierSparksRef.current[i];
+          sp.x += (sp.vx + Math.sin(t * 5.2 + sp.phase) * 16) * dt;
+          sp.y += sp.vy * dt;
+          sp.vy *= Math.pow(0.68, dt);
+          sp.alpha -= 0.72 * dt;
+          if (sp.alpha <= 0.02) {
+            brazierSparksRef.current.splice(i, 1);
+            continue;
+          }
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, sp.alpha);
+          ctx.shadowColor = '#f59e0b';
+          ctx.shadowBlur = 6;
+          ctx.fillStyle = sp.color;
+          const sz = sp.size * (0.65 + sp.alpha * 0.45);
+          ctx.fillRect(Math.round(sp.x - sz / 2), Math.round(sp.y - sz / 2), sz, sz);
+          ctx.restore();
+        }
       }
 
       // Animated 6-Frame Ornate Fire Braziers (left & right flanks, dead-centered, beat-synced jelly & smooth crossfade!)
@@ -1200,6 +1253,27 @@ export function ArrayApothecaryStage({
             }
             ctx.restore();
           }
+        }
+
+        // Render rising golden fire sparks from both braziers
+        for (let i = brazierSparksRef.current.length - 1; i >= 0; i--) {
+          const sp = brazierSparksRef.current[i];
+          sp.x += (sp.vx + Math.sin(t * 5.2 + sp.phase) * 16) * dt;
+          sp.y += sp.vy * dt;
+          sp.vy *= Math.pow(0.68, dt);
+          sp.alpha -= 0.72 * dt;
+          if (sp.alpha <= 0.02) {
+            brazierSparksRef.current.splice(i, 1);
+            continue;
+          }
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, sp.alpha);
+          ctx.shadowColor = '#f59e0b';
+          ctx.shadowBlur = 6;
+          ctx.fillStyle = sp.color;
+          const sz = sp.size * (0.65 + sp.alpha * 0.45);
+          ctx.fillRect(Math.round(sp.x - sz / 2), Math.round(sp.y - sz / 2), sz, sz);
+          ctx.restore();
         }
       }
 
@@ -2038,27 +2112,27 @@ export function ArrayApothecaryStage({
       />
 
       {/* Translucent Frosted Stage HUD Overlays (low opacity so conservatory & musical staff stay unobstructed!) */}
-      <div className="pointer-events-none absolute left-2.5 top-2.5 z-30 max-w-[29%] rounded-sm border border-slate-500/40 bg-[#070d18]/45 px-2.5 py-1.5 shadow-md backdrop-blur-[3px]">
-        <div className="text-[10px] font-black uppercase tracking-wider leading-tight text-amber-300 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
+      <div className="pointer-events-none absolute left-1.5 top-1.5 sm:left-2.5 sm:top-2.5 z-30 max-w-[54%] sm:max-w-[29%] rounded-sm border border-slate-500/40 bg-[#070d18]/45 px-2 py-1 sm:px-2.5 sm:py-1.5 shadow-md backdrop-blur-[3px]">
+        <div className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider leading-tight text-amber-300 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
           Array Apothecary · {encounter.title}
         </div>
-        <p className="mt-0.5 whitespace-normal break-words text-[10.5px] italic leading-snug text-amber-50/95 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
+        <p className="hidden sm:block mt-0.5 whitespace-normal break-words text-[10.5px] italic leading-snug text-amber-50/95 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
           &ldquo;{encounter.dialogue}&rdquo;
         </p>
       </div>
-      <div className="pointer-events-none absolute right-2.5 top-2.5 z-30 max-w-[26%] rounded-sm border border-sky-500/40 bg-[#071526]/45 px-2.5 py-1 text-right text-[10px] font-bold text-sky-100 shadow-md backdrop-blur-[3px] drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
+      <div className="pointer-events-none absolute right-1.5 top-1.5 sm:right-2.5 sm:top-2.5 z-30 max-w-[40%] sm:max-w-[26%] rounded-sm border border-sky-500/40 bg-[#071526]/45 px-2 py-0.5 sm:px-2.5 sm:py-1 text-right text-[9px] sm:text-[10px] font-bold text-sky-100 shadow-md backdrop-blur-[3px] drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
         {tierCfg.cloCode}
       </div>
 
-      {/* Subtle Translucent Bottom Pills */}
+      {/* Subtle Translucent Bottom Pills (hidden on narrow mobile so braziers stay clear) */}
       {interactive && (
-        <div className="pointer-events-none absolute bottom-2 left-2.5 z-20 rounded-sm border border-amber-400/35 bg-[#070d1d]/45 px-2.5 py-1 font-mono text-[10px] font-bold text-amber-100 backdrop-blur-[3px]">
+        <div className="hidden sm:block pointer-events-none absolute bottom-2 left-2.5 z-20 rounded-sm border border-amber-400/35 bg-[#070d1d]/45 px-2.5 py-1 font-mono text-[10px] font-bold text-amber-100 backdrop-blur-[3px]">
           ♪ TAP {encounter.targetSequence.length} POTIONS IN ORDER ON THE BEAT (OR PRESS 0–4)
         </div>
       )}
 
       {/* BPM Tempo Pill (bottom-right) */}
-      <div className="pointer-events-none absolute bottom-2 right-2.5 z-20 rounded-sm border border-indigo-400/35 bg-[#070d1d]/45 px-2.5 py-1 font-mono text-[10px] font-bold text-sky-100 backdrop-blur-[3px]">
+      <div className="hidden sm:block pointer-events-none absolute bottom-2 right-2.5 z-20 rounded-sm border border-indigo-400/35 bg-[#070d1d]/45 px-2.5 py-1 font-mono text-[10px] font-bold text-sky-100 backdrop-blur-[3px]">
         ♩ {bpm} BPM · POTION-ORGAN
       </div>
     </div>

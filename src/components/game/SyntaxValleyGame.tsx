@@ -1412,6 +1412,53 @@ export function SyntaxValleyGame({
             </div>
           )}
 
+          {/* Mobile-only translucent touch controls for optional bridge walk/run/jump (hidden on sm+) */}
+          {defeatCutscenePhase === 'none' && victoryCutscenePhase === 'none' && runEnded === 'none' && (
+            <div className="sm:hidden absolute inset-x-2 bottom-2 z-40 flex items-center justify-between pointer-events-none select-none">
+              <div className="flex items-center gap-1.5 pointer-events-auto">
+                <button
+                  type="button"
+                  aria-label="Walk left"
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                    physicsRef.current?.setInput(true, false, false);
+                  }}
+                  onPointerUp={() => physicsRef.current?.setInput(false, false, false)}
+                  onPointerLeave={() => physicsRef.current?.setInput(false, false, false)}
+                  onPointerCancel={() => physicsRef.current?.setInput(false, false, false)}
+                  className="flex h-10 w-10 items-center justify-center rounded-sm border border-amber-400/60 bg-[#070d18]/75 font-mono text-sm font-black text-amber-200 active:scale-95 active:bg-amber-500/30"
+                >
+                  ◀
+                </button>
+                <button
+                  type="button"
+                  aria-label="Walk right"
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                    physicsRef.current?.setInput(false, true, false);
+                  }}
+                  onPointerUp={() => physicsRef.current?.setInput(false, false, false)}
+                  onPointerLeave={() => physicsRef.current?.setInput(false, false, false)}
+                  onPointerCancel={() => physicsRef.current?.setInput(false, false, false)}
+                  className="flex h-10 w-10 items-center justify-center rounded-sm border border-amber-400/60 bg-[#070d18]/75 font-mono text-sm font-black text-amber-200 active:scale-95 active:bg-amber-500/30"
+                >
+                  ▶
+                </button>
+              </div>
+              <button
+                type="button"
+                aria-label="Jump"
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  physicsRef.current?.triggerJump();
+                }}
+                className="pointer-events-auto flex h-10 items-center justify-center rounded-sm border border-emerald-400/65 bg-[#071812]/75 px-3 font-mono text-[11px] font-black uppercase text-emerald-200 active:scale-95 active:bg-emerald-500/30"
+              >
+                JUMP
+              </button>
+            </div>
+          )}
+
           {/* SYNTAX INCANTATION & GEM ACTIVATION VICTORY CUTSCENE */}
           {victoryCutscenePhase === 'incantation' && (
             <VictoryIncantationCutscene

@@ -13,6 +13,7 @@ import {
   UserMinus,
 } from 'lucide-react';
 import { useProfile } from '@/hooks/useProfile';
+import { StudentPortraitBadge } from '@/components/character/StudentPortraitBadge';
 import {
   createStudentGuild,
   deleteStudentGuild,
@@ -384,9 +385,12 @@ export default function GuildsPage() {
                   {members.length > 0 ? members.map((member) => (
                     <div key={member.student_id} className="flex items-center justify-between gap-3 p-3 bg-[#0b141b] border border-[#2c465b]">
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-8 h-8 shrink-0 flex items-center justify-center bg-[#172836] border border-[#527a9e] text-[9px] font-bold text-sky-200">
-                          {member.display_name.slice(0, 2).toUpperCase()}
-                        </div>
+                        <StudentPortraitBadge
+                          avatarUrl={member.student_id === profile?.id ? profile?.avatar_url : (member as any).avatar_url}
+                          seedKey={String(member.student_id || member.display_name)}
+                          sizeClass="w-9 h-9"
+                          borderClass={member.is_leader ? 'border-2 border-yellow-400' : 'border border-[#527a9e]'}
+                        />
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
                             <span className="text-xs font-bold text-sky-100 truncate">{member.display_name}</span>

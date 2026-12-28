@@ -626,6 +626,43 @@ export function ArrayApothecaryGame({
           onGlassRestore={() => apothecaryAudio.playGlassRestore()}
         />
 
+        {/* Mobile-Only 5-Potion Quick-Tap Rhythm Pad (hidden on md+ so desktop stays 100% identical) */}
+        <div className="md:hidden border-b border-indigo-500/40 bg-[#070c1c] px-2 py-2">
+          <div className="mb-1.5 flex items-center justify-between font-mono text-[10px] font-bold text-amber-200/90">
+            <span>♪ TAP POTION ON THE BEAT</span>
+            <span className="text-sky-300">♩ {tierCfg.bpm} BPM</span>
+          </div>
+          <div className="grid grid-cols-5 gap-1.5">
+            {currentEncounter.vials.map((val, idx) => {
+              const colors = [
+                'border-emerald-400/80 bg-emerald-950/75 text-emerald-100',
+                'border-sky-400/80 bg-sky-950/75 text-sky-100',
+                'border-amber-400/80 bg-amber-950/75 text-amber-100',
+                'border-rose-400/80 bg-rose-950/75 text-rose-100',
+                'border-purple-400/80 bg-purple-950/75 text-purple-100',
+              ];
+              const isPlayed = sequenceProgress.includes(idx);
+              const isSwept = activeSweepIndex === idx;
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  disabled={answerLocked}
+                  onClick={() => handleTapVial(idx)}
+                  className={`flex min-h-[50px] flex-col items-center justify-center rounded-sm border-2 px-1 py-1 font-mono transition active:scale-95 disabled:opacity-55 ${
+                    colors[idx % colors.length]
+                  } ${isSwept ? 'ring-2 ring-yellow-300 brightness-125' : ''} ${
+                    isPlayed ? 'ring-1 ring-emerald-300' : ''
+                  }`}
+                >
+                  <span className="text-[10px] font-bold opacity-80">[{idx}]</span>
+                  <span className="text-sm font-black leading-tight">{val}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         {/* Unified Brass-and-Starlight Musical C++ Score Terminal */}
         <div className={`${REALM_UI_TOKENS.terminalOuter} bg-[#080d1d]`}>
           <div className={`${REALM_UI_TOKENS.terminalInner} border-indigo-500/45 bg-[#050917]`}>
