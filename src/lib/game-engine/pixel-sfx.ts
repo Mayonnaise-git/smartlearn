@@ -85,6 +85,28 @@ class PixelSfxEngine {
     this.tone(240, 140, 0.24, 'sawtooth', 0.08, 0.14);
   }
 
+  /** Subtle grounded footstep tap synced to physical foot contact (heavier mass = deeper thud). */
+  playFootstep(weight: 'light' | 'medium' | 'heavy' = 'medium') {
+    const startFreq = weight === 'heavy' ? 110 : weight === 'light' ? 210 : 155;
+    const endFreq = weight === 'heavy' ? 55 : weight === 'light' ? 115 : 82;
+    const gain = weight === 'heavy' ? 0.045 : 0.026;
+    this.tone(startFreq, endFreq, 0.045, 'triangle', gain, 0);
+  }
+
+  /** Ground impact thud triggered strictly on the exact frame a jumping/falling body lands. */
+  playLandImpact(weight: 'light' | 'medium' | 'heavy' = 'medium') {
+    const startFreq = weight === 'heavy' ? 130 : 175;
+    const endFreq = weight === 'heavy' ? 42 : 68;
+    const gain = weight === 'heavy' ? 0.075 : 0.045;
+    this.tone(startFreq, endFreq, 0.085, 'triangle', gain, 0);
+  }
+
+  /** Metallic wrench/fist clang synced to each whack during the 2.5s jammed Chrono-Cannon fix. */
+  playCannonWhack() {
+    this.tone(540, 180, 0.07, 'square', 0.055, 0);
+    this.tone(880, 320, 0.05, 'triangle', 0.035, 0.02);
+  }
+
   playSlimeHop() {
     this.tone(220, 480, 0.1, 'sine', 0.09, 0);
     this.tone(240, 520, 0.1, 'sine', 0.09, 0.16);

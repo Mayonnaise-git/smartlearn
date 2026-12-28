@@ -10,6 +10,7 @@ import {
   subscribeCharacterSpritesLoaded,
   type CharacterSpritePose,
 } from '@/lib/game-engine/character-sprite-engine';
+import { pixelSfx } from '@/lib/game-engine/pixel-sfx';
 
 // Matches original 44:48 aspect ratio at crisp 16-bit resolution (accommodates 160x160 sprites)
 const CW = 148;
@@ -119,6 +120,7 @@ export function CannonOperatorAvatar({
     if (isJammed && !frozen) {
       whackTimer = window.setInterval(() => {
         whackPhase = (whackPhase + 1) % 2;
+        if (whackPhase === 1) pixelSfx.playCannonWhack();
         drawStatic();
       }, 240);
     }

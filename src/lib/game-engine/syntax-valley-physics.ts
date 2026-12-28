@@ -12,6 +12,15 @@
  *   knockback / panic behaviors (never synchronized clones).
  */
 
+import {
+  ENTITY_PHYSICS_PROFILES,
+  WORLD_GRAVITY,
+  stepCriticallyDampedSpring,
+  stepDampedCameraShake,
+  type CameraShakeState,
+} from './global-physics';
+import { pixelSfx } from './pixel-sfx';
+
 export type HeroAnimState =
   | 'IDLE'
   | 'CASUAL'
@@ -187,12 +196,13 @@ export const HERO_COLLISION_HALF_W = 34;
 export const ENEMY_COLLISION_HALF_W = 46;
 export const ENEMY_HURTBOX_HEIGHT = 115;
 
-const GRAVITY = 1650;
-const MAX_WALK_SPEED = 145;
-const MAX_RUN_SPEED = 360;
-const GROUND_ACCEL = 1500;
-const GROUND_FRICTION = 1480;
-const JUMP_IMPULSE = 530;
+const HERO_PROFILE = ENTITY_PHYSICS_PROFILES.hero_student;
+const GRAVITY = WORLD_GRAVITY;
+const MAX_WALK_SPEED = HERO_PROFILE.maxWalkSpeed;
+const MAX_RUN_SPEED = HERO_PROFILE.maxRunSpeed;
+const GROUND_ACCEL = HERO_PROFILE.groundAccel;
+const GROUND_FRICTION = HERO_PROFILE.groundFriction;
+const JUMP_IMPULSE = HERO_PROFILE.jumpImpulse;
 const JUMP_ATTACK_LAUNCH_VY = 545;
 const DEATH_ANIM_DURATION = 0.65;
 const TRANSITION_RUN_SCROLL_SPEED = 225; // Natural RPG running pace (~22.5% of stage width/sec)
@@ -471,8 +481,10 @@ export class SyntaxValleyPhysicsEngine {
 
   // Camera, Velocity-Driven World Scroll & Juice
   cameraOffsetX = 0;
+  private cameraVelX = 0;
   worldScrollX = 0;
   worldScrollVx = 0;
+  private shakeState: CameraShakeState = { trauma: 0, x: 0, y: 0, clock: 0 };
   private shakeTrauma = 0;
   shakeX = 0;
   shakeY = 0;
@@ -1236,6 +1248,7 @@ export class SyntaxValleyPhysicsEngine {
         this.heroSquashX = 1 + 0.2 * impactStrength;
         this.heroSquashY = 1 - 0.18 * impactStrength;
         this.spawnDust(this.heroX, Math.round(3 + 4 * impactStrength), -this.heroFacing as 1 | -1);
+        pixelSfx.playLandImpact(impactStrength > 0.65 ? 'heavy' : 'medium');
         if (STATE_PRIORITY[this.heroState] <= 3) {
           this.setHeroState('LAND', true);
           this.lockedStateDuration = 0.11;
@@ -1554,27 +1567,33 @@ export class SyntaxValleyPhysicsEngine {
 
     const normalizedHero = (this.heroX - HERO_HOME_X) / (STAGE_LOGICAL_WIDTH * 0.6);
     const targetCamX = Math.max(-18, Math.min(26, normalizedHero * 22));
-    this.cameraOffsetX += (targetCamX - this.cameraOffsetX) * Math.min(1, dt * 5.5);
+    const camSpring = stepCriticallyDampedSpring(
+      this.cameraOffsetX,
+      targetCamX,
+      this.cameraVelX,
+      42,
+      dt
+    );
+    this.cameraOffsetX = camSpring.value;
+    this.cameraVelX = camSpring.velocity;
   }
 
   private updateShake(dt: number) {
-    if (this.shakeTrauma > 0.05) {
-      this.shakeX = (Math.random() - 0.5) * 2 * this.shakeTrauma;
-      this.shakeY = (Math.random() - 0.5) * 1.4 * this.shakeTrauma;
-      this.shakeTrauma *= Math.max(0, 1 - dt * 14);
-    } else {
+    if (this.shakeTrauma > 0) {
+      this.shakeState.trauma = Math.min(1, Math.max(this.shakeState.trauma, this.shakeTrauma / 10));
       this.shakeTrauma = 0;
-      this.shakeX = 0;
-      this.shakeY = 0;
     }
+    stepDampedCameraShake(this.shakeState, dt, 8.5, 2.8);
+    this.shakeX = this.shakeState.x;
+    this.shakeY = this.shakeState.y;
   }
 
   private computeHeroFrame(): number {
     switch (this.heroState) {
       case 'WALK':
-        return Math.floor(this.walkCycleClock) % 6;
+        return Math.floor(this.walkCycleClock) % 2;
       case 'RUN':
-        return Math.floor(this.walkCycleClock * 1.38) % 6;
+        return Math.floor(this.walkCycleClock * 1.15) % 4;
       case 'IDLE':
       case 'CASUAL':
         return Math.floor(this.heroStateTime * 2.2) % 4;
