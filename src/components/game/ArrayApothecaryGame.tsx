@@ -63,6 +63,7 @@ function formatClock(sec: number): string {
 
 export function ArrayApothecaryGame({
   tier,
+  characterConfig,
   isAlreadyPurified = false,
   timerSeconds,
   onComplete,
@@ -447,11 +448,12 @@ export function ArrayApothecaryGame({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [status, answerLocked, hearts, handleNext, handleTapVial, handlePreviewMelody]);
 
-  // Intro — "The Awakening Overture" (interactive curtain-up with Conductor's Baton count-in)
+  // Intro — "The Grand Library Briefing" (Archivist briefing + live BattlePixelHero + Baton count-in)
   if (status === 'intro') {
     return (
       <div className={REALM_UI_TOKENS.rootStack}>
         <ArrayApothecaryIntroCutscene
+          characterConfig={characterConfig}
           tier={tier}
           isAlreadyPurified={isAlreadyPurified}
           onStart={() => {
@@ -464,11 +466,12 @@ export function ArrayApothecaryGame({
     );
   }
 
-  // Victory — "The Grand Finale Symphony" (radial Eden Purification Wave + Maestro Seal)
+  // Victory — "The Grand Finale Symphony" (slower radial Eden Purification Wave + Maestro Seal)
   if (status === 'victory') {
     return (
       <div className={REALM_UI_TOKENS.rootStack}>
         <ArrayApothecaryVictoryCutscene
+          characterConfig={characterConfig}
           tier={tier}
           isAlreadyPurified={isAlreadyPurified}
           correctCount={correctCount}
@@ -482,11 +485,12 @@ export function ArrayApothecaryGame({
     );
   }
 
-  // Defeat — "The Broken Cadence" (slowing music-box ending + Cracked Tuning Fork)
+  // Defeat — "Grand Archivist's Library Rant" (sheepish confession -> furious eruption -> exhausted retry)
   if (status === 'defeat') {
     return (
       <div className={REALM_UI_TOKENS.rootStack}>
         <ArrayApothecaryDefeatCutscene
+          characterConfig={characterConfig}
           tier={tier}
           isAlreadyPurified={isAlreadyPurified}
           failReason={failReason}
