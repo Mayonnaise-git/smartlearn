@@ -438,7 +438,7 @@ export function StudyHallProfessors() {
   const showStandaloneAnvil = !anvilPos.carried && !smithHammeringAtAnvil;
 
   return (
-    <div className="pointer-events-none absolute inset-0 z-25 overflow-hidden">
+    <div className="pointer-events-none absolute inset-0 z-[25] overflow-hidden">
       <style>{`
         @keyframes prof-pixel-breathe {
           0%, 100% { transform: translateY(0px); }

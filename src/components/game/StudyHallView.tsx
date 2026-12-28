@@ -26,7 +26,7 @@ import {
 } from '@/lib/study-scrolls';
 import { StudyHallProfessors } from './StudyHallProfessors';
 
-type ArchiveFilter = 'all' | StudyTermPeriod | 'past';
+type ArchiveFilter = 'all' | 'latest' | StudyTermPeriod | 'past';
 type TypeFilter = 'all' | 'notes' | 'videos' | 'labs';
 
 interface StudyHallViewProps {
@@ -114,6 +114,7 @@ export function StudyHallView({
     return unlockedMaterials.filter((item) => {
       const week = resolveScrollWeek(item);
       if (archiveFilter === 'all') return true;
+      if (archiveFilter === 'latest') return week === activeWeek;
       if (archiveFilter === 'past') return getStudentScrollTimeStatus(item, activeWeek) === 'past';
       return inferStudyTermFromWeek(week) === archiveFilter;
     });
@@ -143,8 +144,17 @@ export function StudyHallView({
     [archiveFiltered]
   );
 
-  const toggleArchiveFilter = (target: StudyTermPeriod | 'past') => {
+  const toggleArchiveFilter = (target: 'latest' | StudyTermPeriod | 'past') => {
     setArchiveFilter((prev) => (prev === target ? 'all' : target));
+  };
+
+  // If the current archive filter has 0 scrolls (e.g. locked Midterms/Finals), clicking a type filter
+  // automatically resets archiveFilter to 'all' so the user immediately sees matching scrolls!
+  const handleSelectTypeFilter = (target: TypeFilter) => {
+    if (archiveFiltered.length === 0 && archiveFilter !== 'all') {
+      setArchiveFilter('all');
+    }
+    setTypeFilter(target);
   };
 
   const handlePrintScroll = (item: StudyScrollMaterial) => {
@@ -296,7 +306,7 @@ export function StudyHallView({
 
           {/* Wide Open Center Hall Info (Between the Two Reading Students — Zero Overlap!) */}
           <div
-            className="absolute z-20 flex flex-col items-center justify-center px-1 text-center"
+            className="absolute z-40 flex flex-col items-center justify-center px-1 text-center"
             style={{ left: '20.4%', top: '59.2%', width: '20.8%', height: '22.5%' }}
           >
             <div className="flex flex-col items-center justify-center leading-tight text-[7px] font-black uppercase tracking-wider text-amber-200 drop-shadow-[0_2px_4px_rgba(0,0,0,1)] lg:text-[8px]">
@@ -305,7 +315,7 @@ export function StudyHallView({
                 type="button"
                 onClick={() => setArchiveFilter('all')}
                 title="Show all unlocked weeks"
-                className="mt-0.5 text-emerald-200 hover:text-amber-300"
+                className="mt-0.5 cursor-pointer text-emerald-200 hover:text-amber-300"
               >
                 [ {totalUnlocked} UNLOCKED ]
               </button>
@@ -320,7 +330,7 @@ export function StudyHallView({
 
           {/* Wooden Step Buttons Flanking the Wide Stone Staircase */}
           <div
-            className="absolute z-30 flex items-center justify-end gap-1"
+            className="absolute z-40 flex items-center justify-end gap-1"
             style={{ left: '5.2%', top: '86.0%', width: '15.2%' }}
           >
             {(
@@ -335,7 +345,7 @@ export function StudyHallView({
                   key={btn.id}
                   type="button"
                   onClick={() => toggleArchiveFilter(btn.id)}
-                  className={`whitespace-nowrap border-2 px-1.5 py-0.5 text-[7.5px] font-black uppercase tracking-wider shadow-[0_2px_0_#1a0f06] transition lg:px-2 lg:text-[8px] ${
+                  className={`cursor-pointer whitespace-nowrap border-2 px-1.5 py-0.5 text-[7.5px] font-black uppercase tracking-wider shadow-[0_2px_0_#1a0f06] transition lg:px-2 lg:text-[8px] ${
                     active
                       ? 'border-amber-300 bg-gradient-to-b from-amber-400 to-amber-500 text-[#261404]'
                       : 'border-[#b3894c] bg-gradient-to-b from-[#694624] to-[#432b14] text-amber-100 hover:border-amber-300 hover:brightness-110'
@@ -348,7 +358,7 @@ export function StudyHallView({
           </div>
 
           <div
-            className="absolute z-30 flex items-center justify-start gap-1"
+            className="absolute z-40 flex items-center justify-start gap-1"
             style={{ left: '41.2%', top: '86.0%', width: '17.6%' }}
           >
             {(
@@ -363,7 +373,7 @@ export function StudyHallView({
                   key={btn.id}
                   type="button"
                   onClick={() => toggleArchiveFilter(btn.id)}
-                  className={`whitespace-nowrap border-2 px-1.5 py-0.5 text-[7.5px] font-black uppercase tracking-wider shadow-[0_2px_0_#1a0f06] transition lg:px-2 lg:text-[8px] ${
+                  className={`cursor-pointer whitespace-nowrap border-2 px-1.5 py-0.5 text-[7.5px] font-black uppercase tracking-wider shadow-[0_2px_0_#1a0f06] transition lg:px-2 lg:text-[8px] ${
                     active
                       ? 'border-amber-300 bg-gradient-to-b from-amber-400 to-amber-500 text-[#261404]'
                       : 'border-[#b3894c] bg-gradient-to-b from-[#694624] to-[#432b14] text-amber-100 hover:border-amber-300 hover:brightness-110'
@@ -388,13 +398,13 @@ export function StudyHallView({
 
           {/* 2x2 Category Buttons Seated Cleanly Inside the Dark Recessed Display Panel */}
           <div
-            className="absolute z-30 grid grid-cols-2 gap-1"
+            className="absolute z-40 grid grid-cols-2 gap-1"
             style={{ left: '64.6%', top: '67.4%', width: '16.0%' }}
           >
             <button
               type="button"
-              onClick={() => setTypeFilter('all')}
-              className={`flex items-center justify-center gap-0.5 rounded-[3px] border-2 px-1 py-[3px] text-[7px] font-black uppercase tracking-tight shadow-[0_2px_0_#1a0f06] transition lg:text-[8px] ${
+              onClick={() => handleSelectTypeFilter('all')}
+              className={`cursor-pointer flex items-center justify-center gap-0.5 rounded-[3px] border-2 px-1 py-[3px] text-[7px] font-black uppercase tracking-tight shadow-[0_2px_0_#1a0f06] transition lg:text-[8px] ${
                 typeFilter === 'all'
                   ? 'border-amber-300 bg-gradient-to-b from-[#9c6925] to-[#633f11] text-amber-50 ring-1 ring-amber-300/80'
                   : 'border-[#8f6938] bg-[#362311]/95 text-amber-200 hover:border-amber-300'
@@ -406,8 +416,8 @@ export function StudyHallView({
 
             <button
               type="button"
-              onClick={() => setTypeFilter('notes')}
-              className={`flex items-center justify-center gap-0.5 rounded-[3px] border-2 px-1 py-[3px] text-[7px] font-black uppercase tracking-tight shadow-[0_2px_0_#0b1a2e] transition lg:text-[8px] ${
+              onClick={() => handleSelectTypeFilter('notes')}
+              className={`cursor-pointer flex items-center justify-center gap-0.5 rounded-[3px] border-2 px-1 py-[3px] text-[7px] font-black uppercase tracking-tight shadow-[0_2px_0_#0b1a2e] transition lg:text-[8px] ${
                 typeFilter === 'notes'
                   ? 'border-sky-300 bg-gradient-to-b from-[#2c70ba] to-[#1a477c] text-white ring-1 ring-sky-300/80'
                   : 'border-[#386da8] bg-[#18395e]/95 text-sky-100 hover:border-sky-300'
@@ -419,8 +429,8 @@ export function StudyHallView({
 
             <button
               type="button"
-              onClick={() => setTypeFilter('videos')}
-              className={`flex items-center justify-center gap-0.5 rounded-[3px] border-2 px-1 py-[3px] text-[7px] font-black uppercase tracking-tight shadow-[0_2px_0_#08241b] transition lg:text-[8px] ${
+              onClick={() => handleSelectTypeFilter('videos')}
+              className={`cursor-pointer flex items-center justify-center gap-0.5 rounded-[3px] border-2 px-1 py-[3px] text-[7px] font-black uppercase tracking-tight shadow-[0_2px_0_#08241b] transition lg:text-[8px] ${
                 typeFilter === 'videos'
                   ? 'border-emerald-300 bg-gradient-to-b from-[#218568] to-[#125744] text-white ring-1 ring-emerald-300/80'
                   : 'border-[#27705b] bg-[#124536]/95 text-emerald-100 hover:border-emerald-300'
@@ -432,8 +442,8 @@ export function StudyHallView({
 
             <button
               type="button"
-              onClick={() => setTypeFilter('labs')}
-              className={`flex items-center justify-center gap-0.5 rounded-[3px] border-2 px-1 py-[3px] text-[7px] font-black uppercase tracking-tight shadow-[0_2px_0_#2b0a19] transition lg:text-[8px] ${
+              onClick={() => handleSelectTypeFilter('labs')}
+              className={`cursor-pointer flex items-center justify-center gap-0.5 rounded-[3px] border-2 px-1 py-[3px] text-[7px] font-black uppercase tracking-tight shadow-[0_2px_0_#2b0a19] transition lg:text-[8px] ${
                 typeFilter === 'labs'
                   ? 'border-rose-300 bg-gradient-to-b from-[#9e2c5f] to-[#68193d] text-white ring-1 ring-rose-300/80'
                   : 'border-[#842e56] bg-[#521833]/95 text-rose-100 hover:border-rose-300'
@@ -548,17 +558,18 @@ export function StudyHallView({
             {(
               [
                 { id: 'all', label: `ALL (${totalUnlocked})` },
+                { id: 'latest', label: `LATEST (W${activeWeek})` },
+                { id: 'past', label: 'PREVIOUS' },
                 { id: 'prelim', label: 'PRELIMS' },
                 { id: 'midterm', label: 'MIDTERMS' },
                 { id: 'finals', label: 'FINALS' },
-                { id: 'past', label: 'PAST' },
               ] as const
             ).map((btn) => (
               <button
                 key={btn.id}
                 type="button"
                 onClick={() => setArchiveFilter(btn.id)}
-                className={`border px-2.5 py-1 text-[10px] font-black uppercase ${
+                className={`border px-2.5 py-1.5 text-[10px] font-black uppercase ${
                   archiveFilter === btn.id
                     ? 'border-amber-300 bg-amber-400 text-[#261404]'
                     : 'border-[#9a7241] bg-[#3d2712] text-amber-100'
@@ -581,7 +592,7 @@ export function StudyHallView({
               <button
                 key={btn.id}
                 type="button"
-                onClick={() => setTypeFilter(btn.id)}
+                onClick={() => handleSelectTypeFilter(btn.id)}
                 className={`border px-2 py-1.5 text-[10px] font-black uppercase ${
                   typeFilter === btn.id
                     ? 'border-amber-300 bg-amber-500 text-amber-950'
@@ -599,6 +610,35 @@ export function StudyHallView({
       {/* C. FOREGROUND PIXEL-ART PARCHMENT SCROLL CARDS                     */}
       {/* ═══════════════════════════════════════════════════════════════════ */}
       <div className="relative z-20 space-y-2 bg-gradient-to-b from-[#0b1f14] via-[#091a11] to-[#06120c] px-3 pb-2.5 pt-2 md:px-5 md:pb-3 md:pt-1.5">
+        {/* Compact Quick-Switch Strip (Desktop & Mobile) for Latest vs Previous vs All Unlocked */}
+        <div className="mx-auto flex max-w-[1040px] flex-wrap items-center justify-between gap-2 border-b border-emerald-900/60 pb-2 text-[10px]">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { id: 'all', label: `All Unlocked (${totalUnlocked})` },
+                { id: 'latest', label: `Latest · Week ${activeWeek}` },
+                { id: 'past', label: 'Previous Weeks' },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setArchiveFilter(tab.id)}
+                className={`cursor-pointer border px-2.5 py-1 font-mono text-[10px] font-black uppercase transition ${
+                  archiveFilter === tab.id
+                    ? 'border-amber-300 bg-amber-400 text-[#261404]'
+                    : 'border-emerald-800/80 bg-[#0d2218] text-emerald-200 hover:border-amber-400/70'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+          <span className="font-mono text-[10px] font-bold text-amber-200/85">
+            Showing {displayedMaterials.length} of {totalUnlocked} unlocked scroll{totalUnlocked === 1 ? '' : 's'}
+          </span>
+        </div>
+
         {displayedMaterials.length > 0 ? (
           <div className="mx-auto grid max-w-[1040px] gap-3 md:grid-cols-3">
             {displayedMaterials.map((item, idx) => {
