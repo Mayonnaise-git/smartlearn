@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import {
+  Archive,
   BookOpen,
   CheckCircle2,
   Circle,
@@ -19,14 +20,12 @@ import {
   StudyScrollMaterial,
   StudyTermPeriod,
   STUDY_TERM_META,
-  getStudentScrollTimeStatus,
   inferStudyTermFromWeek,
-  isScrollVisibleToStudent,
   resolveScrollWeek,
 } from '@/lib/study-scrolls';
 import { StudyHallProfessors } from './StudyHallProfessors';
 
-type ArchiveFilter = 'all' | 'latest' | StudyTermPeriod | 'past';
+type TermFilter = 'latest' | StudyTermPeriod;
 type TypeFilter = 'all' | 'notes' | 'videos' | 'labs';
 
 interface StudyHallViewProps {
@@ -89,16 +88,19 @@ export function StudyHallView({
   readScrollIds,
   onToggleRead,
 }: StudyHallViewProps) {
-  const [archiveFilter, setArchiveFilter] = useState<ArchiveFilter>('all');
+  const [termFilter, setTermFilter] = useState<TermFilter>('latest');
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
+  const [isArchiveOpen, setIsArchiveOpen] = useState(false);
+  const [archiveModalTerm, setArchiveModalTerm] = useState<'all' | StudyTermPeriod>('all');
+  const [archiveModalType, setArchiveModalType] = useState<TypeFilter>('all');
   const [selectedScroll, setSelectedScroll] = useState<StudyScrollMaterial | null>(null);
 
-  // Only unlocked scrolls (Week <= activeWeek or professor Advance Study) — zero future spoilers!
-  // Sorted chronologically (Week 1 -> Week 2 -> ...) so past archive scrolls keep stable numbering 01, 02, 03...
-  const unlockedMaterials = useMemo(
+  // All published, non-held scrolls across Prelims, Midterms, and Finals (all 45 CP1 scrolls + professor scrolls),
+  // sorted chronologically (Week 1 -> Week 16, Notes -> Videos -> Labs).
+  const allAvailableMaterials = useMemo(
     () =>
       materials
-        .filter((m) => isScrollVisibleToStudent(m, activeWeek))
+        .filter((m) => m.isPublished && !m.isHeld)
         .sort((a, b) => {
           const wA = resolveScrollWeek(a);
           const wB = resolveScrollWeek(b);
@@ -106,54 +108,84 @@ export function StudyHallView({
           const order: Record<string, number> = { notes: 0, slides: 1, video: 2, link: 3, handout: 4 };
           return (order[a.materialType] ?? 5) - (order[b.materialType] ?? 5);
         }),
-    [materials, activeWeek]
+    [materials]
   );
 
-  // Materials matching the left building's Archive / Term filter
-  const archiveFiltered = useMemo(() => {
-    return unlockedMaterials.filter((item) => {
+  // Latest week to showcase on the main Study Hall grid by default
+  const latestWeek = useMemo(() => {
+    if (allAvailableMaterials.some((m) => resolveScrollWeek(m) === activeWeek)) {
+      return activeWeek;
+    }
+    return allAvailableMaterials.length > 0 ? resolveScrollWeek(allAvailableMaterials[0]) : activeWeek;
+  }, [allAvailableMaterials, activeWeek]);
+
+  // Materials matching the main grid filter (Latest week by default, or Prelims / Midterms / Finals)
+  const termFiltered = useMemo(() => {
+    return allAvailableMaterials.filter((item) => {
       const week = resolveScrollWeek(item);
-      if (archiveFilter === 'all') return true;
-      if (archiveFilter === 'latest') return week === activeWeek;
-      if (archiveFilter === 'past') return getStudentScrollTimeStatus(item, activeWeek) === 'past';
-      return inferStudyTermFromWeek(week) === archiveFilter;
+      if (termFilter === 'latest') return week === latestWeek;
+      return inferStudyTermFromWeek(week) === termFilter;
     });
-  }, [unlockedMaterials, archiveFilter, activeWeek]);
+  }, [allAvailableMaterials, termFilter, latestWeek]);
 
-  // Final materials after applying the right Kiosk's type filter
+  // Final materials displayed on the main parchment scroll grid after applying Filter Scrolls kiosk
   const displayedMaterials = useMemo(
-    () => archiveFiltered.filter((m) => matchesTypeFilter(m, typeFilter)),
-    [archiveFiltered, typeFilter]
+    () => termFiltered.filter((m) => matchesTypeFilter(m, typeFilter)),
+    [termFiltered, typeFilter]
   );
 
-  const totalUnlocked = unlockedMaterials.length;
+  const totalScrolls = allAvailableMaterials.length;
   const readCount = useMemo(
-    () => unlockedMaterials.filter((m) => readScrollIds.has(m.id)).length,
-    [unlockedMaterials, readScrollIds]
+    () => allAvailableMaterials.filter((m) => readScrollIds.has(m.id)).length,
+    [allAvailableMaterials, readScrollIds]
   );
-  const unreadRemaining = Math.max(0, totalUnlocked - readCount);
-  const progressPct = totalUnlocked > 0 ? Math.round((readCount / totalUnlocked) * 100) : 0;
+  const unreadRemaining = Math.max(0, totalScrolls - readCount);
+  const progressPct = totalScrolls > 0 ? Math.round((readCount / totalScrolls) * 100) : 0;
 
   const countsByType = useMemo(
     () => ({
-      all: archiveFiltered.length,
-      notes: archiveFiltered.filter((m) => matchesTypeFilter(m, 'notes')).length,
-      videos: archiveFiltered.filter((m) => matchesTypeFilter(m, 'videos')).length,
-      labs: archiveFiltered.filter((m) => matchesTypeFilter(m, 'labs')).length,
+      all: termFiltered.length,
+      notes: termFiltered.filter((m) => matchesTypeFilter(m, 'notes')).length,
+      videos: termFiltered.filter((m) => matchesTypeFilter(m, 'videos')).length,
+      labs: termFiltered.filter((m) => matchesTypeFilter(m, 'labs')).length,
     }),
-    [archiveFiltered]
+    [termFiltered]
   );
 
-  const toggleArchiveFilter = (target: 'latest' | StudyTermPeriod | 'past') => {
-    setArchiveFilter((prev) => (prev === target ? 'all' : target));
+  const countsByTerm = useMemo(
+    () => ({
+      all: allAvailableMaterials.length,
+      prelim: allAvailableMaterials.filter((m) => inferStudyTermFromWeek(resolveScrollWeek(m)) === 'prelim').length,
+      midterm: allAvailableMaterials.filter((m) => inferStudyTermFromWeek(resolveScrollWeek(m)) === 'midterm').length,
+      finals: allAvailableMaterials.filter((m) => inferStudyTermFromWeek(resolveScrollWeek(m)) === 'finals').length,
+    }),
+    [allAvailableMaterials]
+  );
+
+  // Archive modal grouped scrolls by week
+  const archiveGroupedByWeek = useMemo(() => {
+    const filtered = allAvailableMaterials.filter((item) => {
+      const week = resolveScrollWeek(item);
+      if (archiveModalTerm !== 'all' && inferStudyTermFromWeek(week) !== archiveModalTerm) {
+        return false;
+      }
+      return matchesTypeFilter(item, archiveModalType);
+    });
+    const map = new Map<number, StudyScrollMaterial[]>();
+    for (const item of filtered) {
+      const w = resolveScrollWeek(item);
+      const list = map.get(w) ?? [];
+      list.push(item);
+      map.set(w, list);
+    }
+    return Array.from(map.entries()).sort((a, b) => a[0] - b[0]);
+  }, [allAvailableMaterials, archiveModalTerm, archiveModalType]);
+
+  const toggleTermFilter = (target: StudyTermPeriod) => {
+    setTermFilter((prev) => (prev === target ? 'latest' : target));
   };
 
-  // If the current archive filter has 0 scrolls (e.g. locked Midterms/Finals), clicking a type filter
-  // automatically resets archiveFilter to 'all' so the user immediately sees matching scrolls!
   const handleSelectTypeFilter = (target: TypeFilter) => {
-    if (archiveFiltered.length === 0 && archiveFilter !== 'all') {
-      setArchiveFilter('all');
-    }
     setTypeFilter(target);
   };
 
@@ -292,17 +324,20 @@ export function StudyHallView({
           </div>
 
           {/* ── B1. LEFT BUILDING OVERLAY: STUDY HALL ARCHIVE (FRONT-FACING LODGE) ── */}
-          {/* Wooden Gable Sign Label */}
-          <div
-            className="pointer-events-none absolute z-20 flex items-center justify-center text-center"
+          {/* Clickable Wooden Gable Sign — Opens the Full Study Hall Archive List */}
+          <button
+            type="button"
+            onClick={() => setIsArchiveOpen(true)}
+            title={`Open Study Hall Archive (${totalScrolls} scrolls)`}
+            className="group absolute z-40 flex cursor-pointer items-center justify-center rounded-[2px] border border-transparent text-center transition hover:scale-[1.04] hover:border-amber-300/80 hover:bg-amber-400/15 hover:shadow-[0_0_12px_rgba(251,191,36,0.5)] focus:outline-none"
             style={{ left: '24.0%', top: '46.6%', width: '13.4%', height: '8.8%' }}
           >
-            <span className="text-[8.5px] font-black uppercase leading-[1.08] tracking-wider text-amber-100 drop-shadow-[0_1px_2px_rgba(0,0,0,0.98)] lg:text-[9.5px]">
+            <span className="text-[8.5px] font-black uppercase leading-[1.08] tracking-wider text-amber-100 drop-shadow-[0_1px_2px_rgba(0,0,0,0.98)] group-hover:text-amber-200 lg:text-[9.5px]">
               STUDY HALL
               <br />
               ARCHIVE
             </span>
-          </div>
+          </button>
 
           {/* Wide Open Center Hall Info (Between the Two Reading Students — Zero Overlap!) */}
           <div
@@ -313,18 +348,18 @@ export function StudyHallView({
               <span className="whitespace-nowrap">TERM ARCHIVE - WEEK-BY-WEEK</span>
               <button
                 type="button"
-                onClick={() => setArchiveFilter('all')}
-                title="Show all unlocked weeks"
-                className="mt-0.5 cursor-pointer text-emerald-200 hover:text-amber-300"
+                onClick={() => setIsArchiveOpen(true)}
+                title="Open complete Study Hall Archive"
+                className="mt-0.5 cursor-pointer text-emerald-200 underline decoration-emerald-400/60 underline-offset-2 hover:text-amber-300"
               >
-                [ {totalUnlocked} UNLOCKED ]
+                [ {totalScrolls} SCROLLS · OPEN ARCHIVE ]
               </button>
             </div>
             <p className="mt-1 whitespace-nowrap text-[9.5px] font-black text-white drop-shadow-[0_2px_4px_rgba(0,0,0,1)] lg:text-[10.5px]">
               Prelims &bull; Midterms &bull; Finals
             </p>
             <p className="mt-0.5 text-[7px] leading-[1.2] text-amber-100/90 drop-shadow-[0_1px_3px_rgba(0,0,0,1)] lg:text-[7.5px]">
-              Review past weeks anytime without spoilers from future locked Realms.
+              Click the Study Hall Archive sign above to browse all weeks, or pick a term below.
             </p>
           </div>
 
@@ -339,12 +374,12 @@ export function StudyHallView({
                 { id: 'midterm', label: 'MIDTERMS' },
               ] as const
             ).map((btn) => {
-              const active = archiveFilter === btn.id;
+              const active = termFilter === btn.id;
               return (
                 <button
                   key={btn.id}
                   type="button"
-                  onClick={() => toggleArchiveFilter(btn.id)}
+                  onClick={() => toggleTermFilter(btn.id)}
                   className={`cursor-pointer whitespace-nowrap border-2 px-1.5 py-0.5 text-[7.5px] font-black uppercase tracking-wider shadow-[0_2px_0_#1a0f06] transition lg:px-2 lg:text-[8px] ${
                     active
                       ? 'border-amber-300 bg-gradient-to-b from-amber-400 to-amber-500 text-[#261404]'
@@ -361,28 +396,17 @@ export function StudyHallView({
             className="absolute z-40 flex items-center justify-start gap-1"
             style={{ left: '41.2%', top: '86.0%', width: '17.6%' }}
           >
-            {(
-              [
-                { id: 'finals', label: 'FINALS' },
-                { id: 'past', label: 'PAST ARCHIVE' },
-              ] as const
-            ).map((btn) => {
-              const active = archiveFilter === btn.id;
-              return (
-                <button
-                  key={btn.id}
-                  type="button"
-                  onClick={() => toggleArchiveFilter(btn.id)}
-                  className={`cursor-pointer whitespace-nowrap border-2 px-1.5 py-0.5 text-[7.5px] font-black uppercase tracking-wider shadow-[0_2px_0_#1a0f06] transition lg:px-2 lg:text-[8px] ${
-                    active
-                      ? 'border-amber-300 bg-gradient-to-b from-amber-400 to-amber-500 text-[#261404]'
-                      : 'border-[#b3894c] bg-gradient-to-b from-[#694624] to-[#432b14] text-amber-100 hover:border-amber-300 hover:brightness-110'
-                  }`}
-                >
-                  {btn.label}
-                </button>
-              );
-            })}
+            <button
+              type="button"
+              onClick={() => toggleTermFilter('finals')}
+              className={`cursor-pointer whitespace-nowrap border-2 px-2 py-0.5 text-[7.5px] font-black uppercase tracking-wider shadow-[0_2px_0_#1a0f06] transition lg:px-2.5 lg:text-[8px] ${
+                termFilter === 'finals'
+                  ? 'border-amber-300 bg-gradient-to-b from-amber-400 to-amber-500 text-[#261404]'
+                  : 'border-[#b3894c] bg-gradient-to-b from-[#694624] to-[#432b14] text-amber-100 hover:border-amber-300 hover:brightness-110'
+              }`}
+            >
+              FINALS
+            </button>
           </div>
 
           {/* ── B2. RIGHT BUILDING OVERLAY: FILTER SCROLLS KIOSK (FRONT-FACING SHOP) ── */}
@@ -460,8 +484,8 @@ export function StudyHallView({
             style={{ left: '64.6%', top: '86.2%', width: '16.0%' }}
           >
             <div className="w-full rounded-[2px] border border-[#b58c4d] bg-[#f2e2be] px-1.5 py-0.5 text-center text-[7.5px] font-bold text-[#3b250e] shadow-inner lg:text-[8px]">
-              {typeFilter === 'all' && archiveFilter === 'all'
-                ? 'Filter study materials'
+              {termFilter === 'latest' && typeFilter === 'all'
+                ? `Latest · Week ${latestWeek} (${displayedMaterials.length})`
                 : `Showing ${displayedMaterials.length} scroll${displayedMaterials.length === 1 ? '' : 's'}`}
             </div>
           </div>
@@ -554,12 +578,20 @@ export function StudyHallView({
         </div>
 
         <div className="space-y-2.5 px-3 pb-3">
-          <div className="flex flex-wrap justify-center gap-1.5">
+          {/* Mobile Clickable Study Hall Archive Button */}
+          <button
+            type="button"
+            onClick={() => setIsArchiveOpen(true)}
+            className="flex w-full items-center justify-center gap-2 border-2 border-[#c99e56] bg-gradient-to-b from-[#694624] to-[#432b14] px-3 py-2 text-[11px] font-black uppercase tracking-wider text-amber-100 shadow-[0_2px_0_#1a0f06] active:translate-y-px"
+          >
+            <Archive size={14} className="text-amber-300" />
+            <span>STUDY HALL ARCHIVE ({totalScrolls} SCROLLS)</span>
+          </button>
+
+          <div className="grid grid-cols-4 gap-1.5">
             {(
               [
-                { id: 'all', label: `ALL (${totalUnlocked})` },
-                { id: 'latest', label: `LATEST (W${activeWeek})` },
-                { id: 'past', label: 'PREVIOUS' },
+                { id: 'latest', label: `LATEST W${latestWeek}` },
                 { id: 'prelim', label: 'PRELIMS' },
                 { id: 'midterm', label: 'MIDTERMS' },
                 { id: 'finals', label: 'FINALS' },
@@ -568,9 +600,9 @@ export function StudyHallView({
               <button
                 key={btn.id}
                 type="button"
-                onClick={() => setArchiveFilter(btn.id)}
-                className={`border px-2.5 py-1.5 text-[10px] font-black uppercase ${
-                  archiveFilter === btn.id
+                onClick={() => setTermFilter(btn.id)}
+                className={`border px-2 py-1.5 text-[10px] font-black uppercase ${
+                  termFilter === btn.id
                     ? 'border-amber-300 bg-amber-400 text-[#261404]'
                     : 'border-[#9a7241] bg-[#3d2712] text-amber-100'
                 }`}
@@ -610,35 +642,6 @@ export function StudyHallView({
       {/* C. FOREGROUND PIXEL-ART PARCHMENT SCROLL CARDS                     */}
       {/* ═══════════════════════════════════════════════════════════════════ */}
       <div className="relative z-20 space-y-2 bg-gradient-to-b from-[#0b1f14] via-[#091a11] to-[#06120c] px-3 pb-2.5 pt-2 md:px-5 md:pb-3 md:pt-1.5">
-        {/* Compact Quick-Switch Strip (Desktop & Mobile) for Latest vs Previous vs All Unlocked */}
-        <div className="mx-auto flex max-w-[1040px] flex-wrap items-center justify-between gap-2 border-b border-emerald-900/60 pb-2 text-[10px]">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(
-              [
-                { id: 'all', label: `All Unlocked (${totalUnlocked})` },
-                { id: 'latest', label: `Latest · Week ${activeWeek}` },
-                { id: 'past', label: 'Previous Weeks' },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setArchiveFilter(tab.id)}
-                className={`cursor-pointer border px-2.5 py-1 font-mono text-[10px] font-black uppercase transition ${
-                  archiveFilter === tab.id
-                    ? 'border-amber-300 bg-amber-400 text-[#261404]'
-                    : 'border-emerald-800/80 bg-[#0d2218] text-emerald-200 hover:border-amber-400/70'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-          <span className="font-mono text-[10px] font-bold text-amber-200/85">
-            Showing {displayedMaterials.length} of {totalUnlocked} unlocked scroll{totalUnlocked === 1 ? '' : 's'}
-          </span>
-        </div>
-
         {displayedMaterials.length > 0 ? (
           <div className="mx-auto grid max-w-[1040px] gap-3 md:grid-cols-3">
             {displayedMaterials.map((item, idx) => {
@@ -729,12 +732,12 @@ export function StudyHallView({
             <button
               type="button"
               onClick={() => {
-                setArchiveFilter('all');
+                setTermFilter('latest');
                 setTypeFilter('all');
               }}
               className="mt-2.5 border-2 border-[#7b552c] bg-[#4a2e14] px-3.5 py-1 text-[10px] font-black uppercase tracking-wider text-amber-100 hover:brightness-110"
             >
-              Show All Unlocked Scrolls ({totalUnlocked})
+              Show Latest Scrolls (Week {latestWeek})
             </button>
           </div>
         )}
@@ -747,13 +750,13 @@ export function StudyHallView({
             <span className="inline-flex items-center gap-1.5 text-amber-100">
               <BookOpen size={13} className="text-amber-300" />
               <span>
-                MY STUDY PROGRESS: {readCount} / {totalUnlocked} READ
+                MY STUDY PROGRESS: {readCount} / {totalScrolls} READ
               </span>
             </span>
             <span className="text-amber-300">
               {unreadRemaining > 0
                 ? `${unreadRemaining} UNREAD SCROLL${unreadRemaining === 1 ? '' : 'S'} REMAINING · Next Auto-Drop: Sun 5:00 PM`
-                : 'ALL UNLOCKED SCROLLS READ ✓ · Next Auto-Drop: Sun 5:00 PM'}
+                : 'ALL STUDY SCROLLS READ ✓ · Next Auto-Drop: Sun 5:00 PM'}
             </span>
           </div>
 
@@ -786,11 +789,186 @@ export function StudyHallView({
       </div>
 
       {/* ═══════════════════════════════════════════════════════════════════ */}
+      {/* STUDY HALL ARCHIVE MODAL (ALL 45 SCROLLS BY TERM & WEEK)           */}
+      {/* ═══════════════════════════════════════════════════════════════════ */}
+      {isArchiveOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-6 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Study Hall Archive"
+          onClick={() => setIsArchiveOpen(false)}
+        >
+          <div
+            className="relative flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden border-2 border-[#c39856] bg-[#091810] text-amber-50 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Archive Header */}
+            <div className="flex items-start justify-between gap-3 border-b-2 border-[#7e5b31] bg-[#2a1a0c] px-4 py-3.5 sm:px-5">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Archive size={16} className="text-amber-300" />
+                  <h3 className="text-sm font-black uppercase tracking-wider text-amber-100 sm:text-base">
+                    Study Hall Archive
+                  </h3>
+                  <span className="border border-amber-400/60 bg-amber-950/80 px-2 py-0.5 font-mono text-[10px] font-black uppercase text-amber-200">
+                    {subjectCode} · {totalScrolls} Scrolls
+                  </span>
+                </div>
+                <p className="mt-1 text-[11px] text-amber-100/80">
+                  Browse every Lecture Note, Video Guide &amp; Lab Handout across Prelims, Midterms, and Finals.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsArchiveOpen(false)}
+                aria-label="Close Study Hall Archive"
+                className="shrink-0 cursor-pointer border border-amber-500/50 bg-black/40 p-1.5 text-amber-200 hover:bg-amber-950"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            {/* Archive Term & Type Filter Controls */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-900/80 bg-[#0d2217] px-4 py-2.5 sm:px-5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { id: 'all', label: `ALL (${countsByTerm.all})` },
+                    { id: 'prelim', label: `PRELIMS (${countsByTerm.prelim})` },
+                    { id: 'midterm', label: `MIDTERMS (${countsByTerm.midterm})` },
+                    { id: 'finals', label: `FINALS (${countsByTerm.finals})` },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setArchiveModalTerm(tab.id)}
+                    className={`cursor-pointer border px-2.5 py-1 text-[10px] font-black uppercase tracking-wider transition ${
+                      archiveModalTerm === tab.id
+                        ? 'border-amber-300 bg-amber-400 text-[#261404]'
+                        : 'border-[#8f6938] bg-[#362311] text-amber-100 hover:border-amber-300'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { id: 'all', label: 'ALL TYPES' },
+                    { id: 'notes', label: 'NOTES' },
+                    { id: 'videos', label: 'VIDEOS' },
+                    { id: 'labs', label: 'LABS' },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setArchiveModalType(tab.id)}
+                    className={`cursor-pointer border px-2 py-1 text-[10px] font-black uppercase transition ${
+                      archiveModalType === tab.id
+                        ? 'border-emerald-300 bg-emerald-600 text-white'
+                        : 'border-emerald-800 bg-[#0a1b12] text-emerald-200 hover:border-emerald-500'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Archive Scrollable Week-by-Week List */}
+            <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
+              {archiveGroupedByWeek.map(([week, weekItems]) => {
+                const termKey = inferStudyTermFromWeek(week);
+                const termLabel = STUDY_TERM_META[termKey].label;
+                return (
+                  <div
+                    key={`archive-week-${week}`}
+                    className="overflow-hidden border border-[#7e5b31]/80 bg-[#0d1f16]"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#7e5b31]/50 bg-[#1a2e22] px-3.5 py-2">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-xs font-black uppercase text-amber-200">
+                          Week {week}
+                        </span>
+                        <span className="border border-amber-500/40 bg-amber-950/60 px-1.5 py-0.5 text-[9px] font-black uppercase text-amber-200">
+                          {termLabel}
+                        </span>
+                        {week === latestWeek && (
+                          <span className="border border-emerald-400/60 bg-emerald-900/80 px-1.5 py-0.5 text-[9px] font-black uppercase text-emerald-200">
+                            Latest Week
+                          </span>
+                        )}
+                      </div>
+                      <span className="font-mono text-[10px] text-emerald-200/75">
+                        {weekItems.length} scroll{weekItems.length === 1 ? '' : 's'}
+                      </span>
+                    </div>
+
+                    <div className="divide-y divide-emerald-900/60">
+                      {weekItems.map((item) => {
+                        const cat = getCategoryMeta(item);
+                        const CatIcon = cat.icon;
+                        const isRead = readScrollIds.has(item.id);
+                        const estMin = estimateReadMinutes(item);
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => setSelectedScroll(item)}
+                            className="flex w-full cursor-pointer items-start justify-between gap-3 px-3.5 py-2.5 text-left transition hover:bg-emerald-900/35"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span
+                                  className={`inline-flex items-center gap-1 rounded-[3px] border px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider ${cat.pillClass}`}
+                                >
+                                  <CatIcon size={9} />
+                                  <span>{cat.label}</span>
+                                </span>
+                                <span className="inline-flex items-center gap-0.5 text-[10px] text-amber-200/75">
+                                  <Clock size={10} />
+                                  {estMin} min
+                                </span>
+                              </div>
+                              <p className="mt-1 text-xs font-bold text-amber-50 sm:text-[13px]">
+                                {item.title}
+                              </p>
+                              <p className="mt-0.5 line-clamp-1 text-[11px] text-emerald-100/70">
+                                {item.content.replace(/\s+/g, ' ').trim()}
+                              </p>
+                            </div>
+                            <span
+                              className={`shrink-0 self-center rounded-[2px] border px-2 py-0.5 text-[9px] font-black uppercase ${
+                                isRead
+                                  ? 'border-emerald-500/60 bg-emerald-950 text-emerald-300'
+                                  : 'border-amber-500/50 bg-amber-950/70 text-amber-200'
+                              }`}
+                            >
+                              {isRead ? 'READ ✓' : 'OPEN'}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ═══════════════════════════════════════════════════════════════════ */}
       {/* PARCHMENT SCROLL READER (OPENS WHEN ANY SCROLL IS CLICKED)         */}
       {/* ═══════════════════════════════════════════════════════════════════ */}
       {selectedScroll && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-6 backdrop-blur-sm"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-3 sm:p-6 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
           onClick={() => setSelectedScroll(null)}
