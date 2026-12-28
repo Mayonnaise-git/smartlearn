@@ -527,7 +527,7 @@ const LIBRARY_NPC_STUDENTS: Array<{
     introLeft: '24%',
     defeatLeft: '24%',
     bottom: '19%',
-    scale: 1.05,
+    scale: 1.42,
     baseFacing: -1,
   },
   {
@@ -543,7 +543,7 @@ const LIBRARY_NPC_STUDENTS: Array<{
     introLeft: '40%',
     defeatLeft: '39%',
     bottom: '20%',
-    scale: 1.02,
+    scale: 1.38,
     baseFacing: 1,
   },
   {
@@ -559,7 +559,7 @@ const LIBRARY_NPC_STUDENTS: Array<{
     introLeft: '17%',
     defeatLeft: '17%',
     bottom: '12.5%',
-    scale: 1.18,
+    scale: 1.54,
     baseFacing: 1,
     strolls: true,
   },
@@ -576,7 +576,7 @@ const LIBRARY_NPC_STUDENTS: Array<{
     introLeft: '77%',
     defeatLeft: '51%',
     bottom: '20%',
-    scale: 1.0,
+    scale: 1.36,
     baseFacing: 1,
   },
 ];
@@ -857,13 +857,13 @@ export function ArrayApothecaryIntroCutscene({
         {/* Lively Library Student-Adventurers studying & strolling */}
         <GrandLibraryStudents scene="intro" mood="normal" />
 
-        {/* Layer 10: Grand Archivist behind her wooden desk — matched to hero scale, slightly elevated for respected authority */}
+        {/* Layer 10: Grand Archivist behind her wooden desk — matched to first-row bookshelf scale, slightly elevated */}
         <div
           className="pointer-events-none absolute z-10 flex items-end justify-center"
           style={{
             left: '65.6%',
-            bottom: '26.5%',
-            height: '19.5%',
+            bottom: '24.5%',
+            height: '25.5%',
             transform: 'translateX(-50%)',
           }}
         >
@@ -909,7 +909,7 @@ export function ArrayApothecaryIntroCutscene({
             pose={heroPose}
             facing={1}
             hasSword={false}
-            scale={1.32}
+            scale={1.72}
             frameSpeedMultiplier={1.9}
           />
         </div>
@@ -917,8 +917,8 @@ export function ArrayApothecaryIntroCutscene({
         {/* On-Screen Speech Bubble right beside the Grand Archivist (eyes stay on the scene!) */}
         {phase !== 'walk_in' && phase !== 'depart' && (
           <div
-            className="absolute z-30 w-[44%] max-w-md rounded-sm border-2 border-amber-300/90 bg-[#070d20]/94 px-3.5 py-2.5 shadow-[0_8px_24px_rgba(0,0,0,0.78)] backdrop-blur-[2px]"
-            style={{ right: '40.5%', top: '17%' }}
+            className="absolute z-30 w-[43%] max-w-md rounded-sm border-2 border-amber-300/90 bg-[#070d20]/94 px-3.5 py-2.5 shadow-[0_8px_24px_rgba(0,0,0,0.78)] backdrop-blur-[2px]"
+            style={{ right: '39.5%', top: '22%' }}
           >
             {/* Right-pointing tail toward Grand Archivist behind her desk */}
             <div
@@ -1089,7 +1089,7 @@ export function ArrayApothecaryVictoryCutscene({
           </button>
         )}
 
-        {/* Flying C++ Array Chant Glyphs streaming from hero toward the Grand Pipe Organ */}
+        {/* Flying C++ Array Chant Glyphs streaming over the Grand Pipe Organ */}
         {!purified && (
           <div className="pointer-events-none absolute inset-x-[22%] top-[16%] z-20 flex flex-col items-center gap-1.5">
             <span className="rounded-sm border border-amber-300/75 bg-[#071022]/85 px-3 py-1 font-mono text-[11px] font-black tracking-wide text-amber-200 shadow-[0_0_18px_rgba(253,224,71,0.5)] animate-pulse">
@@ -1097,37 +1097,6 @@ export function ArrayApothecaryVictoryCutscene({
             </span>
           </div>
         )}
-
-        {/* Live Customized Adventurer (UNARMED!) chanting -> dancing on the left */}
-        <div
-          className="pointer-events-none absolute z-20 flex items-end justify-center"
-          style={{ left: '16%', bottom: '8%', transform: 'translateX(-50%)' }}
-        >
-          <BattlePixelHero
-            config={characterConfig}
-            pose={purified ? 'dance' : 'chant'}
-            facing={1}
-            hasSword={false}
-            scale={1.55}
-          />
-        </div>
-
-        {/* Grand Archivist beaming proudly on the right */}
-        <div
-          className="pointer-events-none absolute z-20 flex items-end justify-center"
-          style={{ right: '11%', bottom: '6%', height: '42%' }}
-        >
-          <img
-            src="/images/array-apothecary/archivist-briefing.webp"
-            alt="Grand Archivist celebrating"
-            className="h-full w-auto object-contain object-bottom -scale-x-100 drop-shadow-[0_6px_14px_rgba(0,0,0,0.7)]"
-            style={{
-              imageRendering: 'pixelated',
-              transformOrigin: 'bottom center',
-              animation: 'realm5JellyBreath 2.4s ease-in-out infinite',
-            }}
-          />
-        </div>
 
         {/* Maestro Seal & Stats Card (appears after the 4.4s Eden Purification Wave completes!) */}
         <div
@@ -1366,13 +1335,13 @@ export function ArrayApothecaryDefeatCutscene({
         {/* Lively Library Students: peaceful -> SHOCKED (!) on shout -> concerned (...) on sigh -> back to studying! */}
         <GrandLibraryStudents scene="defeat" mood={studentMood} />
 
-        {/* Layer 10: Grand Archivist BEHIND her wooden desk — matched to hero scale, slightly elevated */}
+        {/* Layer 10: Grand Archivist BEHIND her wooden desk — matched to first-row bookshelf scale */}
         <div
           className="pointer-events-none absolute z-10 flex items-end justify-center transition-all duration-200"
           style={{
             left: '65.6%',
-            bottom: '26.5%',
-            height: phase === 'shout' ? '21.5%' : '19.5%',
+            bottom: '24.5%',
+            height: phase === 'shout' ? '27.5%' : '25.5%',
             transform: 'translateX(-50%)',
           }}
         >
@@ -1419,7 +1388,7 @@ export function ArrayApothecaryDefeatCutscene({
             pose={heroPose}
             facing={-1}
             hasSword={false}
-            scale={1.32}
+            scale={1.72}
             frameSpeedMultiplier={1.85}
           />
         </div>
@@ -1448,7 +1417,7 @@ export function ArrayApothecaryDefeatCutscene({
         {phase === 'confess' && (
           <div
             className="absolute z-30 w-[40%] max-w-sm rounded-sm border-2 border-sky-300/85 bg-[#070d20]/94 px-3 py-2 shadow-[0_8px_22px_rgba(0,0,0,0.78)]"
-            style={{ right: '40.5%', top: '18%' }}
+            style={{ right: '39.5%', top: '22%' }}
           >
             <div className="flex items-center justify-between gap-2">
               <span className="rounded-sm border border-sky-400/65 bg-sky-950/80 px-1.5 py-0.5 font-mono text-[9px] font-black uppercase tracking-widest text-sky-200">
@@ -1470,8 +1439,8 @@ export function ArrayApothecaryDefeatCutscene({
 
         {phase === 'shout' && (
           <div
-            className="absolute z-30 w-[44%] max-w-md rounded-sm border-2 border-amber-300 bg-rose-950/95 px-3.5 py-2 shadow-[0_8px_26px_rgba(244,63,94,0.8)]"
-            style={{ right: '40.5%', top: '14%' }}
+            className="absolute z-30 w-[43%] max-w-md rounded-sm border-2 border-amber-300 bg-rose-950/95 px-3.5 py-2 shadow-[0_8px_26px_rgba(244,63,94,0.8)]"
+            style={{ right: '39.5%', top: '20%' }}
           >
             <div className="pointer-events-none absolute -right-[9px] top-1/2 h-3.5 w-3.5 -translate-y-1/2 rotate-45 border-r-2 border-t-2 border-amber-300 bg-rose-950" />
             <div className="flex items-center justify-between gap-2">
@@ -1494,8 +1463,8 @@ export function ArrayApothecaryDefeatCutscene({
 
         {(phase === 'sigh_concerned' || phase === 'resume') && (
           <div
-            className="absolute z-30 w-[44%] max-w-md rounded-sm border-2 border-amber-300/80 bg-[#070d20]/94 px-3.5 py-2 shadow-[0_8px_22px_rgba(0,0,0,0.78)]"
-            style={{ right: '40.5%', top: '16%' }}
+            className="absolute z-30 w-[43%] max-w-md rounded-sm border-2 border-amber-300/80 bg-[#070d20]/94 px-3.5 py-2 shadow-[0_8px_22px_rgba(0,0,0,0.78)]"
+            style={{ right: '39.5%', top: '22%' }}
           >
             <div className="pointer-events-none absolute -right-[9px] top-1/2 h-3.5 w-3.5 -translate-y-1/2 rotate-45 border-r-2 border-t-2 border-amber-300/80 bg-[#070d20]" />
             <span className="rounded-sm border border-amber-400/60 bg-amber-950/80 px-1.5 py-0.5 font-mono text-[9px] font-black uppercase tracking-widest text-amber-200">
