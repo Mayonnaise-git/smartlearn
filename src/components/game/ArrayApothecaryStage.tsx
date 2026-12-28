@@ -148,10 +148,44 @@ const VALVE_CX = CONSOLE_X + CONSOLE_W * 0.026;
 const VALVE_CY = CONSOLE_Y + CONSOLE_H * 0.5256;
 const VALVE_SIZE = CONSOLE_W * 0.0535;
 
-// Levitating Musical Grimoire floating cleanly beside the organ's right brass elbow pipe
-const GRIMOIRE_X = 1208;
-const GRIMOIRE_Y = 398;
-const GRIMOIRE_W = 84;
+type StageThemeKey = 'dusk' | 'dread' | 'blight' | 'eden';
+
+function getStageThemeKey(tier: GameDifficultyTier, isPurified: boolean): StageThemeKey {
+  if (isPurified) return 'eden';
+  if (tier === 'intermediate') return 'dread';
+  if (tier === 'advanced') return 'blight';
+  return 'dusk';
+}
+
+interface FloatingCandlePlacement {
+  x: number;
+  y: number;
+  h: number;
+  kind: CandleSpriteKind;
+  phase: number;
+  flameOffsetFrac: number;
+  glowRadius: number;
+  swayAmp: number;
+}
+
+interface GrimoirePlacement {
+  x: number;
+  y: number;
+  w: number;
+  shadowY: number;
+}
+
+// Per-difficulty Levitating Musical Grimoire placement matched to each conservatory's dais & props
+const GRIMOIRE_LAYOUTS: Record<StageThemeKey, GrimoirePlacement> = {
+  // Easy (Dusk): beside the organ's right brass elbow over the twilight stone floor
+  dusk: { x: 1208, y: 398, w: 84, shadowY: 464 },
+  // Intermediate (Dread): elevated slightly to clear the glowing volcanic lava cracks on the dais
+  dread: { x: 1216, y: 374, w: 86, shadowY: 458 },
+  // Advanced (Blight): hovering in the right arcane mist bay clear of the pillar thorns & crystals
+  blight: { x: 1204, y: 382, w: 88, shadowY: 462 },
+  // Purified (Eden): framed gracefully in the sunbeam bay right of the organ on white marble
+  eden: { x: 1218, y: 390, w: 86, shadowY: 464 },
+};
 
 // Wall torch light bloom anchors across the conservatory arches (left & right flanks)
 const TORCH_SPOTS = [
@@ -171,32 +205,49 @@ const SHELF_GLINTS = [
   { x: 1295, y: 215, phase: 2.3 },
 ];
 
-// Asymmetric, architecturally grounded Floating Enchanted Candles tucked inside open alcoves, vaults & bays
-const FLOATING_CANDLES: Array<{
-  x: number;
-  y: number;
-  h: number;
-  kind: CandleSpriteKind;
-  phase: number;
-  flameOffsetFrac: number;
-  glowRadius: number;
-  swayAmp: number;
-}> = [
-  // Left far pointed stone alcove (hovering gently above the stone ledge & flasks)
-  { x: 158, y: 304, h: 50, kind: 'candleTall', phase: 0.3, flameOffsetFrac: -0.32, glowRadius: 56, swayAmp: 0.025 },
-  // Left vaulted ceiling bay above the wooden bookshelf
-  { x: 338, y: 162, h: 50, kind: 'candlePair', phase: 1.7, flameOffsetFrac: -0.26, glowRadius: 62, swayAmp: 0.032 },
-  // Left open stone floor bay beside the organ dais (warm counterweight to the grimoire)
-  { x: 604, y: 406, h: 50, kind: 'candleHalo', phase: 2.9, flameOffsetFrac: -0.25, glowRadius: 60, swayAmp: 0.028 },
-  // High left arch spandrel beside the stained-glass window
-  { x: 658, y: 186, h: 40, kind: 'candleHalo', phase: 4.1, flameOffsetFrac: -0.24, glowRadius: 48, swayAmp: 0.038 },
-  // High right arch spandrel beside the stained-glass window (asymmetric height)
-  { x: 1168, y: 158, h: 46, kind: 'candleTall', phase: 0.9, flameOffsetFrac: -0.3, glowRadius: 52, swayAmp: 0.034 },
-  // Right vaulted ceiling bay above the wooden bookshelf (lower & closer to arch)
-  { x: 1484, y: 188, h: 48, kind: 'candlePair', phase: 2.4, flameOffsetFrac: -0.26, glowRadius: 60, swayAmp: 0.03 },
-  // Right far pointed stone alcove (hovering softly above the flasks)
-  { x: 1656, y: 282, h: 48, kind: 'candleTall', phase: 3.6, flameOffsetFrac: -0.32, glowRadius: 54, swayAmp: 0.026 },
-];
+// Per-difficulty asymmetric Floating Enchanted Candles matched to each stage's actual alcoves, vaults & bays
+const CANDLE_LAYOUTS: Record<StageThemeKey, FloatingCandlePlacement[]> = {
+  // Easy (Dusk): nestled inside the far pointed stone alcoves, vaulted ceiling bays & window spandrels
+  dusk: [
+    { x: 158, y: 304, h: 50, kind: 'candleTall', phase: 0.3, flameOffsetFrac: -0.32, glowRadius: 56, swayAmp: 0.025 },
+    { x: 338, y: 162, h: 50, kind: 'candlePair', phase: 1.7, flameOffsetFrac: -0.26, glowRadius: 62, swayAmp: 0.032 },
+    { x: 604, y: 406, h: 50, kind: 'candleHalo', phase: 2.9, flameOffsetFrac: -0.25, glowRadius: 60, swayAmp: 0.028 },
+    { x: 658, y: 186, h: 40, kind: 'candleHalo', phase: 4.1, flameOffsetFrac: -0.24, glowRadius: 48, swayAmp: 0.038 },
+    { x: 1168, y: 158, h: 46, kind: 'candleTall', phase: 0.9, flameOffsetFrac: -0.3, glowRadius: 52, swayAmp: 0.034 },
+    { x: 1484, y: 188, h: 48, kind: 'candlePair', phase: 2.4, flameOffsetFrac: -0.26, glowRadius: 60, swayAmp: 0.03 },
+    { x: 1656, y: 282, h: 48, kind: 'candleTall', phase: 3.6, flameOffsetFrac: -0.32, glowRadius: 54, swayAmp: 0.026 },
+  ],
+  // Intermediate (Dread): hovering inside the open dark vaulted bays, clear of torches, obsidian spikes & lava cracks
+  dread: [
+    { x: 168, y: 176, h: 48, kind: 'candleTall', phase: 0.5, flameOffsetFrac: -0.32, glowRadius: 58, swayAmp: 0.03 },
+    { x: 416, y: 120, h: 48, kind: 'candlePair', phase: 1.9, flameOffsetFrac: -0.26, glowRadius: 60, swayAmp: 0.034 },
+    { x: 598, y: 368, h: 48, kind: 'candleHalo', phase: 3.1, flameOffsetFrac: -0.25, glowRadius: 58, swayAmp: 0.028 },
+    { x: 656, y: 146, h: 42, kind: 'candleTall', phase: 4.4, flameOffsetFrac: -0.3, glowRadius: 50, swayAmp: 0.036 },
+    { x: 1152, y: 174, h: 44, kind: 'candleHalo', phase: 1.1, flameOffsetFrac: -0.24, glowRadius: 52, swayAmp: 0.032 },
+    { x: 1408, y: 124, h: 48, kind: 'candlePair', phase: 2.7, flameOffsetFrac: -0.26, glowRadius: 60, swayAmp: 0.032 },
+    { x: 1660, y: 196, h: 46, kind: 'candleTall', phase: 3.9, flameOffsetFrac: -0.32, glowRadius: 56, swayAmp: 0.028 },
+  ],
+  // Advanced (Blight): floating in the misty corridors above the violet crystal clusters & upper vaulted arches
+  blight: [
+    { x: 192, y: 132, h: 46, kind: 'candlePair', phase: 0.7, flameOffsetFrac: -0.26, glowRadius: 58, swayAmp: 0.032 },
+    { x: 332, y: 248, h: 50, kind: 'candleTall', phase: 2.1, flameOffsetFrac: -0.32, glowRadius: 60, swayAmp: 0.028 },
+    { x: 602, y: 392, h: 50, kind: 'candleHalo', phase: 3.3, flameOffsetFrac: -0.25, glowRadius: 62, swayAmp: 0.03 },
+    { x: 668, y: 172, h: 42, kind: 'candleTall', phase: 4.6, flameOffsetFrac: -0.3, glowRadius: 50, swayAmp: 0.036 },
+    { x: 1158, y: 148, h: 42, kind: 'candleHalo', phase: 1.3, flameOffsetFrac: -0.24, glowRadius: 50, swayAmp: 0.035 },
+    { x: 1488, y: 236, h: 50, kind: 'candleTall', phase: 2.8, flameOffsetFrac: -0.32, glowRadius: 60, swayAmp: 0.028 },
+    { x: 1648, y: 138, h: 46, kind: 'candlePair', phase: 4.0, flameOffsetFrac: -0.26, glowRadius: 58, swayAmp: 0.03 },
+  ],
+  // Purified (Eden): lifted cleanly into the sunlit side vaults & rune spandrels, well above flasks, armillary & braziers
+  eden: [
+    { x: 196, y: 108, h: 44, kind: 'candleTall', phase: 0.4, flameOffsetFrac: -0.32, glowRadius: 52, swayAmp: 0.026 },
+    { x: 350, y: 186, h: 48, kind: 'candlePair', phase: 1.8, flameOffsetFrac: -0.26, glowRadius: 58, swayAmp: 0.03 },
+    { x: 598, y: 388, h: 48, kind: 'candleHalo', phase: 3.0, flameOffsetFrac: -0.25, glowRadius: 56, swayAmp: 0.026 },
+    { x: 654, y: 164, h: 38, kind: 'candleHalo', phase: 4.2, flameOffsetFrac: -0.24, glowRadius: 46, swayAmp: 0.034 },
+    { x: 1170, y: 168, h: 42, kind: 'candleTall', phase: 1.0, flameOffsetFrac: -0.3, glowRadius: 48, swayAmp: 0.03 },
+    { x: 1476, y: 172, h: 48, kind: 'candlePair', phase: 2.5, flameOffsetFrac: -0.26, glowRadius: 58, swayAmp: 0.028 },
+    { x: 1612, y: 112, h: 44, kind: 'candleTall', phase: 3.7, flameOffsetFrac: -0.32, glowRadius: 52, swayAmp: 0.025 },
+  ],
+};
 
 // Stained-glass equalizer bars inside the gothic arched window
 const EQ_COUNT = 14;
@@ -1016,10 +1067,20 @@ export function ArrayApothecaryStage({
         }
       }
 
-      // Floating Enchanted Candles in real gothic alcoves, vaults & bays (warm bounce light + jelly beat-breathing!)
+      // Floating Enchanted Candles positioned specifically for the active difficulty/theme!
       {
+        const themeKey = getStageThemeKey(curTier, curPurified);
+        const candleList = CANDLE_LAYOUTS[themeKey];
         const correctBoost = curOutcome === 'correct' ? 0.16 : 0;
-        for (const fc of FLOATING_CANDLES) {
+        const bounceRGB =
+          themeKey === 'dread'
+            ? '249, 115, 22'
+            : themeKey === 'blight'
+              ? '192, 132, 252'
+              : themeKey === 'eden'
+                ? '253, 224, 71'
+                : '251, 191, 36';
+        for (const fc of candleList) {
           const cImg = vfxSpritesRef.current[fc.kind];
           const bob = Math.sin(t * 1.75 + fc.phase) * 5.2 + Math.cos(t * 0.9 + fc.phase) * 1.6 - beatPulse * 3.8;
           const cy = fc.y + bob;
@@ -1031,8 +1092,8 @@ export function ArrayApothecaryStage({
 
           // Broad soft warm bounce-light onto the surrounding stone wall / alcove
           const bounce = ctx.createRadialGradient(cx, glowY + 8, 4, cx, glowY + 8, glowR * 1.65);
-          bounce.addColorStop(0, `rgba(251, 191, 36, ${0.14 + beatPulse * 0.08 + correctBoost * 0.6})`);
-          bounce.addColorStop(1, 'rgba(251, 146, 60, 0)');
+          bounce.addColorStop(0, `rgba(${bounceRGB}, ${0.14 + beatPulse * 0.08 + correctBoost * 0.6})`);
+          bounce.addColorStop(1, `rgba(${bounceRGB}, 0)`);
           ctx.fillStyle = bounce;
           ctx.beginPath();
           ctx.arc(cx, glowY + 8, glowR * 1.65, 0, Math.PI * 2);
@@ -1041,8 +1102,8 @@ export function ArrayApothecaryStage({
           // Tight bright golden flame core glow
           const fg = ctx.createRadialGradient(cx, glowY, 2, cx, glowY, glowR);
           fg.addColorStop(0, `rgba(254, 240, 138, ${0.42 + beatPulse * 0.18 + correctBoost})`);
-          fg.addColorStop(0.45, `rgba(251, 146, 60, ${0.18 + beatPulse * 0.08})`);
-          fg.addColorStop(1, 'rgba(251, 146, 60, 0)');
+          fg.addColorStop(0.45, `rgba(${bounceRGB}, ${0.18 + beatPulse * 0.08})`);
+          fg.addColorStop(1, `rgba(${bounceRGB}, 0)`);
           ctx.fillStyle = fg;
           ctx.beginPath();
           ctx.arc(cx, glowY, glowR, 0, Math.PI * 2);
@@ -1255,32 +1316,42 @@ export function ArrayApothecaryStage({
       );
       ctx.fill();
 
-      // Levitating Musical Grimoire beside the organ's right brass elbow (grounded dais shadow + jelly bounce + page-turn flare!)
+      // Levitating Musical Grimoire positioned specifically for each difficulty/theme!
       {
+        const themeKey = getStageThemeKey(curTier, curPurified);
+        const gLayout = GRIMOIRE_LAYOUTS[themeKey];
         grimoirePulseRef.current = Math.max(0, grimoirePulseRef.current - dt * 1.5);
         const gp = grimoirePulseRef.current;
         const bob = Math.sin(t * 2.05) * 6 - beatPulse * 5.2;
-        const gx = GRIMOIRE_X + Math.sin(t * 1.1) * 2.8;
-        const gy = GRIMOIRE_Y + bob;
+        const gx = gLayout.x + Math.sin(t * 1.1) * 2.8;
+        const gy = gLayout.y + bob;
         const gImg = grimoireImgRef.current;
 
         // Soft levitation shadow grounded naturally on the stone floor right beneath the book
         const shadowScale = 1 - bob * 0.015;
         ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
         ctx.beginPath();
-        ctx.ellipse(GRIMOIRE_X, 464, 30 * shadowScale, 7.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(gLayout.x, gLayout.shadowY, 30 * shadowScale, 7.5, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // Magical cyan-gold aura glow rising from the open pages
+        // Magical aura glow rising from the open pages (tinted to each difficulty's palette)
+        const auraRGB =
+          themeKey === 'dread'
+            ? '251, 146, 60'
+            : themeKey === 'blight'
+              ? '192, 132, 252'
+              : themeKey === 'eden'
+                ? '253, 224, 71'
+                : '56, 189, 248';
         const gGlowR = 54 + beatPulse * 14 + gp * 34;
         const gGlow = ctx.createRadialGradient(gx, gy - 8, 6, gx, gy - 8, gGlowR);
         gGlow.addColorStop(
           0,
           gp > 0.1
             ? `rgba(254, 240, 138, ${0.32 + gp * 0.4})`
-            : `rgba(56, 189, 248, ${0.22 + beatPulse * 0.12})`
+            : `rgba(${auraRGB}, ${0.22 + beatPulse * 0.12})`
         );
-        gGlow.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        gGlow.addColorStop(1, `rgba(${auraRGB}, 0)`);
         ctx.fillStyle = gGlow;
         ctx.beginPath();
         ctx.arc(gx, gy - 8, gGlowR, 0, Math.PI * 2);
@@ -1288,7 +1359,7 @@ export function ArrayApothecaryStage({
 
         if (gImg && gImg.complete && gImg.naturalWidth > 0) {
           const gScale = 1 + beatPulse * 0.035 + gp * 0.13;
-          const gw = GRIMOIRE_W * gScale;
+          const gw = gLayout.w * gScale;
           const gh = gw * (gImg.naturalHeight / gImg.naturalWidth);
           ctx.save();
           ctx.translate(gx, gy);

@@ -499,9 +499,10 @@ export default function GameRealmPage() {
             ? chosenTier
             : evaluation.recommendedTier;
 
-        // In Cursed / Purified mode, if the default tier isn't completed yet, prefer the highest completed tier
+        // In Purified mode, if the default tier isn't completed yet, prefer the highest completed tier.
+        // In Cursed mode, allow playing ANY unlocked tier (even if not yet completed/purified).
         if (
-          (realmWorldMode === 'cursed' || realmWorldMode === 'purified') &&
+          realmWorldMode === 'purified' &&
           !evaluation.tierCompleted[activeTier]
         ) {
           const completedOrder: GameDifficultyTier[] = ['advanced', 'intermediate', 'easy'];
@@ -1252,8 +1253,7 @@ export default function GameRealmPage() {
                     !realmEntranceDone;
 
                   const needsEasyPrereq =
-                    (realmWorldMode === 'cursed' || realmWorldMode === 'purified') &&
-                    completedTiersCount === 0;
+                    realmWorldMode === 'purified' && completedTiersCount === 0;
 
                   const openRealmEntrancePass = () =>
                     setActiveEntrancePass({
@@ -1440,7 +1440,7 @@ export default function GameRealmPage() {
                           needsEasyPrereq
                             ? 'Switch to Auto mode and finish Easy difficulty first to unlock.'
                             : realmWorldMode === 'cursed'
-                              ? 'Global Cursed Mode active — replaying the original cursed realm.'
+                              ? 'Cursed Mode active — playing this unlocked tier in its cursed form.'
                               : realmWorldMode === 'purified'
                                 ? 'Global Purified Mode active — exploring the purified Eden realm.'
                                 : evaluation.nextUnlockRule
