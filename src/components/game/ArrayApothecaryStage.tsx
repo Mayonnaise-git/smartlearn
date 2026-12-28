@@ -161,6 +161,47 @@ const SHELF_GLINTS = [
 
 const EQ_COUNT = 14;
 
+type CanvasSpriteSource = ImageBitmap | HTMLImageElement;
+
+function isSpriteReady(src: CanvasSpriteSource | null): src is CanvasSpriteSource {
+  if (!src) return false;
+  if (typeof ImageBitmap !== 'undefined' && src instanceof ImageBitmap) {
+    return src.width > 0 && src.height > 0;
+  }
+  const img = src as HTMLImageElement;
+  return img.complete && img.naturalWidth > 0;
+}
+
+function getSpriteSize(src: CanvasSpriteSource): { w: number; h: number } {
+  if (typeof ImageBitmap !== 'undefined' && src instanceof ImageBitmap) {
+    return { w: src.width, h: src.height };
+  }
+  const img = src as HTMLImageElement;
+  return { w: img.naturalWidth || img.width, h: img.naturalHeight || img.height };
+}
+
+async function decodeSprite(url: string): Promise<CanvasSpriteSource> {
+  // Primary: fetch -> blob -> createImageBitmap (immune to img.onload cache races & DOM opacity culling)
+  if (typeof window !== 'undefined' && typeof createImageBitmap === 'function') {
+    try {
+      const res = await fetch(url, { cache: 'force-cache' });
+      if (res.ok) {
+        const blob = await res.blob();
+        return await createImageBitmap(blob);
+      }
+    } catch {
+      // Fallback to HTMLImageElement below
+    }
+  }
+  return new Promise<HTMLImageElement>((resolve, reject) => {
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => resolve(img);
+    img.onerror = (err) => reject(err);
+    img.src = url;
+  });
+}
+
 export function ArrayApothecaryStage({
   tier,
   isPurified,
@@ -183,15 +224,15 @@ export function ArrayApothecaryStage({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const tierCfg = APOTHECARY_TIERS[tier];
 
-  // DOM-backed sprite refs (mounted eager <img> tags so Chrome/Safari NEVER drop or GC detached Image() objects!)
-  const consoleImgRef = useRef<HTMLImageElement | null>(null);
-  const cylinderImgRef = useRef<HTMLImageElement | null>(null);
-  const noteEighthRef = useRef<HTMLImageElement | null>(null);
-  const noteBeamedRef = useRef<HTMLImageElement | null>(null);
-  const noteClefRef = useRef<HTMLImageElement | null>(null);
-  const noteStarRef = useRef<HTMLImageElement | null>(null);
+  // Pre-decoded ImageBitmap / HTMLImageElement sprite refs (zero DOM culling, zero cache race)
+  const consoleImgRef = useRef<CanvasSpriteSource | null>(null);
+  const cylinderImgRef = useRef<CanvasSpriteSource | null>(null);
+  const noteEighthRef = useRef<CanvasSpriteSource | null>(null);
+  const noteBeamedRef = useRef<CanvasSpriteSource | null>(null);
+  const noteClefRef = useRef<CanvasSpriteSource | null>(null);
+  const noteStarRef = useRef<CanvasSpriteSource | null>(null);
 
-  const getNoteSprite = (kind: NoteSpriteKind): HTMLImageElement | null => {
+  const getNoteSprite = (kind: NoteSpriteKind): CanvasSpriteSource | null => {
     if (kind === 'eighth') return noteEighthRef.current;
     if (kind === 'beamed') return noteBeamedRef.current;
     if (kind === 'clef') return noteClefRef.current;
@@ -266,6 +307,29 @@ export function ArrayApothecaryStage({
 
   // Stage background URL (rendered as a native DOM <img> directly beneath the transparent canvas!)
   const bgSrc = isPurified ? tierCfg.stageBgPurified : tierCfg.stageBgCursed;
+
+  // Pre-decode all 6 transparent sprites into GPU-ready ImageBitmaps (never skipped or GC'd!)
+  useEffect(() => {
+    let cancelled = false;
+    const entries: Array<[string, React.MutableRefObject<CanvasSpriteSource | null>]> = [
+      ['/images/array-apothecary/organ-console.png', consoleImgRef],
+      ['/images/array-apothecary/crystal-cylinder.png', cylinderImgRef],
+      ['/images/array-apothecary/note-eighth.png', noteEighthRef],
+      ['/images/array-apothecary/note-beamed.png', noteBeamedRef],
+      ['/images/array-apothecary/note-clef.png', noteClefRef],
+      ['/images/array-apothecary/note-star.png', noteStarRef],
+    ];
+    entries.forEach(([url, ref]) => {
+      void decodeSprite(url)
+        .then((bmp) => {
+          if (!cancelled) ref.current = bmp;
+        })
+        .catch(() => {});
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Spawn glass shatter -> magical rewind animation on wrong note
   useEffect(() => {
@@ -463,7 +527,6 @@ export function ArrayApothecaryStage({
       }
 
       ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
 
       const {
         tier: curTier,
@@ -891,9 +954,10 @@ export function ArrayApothecaryStage({
         }
 
         const clefImg = getNoteSprite('clef');
-        if (clefImg && clefImg.complete && clefImg.naturalWidth > 0) {
+        if (isSpriteReady(clefImg)) {
+          const { w: cw, h: ch } = getSpriteSize(clefImg);
           const clefH = 52 * (1 + beatPulse * 0.06);
-          const clefW = clefH * (clefImg.naturalWidth / clefImg.naturalHeight);
+          const clefW = clefH * (cw / ch);
           ctx.globalAlpha = 0.88;
           ctx.drawImage(
             clefImg,
@@ -923,9 +987,10 @@ export function ArrayApothecaryStage({
           const edgeFade = Math.min(1, sn.x * 5, (1 - sn.x) * 5);
           const popScale = sn.isPlayerNote ? Math.min(1.15, 0.5 + sn.age * 4.5) : 1;
           const img = getNoteSprite(sn.kind);
-          if (img && img.complete && img.naturalWidth > 0) {
+          if (isSpriteReady(img)) {
+            const { w: iw, h: ih } = getSpriteSize(img);
             const nh = (sn.isPlayerNote ? 34 : 24) * popScale * (1 + beatPulse * 0.06);
-            const nw = nh * (img.naturalWidth / img.naturalHeight);
+            const nw = nh * (iw / ih);
             ctx.globalAlpha = edgeFade * (sn.isPlayerNote ? 0.96 : 0.6);
             ctx.drawImage(img, nx - nw / 2, ny - nh / 2, nw, nh);
           }
@@ -1014,7 +1079,7 @@ export function ArrayApothecaryStage({
       ctx.translate(-STAGE_W / 2, -(CONSOLE_Y + CONSOLE_H - 8));
 
       const cImg = consoleImgRef.current;
-      if (cImg && cImg.complete && cImg.naturalWidth > 0) {
+      if (isSpriteReady(cImg)) {
         ctx.drawImage(cImg, CONSOLE_X, CONSOLE_Y, CONSOLE_W, CONSOLE_H);
       }
 
@@ -1258,7 +1323,7 @@ export function ArrayApothecaryStage({
 
           // Translucent Crystal Cylinder Sprite OVER liquid
           const tImg = cylinderImgRef.current;
-          if (tImg && tImg.complete && tImg.naturalWidth > 0) {
+          if (isSpriteReady(tImg)) {
             ctx.drawImage(tImg, tubeLeft, tubeTop, TUBE_W, TUBE_H);
           }
 
@@ -1428,9 +1493,10 @@ export function ArrayApothecaryStage({
           continue;
         }
         const img = getNoteSprite(n.kind);
-        if (img && img.complete && img.naturalWidth > 0) {
+        if (isSpriteReady(img)) {
+          const { w: iw, h: ih } = getSpriteSize(img);
           const nh = n.size * n.scale;
-          const nw = nh * (img.naturalWidth / img.naturalHeight);
+          const nw = nh * (iw / ih);
           ctx.save();
           ctx.globalAlpha = Math.max(0, n.alpha);
           ctx.translate(n.x, n.y);
@@ -1574,22 +1640,6 @@ export function ArrayApothecaryStage({
         decoding="sync"
         className="pointer-events-none absolute inset-0 h-full w-full select-none object-cover"
       />
-
-      {/* Mounted Eager DOM Sprite Sources (never GC'd or skipped by browser tab/cache throttling) */}
-      <div className="pointer-events-none absolute left-0 top-0 h-px w-px overflow-hidden opacity-0" aria-hidden="true">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img ref={consoleImgRef} src="/images/array-apothecary/organ-console.png" alt="" loading="eager" decoding="sync" />
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img ref={cylinderImgRef} src="/images/array-apothecary/crystal-cylinder.png" alt="" loading="eager" decoding="sync" />
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img ref={noteEighthRef} src="/images/array-apothecary/note-eighth.png" alt="" loading="eager" decoding="sync" />
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img ref={noteBeamedRef} src="/images/array-apothecary/note-beamed.png" alt="" loading="eager" decoding="sync" />
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img ref={noteClefRef} src="/images/array-apothecary/note-clef.png" alt="" loading="eager" decoding="sync" />
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img ref={noteStarRef} src="/images/array-apothecary/note-star.png" alt="" loading="eager" decoding="sync" />
-      </div>
 
       <canvas
         ref={canvasRef}
