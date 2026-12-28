@@ -1016,34 +1016,57 @@ export function VictoryIncantationCutscene({
         />
       ))}
 
-      {/* Arcane Energy Beam from Hero's Raised Sword -> Syntax Gem during Incantation */}
+      {/* Arcane Energy Beam + Dedicated Flying C++ Syntax Tokens streaming from Hero's Chanting Hands -> Syntax Gem! */}
       {isChanting && (
-        <svg
-          viewBox="0 0 1000 256"
-          preserveAspectRatio="none"
-          className="pointer-events-none absolute inset-0 z-20 h-full w-full"
-          aria-hidden="true"
-        >
-          <line
-            x1="400"
-            y1="142"
-            x2="580"
-            y2="122"
-            stroke="#38bdf8"
-            strokeWidth={3 + gemCharge * 5}
-            strokeDasharray="10 8"
-            opacity={0.5 + gemCharge * 0.45}
-          />
-          <line
-            x1="400"
-            y1="142"
-            x2="580"
-            y2="122"
-            stroke="#fef08a"
-            strokeWidth={1.5 + gemCharge * 2.5}
-            opacity={0.75}
-          />
-        </svg>
+        <>
+          <svg
+            viewBox="0 0 1000 256"
+            preserveAspectRatio="none"
+            className="pointer-events-none absolute inset-0 z-20 h-full w-full"
+            aria-hidden="true"
+          >
+            <line
+              x1="400"
+              y1="142"
+              x2="580"
+              y2="122"
+              stroke="#38bdf8"
+              strokeWidth={3 + gemCharge * 5}
+              strokeDasharray="10 8"
+              opacity={0.5 + gemCharge * 0.45}
+            />
+            <line
+              x1="400"
+              y1="142"
+              x2="580"
+              y2="122"
+              stroke="#fef08a"
+              strokeWidth={1.5 + gemCharge * 2.5}
+              opacity={0.75}
+            />
+          </svg>
+          {['int', 'string', 'cout <<', ';', '{ }', 'return 0;'].map((tok, i) => {
+            const prog = ((t - 1.3) * 0.95 + i * 0.17) % 1;
+            const leftPct = 40 + prog * 18;
+            const arcY = Math.sin(prog * Math.PI) * 24;
+            const bottomPx = 46 + prog * 18 + arcY;
+            const opacity = prog < 0.12 ? prog / 0.12 : prog > 0.84 ? (1 - prog) / 0.16 : 1;
+            return (
+              <span
+                key={tok}
+                className="pointer-events-none absolute z-30 whitespace-nowrap rounded-sm border border-sky-300/80 bg-[#071a2f]/90 px-1.5 py-0.5 font-mono text-[9px] font-black text-amber-200 shadow-[0_0_10px_rgba(56,189,248,0.85)]"
+                style={{
+                  left: `${leftPct.toFixed(1)}%`,
+                  bottom: `calc(15.8% + ${Math.round(bottomPx)}px)`,
+                  transform: `translateX(-50%) scale(${(0.85 + Math.sin(prog * Math.PI) * 0.25).toFixed(2)})`,
+                  opacity,
+                }}
+              >
+                {tok}
+              </span>
+            );
+          })}
+        </>
       )}
 
       {/* Expanding Purification Shockwave Ring when Gem Activates */}
@@ -1073,7 +1096,7 @@ export function VictoryIncantationCutscene({
           }}
         >
           <img
-            src="/images/syntax-valley/prop-syntax-relic.png"
+            src="/images/syntax-valley/prop-syntax-relic.png?v=2"
             alt="Syntax Gem"
             draggable={false}
             className="h-14 w-auto object-contain"

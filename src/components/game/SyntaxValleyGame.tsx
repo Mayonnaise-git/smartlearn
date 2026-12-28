@@ -1732,7 +1732,11 @@ export function SyntaxValleyGame({
                           animState={isHelpingNpc || isPreparingAttack ? undefined : phys.heroState}
                           animFrame={isHelpingNpc || isPreparingAttack ? undefined : phys.heroAnimFrame}
                           facing={phys.heroFacing}
-                          hasSword={currentEncounter.kind === 'monster' || banditSwordDrawn}
+                          hasSword={
+                            currentEncounter.kind === 'monster' ||
+                            banditSwordDrawn ||
+                            scenePhase !== 'active'
+                          }
                           damageLevel={heroDamageLevel}
                           scale={2.05}
                         />

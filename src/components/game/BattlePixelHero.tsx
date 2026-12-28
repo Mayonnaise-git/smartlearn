@@ -227,14 +227,18 @@ function drawHeroStaticFrame(
   const drawY = CH - 158;
   ctx.drawImage(sprite, drawX, drawY, CHARACTER_SPRITE_SIZE, CHARACTER_SPRITE_SIZE);
 
-  // While sprinting armed in Realm 1, hold the full-size Arcane Blade naturally angled back in the pumping hand!
+  // While sprinting/walking armed in Realm 1, lock the Arcane Blade hilt directly inside the front pumping fist!
   if (hasSword && (state === 'RUN' || state === 'WALK')) {
     const bladeImg = getPropImage('/images/syntax-valley/prop-arcane-blade.png');
     if (bladeImg) {
+      const isPass = spritePose === 'run_pass1' || spritePose === 'run_pass2' || spritePose === 'walk2';
+      const handX = CW / 2 + (isPass ? 16 : 21);
+      const handY = CH - (isPass ? 65 : 69);
+      const tilt = state === 'RUN' ? (isPass ? 0.34 : 0.14) : isPass ? 0.28 : 0.16;
       ctx.save();
-      ctx.translate(CW / 2 + 12, CH - 62);
-      ctx.rotate(state === 'RUN' ? -0.35 : 0.15);
-      ctx.drawImage(bladeImg, -6, -46, 52, 52);
+      ctx.translate(handX, handY);
+      ctx.rotate(tilt);
+      ctx.drawImage(bladeImg, -8, -48, 54, 54);
       ctx.restore();
     }
   }
