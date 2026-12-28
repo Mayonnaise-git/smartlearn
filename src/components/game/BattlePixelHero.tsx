@@ -227,6 +227,18 @@ function drawHeroStaticFrame(
   const drawY = CH - 158;
   ctx.drawImage(sprite, drawX, drawY, CHARACTER_SPRITE_SIZE, CHARACTER_SPRITE_SIZE);
 
+  // While sprinting armed in Realm 1, hold the full-size Arcane Blade naturally angled back in the pumping hand!
+  if (hasSword && (state === 'RUN' || state === 'WALK')) {
+    const bladeImg = getPropImage('/images/syntax-valley/prop-arcane-blade.png');
+    if (bladeImg) {
+      ctx.save();
+      ctx.translate(CW / 2 + 12, CH - 62);
+      ctx.rotate(state === 'RUN' ? -0.35 : 0.15);
+      ctx.drawImage(bladeImg, -6, -46, 52, 52);
+      ctx.restore();
+    }
+  }
+
   // Luminous crescent slash arc VFX during combat attacks
   const isAttacking =
     state === 'SWING' || state === 'QUICK_SLICE' || state === 'JUMP_ATTACK';

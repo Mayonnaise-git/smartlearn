@@ -1714,7 +1714,10 @@ export function SyntaxValleyGame({
                   >
                     {(() => {
                       const isStationary = phys.heroState === 'IDLE' || phys.heroState === 'CASUAL';
-                      const isHelpingNpc = Boolean(feedback?.isCorrect && currentEncounter.kind === 'npc' && isStationary);
+                      const isNearNpc = phys.heroX >= ENEMY_HOME_X - 240;
+                      const isHelpingNpc = Boolean(
+                        feedback?.isCorrect && currentEncounter.kind === 'npc' && isStationary && isNearNpc
+                      );
                       const isPreparingAttack = Boolean(
                         !feedback &&
                           scenePhase === 'active' &&

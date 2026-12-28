@@ -685,8 +685,10 @@ export class SyntaxValleyPhysicsEngine {
 
   triggerHeroHurt(shocked = false, knockbackDir: 1 | -1 = -1) {
     this.pendingAction = null;
-    this.heroVx = knockbackDir * (shocked ? 120 : 210);
-    this.heroVy = shocked ? 140 : 190;
+    this.heroVx = knockbackDir * (shocked ? 85 : 115);
+    // Keep hero strictly grounded on the bridge when taking damage (no floating upward!)
+    this.heroVy = 0;
+    this.heroY = 0;
     this.setHeroState(shocked ? 'SHOCKED' : 'HURT', true);
     this.lockedStateDuration = shocked ? 0.82 : 0.56;
     this.addShake(shocked ? 8 : 6);
@@ -1347,17 +1349,18 @@ export class SyntaxValleyPhysicsEngine {
             sc.hopCount += 1;
             const remainingDist = Math.max(40, this.enemyX - targetX);
             const hopDx = remainingDist / (4 - sc.hopCount);
-            this.enemyVy = 360;
-            this.enemyVx = -hopDx * 2.6;
+            this.enemyVy = 320;
+            this.enemyVx = -Math.max(420, hopDx * 3.4);
             this.enemyScaleX = 0.82;
             this.enemyScaleY = 1.22;
             this.spawnDust(this.enemyX, 3, 1);
           }
-          if (!sc.hitFired && (this.enemyX <= targetX + 35 || sc.elapsed >= 0.48)) {
+          // Only trigger melee hit once monster physically reaches hero's front!
+          if (!sc.hitFired && (this.enemyX <= targetX + 28 || sc.elapsed >= 0.88)) {
             sc.hitFired = true;
             sc.onHit?.();
           }
-          if (sc.elapsed >= 0.92) sc.returning = true;
+          if (sc.hitFired && sc.elapsed >= 1.05) sc.returning = true;
         } else {
           const dx = this.enemyBaseX - this.enemyX;
           this.enemyVx += (Math.min(420, dx * 4) - this.enemyVx) * Math.min(1, dt * 10);
@@ -1374,9 +1377,9 @@ export class SyntaxValleyPhysicsEngine {
         if (!sc.returning) {
           const dx = targetX - this.enemyX;
           if (Math.abs(dx) > 16) {
-            this.enemyVx += (-640 - this.enemyVx) * Math.min(1, dt * 8);
+            this.enemyVx += (-820 - this.enemyVx) * Math.min(1, dt * 11);
             if (this.enemyY <= 0) {
-              this.enemyVy = 220;
+              this.enemyVy = 190;
               this.enemyTiltDeg = sc.hopCount % 2 === 0 ? -11 : 11;
               sc.hopCount += 1;
               this.addShake(2.2);
@@ -1385,12 +1388,13 @@ export class SyntaxValleyPhysicsEngine {
           } else {
             this.enemyVx = 0;
           }
-          if (!sc.hitFired && (this.enemyX <= targetX + 40 || sc.elapsed >= 0.42)) {
+          // Only trigger melee hit once troll physically reaches hero's front!
+          if (!sc.hitFired && (this.enemyX <= targetX + 28 || sc.elapsed >= 0.82)) {
             sc.hitFired = true;
             this.addShake(7.5);
             sc.onHit?.();
           }
-          if (sc.elapsed >= 0.96) sc.returning = true;
+          if (sc.hitFired && sc.elapsed >= 1.02) sc.returning = true;
         } else {
           const dx = this.enemyBaseX - this.enemyX;
           this.enemyVx += (Math.min(460, dx * 4.2) - this.enemyVx) * Math.min(1, dt * 10);
