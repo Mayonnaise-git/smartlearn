@@ -617,7 +617,7 @@ export function StudyHallView({
                   key={item.id}
                   type="button"
                   onClick={() => setSelectedScroll(item)}
-                  className="group relative aspect-[1054/674] w-full text-left transition duration-200 hover:-translate-y-1 focus:outline-none md:aspect-auto md:h-[180px] lg:h-[192px]"
+                  className="group relative min-h-[195px] aspect-[1054/674] w-full text-left transition duration-200 hover:-translate-y-1 focus:outline-none md:min-h-0 md:aspect-auto md:h-[180px] lg:h-[192px]"
                 >
                   {/* Authentic Transparent 16-bit Pixel-Art Parchment Scroll Frame */}
                   <img

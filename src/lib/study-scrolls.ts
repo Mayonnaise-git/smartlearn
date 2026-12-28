@@ -494,6 +494,29 @@ function mapDbRow(row: Record<string, unknown>): StudyScrollMaterial {
   };
 }
 
+function buildDefaultBlueprintScrolls(): StudyScrollMaterial[] {
+  const now = new Date().toISOString();
+  return getAllWeeklyBlueprints().map((bp, idx) => ({
+    id: `default-scroll-w${bp.releaseWeek}-${bp.materialType}-${idx}`,
+    subjectCode: 'CP1',
+    topicId: bp.topicId,
+    title: bp.title,
+    materialType: bp.materialType,
+    content: buildAiContentForTemplate(bp, { activeWeek: bp.releaseWeek }, false),
+    codeSnippet: bp.codeSnippet || null,
+    attachmentUrl: bp.attachmentUrl || null,
+    attachmentLabel: bp.attachmentLabel || null,
+    isPublished: true,
+    releaseWeek: bp.releaseWeek,
+    isAdvanceStudy: false,
+    isHeld: false,
+    authorId: null,
+    authorName: 'CITCS Faculty (SmartLearn Archive)',
+    createdAt: now,
+    updatedAt: now,
+  }));
+}
+
 export async function loadStudyScrollMaterials(options?: {
   topicId?: string;
   publishedOnly?: boolean;
@@ -513,7 +536,7 @@ export async function loadStudyScrollMaterials(options?: {
     }
 
     const { data, error } = await query;
-    if (!error && Array.isArray(data)) {
+    if (!error && Array.isArray(data) && data.length > 0) {
       const mapped = data.map((row) => mapDbRow(row as Record<string, unknown>));
       if (!options?.topicId && !options?.publishedOnly) {
         writeLocalMaterials(mapped);
@@ -521,10 +544,13 @@ export async function loadStudyScrollMaterials(options?: {
       return mapped;
     }
   } catch {
-    // Fall back to local cache when table is not yet migrated
+    // Fall back to local cache or built-in syllabus scrolls when table is empty / unmigrated
   }
 
   let local = readLocalMaterials();
+  if (local.length === 0) {
+    local = buildDefaultBlueprintScrolls();
+  }
   if (options?.topicId) {
     local = local.filter((m) => m.topicId === options.topicId);
   }
