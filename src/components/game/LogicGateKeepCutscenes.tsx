@@ -198,7 +198,7 @@ export function LogicGateIntroCutscene({
               >
                 <BattlePixelHero
                   config={characterConfig}
-                  pose={step === 1 ? 'cheer' : 'idle'}
+                  pose="idle"
                   facing={-1}
                   scale={heroScale(0.35)}
                   hasSword={false}
@@ -240,7 +240,7 @@ export function LogicGateIntroCutscene({
             >
               <BattlePixelHero
                 config={characterConfig}
-                pose="cheer"
+                pose="idle"
                 facing={-1}
                 scale={metrics.heroScaleForNormHeight(metrics.anchors.balcony.avatarHeightNorm)}
                 hasSword={false}
@@ -442,12 +442,12 @@ export function LogicGateDefeatCutscene({
                 />
               </div>
 
-              {/* Execution Courtyard Spectators Foreground Crowd (Citadel Halberd Guards & Cloaked Townsfolk) */}
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex justify-center overflow-hidden">
+              {/* Execution Courtyard Spectators Foreground Crowd — kept low along the bottom edge so the entire scaffold & Judge slam stay 100% visible! */}
+              <div className="pointer-events-none absolute inset-x-0 -bottom-[2%] z-30 flex h-[30%] justify-center overflow-hidden">
                 <img
-                  src="/images/logic-gate-keep/execution-spectators.webp"
+                  src="/images/logic-gate-keep/execution-spectators.webp?v=2"
                   alt="Citadel courtyard spectators and halberd guards"
-                  className="w-full max-w-[92%] h-auto object-contain object-bottom drop-shadow-[0_-4px_10px_rgba(0,0,0,0.85)]"
+                  className="h-full w-auto max-w-full object-contain object-bottom drop-shadow-[0_-3px_8px_rgba(0,0,0,0.85)]"
                   style={{ imageRendering: 'pixelated' }}
                 />
               </div>
@@ -634,11 +634,11 @@ export function LogicGateVictoryCutscene({
                 >
                   <BattlePixelHero
                     config={characterConfig}
-                    pose="cheer"
+                    pose={chantIndex >= 0 ? 'chant' : 'dance'}
                     facing={1}
                     scale={metrics.heroScaleForNormHeight(metrics.anchors.bridge.heroCutsceneHeightNorm)}
                     hasSword={false}
-                    hasStaff
+                    hasStaff={false}
                   />
                 </div>
               )}

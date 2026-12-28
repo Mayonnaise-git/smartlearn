@@ -951,15 +951,10 @@ export function VictoryIncantationCutscene({
   const isDancing = t >= 5.5;
 
   const heroX = isApproaching ? 18 + (t / 1.3) * 18 : 36;
-  const heroState: HeroAnimState = isApproaching
-    ? 'RUN'
-    : isDancing
-      ? 'DANCE'
-      : 'CHEER';
   const heroFrame = isApproaching
-    ? Math.floor(t * 11) % 6
+    ? Math.floor(t * 9) % 4
     : isDancing
-      ? Math.floor(t * 5) % 4
+      ? Math.floor(t * 3.5) % 2
       : Math.floor(t * 3) % 2;
 
   const incantationLine =
@@ -1121,9 +1116,9 @@ export function VictoryIncantationCutscene({
         {characterReady && (
           <BattlePixelHero
             config={characterConfig}
-            animState={heroState}
+            pose={isApproaching ? 'run' : isDancing ? 'dance' : 'chant'}
             animFrame={heroFrame}
-            hasSword={!isDancing}
+            hasSword={false}
             scale={2.05}
           />
         )}

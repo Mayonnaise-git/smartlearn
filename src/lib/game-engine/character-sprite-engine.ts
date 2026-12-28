@@ -20,6 +20,14 @@ export type CharacterSpritePose =
   | 'run_pass2'
   | 'inspect_pickup'
   | 'combat_prep'
+  | 'sword_idle'
+  | 'sword_atk1'
+  | 'sword_atk2'
+  | 'sword_atk3'
+  | 'staff_hold'
+  | 'chant'
+  | 'dance1'
+  | 'dance2'
   | 'cannon_reload'
   | 'cannon_whack'
   | 'push'
@@ -198,6 +206,14 @@ const BODY_ANCHORS: Record<Gender, Record<CharacterSpritePose, BodyAnchor>> = {
     run_pass2: { headCx: 78, headTopY: 28 },
     inspect_pickup: { headCx: 84, headTopY: 34 },
     combat_prep: { headCx: 82, headTopY: 34 },
+    sword_idle: { headCx: 68, headTopY: 28 },
+    sword_atk1: { headCx: 100, headTopY: 30 },
+    sword_atk2: { headCx: 52, headTopY: 34 },
+    sword_atk3: { headCx: 82, headTopY: 32 },
+    staff_hold: { headCx: 64, headTopY: 36 },
+    chant: { headCx: 70, headTopY: 32 },
+    dance1: { headCx: 76, headTopY: 32 },
+    dance2: { headCx: 80, headTopY: 30 },
     cannon_reload: { headCx: 78, headTopY: 32 },
     cannon_whack: { headCx: 79, headTopY: 32 },
     push: { headCx: 80, headTopY: 32 },
@@ -225,6 +241,14 @@ const BODY_ANCHORS: Record<Gender, Record<CharacterSpritePose, BodyAnchor>> = {
     run_pass2: { headCx: 78, headTopY: 28 },
     inspect_pickup: { headCx: 84, headTopY: 32 },
     combat_prep: { headCx: 84, headTopY: 32 },
+    sword_idle: { headCx: 66, headTopY: 28 },
+    sword_atk1: { headCx: 100, headTopY: 30 },
+    sword_atk2: { headCx: 54, headTopY: 34 },
+    sword_atk3: { headCx: 84, headTopY: 32 },
+    staff_hold: { headCx: 64, headTopY: 36 },
+    chant: { headCx: 72, headTopY: 32 },
+    dance1: { headCx: 74, headTopY: 32 },
+    dance2: { headCx: 80, headTopY: 30 },
     cannon_reload: { headCx: 78, headTopY: 30 },
     cannon_whack: { headCx: 80, headTopY: 32 },
     push: { headCx: 82, headTopY: 34 },
@@ -271,6 +295,14 @@ const ALL_POSES: CharacterSpritePose[] = [
   'run_pass2',
   'inspect_pickup',
   'combat_prep',
+  'sword_idle',
+  'sword_atk1',
+  'sword_atk2',
+  'sword_atk3',
+  'staff_hold',
+  'chant',
+  'dance1',
+  'dance2',
   'cannon_reload',
   'cannon_whack',
   'push',
@@ -287,7 +319,7 @@ const ALL_POSES: CharacterSpritePose[] = [
 ];
 
 // Cache-busting version string so browsers immediately pick up crisp 160x160 lossless WebPs
-const ASSET_V = 'v7';
+const ASSET_V = 'v8';
 
 const imageCache = new Map<string, HTMLImageElement>();
 const compositeCache = new Map<string, HTMLCanvasElement>();

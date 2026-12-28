@@ -24,6 +24,7 @@ export type BattleHeroPose =
   | 'quick_slice'
   | 'combat_prep'
   | 'inspect_pickup'
+  | 'chant'
   | 'hurt'
   | 'shocked'
   | 'cheer'
@@ -39,6 +40,7 @@ type InternalHeroAnimState =
   | HeroAnimState
   | 'COMBAT_PREP'
   | 'INSPECT_PICKUP'
+  | 'CHANT'
   | 'KNEEL_WEEP'
   | 'HELP_NPC'
   | 'PUSH'
@@ -91,6 +93,8 @@ function mapPoseToAnimState(pose: BattleHeroPose): InternalHeroAnimState {
       return 'COMBAT_PREP';
     case 'inspect_pickup':
       return 'INSPECT_PICKUP';
+    case 'chant':
+      return 'CHANT';
     case 'hurt':
       return 'HURT';
     case 'shocked':
@@ -119,7 +123,12 @@ function mapPoseToAnimState(pose: BattleHeroPose): InternalHeroAnimState {
 // True 4-frame alternating sprint cycle (Right Contact -> Passing A -> Left Contact -> Passing B)
 const RUN_CYCLE: CharacterSpritePose[] = ['run1', 'run_pass1', 'run2', 'run_pass2'];
 
-function resolveSpritePose(state: InternalHeroAnimState, frame: number): CharacterSpritePose {
+function resolveSpritePose(
+  state: InternalHeroAnimState,
+  frame: number,
+  hasSword: boolean,
+  hasStaff: boolean
+): CharacterSpritePose {
   switch (state) {
     case 'WALK':
       return frame % 2 === 0 ? 'walk1' : 'walk2';
@@ -131,27 +140,32 @@ function resolveSpritePose(state: InternalHeroAnimState, frame: number): Charact
     case 'INSPECT_PICKUP':
       return 'inspect_pickup';
     case 'COMBAT_PREP':
-      return 'combat_prep';
+      return hasSword ? 'sword_idle' : 'combat_prep';
     case 'PICKUP':
-      return frame === 0 ? 'inspect_pickup' : frame === 1 ? 'pull_lever' : 'slash_high';
+      return frame === 0 ? 'inspect_pickup' : frame === 1 ? 'pull_lever' : 'sword_idle';
     case 'SWING': {
+      // Attack 1: Powerful Overhead Cleave -> Low Sweeping Slash
       const f = frame % 5;
-      if (f === 0) return 'slash_high';
-      if (f === 1 || f === 2) return 'slash_low';
-      return 'action';
+      if (f === 0) return hasSword ? 'sword_atk1' : 'slash_high';
+      if (f === 1 || f === 2) return hasSword ? 'sword_atk3' : 'slash_low';
+      return hasSword ? 'sword_idle' : 'action';
     }
     case 'QUICK_SLICE': {
+      // Attack 2: Snappy Forward Lunge Thrust
       const f = frame % 5;
-      if (f === 0) return 'combat_prep';
-      if (f === 1 || f === 2) return 'slash_low';
-      return 'slash_high';
+      if (f === 0) return hasSword ? 'sword_idle' : 'combat_prep';
+      if (f === 1 || f === 2) return hasSword ? 'sword_atk2' : 'slash_low';
+      return hasSword ? 'sword_atk3' : 'slash_high';
     }
     case 'JUMP_ATTACK': {
+      // Attack 3: Aerial Overhead Cleave -> Sweeping Slash
       const f = frame % 5;
       if (f === 0) return 'jump';
-      if (f === 1) return 'slash_high';
-      return 'slash_low';
+      if (f === 1) return hasSword ? 'sword_atk1' : 'slash_high';
+      return hasSword ? 'sword_atk3' : 'slash_low';
     }
+    case 'CHANT':
+      return 'chant';
     case 'HURT':
     case 'SHOCKED':
       return 'hurt';
@@ -165,11 +179,14 @@ function resolveSpritePose(state: InternalHeroAnimState, frame: number): Charact
     case 'CANNON_FIRE':
       return 'cannon_fire';
     case 'CHEER':
+      return hasStaff ? 'staff_hold' : 'cheer';
     case 'DANCE':
-      return 'cheer';
+      return frame % 2 === 0 ? 'dance1' : 'dance2';
     case 'SHEEPISH':
       return 'sheepish';
     default:
+      if (hasStaff) return 'staff_hold';
+      if (hasSword && state !== 'CASUAL') return 'sword_idle';
       return 'idle';
   }
 }
@@ -187,7 +204,7 @@ function drawHeroStaticFrame(
   damageLevel: 0 | 1 | 2 | 3,
   hasStaff: boolean
 ) {
-  const spritePose = resolveSpritePose(state, frame);
+  const spritePose = resolveSpritePose(state, frame, hasSword, hasStaff);
   // In active combat / realms, keep alert combat-ready idle (never stuck in Wardrobe crossed-arms Focused pose!)
   const sprite = getCompositeCharacterCanvas(config, spritePose, state === 'CASUAL');
   // Never clear canvas to blank while a pose sprite is still loading!
@@ -205,74 +222,14 @@ function drawHeroStaticFrame(
   ctx.restore();
 
   // Draw the razor-sharp 160x160 16-bit composited character at exact integer pixel coordinates!
+  // Full-size Arcane Blade & Arcane Logic Staff are baked directly into sword_idle/atk1-3 & staff_hold (ZERO floating overlays!)
   const drawX = Math.round((CW - CHARACTER_SPRITE_SIZE) / 2);
   const drawY = CH - 158;
   ctx.drawImage(sprite, drawX, drawY, CHARACTER_SPRITE_SIZE, CHARACTER_SPRITE_SIZE);
 
-  // Weapon / Staff overlay locked tightly to the actual hand grip (NEVER floating in thin air!)
+  // Luminous crescent slash arc VFX during combat attacks
   const isAttacking =
     state === 'SWING' || state === 'QUICK_SLICE' || state === 'JUMP_ATTACK';
-  const showWeapon =
-    (hasSword || hasStaff) &&
-    state !== 'CASUAL' &&
-    state !== 'SHEEPISH' &&
-    state !== 'INSPECT_PICKUP' &&
-    state !== 'PICKUP' &&
-    state !== 'SHOCKED' &&
-    state !== 'HURT' &&
-    state !== 'KNEEL_WEEP' &&
-    state !== 'HELP_NPC' &&
-    state !== 'PUSH' &&
-    state !== 'PULL_LEVER' &&
-    state !== 'CANNON_FIRE' &&
-    state !== 'CHEER' &&
-    state !== 'DANCE';
-
-  if (showWeapon) {
-    const weaponImg = hasStaff
-      ? getPropImage('/images/logic-gate-keep/prop-arcane-staff.webp')
-      : getPropImage('/images/syntax-valley/prop-arcane-blade.png');
-
-    if (weaponImg) {
-      ctx.save();
-      ctx.translate(CW / 2, CH - 4);
-      if (spritePose === 'slash_high') {
-        // Locked directly into the raised fist (x=-34, y=-98)
-        ctx.translate(-34, -98);
-        ctx.rotate(-0.55);
-        const wSz = hasStaff ? 64 : 56;
-        ctx.drawImage(weaponImg, -10, -wSz + 14, wSz, wSz);
-      } else if (spritePose === 'slash_low') {
-        // Locked directly into the forward-thrusting fist (x=32, y=-68)
-        ctx.translate(32, -68);
-        ctx.rotate(1.18);
-        const wSz = hasStaff ? 64 : 58;
-        ctx.drawImage(weaponImg, -8, -wSz + 12, wSz, wSz);
-      } else if (spritePose === 'combat_prep') {
-        // Locked directly into both poised hands at waist/chest ready to cleave!
-        ctx.translate(6, -54);
-        ctx.rotate(0.42);
-        const wSz = hasStaff ? 60 : 52;
-        ctx.drawImage(weaponImg, -8, -wSz + 12, wSz, wSz);
-      } else if (isAttacking) {
-        const f = frame % 5;
-        const swingAngle = f === 0 ? -1.0 : f === 1 ? -0.1 : f === 2 ? 0.85 : 0.45;
-        ctx.translate(22, -68);
-        ctx.rotate(swingAngle);
-        const wSz = hasStaff ? 62 : 54;
-        ctx.drawImage(weaponImg, -8, -wSz + 12, wSz, wSz);
-      } else {
-        // Locked snugly inside the right hanging fist (x=14, y=-48) — zero floating gap!
-        ctx.translate(14, -48);
-        ctx.rotate(hasStaff ? 0.14 : 0.32);
-        const wSz = hasStaff ? 54 : 42;
-        ctx.drawImage(weaponImg, -6, -wSz + 10, wSz, wSz);
-      }
-      ctx.restore();
-    }
-  }
-
-  // Luminous crescent slash arc VFX during combat attacks
   if (isAttacking && (frame % 5 === 1 || frame % 5 === 2)) {
     ctx.save();
     ctx.translate(CW / 2, CH - 4);
@@ -280,7 +237,7 @@ function drawHeroStaticFrame(
     ctx.lineWidth = frame % 5 === 1 ? 7 : 5;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.arc(30, -76, 42, -Math.PI * 0.48, Math.PI * 0.42);
+    ctx.arc(36, -74, 44, -Math.PI * 0.48, Math.PI * 0.42);
     ctx.stroke();
     ctx.restore();
   }
@@ -380,13 +337,13 @@ export function BattlePixelHero({
           : 4;
     const speedSec =
       resolvedState === 'RUN'
-        ? 0.095
+        ? 0.12
         : resolvedState === 'WALK'
-          ? 0.145
+          ? 0.16
           : resolvedState === 'DANCE'
-            ? 0.21
+            ? 0.28
             : resolvedState === 'SWING' || resolvedState === 'QUICK_SLICE'
-              ? 0.11
+              ? 0.115
               : 0.36;
 
     const redrawIfNeeded = (activeFrame: number, force = false) => {
@@ -495,18 +452,22 @@ export function BattlePixelHero({
           ty = 5;
           sy = 0.92 + sob * 0.02;
           sx = 1.05 - sob * 0.016;
+        } else if (resolvedState === 'CHANT') {
+          // Grounded mystical spell-chanting pulse — feet planted, zero floating!
+          const pulse = Math.sin(tSec * 3.8);
+          sy = 1 + pulse * 0.014;
+          sx = 1 - pulse * 0.01;
         } else if (resolvedState === 'CHEER') {
-          const hop = Math.max(0, Math.sin(tSec * 7.2));
-          ty = -hop * 5.5;
-          sy = 1 + (hop - 0.35) * 0.075;
-          sx = 1 - (hop - 0.35) * 0.06;
+          // Grounded still celebration — ZERO bouncing off the floor!
+          const breath = Math.sin(tSec * 2.4);
+          sy = 1 + breath * 0.012;
+          sx = 1 - breath * 0.01;
         } else if (resolvedState === 'DANCE') {
-          const groove = Math.sin(tSec * 8.2);
-          const hop = Math.abs(groove);
-          ty = -hop * 4.0;
-          sy = 1 + (hop - 0.4) * 0.075;
-          sx = 1 - (hop - 0.4) * 0.06;
-          rotDeg = groove * 3.0;
+          // Grounded rhythmic 2-beat dance — feet stay planted!
+          const groove = Math.sin(tSec * 5.2);
+          sy = 1 + Math.abs(groove) * 0.018;
+          sx = 1 - Math.abs(groove) * 0.014;
+          rotDeg = groove * 1.4;
         }
 
         const dirX = facing === -1 ? -1 : 1;

@@ -758,18 +758,22 @@ export function LoopingLabyrinthStage({
         </div>
       )}
 
-      {/* Left Watchtower Rooftop: Swordless Cannon Operator Avatar — ALWAYS strictly in front of cannon breech (zIndex +12), freezes & inverts during Time Stop */}
+      {/* Left Watchtower Rooftop: Cannon Operator Avatar — positioned BEHIND the Chrono-Cannon breech (never overlaying the barrel/wheels!), stepping up smoothly when reloading or fixing a 2.5s jam */}
       <div
         className="pointer-events-none absolute -translate-x-1/2 -translate-y-full"
         style={{
-          left: `${activeOperatorX + 2.8}%`,
+          left: `${activeOperatorX}%`,
           top: `${anchors.operatorPos.y}%`,
-          zIndex: Math.round(anchors.cannonPos.y * 10) + 12,
+          zIndex: Math.round(anchors.cannonPos.y * 10) - 2,
           transform: isFleeing
             ? 'translate(-260%, -100%) scaleX(-1)'
-            : 'translate(-50%, -100%)',
+            : sim.cannonJamTimerSec > 0 || reserveReloadActive || heroRearmingCannon || sim.operatorState === 'reloading'
+              ? 'translate(calc(-50% + 10px), -100%)'
+              : 'translate(-50%, -100%)',
           opacity: isFleeing ? 0 : 1,
-          transition: isFleeing ? 'transform 700ms ease-in, opacity 700ms ease-in' : undefined,
+          transition: isFleeing
+            ? 'transform 700ms ease-in, opacity 700ms ease-in'
+            : 'transform 240ms ease-out',
           filter: isTimeStopped
             ? timeStopFilter
             : showGodCannon

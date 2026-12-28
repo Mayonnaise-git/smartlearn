@@ -659,16 +659,16 @@ export function LogicGateKeepGame({
     ) {
       return {
         leftPct: (b.centerX - 0.01) * 100,
-        pose: 'cheer',
+        pose: machineState === 'boss_hit1' ? 'idle' : 'chant',
         facing: -1,
-        showStaff: true,
+        showStaff: machineState === 'boss_hit1',
         activeLever: 'none',
       };
     }
     if (machineState === 'ally_lever' || machineState === 'ally_walking_in') {
-      // Stand beside the Golden Lever (inner-right, facing left) so the lever stays 100% visible while pulled!
+      // Stand right beside the Golden Lever (0.464 + 0.018 = 0.482, facing left) without crossing to Red Lever!
       return {
-        leftPct: (b.goldenLeverX + 0.085) * 100,
+        leftPct: (b.goldenLeverX + 0.018) * 100,
         pose: 'pull_lever',
         facing: -1,
         showStaff: false,
@@ -680,7 +680,7 @@ export function LogicGateKeepGame({
       machineState === 'wrong_monster_entering'
     ) {
       return {
-        leftPct: (b.goldenLeverX + 0.085) * 100,
+        leftPct: (b.goldenLeverX + 0.018) * 100,
         pose: machineState === 'wrong_monster_entering' ? 'shocked' : 'pull_lever',
         facing: -1,
         showStaff: false,
@@ -693,9 +693,9 @@ export function LogicGateKeepGame({
       machineState === 'wrong_ally_lever' ||
       machineState === 'wrong_ally_falling'
     ) {
-      // Stand beside the Red Lever (inner-left, facing right) so the lever stays 100% visible while pulled!
+      // Stand right beside the Red Lever (0.536 - 0.018 = 0.518, facing right) without blocking it!
       return {
-        leftPct: (b.redLeverX - 0.085) * 100,
+        leftPct: (b.redLeverX - 0.018) * 100,
         pose: 'pull_lever',
         facing: 1,
         showStaff: false,
