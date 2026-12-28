@@ -160,19 +160,20 @@ export function PixelCharacter({
       if (!el) return;
       const t = (now - startRef.current) / 1000;
 
-      const breath = Math.sin(t * 2.4);
-      const amp = variant === 'full' ? 0.02 : 0.012;
+      // Calm, barely-there natural RPG breathing (no wriggling worm!)
+      const breath = Math.sin(t * 1.55);
+      const amp = variant === 'full' ? 0.007 : 0.005;
       let scaleY = 1 + breath * amp;
-      let scaleX = 1 - breath * amp * 0.82;
+      let scaleX = 1 - breath * amp * 0.65;
 
       // Soft elastic jelly pop when customization options change
       if (popStartRef.current > 0) {
         const dtPop = (now - popStartRef.current) / 1000;
-        if (dtPop >= 0 && dtPop < 0.42) {
-          const decay = Math.exp(-dtPop * 8.0);
-          const wave = Math.sin(dtPop * 24) * 0.075 * decay;
+        if (dtPop >= 0 && dtPop < 0.38) {
+          const decay = Math.exp(-dtPop * 8.5);
+          const wave = Math.sin(dtPop * 22) * 0.055 * decay;
           scaleY += wave;
-          scaleX -= wave * 0.85;
+          scaleX -= wave * 0.8;
         }
       }
 

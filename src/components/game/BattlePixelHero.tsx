@@ -331,9 +331,9 @@ export function BattlePixelHero({
         let rotDeg = 0;
 
         if (resolvedState === 'IDLE' || resolvedState === 'CASUAL') {
-          const breath = Math.sin(tSec * 2.5);
-          sy = 1 + breath * 0.022;
-          sx = 1 - breath * 0.018;
+          const breath = Math.sin(tSec * 1.55);
+          sy = 1 + breath * 0.008;
+          sx = 1 - breath * 0.006;
         } else if (resolvedState === 'SHEEPISH') {
           const breath = Math.sin(tSec * 3.0);
           sy = 1 + breath * 0.018;

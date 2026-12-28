@@ -127,9 +127,9 @@ export function CannonOperatorAvatar({
       let sy = 1;
 
       if (state === 'idle') {
-        const breath = Math.sin(t * 2.5);
-        sy = 1 + breath * 0.02;
-        sx = 1 - breath * 0.016;
+        const breath = Math.sin(t * 1.55);
+        sy = 1 + breath * 0.008;
+        sx = 1 - breath * 0.006;
       } else if (isWinding) {
         const crankWave = Math.sin(crankCycle);
         tx = 3 + Math.cos(crankCycle) * 2.2;

@@ -9,6 +9,9 @@ import type {
 
 export type CharacterSpritePose =
   | 'idle'
+  | 'cheerful'
+  | 'focused'
+  | 'cool'
   | 'walk1'
   | 'walk2'
   | 'sheepish'
@@ -170,6 +173,9 @@ interface HairAnchor {
 const BODY_ANCHORS: Record<Gender, Record<CharacterSpritePose, BodyAnchor>> = {
   male: {
     idle: { headCx: 80, headTopY: 28 },
+    cheerful: { headCx: 80, headTopY: 28 },
+    focused: { headCx: 80, headTopY: 28 },
+    cool: { headCx: 80, headTopY: 28 },
     walk1: { headCx: 80, headTopY: 28 },
     walk2: { headCx: 80, headTopY: 28 },
     sheepish: { headCx: 76, headTopY: 28 },
@@ -180,6 +186,9 @@ const BODY_ANCHORS: Record<Gender, Record<CharacterSpritePose, BodyAnchor>> = {
   },
   female: {
     idle: { headCx: 80, headTopY: 28 },
+    cheerful: { headCx: 80, headTopY: 28 },
+    focused: { headCx: 80, headTopY: 28 },
+    cool: { headCx: 80, headTopY: 28 },
     walk1: { headCx: 78, headTopY: 28 },
     walk2: { headCx: 78, headTopY: 28 },
     sheepish: { headCx: 76, headTopY: 28 },
@@ -209,6 +218,9 @@ const HAIR_ANCHORS: Record<Gender, Record<string, HairAnchor>> = {
 
 const ALL_POSES: CharacterSpritePose[] = [
   'idle',
+  'cheerful',
+  'focused',
+  'cool',
   'walk1',
   'walk2',
   'sheepish',
@@ -219,7 +231,7 @@ const ALL_POSES: CharacterSpritePose[] = [
 ];
 
 // Cache-busting version string so browsers immediately pick up crisp 160x160 lossless WebPs
-const ASSET_V = 'v3';
+const ASSET_V = 'v4';
 
 const imageCache = new Map<string, HTMLImageElement>();
 const compositeCache = new Map<string, HTMLCanvasElement>();
@@ -268,11 +280,13 @@ export function preloadCharacterSprites(config: CharacterConfig): void {
   }
 }
 
-/** Preloads both genders' idle poses and all 10 hair overlays for instant 0ms Wardrobe switching (zero flicker). */
+/** Preloads both genders' idle/expression poses and all 10 hair overlays for instant 0ms Wardrobe switching (zero flicker). */
 export function preloadAllWardrobeSprites(): void {
   if (typeof window === 'undefined') return;
   for (const gender of ['male', 'female'] as const) {
-    loadImg(`/images/character/${gender}/idle.webp?${ASSET_V}`);
+    for (const pose of ['idle', 'cheerful', 'focused', 'cool'] as const) {
+      loadImg(`/images/character/${gender}/${pose}.webp?${ASSET_V}`);
+    }
     for (const [style, anchor] of Object.entries(HAIR_ANCHORS[gender])) {
       loadImg(`/images/character/hair/${gender}/${style}.webp?${ASSET_V}`);
       if (anchor.hasBackLayer) {
@@ -315,8 +329,10 @@ function tintBodyCanvas(
   const ramp = SKIN_RAMPS[skinTone] ?? SKIN_RAMPS.medium_light;
   const browColor = (HAIR_RAMPS[hairColor] ?? HAIR_RAMPS.black).shadow;
   const iris = EYE_COLORS[eyeColor] ?? EYE_COLORS.dark;
-  const tintEyes = eyeColor !== 'dark' && (pose === 'idle' || pose === 'walk1' || pose === 'walk2');
-  const tintBrows = pose === 'idle' || pose === 'walk1' || pose === 'walk2';
+  const tintEyes =
+    eyeColor !== 'dark' &&
+    (pose === 'idle' || pose === 'focused' || pose === 'walk1' || pose === 'walk2');
+  const tintBrows = pose === 'idle' || pose === 'focused' || pose === 'walk1' || pose === 'walk2';
 
   // Exact pixel-mapped face regions on 160x160 sprites:
   // Eyebrows: dy = 18..21  |  Top Eyelash: dy = 24..25  |  Iris/Pupil: dy = 26..31
@@ -556,11 +572,17 @@ export function getCompositeCharacterCanvas(
   const eyeColor: EyeColor = config.eyeColor || 'dark';
   const expression: Expression = config.expression || 'classic';
 
-  const key = `${gender}|${pose}|${skinTone}|${hairStyle}|${hairColor}|${eyeColor}|${expression}`;
+  // Resolve dedicated expression pose sprite when standing idle!
+  const resolvedPose: CharacterSpritePose =
+    pose === 'idle' && (expression === 'cheerful' || expression === 'focused' || expression === 'cool')
+      ? expression
+      : pose;
+
+  const key = `${gender}|${resolvedPose}|${skinTone}|${hairStyle}|${hairColor}|${eyeColor}|${expression}`;
   const cached = compositeCache.get(key);
   if (cached) return cached;
 
-  const bodyImg = loadImg(`/images/character/${gender}/${pose}.webp?${ASSET_V}`);
+  const bodyImg = loadImg(`/images/character/${gender}/${resolvedPose}.webp?${ASSET_V}`);
   const hairImg = loadImg(`/images/character/hair/${gender}/${hairStyle}.webp?${ASSET_V}`);
   const hairAnchor = HAIR_ANCHORS[gender][hairStyle];
   const backHairImg = hairAnchor?.hasBackLayer
@@ -571,7 +593,7 @@ export function getCompositeCharacterCanvas(
     return null;
   }
 
-  const bodyAnchor = BODY_ANCHORS[gender][pose];
+  const bodyAnchor = BODY_ANCHORS[gender][resolvedPose];
   const hairDx = bodyAnchor.headCx - hairAnchor.anchorCx + hairAnchor.offsetX;
   const hairDy = bodyAnchor.headTopY - hairAnchor.anchorTopY + hairAnchor.offsetY;
 
@@ -588,31 +610,19 @@ export function getCompositeCharacterCanvas(
     ctx.drawImage(tintedBack, hairDx, hairDy);
   }
 
-  // 2. Skin-tinted, brow-synced & iris-tinted body pose
+  // 2. Skin-tinted, brow-synced & iris-tinted body pose (includes authentic cheerful/focused/cool poses!)
   const tintedBody = tintBodyCanvas(
     bodyImg,
     skinTone,
     eyeColor,
     hairColor,
-    pose,
+    resolvedPose,
     bodyAnchor.headCx,
     bodyAnchor.headTopY
   );
   ctx.drawImage(tintedBody, 0, 0);
 
-  // 3. Facial expression overlay on neutral/walk poses (drawn beneath front bangs!)
-  if (pose === 'idle' || pose === 'walk1' || pose === 'walk2') {
-    applyFacialExpression(
-      ctx,
-      expression,
-      skinTone,
-      hairColor,
-      bodyAnchor.headCx,
-      bodyAnchor.headTopY
-    );
-  }
-
-  // 4. Hair-tinted front hairpiece locked to head anchor
+  // 3. Hair-tinted front hairpiece locked to head anchor
   const tintedHair = tintHairCanvas(hairImg, hairColor);
   ctx.drawImage(tintedHair, hairDx, hairDy);
 
