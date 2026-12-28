@@ -731,7 +731,7 @@ export function ArrayApothecaryIntroCutscene({
   const [countIn, setCountIn] = useState<number | null>(null);
   const startedRef = useRef(false);
 
-  // Start calm, silky-smooth walk on first paint (10% -> 53% over 3.1s) and arrive at desk
+  // Start calm, steady constant-speed library walk on first paint (10% -> 53% over 5.2s linear)
   useEffect(() => {
     let raf2 = 0;
     const raf1 = requestAnimationFrame(() => {
@@ -744,7 +744,7 @@ export function ArrayApothecaryIntroCutscene({
     }, 320);
     const arriveTimer = window.setTimeout(() => {
       setPhase((prev) => (prev === 'walk_in' ? 'brief_0' : prev));
-    }, 3200);
+    }, 5250);
     return () => {
       cancelAnimationFrame(raf1);
       cancelAnimationFrame(raf2);
@@ -759,7 +759,7 @@ export function ArrayApothecaryIntroCutscene({
     setPhase('depart');
     apothecaryAudio.unlock();
     apothecaryAudio.playOvertureArpeggio();
-    const beatMs = Math.max(460, Math.round((60000 / tierCfg.bpm) * 0.95));
+    const beatMs = Math.max(680, Math.round((60000 / tierCfg.bpm) * 1.15));
     setCountIn(1);
     apothecaryAudio.playCountInTick(true);
     window.setTimeout(() => {
@@ -888,7 +888,7 @@ export function ArrayApothecaryIntroCutscene({
           style={{ imageRendering: 'pixelated' }}
         />
 
-        {/* Layer 20: Player's Live Customized 16-bit Adventurer (UNARMED!) walking smoothly archway -> desk -> organ door */}
+        {/* Layer 20: Player's Live Customized 16-bit Adventurer (UNARMED!) walking at steady calm pace */}
         <div
           className="pointer-events-none absolute z-20 flex items-end justify-center"
           style={{
@@ -898,9 +898,9 @@ export function ArrayApothecaryIntroCutscene({
             willChange: 'left',
             transition:
               phase === 'walk_in'
-                ? 'left 3.1s cubic-bezier(0.22, 0.05, 0.28, 1)'
+                ? 'left 5.2s linear'
                 : phase === 'depart'
-                  ? 'left 2.3s cubic-bezier(0.32, 0.05, 0.25, 1)'
+                  ? 'left 3.0s linear'
                   : 'left 0.45s ease-out',
           }}
         >
@@ -910,9 +910,53 @@ export function ArrayApothecaryIntroCutscene({
             facing={1}
             hasSword={false}
             scale={1.32}
-            frameSpeedMultiplier={1.45}
+            frameSpeedMultiplier={1.9}
           />
         </div>
+
+        {/* On-Screen Speech Bubble right beside the Grand Archivist (eyes stay on the scene!) */}
+        {phase !== 'walk_in' && phase !== 'depart' && (
+          <div
+            className="absolute z-30 w-[44%] max-w-md rounded-sm border-2 border-amber-300/90 bg-[#070d20]/94 px-3.5 py-2.5 shadow-[0_8px_24px_rgba(0,0,0,0.78)] backdrop-blur-[2px]"
+            style={{ right: '40.5%', top: '17%' }}
+          >
+            {/* Right-pointing tail toward Grand Archivist behind her desk */}
+            <div
+              className="pointer-events-none absolute -right-[9px] top-1/2 h-3.5 w-3.5 -translate-y-1/2 rotate-45 border-r-2 border-t-2 border-amber-300/90 bg-[#070d20]"
+            />
+            <div className="flex items-center justify-between gap-2">
+              <span className="rounded-sm border border-amber-400/65 bg-amber-950/80 px-1.5 py-0.5 font-mono text-[9px] font-black uppercase tracking-widest text-amber-200">
+                {currentDialogue.speaker}
+              </span>
+              <span className="font-mono text-[9px] text-indigo-300/80">
+                {phase === 'brief_1' ? '2 / 2' : '1 / 2'}
+              </span>
+            </div>
+            <p className="mt-1.5 text-[11px] sm:text-xs leading-snug text-indigo-100">
+              &ldquo;{currentDialogue.text}&rdquo;
+            </p>
+            <div className="mt-2 flex items-center justify-end gap-2">
+              {phase === 'brief_0' ? (
+                <button
+                  type="button"
+                  onClick={handleAdvance}
+                  className="inline-flex items-center gap-1 rounded-sm border-2 border-amber-300 bg-amber-400 px-3 py-1 text-[10px] font-black uppercase tracking-wider text-amber-950 shadow-[0_2px_0_#78350f] transition hover:bg-amber-300 active:translate-y-0.5"
+                >
+                  Next <ChevronRight size={12} />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleRaiseBaton}
+                  disabled={countIn !== null}
+                  className="inline-flex items-center gap-1 rounded-sm border-2 border-amber-300 bg-amber-400 px-3.5 py-1 text-[10px] font-black uppercase tracking-wider text-amber-950 shadow-[0_2px_0_#78350f] transition hover:bg-amber-300 active:translate-y-0.5 disabled:opacity-60"
+                >
+                  <Play size={11} className="fill-amber-950" /> Enter Organ Room
+                </button>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Ambient floating library dust motes */}
         <GrandLibraryAmbientMotes />
@@ -963,44 +1007,6 @@ export function ArrayApothecaryIntroCutscene({
             </div>
           </div>
         )}
-      </div>
-
-      {/* Grand Library Dialogue & Action Bar */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-t-2 border-amber-400/50 bg-[#070d20] px-4 py-3.5">
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <span className="rounded-sm border border-amber-400/60 bg-amber-950/75 px-2 py-0.5 font-mono text-[10px] font-black uppercase tracking-widest text-amber-200">
-              {currentDialogue.speaker}
-            </span>
-            <span className="font-mono text-[10px] text-indigo-300/80">
-              {phase === 'brief_1' ? '2 / 2' : '1 / 2'}
-            </span>
-          </div>
-          <p className="mt-1.5 text-xs sm:text-sm leading-relaxed text-indigo-100">
-            &ldquo;{currentDialogue.text}&rdquo;
-          </p>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-2 self-end sm:self-center">
-          {phase !== 'brief_1' && phase !== 'depart' ? (
-            <button
-              type="button"
-              onClick={handleAdvance}
-              className="inline-flex items-center gap-1.5 rounded-sm border-2 border-amber-300 bg-amber-400 px-4 py-2 text-xs font-black uppercase tracking-wider text-amber-950 shadow-[0_3px_0_#78350f] transition hover:bg-amber-300 active:translate-y-0.5"
-            >
-              Next <ChevronRight size={14} />
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={handleRaiseBaton}
-              disabled={countIn !== null}
-              className="inline-flex items-center gap-1.5 rounded-sm border-2 border-amber-300 bg-amber-400 px-5 py-2 text-xs font-black uppercase tracking-wider text-amber-950 shadow-[0_3px_0_#78350f] transition hover:bg-amber-300 active:translate-y-0.5 disabled:opacity-60"
-            >
-              <Play size={14} className="fill-amber-950" /> Enter Organ Room
-            </button>
-          )}
-        </div>
       </div>
     </div>
   );
@@ -1401,7 +1407,7 @@ export function ArrayApothecaryDefeatCutscene({
             willChange: 'left',
             transition:
               phase === 'exit_walk'
-                ? 'left 2.4s cubic-bezier(0.22, 0.05, 0.28, 1)'
+                ? 'left 2.8s linear'
                 : phase === 'shout'
                   ? 'left 0.25s cubic-bezier(0.22, 1, 0.36, 1)'
                   : 'left 0.45s ease-out',
@@ -1414,7 +1420,7 @@ export function ArrayApothecaryDefeatCutscene({
             facing={-1}
             hasSword={false}
             scale={1.32}
-            frameSpeedMultiplier={1.5}
+            frameSpeedMultiplier={1.85}
           />
         </div>
 
@@ -1438,114 +1444,111 @@ export function ArrayApothecaryDefeatCutscene({
           </button>
         )}
 
-        {/* Dramatic Comic Shout Callout right above the Archivist's desk on Shout */}
+        {/* On-Screen Speech Bubbles right beside the Grand Archivist / Adventurer */}
+        {phase === 'confess' && (
+          <div
+            className="absolute z-30 w-[40%] max-w-sm rounded-sm border-2 border-sky-300/85 bg-[#070d20]/94 px-3 py-2 shadow-[0_8px_22px_rgba(0,0,0,0.78)]"
+            style={{ right: '40.5%', top: '18%' }}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="rounded-sm border border-sky-400/65 bg-sky-950/80 px-1.5 py-0.5 font-mono text-[9px] font-black uppercase tracking-widest text-sky-200">
+                You
+              </span>
+              <button
+                type="button"
+                onClick={handleNextBeat}
+                className="inline-flex items-center gap-0.5 rounded-sm border border-amber-300 bg-amber-400 px-2 py-0.5 font-mono text-[9px] font-black uppercase text-amber-950 hover:bg-amber-300"
+              >
+                Next <ChevronRight size={10} />
+              </button>
+            </div>
+            <p className="mt-1 text-[11px] sm:text-xs leading-snug text-indigo-100">
+              &ldquo;Um… Grand Archivist? About that three-century-old Grand Pipe Organ… I broke it.&rdquo;
+            </p>
+          </div>
+        )}
+
         {phase === 'shout' && (
-          <div className="pointer-events-none absolute left-[65.6%] top-[16%] z-30 -translate-x-1/2 rounded-sm border-2 border-amber-300 bg-rose-950/95 px-4 py-1.5 shadow-[0_6px_22px_rgba(244,63,94,0.75)]">
-            <span className="font-mono text-sm sm:text-lg font-black uppercase tracking-wider text-amber-200">
-              &ldquo;YOU BROKE WHAT?!&rdquo;
+          <div
+            className="absolute z-30 w-[44%] max-w-md rounded-sm border-2 border-amber-300 bg-rose-950/95 px-3.5 py-2 shadow-[0_8px_26px_rgba(244,63,94,0.8)]"
+            style={{ right: '40.5%', top: '14%' }}
+          >
+            <div className="pointer-events-none absolute -right-[9px] top-1/2 h-3.5 w-3.5 -translate-y-1/2 rotate-45 border-r-2 border-t-2 border-amber-300 bg-rose-950" />
+            <div className="flex items-center justify-between gap-2">
+              <span className="rounded-sm border border-rose-400/80 bg-rose-900/90 px-1.5 py-0.5 font-mono text-[9px] font-black uppercase tracking-widest text-rose-100">
+                Grand Archivist
+              </span>
+              <button
+                type="button"
+                onClick={handleNextBeat}
+                className="inline-flex items-center gap-0.5 rounded-sm border border-amber-300 bg-amber-400 px-2 py-0.5 font-mono text-[9px] font-black uppercase text-amber-950 hover:bg-amber-300"
+              >
+                Next <ChevronRight size={10} />
+              </button>
+            </div>
+            <p className="mt-1 font-mono text-xs sm:text-sm font-black uppercase tracking-wide text-amber-200">
+              &ldquo;YOU BROKE WHAT?! I LITERALLY TOLD YOU NOT TO BREAK IT!!&rdquo;
+            </p>
+          </div>
+        )}
+
+        {(phase === 'sigh_concerned' || phase === 'resume') && (
+          <div
+            className="absolute z-30 w-[44%] max-w-md rounded-sm border-2 border-amber-300/80 bg-[#070d20]/94 px-3.5 py-2 shadow-[0_8px_22px_rgba(0,0,0,0.78)]"
+            style={{ right: '40.5%', top: '16%' }}
+          >
+            <div className="pointer-events-none absolute -right-[9px] top-1/2 h-3.5 w-3.5 -translate-y-1/2 rotate-45 border-r-2 border-t-2 border-amber-300/80 bg-[#070d20]" />
+            <span className="rounded-sm border border-amber-400/60 bg-amber-950/80 px-1.5 py-0.5 font-mono text-[9px] font-black uppercase tracking-widest text-amber-200">
+              Grand Archivist (Sighs)
             </span>
+            <p className="mt-1 text-[11px] sm:text-xs leading-snug text-indigo-100">
+              &ldquo;*Sigh…* Three centuries of C++ arrays… reduced to discordant brass. Go back in there and retune it before the Dean hears!&rdquo;
+            </p>
           </div>
         )}
       </div>
 
-      {/* Bottom Dialogue + Beat 3/4 Stats & Action Bar */}
-      <div className="flex flex-col gap-3 border-t-2 border-indigo-500/50 bg-[#080d20] px-4 py-3.5">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-          <div className="min-w-0 flex-1">
-            {phase === 'exit_walk' && (
-              <>
-                <span className="rounded-sm border border-indigo-400/60 bg-indigo-950/80 px-2 py-0.5 font-mono text-[10px] font-black uppercase tracking-widest text-indigo-200">
-                  The Grand Library
-                </span>
-                <p className="mt-1.5 text-xs sm:text-sm leading-relaxed text-indigo-100/90">
-                  You quietly slip back out of the Organ Chamber and walk up to the Grand Archivist&apos;s desk…
-                </p>
-              </>
-            )}
-            {phase === 'confess' && (
-              <>
-                <span className="rounded-sm border border-sky-400/60 bg-sky-950/80 px-2 py-0.5 font-mono text-[10px] font-black uppercase tracking-widest text-sky-200">
-                  You
-                </span>
-                <p className="mt-1.5 text-xs sm:text-sm leading-relaxed text-indigo-100">
-                  &ldquo;Um… Grand Archivist? About that three-century-old Grand Pipe Organ… I broke it.&rdquo;
-                </p>
-              </>
-            )}
-            {phase === 'shout' && (
-              <>
-                <span className="rounded-sm border border-rose-400/80 bg-rose-950/90 px-2 py-0.5 font-mono text-[10px] font-black uppercase tracking-widest text-rose-200">
-                  Grand Archivist
-                </span>
-                <p className="mt-1.5 text-sm sm:text-base font-black uppercase tracking-wide text-amber-200">
-                  &ldquo;YOU BROKE WHAT?! I LITERALLY TOLD YOU TWO MINUTES AGO NOT TO BREAK IT!!&rdquo;
-                </p>
-              </>
-            )}
-            {(phase === 'sigh_concerned' || phase === 'resume') && (
-              <>
-                <span className="rounded-sm border border-amber-400/60 bg-amber-950/80 px-2 py-0.5 font-mono text-[10px] font-black uppercase tracking-widest text-amber-200">
-                  Grand Archivist (Sighs)
-                </span>
-                <p className="mt-1.5 text-xs sm:text-sm leading-relaxed text-indigo-100">
-                  &ldquo;*Sigh…* Three centuries of C++ arrays… reduced to discordant brass. Go back in there and retune it before the Dean hears!&rdquo;
-                </p>
-              </>
-            )}
-          </div>
-
-          {!showControls && (
-            <button
-              type="button"
-              onClick={handleNextBeat}
-              className="inline-flex shrink-0 items-center gap-1 rounded-sm border-2 border-amber-300 bg-amber-400 px-4 py-2 text-xs font-black uppercase tracking-wider text-amber-950 shadow-[0_3px_0_#78350f] transition hover:bg-amber-300"
-            >
-              Next <ChevronRight size={14} />
-            </button>
-          )}
-        </div>
-
-        {showControls && (
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-t border-indigo-500/35 pt-3">
-            <div className="flex items-center gap-2.5">
-              <img
-                src="/images/array-apothecary/emblem-fork.webp"
-                alt="Cracked Brass Tuning Fork"
-                className="h-11 w-10 shrink-0 object-contain drop-shadow-[0_0_10px_rgba(129,140,248,0.6)]"
-              />
-              <div className="flex items-center gap-2">
-                <div className="rounded-sm border border-indigo-500/45 bg-[#040714]/90 px-3 py-1.5 text-center">
-                  <div className="text-sm font-black text-sky-300">
-                    {correctCount}/{totalEncounters}
-                  </div>
-                  <div className="text-[9px] font-bold uppercase text-slate-400">Solved</div>
+      {/* Slim Bottom Stats & Action Bar once the Archivist sighs */}
+      {showControls && (
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-t-2 border-indigo-500/50 bg-[#080d20] px-4 py-3">
+          <div className="flex items-center gap-2.5">
+            <img
+              src="/images/array-apothecary/emblem-fork.webp"
+              alt="Cracked Brass Tuning Fork"
+              className="h-11 w-10 shrink-0 object-contain drop-shadow-[0_0_10px_rgba(129,140,248,0.6)]"
+            />
+            <div className="flex items-center gap-2">
+              <div className="rounded-sm border border-indigo-500/45 bg-[#040714]/90 px-3 py-1.5 text-center">
+                <div className="text-sm font-black text-sky-300">
+                  {correctCount}/{totalEncounters}
                 </div>
-                <div className="rounded-sm border border-indigo-500/45 bg-[#040714]/90 px-3 py-1.5 text-center">
-                  <div className="text-sm font-black text-amber-300">{bestStreak}</div>
-                  <div className="text-[9px] font-bold uppercase text-slate-400">Best Streak</div>
-                </div>
+                <div className="text-[9px] font-bold uppercase text-slate-400">Solved</div>
+              </div>
+              <div className="rounded-sm border border-indigo-500/45 bg-[#040714]/90 px-3 py-1.5 text-center">
+                <div className="text-sm font-black text-amber-300">{bestStreak}</div>
+                <div className="text-[9px] font-bold uppercase text-slate-400">Best Streak</div>
               </div>
             </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={onRestart}
-                className="inline-flex items-center gap-1.5 rounded-sm border-2 border-amber-300 bg-amber-400 px-4 py-2 text-xs font-black uppercase tracking-wider text-amber-950 shadow-[0_3px_0_#78350f] transition hover:bg-amber-300"
-              >
-                <RotateCcw size={13} /> Retune Organ
-              </button>
-              <button
-                type="button"
-                onClick={onExit}
-                className="inline-flex items-center gap-1.5 rounded-sm border border-slate-500 bg-slate-900/90 px-4 py-2 text-xs font-bold uppercase tracking-wider text-slate-200 transition hover:border-amber-400"
-              >
-                <LogOut size={13} /> Return to Hub
-              </button>
-            </div>
           </div>
-        )}
-      </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={onRestart}
+              className="inline-flex items-center gap-1.5 rounded-sm border-2 border-amber-300 bg-amber-400 px-4 py-2 text-xs font-black uppercase tracking-wider text-amber-950 shadow-[0_3px_0_#78350f] transition hover:bg-amber-300"
+            >
+              <RotateCcw size={13} /> Retune Organ
+            </button>
+            <button
+              type="button"
+              onClick={onExit}
+              className="inline-flex items-center gap-1.5 rounded-sm border border-slate-500 bg-slate-900/90 px-4 py-2 text-xs font-bold uppercase tracking-wider text-slate-200 transition hover:border-amber-400"
+            >
+              <LogOut size={13} /> Return to Hub
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
