@@ -790,9 +790,9 @@ export function FunctionForgeCinematicCamera({
           </button>
         )}
 
-        {/* Ending info overlay slides cleanly into the right side so Master Runesmith & the live workshop stay visible on the left! */}
+        {/* Ending info overlay: sits cleanly BELOW canvas on mobile so Master Runesmith is never blocked, slides onto the right on md+ */}
         <div
-          className={`absolute inset-0 z-10 flex items-center justify-center sm:justify-end p-2.5 sm:pr-5 sm:pl-4 transition-all duration-700 ${
+          className={`hidden md:flex absolute inset-0 z-10 items-center justify-end pr-5 pl-4 transition-all duration-700 ${
             isSettled
               ? 'opacity-100 translate-x-0 pointer-events-auto'
               : 'opacity-0 translate-x-4 pointer-events-none'
@@ -801,6 +801,13 @@ export function FunctionForgeCinematicCamera({
           {children}
         </div>
       </div>
+
+      {/* Mobile ending card below the panoramic canvas (zero overlap with Master Runesmith!) */}
+      {isSettled && (
+        <div className="md:hidden border-t border-slate-700/80 bg-[#080d18] p-3">
+          {children}
+        </div>
+      )}
     </div>
   );
 }
@@ -1006,12 +1013,12 @@ export function FunctionForgeIntroCamera({
         }
         ctx.restore();
 
-        // World-anchored Master Runesmith standing on the left third during briefing,
+        // World-anchored Master Runesmith standing proudly in center-stage during briefing (100% unobstructed!),
         // giving a crisp Thumbs Up on launch and naturally sweeping off to the right as you turn left to the workbench!
         const remainingPanNorm = getWorkshopRemainingPanNorm(cam);
         const camZoomRatio = cam.zoom / 1.015;
         const camTiltOffsetY = Math.min(4, (0.34 - cam.alignY) * 42);
-        const smithCenterX = CANVAS_W * 0.225 + remainingPanNorm * activeRect.drawW;
+        const smithCenterX = CANVAS_W * 0.50 + remainingPanNorm * activeRect.drawW;
         const baseSmithH = 446 * 0.96 * camZoomRatio;
         const baseSmithW = baseSmithH * (1344 / 756);
         const smithX = smithCenterX - baseSmithW * 0.5;
@@ -1130,17 +1137,15 @@ export function FunctionForgeIntroCamera({
             Skip <FastForward size={12} />
           </button>
         )}
+      </div>
 
-        {/* Briefing card sits cleanly on the right beside Master Runesmith, fading smoothly as you turn to the workbench */}
-        <div
-          className={`absolute inset-0 z-10 flex items-center justify-center sm:justify-end p-2.5 sm:pr-5 sm:pl-4 transition-all duration-300 ${
-            launching
-              ? 'opacity-0 translate-x-5 pointer-events-none'
-              : 'opacity-100 translate-x-0 pointer-events-auto'
-          }`}
-        >
-          {children}
-        </div>
+      {/* Briefing panel sits cleanly BELOW the panoramic workshop so Master Runesmith is 100% unobstructed on every screen size! */}
+      <div
+        className={`border-t-2 border-amber-500/70 bg-[#080d19] px-3.5 py-3 sm:px-5 sm:py-3.5 transition-opacity duration-300 ${
+          launching ? 'opacity-40 pointer-events-none' : 'opacity-100'
+        }`}
+      >
+        {children}
       </div>
     </div>
   );

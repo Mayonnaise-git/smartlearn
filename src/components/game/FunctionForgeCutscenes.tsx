@@ -43,10 +43,10 @@ export function FunctionForgeIntroCutscene({
 
   return (
     <FunctionForgeIntroCamera launching={launching} onPanComplete={onStart}>
-      <div className="w-full max-w-xl rounded-sm border-2 border-amber-500/90 bg-[#080d19]/92 px-4 py-3 sm:px-5 sm:py-4 shadow-[0_12px_36px_rgba(0,0,0,0.78)]">
-        <div className="flex flex-col gap-2">
-          {/* Top badges */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-col gap-2.5">
+        {/* Top badges + title row */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-sm border border-amber-400/80 bg-amber-950/90 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-widest text-amber-200">
               <Hammer size={11} /> REALM 04 · MASTER RUNESMITH
             </span>
@@ -56,19 +56,21 @@ export function FunctionForgeIntroCutscene({
               {displayLabel} · {cfg.questionCount} FORGES
             </span>
           </div>
-
-          {/* Title + Briefing */}
           <div className="flex items-center gap-1.5 text-amber-300">
-            <Sparkles size={15} />
-            <h2 className="text-base sm:text-lg font-black uppercase tracking-wide text-amber-100">
+            <Sparkles size={14} />
+            <h2 className="text-sm sm:text-base font-black uppercase tracking-wide text-amber-100">
               {displayTitle}
             </h2>
           </div>
-          <p className="text-[11px] sm:text-xs leading-snug text-slate-200">
-            &ldquo;{briefing}&rdquo;
-          </p>
+        </div>
 
-          {/* Compact 3-Step Flow Chips */}
+        {/* Briefing dialogue */}
+        <p className="text-xs leading-relaxed text-slate-200">
+          &ldquo;{briefing}&rdquo;
+        </p>
+
+        {/* Bottom row: compact 3-step flow chips + action buttons */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
           <div className="flex flex-wrap gap-1.5 text-[10px] font-mono text-slate-200">
             <span className="rounded-sm border border-amber-500/50 bg-amber-950/65 px-2 py-0.5 text-amber-200">
               1. Carve C++ Rune
@@ -89,13 +91,12 @@ export function FunctionForgeIntroCutscene({
             )}
           </div>
 
-          {/* Controls */}
-          <div className="mt-1 flex flex-wrap items-center justify-between gap-2 pt-1">
+          <div className="flex flex-wrap items-center gap-2 ml-auto">
             <button
               type="button"
               onClick={onExit}
               disabled={launching}
-              className="rounded-sm border border-slate-600 bg-slate-900/90 px-3.5 py-1.5 text-[11px] font-bold uppercase text-slate-200 hover:border-amber-400 hover:text-amber-200 transition disabled:opacity-50"
+              className="rounded-sm border border-slate-600 bg-slate-900/90 px-3.5 py-2 sm:py-1.5 text-[11px] font-bold uppercase text-slate-200 hover:border-amber-400 hover:text-amber-200 transition disabled:opacity-50"
             >
               Back to Hub
             </button>
