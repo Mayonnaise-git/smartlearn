@@ -599,10 +599,11 @@ export function LogicGateKeepGame({
   };
 
   const handleUseHint = () => {
-    if (hintsLeft <= 0 || hintActive || answerResolved || machineState !== 'inspecting') return;
-    setHintsLeft((h) => Math.max(0, h - 1));
-    setHintActive(true);
-    pixelSfx.playHintScroll();
+    if (answerResolved || machineState !== 'inspecting') return;
+    setHintActive((prev) => {
+      if (!prev) pixelSfx.playHintScroll();
+      return !prev;
+    });
   };
 
   const handleAppendChip = (chip: string) => {
@@ -667,9 +668,9 @@ export function LogicGateKeepGame({
     if (machineState === 'ally_lever' || machineState === 'ally_walking_in') {
       return {
         leftPct: b.goldenLeverX * 100,
-        pose: 'swing',
+        pose: 'pull_lever',
         facing: -1,
-        showStaff: true,
+        showStaff: false,
         activeLever: 'golden',
       };
     }
@@ -679,9 +680,9 @@ export function LogicGateKeepGame({
     ) {
       return {
         leftPct: b.goldenLeverX * 100,
-        pose: machineState === 'wrong_monster_entering' ? 'shocked' : 'swing',
+        pose: machineState === 'wrong_monster_entering' ? 'shocked' : 'pull_lever',
         facing: -1,
-        showStaff: true,
+        showStaff: machineState === 'wrong_monster_entering',
         activeLever: 'golden',
       };
     }
@@ -693,9 +694,9 @@ export function LogicGateKeepGame({
     ) {
       return {
         leftPct: b.redLeverX * 100,
-        pose: 'swing',
+        pose: 'pull_lever',
         facing: 1,
-        showStaff: true,
+        showStaff: false,
         activeLever: 'red',
       };
     }
@@ -1264,12 +1265,12 @@ export function LogicGateKeepGame({
           </button>
           <button
             type="button"
-            disabled={hintsLeft <= 0 || hintActive || !canInteract}
+            disabled={!canInteract}
             onClick={handleUseHint}
             className="inline-flex items-center gap-1 rounded-sm border border-amber-500/70 bg-amber-950/70 px-2 py-1 text-[11px] font-black uppercase tracking-wider text-amber-200 hover:bg-amber-400 hover:text-amber-950 transition disabled:cursor-not-allowed disabled:opacity-45"
-            title="Use a Logic Hint Scroll (rule tip only — never spoils the answer)"
+            title="Toggle Logic Gate Hint"
           >
-            <Lightbulb size={12} /> Hint ({hintsLeft})
+            <Lightbulb size={12} /> {hintActive ? 'Hide Hint' : 'Hint'}
           </button>
           <span className="inline-flex items-center gap-1 rounded-sm border border-slate-700 bg-slate-900 px-2.5 py-1 font-mono text-xs font-bold text-amber-200">
             <Clock size={12} className="text-amber-400" /> {formatClock(timeLeft)}
@@ -1649,7 +1650,14 @@ export function LogicGateKeepGame({
             {hintActive && !answerResolved && (
               <div className="flex items-start gap-2 rounded-sm border border-amber-500/70 bg-amber-950/60 px-2.5 py-1.5 text-[11px] text-amber-100">
                 <Lightbulb size={13} className="mt-0.5 shrink-0 text-amber-300" />
-                <span>{getConceptHintTip(activeQuestion)}</span>
+                <span>
+                {getConceptHintTip(activeQuestion)}
+                {activeQuestion.codingChallenge?.sampleSolution
+                  ? ` — Pattern: ${activeQuestion.codingChallenge.sampleSolution.trim()}`
+                  : activeQuestion.explanation
+                    ? ` — ${activeQuestion.explanation}`
+                    : ''}
+              </span>
               </div>
             )}
 

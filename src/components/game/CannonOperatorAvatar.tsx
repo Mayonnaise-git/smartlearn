@@ -51,13 +51,17 @@ export function CannonOperatorAvatar({
       if (!ctx) return;
 
       const pose: CharacterSpritePose =
-        state === 'operating' || state === 'preparing' || state === 'reloading'
-          ? 'action'
-          : state === 'firing' || state === 'hit'
-            ? 'hurt'
-            : 'idle';
+        state === 'operating' || state === 'preparing'
+          ? 'pull_lever'
+          : state === 'reloading'
+            ? 'push'
+            : state === 'firing'
+              ? 'cannon_fire'
+              : state === 'hit'
+                ? 'hurt'
+                : 'idle';
 
-      const sprite = getCompositeCharacterCanvas(config, pose);
+      const sprite = getCompositeCharacterCanvas(config, pose, false);
       if (!sprite) return;
 
       ctx.clearRect(0, 0, CW, CH);

@@ -851,12 +851,12 @@ export function LoopingLabyrinthIntroCutscene({
                   <div
                     className="relative flex items-end origin-bottom"
                     style={{
-                      transform: `translateX(5px) rotate(${8 + Math.sin(beatT * 14) * 2}deg)`,
+                      transform: `translateX(8px)`,
                     }}
                   >
                     <BattlePixelHero
                       config={characterConfig}
-                      pose="walk"
+                      pose="push"
                       facing={1}
                       hasSword={false}
                       scale={2.35}

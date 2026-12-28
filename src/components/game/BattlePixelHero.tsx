@@ -27,9 +27,20 @@ export type BattleHeroPose =
   | 'cheer'
   | 'dance'
   | 'kneel_weep'
+  | 'help_npc'
+  | 'push'
+  | 'pull_lever'
+  | 'cannon_fire'
   | 'sheepish';
 
-type InternalHeroAnimState = HeroAnimState | 'KNEEL_WEEP' | 'SHEEPISH';
+type InternalHeroAnimState =
+  | HeroAnimState
+  | 'KNEEL_WEEP'
+  | 'HELP_NPC'
+  | 'PUSH'
+  | 'PULL_LEVER'
+  | 'CANNON_FIRE'
+  | 'SHEEPISH';
 
 // Preserved CSS display base dimensions so Realms 1, 2, 3, and 5 keep exact ground & hitbox alignment
 const DISPLAY_BASE_W = 66;
@@ -82,6 +93,14 @@ function mapPoseToAnimState(pose: BattleHeroPose): InternalHeroAnimState {
       return 'DANCE';
     case 'kneel_weep':
       return 'KNEEL_WEEP';
+    case 'help_npc':
+      return 'HELP_NPC';
+    case 'push':
+      return 'PUSH';
+    case 'pull_lever':
+      return 'PULL_LEVER';
+    case 'cannon_fire':
+      return 'CANNON_FIRE';
     case 'sheepish':
       return 'SHEEPISH';
     default:
@@ -89,22 +108,49 @@ function mapPoseToAnimState(pose: BattleHeroPose): InternalHeroAnimState {
   }
 }
 
+const RUN_CYCLE: CharacterSpritePose[] = ['run1', 'walk2', 'run2', 'walk1'];
+
 function resolveSpritePose(state: InternalHeroAnimState, frame: number): CharacterSpritePose {
   switch (state) {
     case 'WALK':
-    case 'RUN':
       return frame % 2 === 0 ? 'walk1' : 'walk2';
+    case 'RUN':
+      return RUN_CYCLE[frame % RUN_CYCLE.length];
     case 'JUMP':
     case 'FALL':
       return 'jump';
-    case 'SWING':
-    case 'QUICK_SLICE':
-    case 'JUMP_ATTACK':
+    case 'PICKUP':
+      return frame % 2 === 0 ? 'pull_lever' : 'slash_high';
+    case 'SWING': {
+      const f = frame % 5;
+      if (f === 0) return 'slash_high';
+      if (f === 1 || f === 2) return 'slash_low';
       return 'action';
+    }
+    case 'QUICK_SLICE': {
+      const f = frame % 5;
+      if (f === 0) return 'action';
+      if (f === 1 || f === 2) return 'slash_low';
+      return 'slash_high';
+    }
+    case 'JUMP_ATTACK': {
+      const f = frame % 5;
+      if (f === 0) return 'jump';
+      if (f === 1) return 'slash_high';
+      return 'slash_low';
+    }
     case 'HURT':
     case 'SHOCKED':
-    case 'KNEEL_WEEP':
       return 'hurt';
+    case 'KNEEL_WEEP':
+    case 'HELP_NPC':
+      return 'kneel';
+    case 'PUSH':
+      return 'push';
+    case 'PULL_LEVER':
+      return 'pull_lever';
+    case 'CANNON_FIRE':
+      return 'cannon_fire';
     case 'CHEER':
     case 'DANCE':
       return 'cheer';
@@ -129,7 +175,8 @@ function drawHeroStaticFrame(
   hasStaff: boolean
 ) {
   const spritePose = resolveSpritePose(state, frame);
-  const sprite = getCompositeCharacterCanvas(config, spritePose);
+  // In active combat / realms, keep alert combat-ready idle (never stuck in Wardrobe crossed-arms Focused pose!)
+  const sprite = getCompositeCharacterCanvas(config, spritePose, state === 'CASUAL');
   // Never clear canvas to blank while a pose sprite is still loading!
   if (!sprite) return;
 
@@ -157,6 +204,10 @@ function drawHeroStaticFrame(
     state !== 'CASUAL' &&
     state !== 'SHEEPISH' &&
     state !== 'KNEEL_WEEP' &&
+    state !== 'HELP_NPC' &&
+    state !== 'PUSH' &&
+    state !== 'PULL_LEVER' &&
+    state !== 'CANNON_FIRE' &&
     state !== 'CHEER' &&
     state !== 'DANCE';
 
@@ -168,7 +219,19 @@ function drawHeroStaticFrame(
     if (weaponImg) {
       ctx.save();
       ctx.translate(CW / 2, CH - 4);
-      if (isAttacking) {
+      if (spritePose === 'slash_high') {
+        // Raised overhead blade windup!
+        ctx.translate(-32, -104);
+        ctx.rotate(-0.65);
+        const wSz = hasStaff ? 66 : 58;
+        ctx.drawImage(weaponImg, -10, -wSz + 16, wSz, wSz);
+      } else if (spritePose === 'slash_low') {
+        // Extended forward thrust / cleave!
+        ctx.translate(36, -68);
+        ctx.rotate(1.15);
+        const wSz = hasStaff ? 66 : 58;
+        ctx.drawImage(weaponImg, -8, -wSz + 14, wSz, wSz);
+      } else if (isAttacking) {
         const f = frame % 5;
         const swingAngle = f === 0 ? -1.1 : f === 1 ? -0.15 : f === 2 ? 0.85 : 0.45;
         ctx.translate(28, -74);
@@ -340,19 +403,30 @@ export function BattlePixelHero({
           sx = 1 - breath * 0.015;
           rotDeg = Math.sin(tSec * 2.1) * 0.9;
         } else if (resolvedState === 'WALK') {
-          const stride = Math.sin(tSec * 12);
-          const bounce = Math.abs(stride);
-          ty = -bounce * 2.5;
-          sy = 1 + (bounce - 0.5) * 0.055;
-          sx = 1 - (bounce - 0.5) * 0.045;
-          rotDeg = stride * 1.4;
+          const stride = Math.sin(tSec * 10);
+          ty = -Math.abs(stride) * 1.2;
+          rotDeg = stride * 1.1;
         } else if (resolvedState === 'RUN') {
-          const stride = Math.sin(tSec * 17);
-          const bounce = Math.abs(stride);
-          ty = -bounce * 4.0;
-          sy = 1 + (bounce - 0.5) * 0.085;
-          sx = 1 - (bounce - 0.5) * 0.07;
-          rotDeg = 3.0 + stride * 1.8;
+          // Grounded forward sprint — smooth horizontal stride lean, ZERO vertical hopping!
+          const stride = Math.sin(tSec * 14);
+          ty = -Math.abs(stride) * 1.4;
+          sx = 1.02 + Math.abs(stride) * 0.02;
+          sy = 0.985;
+          rotDeg = 2.5 + stride * 1.4;
+        } else if (resolvedState === 'PUSH') {
+          const strain = Math.sin(tSec * 10);
+          tx = 2 + strain * 1.5;
+          sx = 1.02;
+          sy = 0.985;
+        } else if (resolvedState === 'PULL_LEVER') {
+          const yank = Math.sin(tSec * 9);
+          tx = -1.5 + yank * 1.5;
+          sy = 0.98 + yank * 0.015;
+          sx = 1.015;
+        } else if (resolvedState === 'HELP_NPC') {
+          const breath = Math.sin(tSec * 2.0);
+          sy = 1 + breath * 0.01;
+          sx = 1 - breath * 0.008;
         } else if (resolvedState === 'JUMP') {
           ty = -5;
           sy = 1.06;

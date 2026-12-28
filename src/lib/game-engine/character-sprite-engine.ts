@@ -14,6 +14,14 @@ export type CharacterSpritePose =
   | 'cool'
   | 'walk1'
   | 'walk2'
+  | 'run1'
+  | 'run2'
+  | 'push'
+  | 'pull_lever'
+  | 'slash_high'
+  | 'slash_low'
+  | 'cannon_fire'
+  | 'kneel'
   | 'sheepish'
   | 'action'
   | 'jump'
@@ -178,6 +186,14 @@ const BODY_ANCHORS: Record<Gender, Record<CharacterSpritePose, BodyAnchor>> = {
     cool: { headCx: 80, headTopY: 28 },
     walk1: { headCx: 80, headTopY: 28 },
     walk2: { headCx: 80, headTopY: 28 },
+    run1: { headCx: 86, headTopY: 28 },
+    run2: { headCx: 86, headTopY: 28 },
+    push: { headCx: 80, headTopY: 32 },
+    pull_lever: { headCx: 80, headTopY: 28 },
+    slash_high: { headCx: 84, headTopY: 32 },
+    slash_low: { headCx: 82, headTopY: 38 },
+    cannon_fire: { headCx: 70, headTopY: 30 },
+    kneel: { headCx: 78, headTopY: 40 },
     sheepish: { headCx: 76, headTopY: 28 },
     action: { headCx: 74, headTopY: 34 },
     jump: { headCx: 86, headTopY: 30 },
@@ -191,6 +207,14 @@ const BODY_ANCHORS: Record<Gender, Record<CharacterSpritePose, BodyAnchor>> = {
     cool: { headCx: 80, headTopY: 28 },
     walk1: { headCx: 78, headTopY: 28 },
     walk2: { headCx: 78, headTopY: 28 },
+    run1: { headCx: 86, headTopY: 30 },
+    run2: { headCx: 84, headTopY: 30 },
+    push: { headCx: 82, headTopY: 34 },
+    pull_lever: { headCx: 82, headTopY: 28 },
+    slash_high: { headCx: 84, headTopY: 32 },
+    slash_low: { headCx: 80, headTopY: 36 },
+    cannon_fire: { headCx: 68, headTopY: 30 },
+    kneel: { headCx: 76, headTopY: 40 },
     sheepish: { headCx: 76, headTopY: 28 },
     action: { headCx: 74, headTopY: 34 },
     jump: { headCx: 86, headTopY: 30 },
@@ -223,6 +247,14 @@ const ALL_POSES: CharacterSpritePose[] = [
   'cool',
   'walk1',
   'walk2',
+  'run1',
+  'run2',
+  'push',
+  'pull_lever',
+  'slash_high',
+  'slash_low',
+  'cannon_fire',
+  'kneel',
   'sheepish',
   'action',
   'jump',
@@ -231,7 +263,7 @@ const ALL_POSES: CharacterSpritePose[] = [
 ];
 
 // Cache-busting version string so browsers immediately pick up crisp 160x160 lossless WebPs
-const ASSET_V = 'v5';
+const ASSET_V = 'v6';
 
 const imageCache = new Map<string, HTMLImageElement>();
 const compositeCache = new Map<string, HTMLCanvasElement>();
@@ -561,7 +593,8 @@ function tintHairCanvas(
  */
 export function getCompositeCharacterCanvas(
   config: CharacterConfig,
-  pose: CharacterSpritePose
+  pose: CharacterSpritePose,
+  useExpressionPose = true
 ): HTMLCanvasElement | null {
   if (typeof document === 'undefined') return null;
 
@@ -572,9 +605,11 @@ export function getCompositeCharacterCanvas(
   const eyeColor: EyeColor = config.eyeColor || 'dark';
   const expression: Expression = config.expression || 'classic';
 
-  // Resolve dedicated expression pose sprite when standing idle!
+  // Resolve dedicated expression pose sprite when standing idle in Wardrobe/HUD (not in combat!)
   const resolvedPose: CharacterSpritePose =
-    pose === 'idle' && (expression === 'cheerful' || expression === 'focused' || expression === 'cool')
+    useExpressionPose &&
+    pose === 'idle' &&
+    (expression === 'cheerful' || expression === 'focused' || expression === 'cool')
       ? expression
       : pose;
 

@@ -671,21 +671,24 @@ export function SyntaxValleyGame({
   };
 
   const handleUseHintScroll = () => {
-    if (!currentEncounter || feedback || hintsLeft <= 0 || activeHintText) return;
-    setHintsLeft((prev) => Math.max(0, prev - 1));
+    if (!currentEncounter || feedback) return;
+    if (activeHintText) {
+      setActiveHintText(null);
+      return;
+    }
     pixelSfx.playHintScroll();
 
     if (currentEncounter.mode === 'multiple_choice') {
       const wrongOption = currentEncounter.shuffledOptions.find((o) => !o.isCorrect);
       if (wrongOption) setEliminatedOptionId(wrongOption.id);
+      const correctOption = currentEncounter.shuffledOptions.find((o) => o.isCorrect);
       setActiveHintText(
-        `Hint Scroll (${currentEncounter.question.concept}): One wrong choice has been crossed out! Focus on how C++ evaluates ${currentEncounter.question.concept.toLowerCase()}.`
+        `Hint (${currentEncounter.question.concept}): One wrong choice is crossed out. Key clue: ${currentEncounter.question.explanation || (correctOption ? `Look closely at "${correctOption.label.slice(0, 28)}..."` : currentEncounter.question.concept)}`
       );
     } else {
       const sample = currentEncounter.question.codingChallenge.sampleSolution.trim();
-      const firstWords = sample.split(/\s+/).slice(0, 2).join(' ');
       setActiveHintText(
-        `Hint Scroll (${currentEncounter.question.concept}): Try starting with \`${firstWords} ...;\` and remember the semicolon!`
+        `Hint (${currentEncounter.question.concept}): Expected C++ pattern → \`${sample}\``
       );
     }
   };
@@ -1238,11 +1241,11 @@ export function SyntaxValleyGame({
             <button
               type="button"
               onClick={handleUseHintScroll}
-              disabled={hintsLeft <= 0 || Boolean(activeHintText) || Boolean(feedback)}
+              disabled={Boolean(feedback)}
               className="inline-flex items-center gap-1 rounded-sm border border-amber-500/70 bg-amber-950/70 px-2 py-1 text-[11px] font-black uppercase tracking-wider text-amber-200 hover:bg-amber-400 hover:text-amber-950 transition disabled:cursor-not-allowed disabled:opacity-45"
-              title="Use a Hint Scroll"
+              title="Toggle Stage Hint"
             >
-              <ScrollText size={12} /> Hint ({hintsLeft})
+              <ScrollText size={12} /> {activeHintText ? 'Hide Hint' : 'Hint'}
             </button>
 
             {remainingSeconds !== null ? (
@@ -1712,9 +1715,9 @@ export function SyntaxValleyGame({
                   >
                     <BattlePixelHero
                       config={characterConfig}
-                      pose={heroPose}
-                      animState={phys.heroState}
-                      animFrame={phys.heroAnimFrame}
+                      pose={feedback?.isCorrect && currentEncounter.kind === 'npc' ? 'help_npc' : heroPose}
+                      animState={feedback?.isCorrect && currentEncounter.kind === 'npc' ? undefined : phys.heroState}
+                      animFrame={feedback?.isCorrect && currentEncounter.kind === 'npc' ? undefined : phys.heroAnimFrame}
                       facing={phys.heroFacing}
                       hasSword={currentEncounter.kind === 'monster' || banditSwordDrawn}
                       damageLevel={heroDamageLevel}
