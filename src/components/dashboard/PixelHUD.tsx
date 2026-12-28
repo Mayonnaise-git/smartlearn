@@ -210,10 +210,10 @@ export function PixelHUD({
               }}
             >
               <img
-                src="/images/character/wardrobe-plmun-bg.webp"
+                src="/images/character/wardrobe-plmun-bg.webp?v=2"
                 alt=""
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 w-full h-full object-cover opacity-35"
+                className="pointer-events-none absolute inset-0 w-full h-full object-cover opacity-40"
                 style={{ imageRendering: 'pixelated' }}
               />
               {characterReady ? (

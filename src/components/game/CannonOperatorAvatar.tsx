@@ -26,8 +26,8 @@ interface CannonOperatorAvatarProps {
 
 /**
  * 16-Bit Illustrated Swordless Chrono-Cannon Operator Avatar.
- * Syncs the student's custom gender, skin tone, hair style/color, eyes & PLMUN uniform
- * with smooth grounded jelly squash-and-stretch while operating the Chrono-Cannon in Realm 3.
+ * Draws the character at locked 1:1 integer pixels and applies smooth 60 FPS GPU CSS
+ * jelly squash-and-stretch (ZERO pixel flickering, morphing, or upward idle drift).
  */
 export function CannonOperatorAvatar({
   config,
@@ -42,19 +42,13 @@ export function CannonOperatorAvatar({
     preloadCharacterSprites(config);
   }, [config]);
 
+  // 1. Draw the crisp 1:1 integer-pixel sprite & state prop cleanly (ZERO fractional ctx.scale!)
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    let rafId = 0;
-    const start = performance.now();
-
-    const draw = (now: number) => {
-      const t = frozen ? 0 : (now - start) / 1000;
-      ctx.clearRect(0, 0, CW, CH);
-      ctx.imageSmoothingEnabled = false;
+    const drawStatic = () => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
 
       const pose: CharacterSpritePose =
         state === 'operating' || state === 'preparing' || state === 'reloading'
@@ -64,98 +58,104 @@ export function CannonOperatorAvatar({
             : 'idle';
 
       const sprite = getCompositeCharacterCanvas(config, pose);
-      if (!sprite) {
-        if (!frozen) rafId = requestAnimationFrame(draw);
-        return;
-      }
+      if (!sprite) return;
 
-      const crankCycle = t * (cannonMode === 'aerial' ? 12 : 8.5);
-      const isWinding = state === 'operating' || state === 'preparing';
-
-      // Grounded volume-preserving jelly squash-and-stretch (ZERO upward float on idle!)
-      let scaleX = 1;
-      let scaleY = 1;
-      let shiftX = 0;
-
-      if (state === 'idle') {
-        const breath = Math.sin(t * 2.6);
-        scaleY = 1 + breath * 0.022;
-        scaleX = 1 - breath * 0.018;
-      } else if (isWinding) {
-        const crankWave = Math.sin(crankCycle);
-        shiftX = 5 + Math.cos(crankCycle) * 3;
-        scaleY = 1 + crankWave * 0.04;
-        scaleX = 1 - crankWave * 0.032;
-      } else if (state === 'reloading') {
-        const push = Math.sin(t * 11);
-        shiftX = 5 + push * 5;
-        scaleX = 1 + push * 0.045;
-        scaleY = 1 - push * 0.035;
-      } else if (state === 'firing' || state === 'hit') {
-        shiftX = -6;
-        scaleX = 1.07;
-        scaleY = 0.93;
-      }
+      ctx.clearRect(0, 0, CW, CH);
+      ctx.imageSmoothingEnabled = false;
 
       // Ground shadow
       ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
       ctx.beginPath();
-      ctx.ellipse(CW / 2 + shiftX * 0.4, CH - 4, 28 * scaleX, 6, 0, 0, Math.PI * 2);
+      ctx.ellipse(CW / 2, CH - 4, 28, 6, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Draw crisp 160x160 16-bit composited operator sprite grounded cleanly at feet (y=154)
-      ctx.save();
-      ctx.translate(CW / 2 + shiftX, CH - 4);
-      ctx.scale(scaleX, scaleY);
-      ctx.drawImage(
-        sprite,
-        -CHARACTER_SPRITE_SIZE / 2,
-        -154,
-        CHARACTER_SPRITE_SIZE,
-        CHARACTER_SPRITE_SIZE
-      );
-      ctx.restore();
+      // Exact integer 1:1 sprite placement
+      const drawX = Math.round((CW - CHARACTER_SPRITE_SIZE) / 2);
+      const drawY = CH - 158;
+      ctx.drawImage(sprite, drawX, drawY, CHARACTER_SPRITE_SIZE, CHARACTER_SPRITE_SIZE);
 
       // Interactive Chrono-Cannon prop feedback
-      if (isWinding) {
-        const hx = CW / 2 + shiftX + 32 + Math.cos(crankCycle) * 5;
-        const hy = CH - 78 + Math.sin(crankCycle) * 5;
+      if (state === 'operating' || state === 'preparing') {
         ctx.fillStyle = '#D4A820';
-        ctx.fillRect(Math.round(hx), Math.round(hy), 7, 12);
+        ctx.fillRect(CW / 2 + 34, CH - 78, 7, 12);
         ctx.fillStyle = '#7DD3FC';
-        ctx.fillRect(Math.round(hx + 1), Math.round(hy + 2), 5, 5);
+        ctx.fillRect(CW / 2 + 35, CH - 76, 5, 5);
       } else if (state === 'firing') {
-        // Glowing trigger lanyard pulled taut into cannon breech
         ctx.fillStyle = '#FACC15';
         ctx.fillRect(CW / 2 + 20, CH - 82, 32, 4);
         ctx.fillStyle = '#38BDF8';
         ctx.fillRect(CW / 2 + 46, CH - 86, 10, 12);
       } else if (state === 'reloading') {
-        const pushX = Math.round(Math.sin(t * 11) * 5);
         ctx.fillStyle = '#0284C7';
-        ctx.fillRect(CW / 2 + 30 + pushX, CH - 82, 20, 12);
+        ctx.fillRect(CW / 2 + 32, CH - 82, 20, 12);
         ctx.fillStyle = '#7DD3FC';
-        ctx.fillRect(CW / 2 + 34 + pushX, CH - 80, 12, 8);
+        ctx.fillRect(CW / 2 + 36, CH - 80, 12, 8);
       } else if (state === 'hit') {
         ctx.save();
         ctx.globalCompositeOperation = 'source-atop';
-        ctx.fillStyle = 'rgba(244, 63, 94, 0.32)';
+        ctx.fillStyle = 'rgba(244, 63, 94, 0.30)';
         ctx.fillRect(0, 0, CW, CH);
         ctx.restore();
       }
+    };
 
-      if (!frozen) {
-        rafId = requestAnimationFrame(draw);
+    drawStatic();
+    return subscribeCharacterSpritesLoaded(drawStatic);
+  }, [config, state]);
+
+  // 2. Smooth 60 FPS GPU CSS transform jelly motion (zero pixel flickering!)
+  useEffect(() => {
+    const el = canvasRef.current;
+    if (!el) return;
+    if (frozen) {
+      el.style.transform = '';
+      return;
+    }
+
+    let rafId = 0;
+    const start = performance.now();
+
+    const tick = (now: number) => {
+      const node = canvasRef.current;
+      if (!node) return;
+      const t = (now - start) / 1000;
+      const crankCycle = t * (cannonMode === 'aerial' ? 12 : 8.5);
+      const isWinding = state === 'operating' || state === 'preparing';
+
+      let tx = 0;
+      let sx = 1;
+      let sy = 1;
+
+      if (state === 'idle') {
+        const breath = Math.sin(t * 2.5);
+        sy = 1 + breath * 0.02;
+        sx = 1 - breath * 0.016;
+      } else if (isWinding) {
+        const crankWave = Math.sin(crankCycle);
+        tx = 3 + Math.cos(crankCycle) * 2.2;
+        sy = 1 + crankWave * 0.035;
+        sx = 1 - crankWave * 0.028;
+      } else if (state === 'reloading') {
+        const push = Math.sin(t * 11);
+        tx = 3 + push * 3.5;
+        sx = 1 + push * 0.04;
+        sy = 1 - push * 0.032;
+      } else if (state === 'firing' || state === 'hit') {
+        tx = -4;
+        sx = 1.06;
+        sy = 0.94;
       }
+
+      node.style.transform = `translate3d(${tx.toFixed(2)}px, 0, 0) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
+      rafId = requestAnimationFrame(tick);
     };
 
-    const unsub = subscribeCharacterSpritesLoaded(() => draw(performance.now()));
-    draw(start);
+    rafId = requestAnimationFrame(tick);
     return () => {
-      unsub();
-      if (rafId) cancelAnimationFrame(rafId);
+      cancelAnimationFrame(rafId);
+      if (canvasRef.current) canvasRef.current.style.transform = '';
     };
-  }, [config, state, cannonMode, frozen]);
+  }, [state, cannonMode, frozen]);
 
   return (
     <canvas
@@ -163,7 +163,11 @@ export function CannonOperatorAvatar({
       width={CW}
       height={CH}
       className={className}
-      style={{ imageRendering: 'pixelated' }}
+      style={{
+        imageRendering: 'pixelated',
+        transformOrigin: '50% 100%',
+        willChange: frozen ? undefined : 'transform',
+      }}
       aria-label={`Cannon Operator (${state})`}
     />
   );

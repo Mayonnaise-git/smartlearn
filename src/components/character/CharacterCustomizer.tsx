@@ -98,9 +98,9 @@ export function CharacterCustomizer({ onConfirm, initial = DEFAULT_CHARACTER }: 
         >
           {/* Retro 16-bit Pixelated PLMUN Campus Backdrop */}
           <img
-            src="/images/character/wardrobe-plmun-bg.webp"
+            src="/images/character/wardrobe-plmun-bg.webp?v=2"
             alt="Retro pixel-art Pamantasan ng Lungsod ng Muntinlupa campus"
-            className="pointer-events-none select-none absolute inset-0 w-full h-full object-cover object-center opacity-85"
+            className="pointer-events-none select-none absolute inset-0 w-full h-full object-cover object-center opacity-90"
             style={{ imageRendering: 'pixelated' }}
           />
           {/* Subtle top/bottom RPG vignette so controls & character stay crisp and readable */}

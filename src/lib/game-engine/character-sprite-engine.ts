@@ -219,7 +219,7 @@ const ALL_POSES: CharacterSpritePose[] = [
 ];
 
 // Cache-busting version string so browsers immediately pick up crisp 160x160 lossless WebPs
-const ASSET_V = 'v2';
+const ASSET_V = 'v3';
 
 const imageCache = new Map<string, HTMLImageElement>();
 const compositeCache = new Map<string, HTMLCanvasElement>();
@@ -265,6 +265,20 @@ export function preloadCharacterSprites(config: CharacterConfig): void {
   loadImg(`/images/character/hair/${gender}/${hairStyle}.webp?${ASSET_V}`);
   if (HAIR_ANCHORS[gender][hairStyle]?.hasBackLayer) {
     loadImg(`/images/character/hair/${gender}/${hairStyle}-back.webp?${ASSET_V}`);
+  }
+}
+
+/** Preloads both genders' idle poses and all 10 hair overlays for instant 0ms Wardrobe switching (zero flicker). */
+export function preloadAllWardrobeSprites(): void {
+  if (typeof window === 'undefined') return;
+  for (const gender of ['male', 'female'] as const) {
+    loadImg(`/images/character/${gender}/idle.webp?${ASSET_V}`);
+    for (const [style, anchor] of Object.entries(HAIR_ANCHORS[gender])) {
+      loadImg(`/images/character/hair/${gender}/${style}.webp?${ASSET_V}`);
+      if (anchor.hasBackLayer) {
+        loadImg(`/images/character/hair/${gender}/${style}-back.webp?${ASSET_V}`);
+      }
+    }
   }
 }
 

@@ -4,6 +4,7 @@ import React, { useEffect, useRef } from 'react';
 import {
   CHARACTER_SPRITE_SIZE,
   getCompositeCharacterCanvas,
+  preloadAllWardrobeSprites,
   preloadCharacterSprites,
   subscribeCharacterSpritesLoaded,
 } from '@/lib/game-engine/character-sprite-engine';
@@ -32,7 +33,7 @@ const BASE_W = 32;
 const BASE_H = 58;
 export const DISPLAY_SCALE = 8; // 1 logical unit = 8 CSS px (default size=1 -> 256x464px)
 
-// Crisp internal canvas dimensions per framing variant (zero non-square stretching!)
+// Crisp 1:1 native integer-pixel canvas dimensions per framing variant (zero fractional scaling!)
 const VARIANT_SPECS: Record<
   CharacterFraming,
   {
@@ -44,7 +45,7 @@ const VARIANT_SPECS: Record<
     srcH: number;
   }
 > = {
-  // Full body grounded flush at bottom, 1:1 square pixel ratio
+  // Full body grounded flush at bottom, exact 1:1 integer pixels
   full: {
     canvasW: 112,
     canvasH: 152,
@@ -79,7 +80,7 @@ interface PixelCharacterProps {
   size?: number; // display size multiplier (for 'full' mode; ignored when variant fills container)
   variant?: CharacterFraming;
   className?: string;
-  animate?: boolean; // grounded smooth jelly squash-and-stretch breathing (no upward swaying!)
+  animate?: boolean; // GPU-composited grounded jelly squash-and-stretch (ZERO pixel flickering or upward sway!)
 }
 
 export function PixelCharacter({
@@ -101,7 +102,10 @@ export function PixelCharacter({
 
   useEffect(() => {
     preloadCharacterSprites(config);
-  }, [config]);
+    if (variant === 'full') {
+      preloadAllWardrobeSprites();
+    }
+  }, [config, variant]);
 
   useEffect(() => {
     if (prevKeyRef.current && prevKeyRef.current !== configKey) {
@@ -110,85 +114,78 @@ export function PixelCharacter({
     prevKeyRef.current = configKey;
   }, [configKey]);
 
+  // 1. Draw the crisp 1:1 integer-pixel sprite ONCE per config change (ZERO per-frame canvas re-rasterization!)
   useEffect(() => {
-    startRef.current = performance.now();
-
-    const draw = (now: number) => {
+    const drawStatic = () => {
       const canvas = canvasRef.current;
       if (!canvas) return;
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
 
-      ctx.clearRect(0, 0, spec.canvasW, spec.canvasH);
-      ctx.imageSmoothingEnabled = false;
-
-      // Always keep the crisp neutral standing pose in UI/Wardrobe/HUD;
-      // all 4 expressions (classic/cheerful/focused/cool) are rendered directly on the face!
       const sprite = getCompositeCharacterCanvas(config, 'idle');
+      // Never clear the canvas to blank while a new sprite is loading (prevents blank-frame flicker!)
       if (!sprite) return;
 
-      const t = (now - startRef.current) / 1000;
-
-      // Grounded volume-preserving "jelly" breathing — feet stay 100% planted (ZERO upward sway!)
-      let scaleX = 1;
-      let scaleY = 1;
-      if (animate) {
-        const breath = Math.sin(t * 2.4);
-        const amp = variant === 'full' ? 0.022 : 0.015;
-        scaleY = 1 + breath * amp;
-        scaleX = 1 - breath * amp * 0.82;
-      }
-
-      // Soft elastic jelly pop when customization options change
-      if (popStartRef.current > 0) {
-        const dtPop = (now - popStartRef.current) / 1000;
-        if (dtPop >= 0 && dtPop < 0.45) {
-          const decay = Math.exp(-dtPop * 7.5);
-          const wave = Math.sin(dtPop * 26) * 0.085 * decay;
-          scaleY += wave;
-          scaleX -= wave * 0.85;
-        }
-      }
-
-      // Anchor strictly at bottom-center so the feet/shoulders NEVER float upward!
-      const anchorX = spec.canvasW / 2;
-      const anchorY = spec.canvasH;
-
-      ctx.save();
-      ctx.translate(anchorX, anchorY);
-      ctx.scale(scaleX, scaleY);
+      ctx.clearRect(0, 0, spec.canvasW, spec.canvasH);
+      ctx.imageSmoothingEnabled = false;
       ctx.drawImage(
         sprite,
         spec.srcX,
         spec.srcY,
         Math.min(spec.srcW, CHARACTER_SPRITE_SIZE - spec.srcX),
         Math.min(spec.srcH, CHARACTER_SPRITE_SIZE - spec.srcY),
-        -spec.canvasW / 2,
-        -spec.canvasH,
+        0,
+        0,
         spec.canvasW,
         spec.canvasH
       );
-      ctx.restore();
     };
 
-    draw(performance.now());
-    const unsub = subscribeCharacterSpritesLoaded(() => draw(performance.now()));
+    drawStatic();
+    return subscribeCharacterSpritesLoaded(drawStatic);
+  }, [config, spec]);
 
+  // 2. Smooth 60 FPS GPU CSS transform jelly squash-and-stretch (zero pixel popping, morphing, or upward sway!)
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
     if (!animate) {
-      return () => unsub();
+      canvas.style.transform = '';
+      return;
     }
 
+    startRef.current = performance.now();
     const tick = (now: number) => {
-      draw(now);
+      const el = canvasRef.current;
+      if (!el) return;
+      const t = (now - startRef.current) / 1000;
+
+      const breath = Math.sin(t * 2.4);
+      const amp = variant === 'full' ? 0.02 : 0.012;
+      let scaleY = 1 + breath * amp;
+      let scaleX = 1 - breath * amp * 0.82;
+
+      // Soft elastic jelly pop when customization options change
+      if (popStartRef.current > 0) {
+        const dtPop = (now - popStartRef.current) / 1000;
+        if (dtPop >= 0 && dtPop < 0.42) {
+          const decay = Math.exp(-dtPop * 8.0);
+          const wave = Math.sin(dtPop * 24) * 0.075 * decay;
+          scaleY += wave;
+          scaleX -= wave * 0.85;
+        }
+      }
+
+      el.style.transform = `scale(${scaleX.toFixed(4)}, ${scaleY.toFixed(4)})`;
       animRef.current = requestAnimationFrame(tick);
     };
-    animRef.current = requestAnimationFrame(tick);
 
+    animRef.current = requestAnimationFrame(tick);
     return () => {
-      unsub();
       if (animRef.current) cancelAnimationFrame(animRef.current);
+      if (canvasRef.current) canvasRef.current.style.transform = '';
     };
-  }, [animate, config, spec, variant]);
+  }, [animate, variant]);
 
   // For 'portrait' and 'bust', fill the parent frame cleanly; for 'full', preserve exact size scaling
   if (variant === 'portrait' || variant === 'bust') {
@@ -199,6 +196,8 @@ export function PixelCharacter({
         height={spec.canvasH}
         style={{
           imageRendering: 'pixelated',
+          transformOrigin: '50% 100%',
+          willChange: animate ? 'transform' : undefined,
         }}
         className={`w-full h-full object-contain block ${className ?? ''}`}
       />
@@ -218,6 +217,8 @@ export function PixelCharacter({
         width: displayW,
         height: displayH,
         imageRendering: 'pixelated',
+        transformOrigin: '50% 100%',
+        willChange: animate ? 'transform' : undefined,
       }}
       className={className}
     />

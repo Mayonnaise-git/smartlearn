@@ -1011,10 +1011,10 @@ export default function GameRealmPage() {
                   }}
                 >
                   <img
-                    src="/images/character/wardrobe-plmun-bg.webp"
+                    src="/images/character/wardrobe-plmun-bg.webp?v=2"
                     alt=""
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 w-full h-full object-cover opacity-45"
+                    className="pointer-events-none absolute inset-0 w-full h-full object-cover opacity-50"
                     style={{ imageRendering: 'pixelated' }}
                   />
                   {characterReady ? (
