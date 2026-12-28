@@ -183,16 +183,20 @@ export function ArrayApothecaryStage({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const tierCfg = APOTHECARY_TIERS[tier];
 
-  // Loaded sprite refs
-  const bgImgRef = useRef<HTMLImageElement | null>(null);
+  // DOM-backed sprite refs (mounted eager <img> tags so Chrome/Safari NEVER drop or GC detached Image() objects!)
   const consoleImgRef = useRef<HTMLImageElement | null>(null);
   const cylinderImgRef = useRef<HTMLImageElement | null>(null);
-  const noteSpritesRef = useRef<Record<NoteSpriteKind, HTMLImageElement | null>>({
-    eighth: null,
-    beamed: null,
-    clef: null,
-    star: null,
-  });
+  const noteEighthRef = useRef<HTMLImageElement | null>(null);
+  const noteBeamedRef = useRef<HTMLImageElement | null>(null);
+  const noteClefRef = useRef<HTMLImageElement | null>(null);
+  const noteStarRef = useRef<HTMLImageElement | null>(null);
+
+  const getNoteSprite = (kind: NoteSpriteKind): HTMLImageElement | null => {
+    if (kind === 'eighth') return noteEighthRef.current;
+    if (kind === 'beamed') return noteBeamedRef.current;
+    if (kind === 'clef') return noteClefRef.current;
+    return noteStarRef.current;
+  };
 
   // Smooth spring-physics jelly state per vial [0..4]
   const hoverVialRef = useRef<number | null>(null);
@@ -260,36 +264,8 @@ export function ArrayApothecaryStage({
     onGlassRestore,
   };
 
-  // Load stage background (set ref immediately & attach onload before src to avoid cached-image race!)
-  useEffect(() => {
-    const bgSrc = isPurified ? tierCfg.stageBgPurified : tierCfg.stageBgCursed;
-    const bg = new Image();
-    bg.onload = () => {
-      bgImgRef.current = bg;
-    };
-    bg.src = bgSrc;
-    if (bg.complete && bg.naturalWidth > 0) {
-      bgImgRef.current = bg;
-    }
-  }, [isPurified, tierCfg.stageBgCursed, tierCfg.stageBgPurified]);
-
-  // Load organ props & 4 glowing pixel-art musical note sprites (cache-safe!)
-  useEffect(() => {
-    const loadImg = (src: string, onLoad: (img: HTMLImageElement) => void) => {
-      const img = new Image();
-      img.onload = () => onLoad(img);
-      img.src = src;
-      if (img.complete && img.naturalWidth > 0) {
-        onLoad(img);
-      }
-    };
-    loadImg('/images/array-apothecary/organ-console.png', (i) => (consoleImgRef.current = i));
-    loadImg('/images/array-apothecary/crystal-cylinder.png', (i) => (cylinderImgRef.current = i));
-    loadImg('/images/array-apothecary/note-eighth.png', (i) => (noteSpritesRef.current.eighth = i));
-    loadImg('/images/array-apothecary/note-beamed.png', (i) => (noteSpritesRef.current.beamed = i));
-    loadImg('/images/array-apothecary/note-clef.png', (i) => (noteSpritesRef.current.clef = i));
-    loadImg('/images/array-apothecary/note-star.png', (i) => (noteSpritesRef.current.star = i));
-  }, []);
+  // Stage background URL (rendered as a native DOM <img> directly beneath the transparent canvas!)
+  const bgSrc = isPurified ? tierCfg.stageBgPurified : tierCfg.stageBgCursed;
 
   // Spawn glass shatter -> magical rewind animation on wrong note
   useEffect(() => {
@@ -688,13 +664,8 @@ export function ArrayApothecaryStage({
         );
       }
 
-      // 1. Background stage image
-      ctx.fillStyle = '#070b14';
-      ctx.fillRect(0, 0, STAGE_W, STAGE_H);
-      const bgImg = bgImgRef.current;
-      if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
-        ctx.drawImage(bgImg, 0, 0, STAGE_W, STAGE_H);
-      }
+      // 1. Clear transparent canvas so the native DOM stage background <img> shines through!
+      ctx.clearRect(0, 0, STAGE_W, STAGE_H);
 
       // #3 LIVING SKY & WEATHER + STAINED-GLASS EQUALIZER clipped cleanly inside the central gothic window!
       {
@@ -919,7 +890,7 @@ export function ArrayApothecaryStage({
           ctx.stroke();
         }
 
-        const clefImg = noteSpritesRef.current.clef;
+        const clefImg = getNoteSprite('clef');
         if (clefImg && clefImg.complete && clefImg.naturalWidth > 0) {
           const clefH = 52 * (1 + beatPulse * 0.06);
           const clefW = clefH * (clefImg.naturalWidth / clefImg.naturalHeight);
@@ -951,7 +922,7 @@ export function ArrayApothecaryStage({
           const ny = staffTop + (1 - sn.pitchFrac) * (lineGap * 4) - archLift;
           const edgeFade = Math.min(1, sn.x * 5, (1 - sn.x) * 5);
           const popScale = sn.isPlayerNote ? Math.min(1.15, 0.5 + sn.age * 4.5) : 1;
-          const img = noteSpritesRef.current[sn.kind];
+          const img = getNoteSprite(sn.kind);
           if (img && img.complete && img.naturalWidth > 0) {
             const nh = (sn.isPlayerNote ? 34 : 24) * popScale * (1 + beatPulse * 0.06);
             const nw = nh * (img.naturalWidth / img.naturalHeight);
@@ -1045,9 +1016,6 @@ export function ArrayApothecaryStage({
       const cImg = consoleImgRef.current;
       if (cImg && cImg.complete && cImg.naturalWidth > 0) {
         ctx.drawImage(cImg, CONSOLE_X, CONSOLE_Y, CONSOLE_W, CONSOLE_H);
-      } else {
-        ctx.fillStyle = '#3b2416';
-        ctx.fillRect(CONSOLE_X + 30, CONSOLE_Y + 30, CONSOLE_W - 60, CONSOLE_H - 40);
       }
 
       // #5 REACTIVE SPINNING LEFT BRASS VALVE WHEEL!
@@ -1459,7 +1427,7 @@ export function ArrayApothecaryStage({
           notesRef.current.splice(i, 1);
           continue;
         }
-        const img = noteSpritesRef.current[n.kind];
+        const img = getNoteSprite(n.kind);
         if (img && img.complete && img.naturalWidth > 0) {
           const nh = n.size * n.scale;
           const nw = nh * (img.naturalWidth / img.naturalHeight);
@@ -1597,6 +1565,32 @@ export function ArrayApothecaryStage({
 
   return (
     <div className="relative w-full overflow-hidden border-b border-indigo-500/40 bg-[#050814]">
+      {/* Native DOM Stage Background Image — 100% browser-native, zero detached Image() race */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={bgSrc}
+        alt="Array Apothecary Conservatory Stage"
+        loading="eager"
+        decoding="sync"
+        className="pointer-events-none absolute inset-0 h-full w-full select-none object-cover"
+      />
+
+      {/* Mounted Eager DOM Sprite Sources (never GC'd or skipped by browser tab/cache throttling) */}
+      <div className="pointer-events-none absolute left-0 top-0 h-px w-px overflow-hidden opacity-0" aria-hidden="true">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img ref={consoleImgRef} src="/images/array-apothecary/organ-console.png" alt="" loading="eager" decoding="sync" />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img ref={cylinderImgRef} src="/images/array-apothecary/crystal-cylinder.png" alt="" loading="eager" decoding="sync" />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img ref={noteEighthRef} src="/images/array-apothecary/note-eighth.png" alt="" loading="eager" decoding="sync" />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img ref={noteBeamedRef} src="/images/array-apothecary/note-beamed.png" alt="" loading="eager" decoding="sync" />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img ref={noteClefRef} src="/images/array-apothecary/note-clef.png" alt="" loading="eager" decoding="sync" />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img ref={noteStarRef} src="/images/array-apothecary/note-star.png" alt="" loading="eager" decoding="sync" />
+      </div>
+
       <canvas
         ref={canvasRef}
         width={STAGE_W}
@@ -1605,7 +1599,7 @@ export function ArrayApothecaryStage({
         onPointerLeave={handlePointerLeave}
         onPointerDown={handlePointerDown}
         style={{ touchAction: 'manipulation' }}
-        className={`block w-full aspect-[1820/560] select-none ${
+        className={`relative z-10 block w-full aspect-[1820/560] select-none ${
           interactive ? 'cursor-pointer' : 'cursor-default'
         }`}
       />
