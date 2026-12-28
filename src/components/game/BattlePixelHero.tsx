@@ -179,7 +179,7 @@ function resolveSpritePose(
     case 'CANNON_FIRE':
       return 'cannon_fire';
     case 'CHEER':
-      return hasStaff ? 'staff_hold' : 'cheer';
+      return hasStaff ? 'staff_hold' : frame % 2 === 0 ? 'cheer' : 'jump';
     case 'DANCE':
       return frame % 2 === 0 ? 'dance1' : 'dance2';
     case 'SHEEPISH':
@@ -458,10 +458,11 @@ export function BattlePixelHero({
           sy = 1 + pulse * 0.014;
           sx = 1 - pulse * 0.01;
         } else if (resolvedState === 'CHEER') {
-          // Grounded still celebration — ZERO bouncing off the floor!
-          const breath = Math.sin(tSec * 2.4);
-          sy = 1 + breath * 0.012;
-          sx = 1 - breath * 0.01;
+          // Crisp celebratory jump arc synced to jump/cheer frames!
+          const hop = Math.max(0, Math.sin(tSec * 6.5));
+          ty = -hop * 7;
+          sy = 1 + (hop - 0.3) * 0.045;
+          sx = 1 - (hop - 0.3) * 0.035;
         } else if (resolvedState === 'DANCE') {
           // Grounded rhythmic 2-beat dance — feet stay planted!
           const groove = Math.sin(tSec * 5.2);

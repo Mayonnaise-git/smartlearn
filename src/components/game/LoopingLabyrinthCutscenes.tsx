@@ -859,7 +859,7 @@ export function LoopingLabyrinthIntroCutscene({
                       pose="push"
                       facing={1}
                       hasSword={false}
-                      scale={2.35}
+                      scale={1.85}
                       className="relative z-10"
                     />
                   </div>

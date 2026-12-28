@@ -319,7 +319,7 @@ const ALL_POSES: CharacterSpritePose[] = [
 ];
 
 // Cache-busting version string so browsers immediately pick up crisp 160x160 lossless WebPs
-const ASSET_V = 'v8';
+const ASSET_V = 'v9';
 
 const imageCache = new Map<string, HTMLImageElement>();
 const compositeCache = new Map<string, HTMLCanvasElement>();

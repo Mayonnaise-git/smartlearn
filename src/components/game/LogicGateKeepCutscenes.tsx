@@ -442,12 +442,30 @@ export function LogicGateDefeatCutscene({
                 />
               </div>
 
-              {/* Execution Courtyard Spectators Foreground Crowd — kept low along the bottom edge so the entire scaffold & Judge slam stay 100% visible! */}
-              <div className="pointer-events-none absolute inset-x-0 -bottom-[2%] z-30 flex h-[30%] justify-center overflow-hidden">
+              {/* Full-Width Execution Courtyard Spectators Crowd (dense flanks + low center so scaffold & Judge slam stay 100% visible!) */}
+              <div className="pointer-events-none absolute -left-[12%] -bottom-[2%] z-25 h-[36%] w-[48%] overflow-hidden opacity-90">
+                <img
+                  src="/images/logic-gate-keep/execution-spectators.webp?v=2"
+                  alt=""
+                  aria-hidden="true"
+                  className="h-full w-full object-cover object-left-bottom brightness-75"
+                  style={{ imageRendering: 'pixelated' }}
+                />
+              </div>
+              <div className="pointer-events-none absolute -right-[12%] -bottom-[2%] z-25 h-[36%] w-[48%] overflow-hidden opacity-90">
+                <img
+                  src="/images/logic-gate-keep/execution-spectators.webp?v=2"
+                  alt=""
+                  aria-hidden="true"
+                  className="h-full w-full object-cover object-right-bottom brightness-75"
+                  style={{ imageRendering: 'pixelated' }}
+                />
+              </div>
+              <div className="pointer-events-none absolute inset-x-0 -bottom-[2%] z-30 flex h-[31%] w-full justify-center overflow-hidden">
                 <img
                   src="/images/logic-gate-keep/execution-spectators.webp?v=2"
                   alt="Citadel courtyard spectators and halberd guards"
-                  className="h-full w-auto max-w-full object-contain object-bottom drop-shadow-[0_-3px_8px_rgba(0,0,0,0.85)]"
+                  className="h-full w-full object-cover object-bottom drop-shadow-[0_-3px_8px_rgba(0,0,0,0.85)]"
                   style={{ imageRendering: 'pixelated' }}
                 />
               </div>

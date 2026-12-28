@@ -758,13 +758,16 @@ export function LoopingLabyrinthStage({
         </div>
       )}
 
-      {/* Left Watchtower Rooftop: Cannon Operator Avatar — positioned BEHIND the Chrono-Cannon breech (never overlaying the barrel/wheels!), stepping up smoothly when reloading or fixing a 2.5s jam */}
+      {/* Left Watchtower Rooftop: Cannon Operator Avatar — stands BEHIND the cannon when manning/firing, and steps IN FRONT of the cannon when reloading or whacking a 2.5s jam! */}
       <div
         className="pointer-events-none absolute -translate-x-1/2 -translate-y-full"
         style={{
           left: `${activeOperatorX}%`,
           top: `${anchors.operatorPos.y}%`,
-          zIndex: Math.round(anchors.cannonPos.y * 10) - 2,
+          zIndex:
+            sim.cannonJamTimerSec > 0 || reserveReloadActive || heroRearmingCannon || sim.operatorState === 'reloading'
+              ? Math.round(anchors.cannonPos.y * 10) + 12
+              : Math.round(anchors.cannonPos.y * 10) - 2,
           transform: isFleeing
             ? 'translate(-260%, -100%) scaleX(-1)'
             : sim.cannonJamTimerSec > 0 || reserveReloadActive || heroRearmingCannon || sim.operatorState === 'reloading'

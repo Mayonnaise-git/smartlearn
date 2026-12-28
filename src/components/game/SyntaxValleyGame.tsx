@@ -681,15 +681,14 @@ export function SyntaxValleyGame({
     if (currentEncounter.mode === 'multiple_choice') {
       const wrongOption = currentEncounter.shuffledOptions.find((o) => !o.isCorrect);
       if (wrongOption) setEliminatedOptionId(wrongOption.id);
-      const correctOption = currentEncounter.shuffledOptions.find((o) => o.isCorrect);
-      setActiveHintText(
-        `Answer: "${correctOption?.label ?? ''}" — ${currentEncounter.question.explanation || currentEncounter.question.concept}`
-      );
+      const correctIdx = currentEncounter.shuffledOptions.findIndex((o) => o.isCorrect);
+      const correctOption = currentEncounter.shuffledOptions[correctIdx];
+      const letter = ['A', 'B', 'C', 'D'][correctIdx] ?? '';
+      setActiveHintText(`ANSWER: ${letter ? `${letter} (` : ''}${correctOption?.label ?? ''}${letter ? ')' : ''}`);
     } else {
       const sample = currentEncounter.question.codingChallenge.sampleSolution.trim();
-      setActiveHintText(
-        `Answer (${currentEncounter.question.concept}): ${sample}`
-      );
+      setStudentCode(sample);
+      setActiveHintText(`ANSWER (Auto-filled): ${sample}`);
     }
   };
 
@@ -1739,7 +1738,7 @@ export function SyntaxValleyGame({
                   </div>
                 )}
                 {(vfxType === 'hurt' || vfxType === 'monster_claw' || vfxType === 'monster_slam' || vfxType === 'monster_blitz') && (
-                  <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center">
+                  <div className="pointer-events-none absolute inset-x-0 bottom-2 z-30 flex items-end justify-center">
                     <PixelSlashVfx variant={vfxType} />
                   </div>
                 )}

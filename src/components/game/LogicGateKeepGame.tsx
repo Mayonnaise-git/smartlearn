@@ -601,7 +601,12 @@ export function LogicGateKeepGame({
   const handleUseHint = () => {
     if (answerResolved || machineState !== 'inspecting') return;
     setHintActive((prev) => {
-      if (!prev) pixelSfx.playHintScroll();
+      if (!prev) {
+        pixelSfx.playHintScroll();
+        if (activeMode === 'coding' && activeQuestion?.codingChallenge?.sampleSolution) {
+          setCodingInput(activeQuestion.codingChallenge.sampleSolution.trim());
+        }
+      }
       return !prev;
     });
   };
@@ -1324,13 +1329,17 @@ export function LogicGateKeepGame({
                 ? 'border-b-2 border-red-500 border-x-0 border-t-0'
                 : 'border-b-2 border-slate-700 border-x-0 border-t-0'
           }
-          balconyLayer={(metrics) => (
+          balconyLayer={(metrics) => {
+            const isPulling = balconyHero.pose === 'pull_lever';
+            return (
             <div
               className="absolute transition-all duration-300 ease-out"
               style={{
                 left: `${balconyHero.leftPct}%`,
                 bottom: `${normYToBottomPct(metrics.anchors.balcony.floorY).toFixed(2)}%`,
-                transform: 'translateX(-50%)',
+                transform: isPulling
+                  ? `translateX(-50%) translateY(4px) rotate(${balconyHero.facing === -1 ? -6 : 6}deg)`
+                  : 'translateX(-50%)',
                 transformOrigin: 'bottom center',
               }}
             >
@@ -1354,7 +1363,8 @@ export function LogicGateKeepGame({
                 />
               </div>
             </div>
-          )}
+            );
+          }}
           bridgeLayer={
             !travelerView.hidden ? (
               <div
@@ -1673,17 +1683,13 @@ export function LogicGateKeepGame({
             </div>
 
             {hintActive && !answerResolved && (
-              <div className="flex items-start gap-2 rounded-sm border border-amber-500/70 bg-amber-950/60 px-2.5 py-1.5 text-[11px] text-amber-100">
-                <Lightbulb size={13} className="mt-0.5 shrink-0 text-amber-300" />
-                <span>
-                  <strong className="text-amber-300">
-                    Answer:{' '}
-                    {activeMode === 'coding' && activeQuestion.codingChallenge?.sampleSolution
-                      ? activeQuestion.codingChallenge.sampleSolution.trim()
-                      : activeOptions.find((o) => o.isCorrect)?.label ?? ''}
-                  </strong>
-                  {' — '}
-                  {activeQuestion.explanation || getConceptHintTip(activeQuestion)}
+              <div className="flex items-center gap-2 rounded-sm border border-emerald-500/70 bg-emerald-950/60 px-2.5 py-1.5 text-[11px] text-emerald-100">
+                <Lightbulb size={13} className="shrink-0 text-emerald-300" />
+                <span className="font-mono font-black text-emerald-200">
+                  ANSWER:{' '}
+                  {activeMode === 'coding' && activeQuestion.codingChallenge?.sampleSolution
+                    ? `(Auto-filled) ${activeQuestion.codingChallenge.sampleSolution.trim()}`
+                    : activeOptions.find((o) => o.isCorrect)?.label ?? ''}
                 </span>
               </div>
             )}
