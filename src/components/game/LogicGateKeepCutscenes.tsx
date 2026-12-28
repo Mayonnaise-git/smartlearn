@@ -442,33 +442,55 @@ export function LogicGateDefeatCutscene({
                 />
               </div>
 
-              {/* Full-Width Execution Courtyard Spectators Crowd (dense flanks + low center so scaffold & Judge slam stay 100% visible!) */}
-              <div className="pointer-events-none absolute -left-[12%] -bottom-[2%] z-25 h-[36%] w-[48%] overflow-hidden opacity-90">
-                <img
-                  src="/images/logic-gate-keep/execution-spectators.webp?v=2"
-                  alt=""
-                  aria-hidden="true"
-                  className="h-full w-full object-cover object-left-bottom brightness-75"
-                  style={{ imageRendering: 'pixelated' }}
-                />
-              </div>
-              <div className="pointer-events-none absolute -right-[12%] -bottom-[2%] z-25 h-[36%] w-[48%] overflow-hidden opacity-90">
-                <img
-                  src="/images/logic-gate-keep/execution-spectators.webp?v=2"
-                  alt=""
-                  aria-hidden="true"
-                  className="h-full w-full object-cover object-right-bottom brightness-75"
-                  style={{ imageRendering: 'pixelated' }}
-                />
-              </div>
-              <div className="pointer-events-none absolute inset-x-0 -bottom-[2%] z-30 flex h-[31%] w-full justify-center overflow-hidden">
-                <img
-                  src="/images/logic-gate-keep/execution-spectators.webp?v=2"
-                  alt="Citadel courtyard spectators and halberd guards"
-                  className="h-full w-full object-cover object-bottom drop-shadow-[0_-3px_8px_rgba(0,0,0,0.85)]"
-                  style={{ imageRendering: 'pixelated' }}
-                />
-              </div>
+              {/* 3-Layer Medieval Public Execution Gathering — Back Courtyard Guards, Mid-Ground Villagers & Foreground Framing Crowd (100% full heads visible, clear center view of scaffold & Judge!) */}
+              {[
+                // Back Courtyard Layer (flanking the wooden execution scaffold at smaller perspective scale)
+                { src: 'guard-left-1.webp', left: '15%', bottom: '18%', h: '42%', z: 14, filter: 'brightness(0.74)', dur: '4.1s', delay: '0s' },
+                { src: 'guard-right-2.webp', left: '85%', bottom: '18%', h: '42%', z: 14, filter: 'brightness(0.74)', dur: '4.4s', delay: '0.7s' },
+                { src: 'peasant-hood-1.webp', left: '25%', bottom: '16%', h: '36%', z: 15, filter: 'brightness(0.78)', dur: '3.6s', delay: '1.1s' },
+                { src: 'peasant-hood-2.webp', left: '75%', bottom: '16%', h: '36%', z: 15, filter: 'brightness(0.78)', dur: '3.9s', delay: '0.4s' },
+                // Mid-Ground Courtyard Gathering (natural staggered spacing & shoulder overlap, clear center channel)
+                { src: 'guard-left-2.webp', left: '7%', bottom: '5%', h: '44%', z: 22, filter: 'brightness(0.86)', dur: '4.3s', delay: '0.2s' },
+                { src: 'villager-green-point.webp', left: '20%', bottom: '4%', h: '36%', z: 23, filter: 'brightness(0.88)', dur: '3.4s', delay: '1.5s' },
+                { src: 'villager-dark-hood.webp', left: '31%', bottom: '2%', h: '34%', z: 24, filter: 'brightness(0.86)', dur: '3.8s', delay: '0.9s' },
+                { src: 'villager-torch.webp', left: '69%', bottom: '3%', h: '42%', z: 24, filter: 'brightness(0.92) drop-shadow(0 0 8px rgba(251,146,60,0.45))', dur: '3.2s', delay: '0.3s' },
+                { src: 'guard-right-1.webp', left: '92%', bottom: '5%', h: '44%', z: 22, filter: 'brightness(0.86)', dur: '4.5s', delay: '1.2s' },
+                // Foreground Framing Spectators (closest to camera on outer flanks, zero obstruction of scaffold!)
+                { src: 'noble-crimson.webp', left: '12%', bottom: '-4%', h: '42%', z: 30, filter: 'brightness(0.95) drop-shadow(0 -2px 6px rgba(0,0,0,0.8))', dur: '4.0s', delay: '0.6s' },
+                { src: 'peasant-hood-2.webp', left: '82%', bottom: '-4%', h: '46%', z: 30, filter: 'brightness(0.90) drop-shadow(0 -2px 6px rgba(0,0,0,0.8))', dur: '3.7s', delay: '1.8s' },
+              ].map((spec, idx) => (
+                <div
+                  key={`${spec.src}-${idx}`}
+                  className="pointer-events-none absolute flex items-end justify-center"
+                  style={{
+                    left: spec.left,
+                    bottom: spec.bottom,
+                    height: spec.h,
+                    zIndex: spec.z,
+                    transform: 'translateX(-50%)',
+                    transformOrigin: 'bottom center',
+                    filter: spec.filter,
+                  }}
+                >
+                  <img
+                    src={`/images/logic-gate-keep/spectators/${spec.src}`}
+                    alt=""
+                    aria-hidden="true"
+                    className="h-full w-auto object-contain object-bottom"
+                    style={{
+                      imageRendering: 'pixelated',
+                      animation: `lgkCrowdBreath ${spec.dur} ease-in-out ${spec.delay} infinite`,
+                      transformOrigin: 'bottom center',
+                    }}
+                  />
+                </div>
+              ))}
+              <style>{`
+                @keyframes lgkCrowdBreath {
+                  0%, 100% { transform: scale(1, 1); }
+                  50% { transform: scale(0.992, 1.012); }
+                }
+              `}</style>
 
               {/* Verdict Impact Strike VFX */}
               {phase === 3 && (
@@ -659,6 +681,59 @@ export function LogicGateVictoryCutscene({
                     hasStaff={false}
                   />
                 </div>
+              )}
+
+              {/* Dedicated Flying C++ Control-Structure Syntax Tokens & Arcane Beam streaming from Hero's Chanting Hands -> Royal Logic Gem! */}
+              {chantIndex >= 0 && (
+                <>
+                  <svg
+                    viewBox="0 0 1000 320"
+                    preserveAspectRatio="none"
+                    className="pointer-events-none absolute inset-0 z-20 h-full w-full"
+                    aria-hidden="true"
+                  >
+                    <line
+                      x1={Math.round(metrics.anchors.bridge.heroCutsceneX * 1000 + 22)}
+                      y1={Math.round(metrics.anchors.bridge.groundY * 320 - 38)}
+                      x2={Math.round(metrics.anchors.bridge.gemX * 1000)}
+                      y2={Math.round(metrics.anchors.bridge.gemY * 320 - 16)}
+                      stroke="#38bdf8"
+                      strokeWidth={4 + chantIndex * 2}
+                      strokeDasharray="10 7"
+                      opacity={0.78}
+                    />
+                    <line
+                      x1={Math.round(metrics.anchors.bridge.heroCutsceneX * 1000 + 22)}
+                      y1={Math.round(metrics.anchors.bridge.groundY * 320 - 38)}
+                      x2={Math.round(metrics.anchors.bridge.gemX * 1000)}
+                      y2={Math.round(metrics.anchors.bridge.gemY * 320 - 16)}
+                      stroke="#fef08a"
+                      strokeWidth={2 + chantIndex}
+                      opacity={0.85}
+                    />
+                  </svg>
+                  {['if (true)', 'else', 'switch', 'case:', 'break;', '&&', '||'].map((tok, i) => (
+                    <span
+                      key={tok}
+                      className="pointer-events-none absolute z-30 whitespace-nowrap rounded-sm border border-sky-300/85 bg-[#071a2f]/90 px-1.5 py-0.5 font-mono text-[9px] font-black text-amber-200 shadow-[0_0_10px_rgba(56,189,248,0.85)]"
+                      style={{
+                        left: `${(metrics.anchors.bridge.heroCutsceneX * 100 + 2).toFixed(1)}%`,
+                        bottom: `${(normYToBottomPct(metrics.anchors.bridge.groundY) + 10).toFixed(1)}%`,
+                        animation: `lgkSyntaxFly 1.5s ease-in-out ${(i * 0.22).toFixed(2)}s infinite`,
+                      }}
+                    >
+                      {tok}
+                    </span>
+                  ))}
+                  <style>{`
+                    @keyframes lgkSyntaxFly {
+                      0%   { transform: translate(0px, 0px) scale(0.8); opacity: 0; }
+                      18%  { opacity: 1; }
+                      55%  { transform: translate(62px, -22px) scale(1.08); opacity: 1; }
+                      100% { transform: translate(128px, -10px) scale(0.7); opacity: 0; }
+                    }
+                  `}</style>
+                </>
               )}
             </>
           )}
