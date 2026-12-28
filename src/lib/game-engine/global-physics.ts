@@ -218,6 +218,114 @@ export function stepDampedCameraShake(
   state.trauma = Math.max(0, state.trauma - decayPerSec * safeDt);
 }
 
+/* ─────────────────────────────────────────────────────────────────────────── */
+/* CENTRALIZED PHYSICS-DRIVEN LOCOMOTION ANIMATION STATE MACHINE               */
+/* Reusable across player characters, NPCs, enemies, and monsters.             */
+/* ─────────────────────────────────────────────────────────────────────────── */
+export type LocomotionState =
+  | 'IDLE'
+  | 'WALK'
+  | 'RUN'
+  | 'JUMP_PREPARATION'
+  | 'JUMP'
+  | 'FALL'
+  | 'LAND'
+  | 'RECOVERY';
+
+export interface LocomotionStateMachine {
+  state: LocomotionState;
+  stateTime: number;
+  cyclePhase: number;
+  frame: number;
+  landTimer: number;
+  recoveryTimer: number;
+}
+
+export function createLocomotionStateMachine(): LocomotionStateMachine {
+  return {
+    state: 'IDLE',
+    stateTime: 0,
+    cyclePhase: 0,
+    frame: 0,
+    landTimer: 0,
+    recoveryTimer: 0,
+  };
+}
+
+/**
+ * Advances a centralized physics-driven locomotion state machine from real
+ * velocity `(vx, vy)` and ground contact. Prevents foot sliding by advancing
+ * walk/run frames proportionally to actual horizontal speed, and maps vertical
+ * velocity directly to the 8-frame jump/fall/land/recovery sequence.
+ */
+export function stepLocomotionStateMachine(
+  sm: LocomotionStateMachine,
+  vx: number,
+  vy: number,
+  grounded: boolean,
+  justLanded: boolean,
+  profile: EntityPhysicsProfile,
+  dt: number,
+  walkFrames = 8,
+  runFrames = 8
+): LocomotionStateMachine {
+  const safeDt = Math.min(MAX_FRAME_DT, Math.max(0, dt));
+  const absVx = Math.abs(vx);
+  let nextState: LocomotionState = sm.state;
+
+  if (justLanded) {
+    sm.landTimer = 0.14;
+    sm.recoveryTimer = 0.12;
+    nextState = 'LAND';
+  } else if (!grounded) {
+    sm.landTimer = 0;
+    sm.recoveryTimer = 0;
+    nextState = vy > -40 ? 'JUMP' : 'FALL';
+  } else if (sm.landTimer > 0) {
+    sm.landTimer = Math.max(0, sm.landTimer - safeDt);
+    nextState = 'LAND';
+  } else if (sm.recoveryTimer > 0 && absVx < 18) {
+    sm.recoveryTimer = Math.max(0, sm.recoveryTimer - safeDt);
+    nextState = 'RECOVERY';
+  } else if (absVx >= profile.maxWalkSpeed * 1.15) {
+    sm.recoveryTimer = 0;
+    nextState = 'RUN';
+  } else if (absVx >= 12) {
+    sm.recoveryTimer = 0;
+    nextState = 'WALK';
+  } else {
+    nextState = 'IDLE';
+  }
+
+  if (nextState !== sm.state) {
+    sm.state = nextState;
+    sm.stateTime = 0;
+  } else {
+    sm.stateTime += safeDt;
+  }
+
+  // Velocity-coupled frame selection (zero foot sliding!)
+  if (sm.state === 'WALK') {
+    const speedRatio = Math.max(0.45, absVx / Math.max(1, profile.maxWalkSpeed));
+    sm.cyclePhase = (sm.cyclePhase + safeDt * 8.2 * speedRatio) % walkFrames;
+    sm.frame = Math.floor(sm.cyclePhase) % walkFrames;
+  } else if (sm.state === 'RUN') {
+    const speedRatio = Math.max(0.65, absVx / Math.max(1, profile.maxRunSpeed));
+    sm.cyclePhase = (sm.cyclePhase + safeDt * 12.2 * speedRatio) % runFrames;
+    sm.frame = Math.floor(sm.cyclePhase) % runFrames;
+  } else if (sm.state === 'JUMP') {
+    // 0: takeoff stretch (jump2), 1: rising (jump3), 2: tuck (jump4), 3: apex (jump5)
+    if (vy > profile.jumpImpulse * 0.64) sm.frame = 0;
+    else if (vy > profile.jumpImpulse * 0.34) sm.frame = 1;
+    else if (vy > profile.jumpImpulse * 0.1) sm.frame = 2;
+    else sm.frame = 3;
+  } else {
+    sm.frame = 0;
+  }
+
+  return sm;
+}
+
 /**
  * True parabolic projectile / jump arc sampler returning both position and exact flight tangent angle.
  */

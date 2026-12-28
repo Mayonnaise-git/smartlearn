@@ -1591,9 +1591,15 @@ export class SyntaxValleyPhysicsEngine {
   private computeHeroFrame(): number {
     switch (this.heroState) {
       case 'WALK':
-        return Math.floor(this.walkCycleClock) % 2;
+        return Math.floor(this.walkCycleClock * 1.9) % 8;
       case 'RUN':
-        return Math.floor(this.walkCycleClock * 1.15) % 4;
+        return Math.floor(this.walkCycleClock * 2.2) % 8;
+      case 'JUMP':
+        // Velocity-driven 4-stage ascent (0: takeoff stretch, 1: rising, 2: tuck, 3: apex)
+        if (this.heroVy > 340) return 0;
+        if (this.heroVy > 180) return 1;
+        if (this.heroVy > 55) return 2;
+        return 3;
       case 'IDLE':
       case 'CASUAL':
         return Math.floor(this.heroStateTime * 2.2) % 4;

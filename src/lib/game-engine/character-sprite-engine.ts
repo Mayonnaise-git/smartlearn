@@ -14,10 +14,28 @@ export type CharacterSpritePose =
   | 'cool'
   | 'walk1'
   | 'walk2'
+  | 'walk3'
+  | 'walk4'
+  | 'walk5'
+  | 'walk6'
+  | 'walk7'
+  | 'walk8'
   | 'run1'
-  | 'run_pass1'
   | 'run2'
-  | 'run_pass2'
+  | 'run3'
+  | 'run4'
+  | 'run5'
+  | 'run6'
+  | 'run7'
+  | 'run8'
+  | 'jump1'
+  | 'jump2'
+  | 'jump3'
+  | 'jump4'
+  | 'jump5'
+  | 'jump6'
+  | 'jump7'
+  | 'jump8'
   | 'inspect_pickup'
   | 'combat_prep'
   | 'sword_idle'
@@ -38,7 +56,6 @@ export type CharacterSpritePose =
   | 'kneel'
   | 'sheepish'
   | 'action'
-  | 'jump'
   | 'hurt'
   | 'cheer';
 
@@ -199,11 +216,29 @@ const BODY_ANCHORS: Record<Gender, Record<CharacterSpritePose, BodyAnchor>> = {
     focused: { headCx: 80, headTopY: 28 },
     cool: { headCx: 80, headTopY: 28 },
     walk1: { headCx: 80, headTopY: 28 },
-    walk2: { headCx: 80, headTopY: 28 },
-    run1: { headCx: 80, headTopY: 28 },
-    run_pass1: { headCx: 78, headTopY: 28 },
-    run2: { headCx: 80, headTopY: 28 },
-    run_pass2: { headCx: 78, headTopY: 28 },
+    walk2: { headCx: 80, headTopY: 29 },
+    walk3: { headCx: 80, headTopY: 27 },
+    walk4: { headCx: 80, headTopY: 27 },
+    walk5: { headCx: 80, headTopY: 28 },
+    walk6: { headCx: 80, headTopY: 29 },
+    walk7: { headCx: 80, headTopY: 28 },
+    walk8: { headCx: 80, headTopY: 27 },
+    run1: { headCx: 80, headTopY: 34 },
+    run2: { headCx: 80, headTopY: 34 },
+    run3: { headCx: 80, headTopY: 33 },
+    run4: { headCx: 80, headTopY: 31 },
+    run5: { headCx: 80, headTopY: 34 },
+    run6: { headCx: 80, headTopY: 33 },
+    run7: { headCx: 80, headTopY: 34 },
+    run8: { headCx: 80, headTopY: 31 },
+    jump1: { headCx: 80, headTopY: 43 },
+    jump2: { headCx: 80, headTopY: 18 },
+    jump3: { headCx: 80, headTopY: 20 },
+    jump4: { headCx: 80, headTopY: 31 },
+    jump5: { headCx: 80, headTopY: 33 },
+    jump6: { headCx: 80, headTopY: 26 },
+    jump7: { headCx: 80, headTopY: 41 },
+    jump8: { headCx: 80, headTopY: 28 },
     inspect_pickup: { headCx: 84, headTopY: 34 },
     combat_prep: { headCx: 82, headTopY: 34 },
     sword_idle: { headCx: 68, headTopY: 28 },
@@ -224,7 +259,6 @@ const BODY_ANCHORS: Record<Gender, Record<CharacterSpritePose, BodyAnchor>> = {
     kneel: { headCx: 78, headTopY: 40 },
     sheepish: { headCx: 76, headTopY: 28 },
     action: { headCx: 74, headTopY: 34 },
-    jump: { headCx: 86, headTopY: 30 },
     hurt: { headCx: 64, headTopY: 32 },
     cheer: { headCx: 80, headTopY: 30 },
   },
@@ -233,12 +267,30 @@ const BODY_ANCHORS: Record<Gender, Record<CharacterSpritePose, BodyAnchor>> = {
     cheerful: { headCx: 80, headTopY: 28 },
     focused: { headCx: 80, headTopY: 28 },
     cool: { headCx: 80, headTopY: 28 },
-    walk1: { headCx: 78, headTopY: 28 },
-    walk2: { headCx: 78, headTopY: 28 },
-    run1: { headCx: 80, headTopY: 28 },
-    run_pass1: { headCx: 80, headTopY: 28 },
-    run2: { headCx: 80, headTopY: 28 },
-    run_pass2: { headCx: 78, headTopY: 28 },
+    walk1: { headCx: 80, headTopY: 28 },
+    walk2: { headCx: 80, headTopY: 33 },
+    walk3: { headCx: 80, headTopY: 28 },
+    walk4: { headCx: 80, headTopY: 26 },
+    walk5: { headCx: 80, headTopY: 28 },
+    walk6: { headCx: 80, headTopY: 33 },
+    walk7: { headCx: 80, headTopY: 28 },
+    walk8: { headCx: 80, headTopY: 26 },
+    run1: { headCx: 80, headTopY: 35 },
+    run2: { headCx: 80, headTopY: 35 },
+    run3: { headCx: 80, headTopY: 33 },
+    run4: { headCx: 80, headTopY: 33 },
+    run5: { headCx: 80, headTopY: 35 },
+    run6: { headCx: 80, headTopY: 33 },
+    run7: { headCx: 80, headTopY: 32 },
+    run8: { headCx: 80, headTopY: 35 },
+    jump1: { headCx: 80, headTopY: 45 },
+    jump2: { headCx: 80, headTopY: 23 },
+    jump3: { headCx: 80, headTopY: 23 },
+    jump4: { headCx: 80, headTopY: 38 },
+    jump5: { headCx: 80, headTopY: 35 },
+    jump6: { headCx: 80, headTopY: 27 },
+    jump7: { headCx: 80, headTopY: 42 },
+    jump8: { headCx: 80, headTopY: 28 },
     inspect_pickup: { headCx: 84, headTopY: 32 },
     combat_prep: { headCx: 84, headTopY: 32 },
     sword_idle: { headCx: 66, headTopY: 28 },
@@ -259,7 +311,6 @@ const BODY_ANCHORS: Record<Gender, Record<CharacterSpritePose, BodyAnchor>> = {
     kneel: { headCx: 76, headTopY: 40 },
     sheepish: { headCx: 76, headTopY: 28 },
     action: { headCx: 74, headTopY: 34 },
-    jump: { headCx: 86, headTopY: 30 },
     hurt: { headCx: 64, headTopY: 32 },
     cheer: { headCx: 80, headTopY: 30 },
   },
@@ -289,10 +340,28 @@ const ALL_POSES: CharacterSpritePose[] = [
   'cool',
   'walk1',
   'walk2',
+  'walk3',
+  'walk4',
+  'walk5',
+  'walk6',
+  'walk7',
+  'walk8',
   'run1',
-  'run_pass1',
   'run2',
-  'run_pass2',
+  'run3',
+  'run4',
+  'run5',
+  'run6',
+  'run7',
+  'run8',
+  'jump1',
+  'jump2',
+  'jump3',
+  'jump4',
+  'jump5',
+  'jump6',
+  'jump7',
+  'jump8',
   'inspect_pickup',
   'combat_prep',
   'sword_idle',
@@ -313,13 +382,12 @@ const ALL_POSES: CharacterSpritePose[] = [
   'kneel',
   'sheepish',
   'action',
-  'jump',
   'hurt',
   'cheer',
 ];
 
-// Cache-busting version string so browsers immediately pick up crisp 160x160 lossless WebPs
-const ASSET_V = 'v9';
+// Cache-busting version string so browsers immediately pick up crisp 160x160 lossless 8-frame WebPs
+const ASSET_V = 'v10';
 
 const imageCache = new Map<string, HTMLImageElement>();
 const compositeCache = new Map<string, HTMLCanvasElement>();
@@ -658,22 +726,56 @@ export interface LeftHandWeaponAnchor {
  */
 const LEFT_HAND_ANCHORS: Record<Gender, Partial<Record<CharacterSpritePose, LeftHandWeaponAnchor>>> = {
   male: {
-    walk1:     { x: 111, y: 105, angleRad: (24 * Math.PI) / 180 },
-    walk2:     { x: 112, y: 110, angleRad: (32 * Math.PI) / 180 },
-    run1:      { x: 120, y: 83,  angleRad: (8 * Math.PI) / 180 },
-    run_pass1: { x: 115, y: 81,  angleRad: (14 * Math.PI) / 180 },
-    run2:      { x: 119, y: 83,  angleRad: (8 * Math.PI) / 180 },
-    run_pass2: { x: 115, y: 92,  angleRad: (18 * Math.PI) / 180 },
-    jump:      { x: 120, y: 89,  angleRad: (15 * Math.PI) / 180 },
+    walk1: { x: 112, y: 104, angleRad: (24 * Math.PI) / 180 },
+    walk2: { x: 100, y: 103, angleRad: (24 * Math.PI) / 180 },
+    walk3: { x: 97, y: 98, angleRad: (24 * Math.PI) / 180 },
+    walk4: { x: 98, y: 95, angleRad: (24 * Math.PI) / 180 },
+    walk5: { x: 110, y: 106, angleRad: (24 * Math.PI) / 180 },
+    walk6: { x: 96, y: 87, angleRad: (24 * Math.PI) / 180 },
+    walk7: { x: 96, y: 93, angleRad: (24 * Math.PI) / 180 },
+    walk8: { x: 113, y: 102, angleRad: (24 * Math.PI) / 180 },
+    run1: { x: 109, y: 85, angleRad: (10 * Math.PI) / 180 },
+    run2: { x: 95, y: 89, angleRad: (10 * Math.PI) / 180 },
+    run3: { x: 94, y: 83, angleRad: (10 * Math.PI) / 180 },
+    run4: { x: 108, y: 78, angleRad: (10 * Math.PI) / 180 },
+    run5: { x: 105, y: 90, angleRad: (10 * Math.PI) / 180 },
+    run6: { x: 97, y: 94, angleRad: (10 * Math.PI) / 180 },
+    run7: { x: 95, y: 82, angleRad: (10 * Math.PI) / 180 },
+    run8: { x: 107, y: 82, angleRad: (10 * Math.PI) / 180 },
+    jump1: { x: 95, y: 74, angleRad: (18 * Math.PI) / 180 },
+    jump2: { x: 112, y: 49, angleRad: (-12 * Math.PI) / 180 },
+    jump3: { x: 114, y: 47, angleRad: (-10 * Math.PI) / 180 },
+    jump4: { x: 104, y: 103, angleRad: (14 * Math.PI) / 180 },
+    jump5: { x: 109, y: 105, angleRad: (14 * Math.PI) / 180 },
+    jump6: { x: 107, y: 97, angleRad: (16 * Math.PI) / 180 },
+    jump7: { x: 104, y: 109, angleRad: (20 * Math.PI) / 180 },
+    jump8: { x: 97, y: 100, angleRad: (22 * Math.PI) / 180 },
   },
   female: {
-    walk1:     { x: 111, y: 105, angleRad: (24 * Math.PI) / 180 },
-    walk2:     { x: 112, y: 110, angleRad: (32 * Math.PI) / 180 },
-    run1:      { x: 119, y: 88,  angleRad: (10 * Math.PI) / 180 },
-    run_pass1: { x: 116, y: 82,  angleRad: (14 * Math.PI) / 180 },
-    run2:      { x: 118, y: 83,  angleRad: (8 * Math.PI) / 180 },
-    run_pass2: { x: 116, y: 84,  angleRad: (14 * Math.PI) / 180 },
-    jump:      { x: 119, y: 90,  angleRad: (15 * Math.PI) / 180 },
+    walk1: { x: 106, y: 102, angleRad: (24 * Math.PI) / 180 },
+    walk2: { x: 101, y: 107, angleRad: (24 * Math.PI) / 180 },
+    walk3: { x: 98, y: 98, angleRad: (24 * Math.PI) / 180 },
+    walk4: { x: 105, y: 100, angleRad: (24 * Math.PI) / 180 },
+    walk5: { x: 106, y: 103, angleRad: (24 * Math.PI) / 180 },
+    walk6: { x: 101, y: 107, angleRad: (24 * Math.PI) / 180 },
+    walk7: { x: 98, y: 100, angleRad: (24 * Math.PI) / 180 },
+    walk8: { x: 105, y: 100, angleRad: (24 * Math.PI) / 180 },
+    run1: { x: 104, y: 87, angleRad: (10 * Math.PI) / 180 },
+    run2: { x: 94, y: 87, angleRad: (10 * Math.PI) / 180 },
+    run3: { x: 99, y: 90, angleRad: (10 * Math.PI) / 180 },
+    run4: { x: 105, y: 82, angleRad: (10 * Math.PI) / 180 },
+    run5: { x: 103, y: 90, angleRad: (10 * Math.PI) / 180 },
+    run6: { x: 95, y: 90, angleRad: (10 * Math.PI) / 180 },
+    run7: { x: 100, y: 89, angleRad: (10 * Math.PI) / 180 },
+    run8: { x: 105, y: 86, angleRad: (10 * Math.PI) / 180 },
+    jump1: { x: 94, y: 84, angleRad: (18 * Math.PI) / 180 },
+    jump2: { x: 100, y: 85, angleRad: (8 * Math.PI) / 180 },
+    jump3: { x: 103, y: 93, angleRad: (10 * Math.PI) / 180 },
+    jump4: { x: 107, y: 106, angleRad: (14 * Math.PI) / 180 },
+    jump5: { x: 108, y: 101, angleRad: (14 * Math.PI) / 180 },
+    jump6: { x: 104, y: 96, angleRad: (16 * Math.PI) / 180 },
+    jump7: { x: 101, y: 109, angleRad: (20 * Math.PI) / 180 },
+    jump8: { x: 98, y: 99, angleRad: (22 * Math.PI) / 180 },
   },
 };
 

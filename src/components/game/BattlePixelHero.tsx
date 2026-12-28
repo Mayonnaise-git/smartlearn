@@ -122,8 +122,28 @@ function mapPoseToAnimState(pose: BattleHeroPose): InternalHeroAnimState {
   }
 }
 
-// True 4-frame alternating sprint cycle (Right Contact -> Passing A -> Left Contact -> Passing B)
-const RUN_CYCLE: CharacterSpritePose[] = ['run1', 'run_pass1', 'run2', 'run_pass2'];
+// True 8-frame biomechanical walk & run cycles + full 8-frame physics jump arc
+const WALK_CYCLE: CharacterSpritePose[] = [
+  'walk1',
+  'walk2',
+  'walk3',
+  'walk4',
+  'walk5',
+  'walk6',
+  'walk7',
+  'walk8',
+];
+const RUN_CYCLE: CharacterSpritePose[] = [
+  'run1',
+  'run2',
+  'run3',
+  'run4',
+  'run5',
+  'run6',
+  'run7',
+  'run8',
+];
+const JUMP_ASCENT_FRAMES: CharacterSpritePose[] = ['jump2', 'jump3', 'jump4', 'jump5'];
 
 function resolveSpritePose(
   state: InternalHeroAnimState,
@@ -133,12 +153,20 @@ function resolveSpritePose(
 ): CharacterSpritePose {
   switch (state) {
     case 'WALK':
-      return frame % 2 === 0 ? 'walk1' : 'walk2';
+      return WALK_CYCLE[Math.abs(frame) % WALK_CYCLE.length];
     case 'RUN':
-      return RUN_CYCLE[frame % RUN_CYCLE.length];
+      return RUN_CYCLE[Math.abs(frame) % RUN_CYCLE.length];
+    case 'JUMP_PREPARATION':
+    case 'JUMP_ANTICIPATION':
+      return 'jump1';
     case 'JUMP':
+      return JUMP_ASCENT_FRAMES[Math.min(JUMP_ASCENT_FRAMES.length - 1, Math.max(0, frame))];
     case 'FALL':
-      return 'jump';
+      return 'jump6';
+    case 'LAND':
+      return 'jump7';
+    case 'RECOVERY':
+      return 'jump8';
     case 'INSPECT_PICKUP':
       return 'inspect_pickup';
     case 'COMBAT_PREP':
@@ -162,7 +190,7 @@ function resolveSpritePose(
     case 'JUMP_ATTACK': {
       // Attack 3: Aerial Overhead Cleave -> Sweeping Slash
       const f = frame % 5;
-      if (f === 0) return 'jump';
+      if (f === 0) return 'jump3';
       if (f === 1) return hasSword ? 'sword_atk1' : 'slash_high';
       return hasSword ? 'sword_atk3' : 'slash_low';
     }
@@ -181,7 +209,7 @@ function resolveSpritePose(
     case 'CANNON_FIRE':
       return 'cannon_fire';
     case 'CHEER':
-      return hasStaff ? 'staff_hold' : frame % 2 === 0 ? 'cheer' : 'jump';
+      return hasStaff ? 'staff_hold' : frame % 2 === 0 ? 'cheer' : 'jump3';
     case 'DANCE':
       return frame % 2 === 0 ? 'dance1' : 'dance2';
     case 'SHEEPISH':
@@ -234,7 +262,14 @@ function drawHeroStaticFrame(
   // 2) Draw live skin-tinted wrapped pixel-art fingers OVER the handle so the handle passes THROUGH the closed fist!
   if (
     hasSword &&
-    (state === 'RUN' || state === 'WALK' || state === 'JUMP' || state === 'FALL')
+    (state === 'RUN' ||
+      state === 'WALK' ||
+      state === 'JUMP_PREPARATION' ||
+      state === 'JUMP_ANTICIPATION' ||
+      state === 'JUMP' ||
+      state === 'FALL' ||
+      state === 'LAND' ||
+      state === 'RECOVERY')
   ) {
     const anchor = getLeftHandWeaponAnchor(config.gender, spritePose);
     const bladeImg = getPropImage('/images/syntax-valley/prop-arcane-blade.png');
@@ -367,7 +402,7 @@ export function BattlePixelHero({
 
     const maxFrames =
       resolvedState === 'WALK' || resolvedState === 'RUN'
-        ? 6
+        ? 8
         : resolvedState === 'SWING' ||
             resolvedState === 'QUICK_SLICE' ||
             resolvedState === 'JUMP_ATTACK'
@@ -375,9 +410,9 @@ export function BattlePixelHero({
           : 4;
     const baseSpeedSec =
       resolvedState === 'RUN'
-        ? 0.12
+        ? 0.08
         : resolvedState === 'WALK'
-          ? 0.16
+          ? 0.11
           : resolvedState === 'DANCE'
             ? 0.28
             : resolvedState === 'SWING' || resolvedState === 'QUICK_SLICE'
