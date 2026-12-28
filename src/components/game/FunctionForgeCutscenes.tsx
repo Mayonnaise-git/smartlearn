@@ -116,6 +116,7 @@ export function FunctionForgeIntroCutscene({
 
 interface VictoryProps {
   tier: GameDifficultyTier;
+  characterConfig?: CharacterConfig;
   isAlreadyPurified?: boolean;
   correctCount: number;
   totalOrders: number;
@@ -126,6 +127,7 @@ interface VictoryProps {
 
 export function FunctionForgeVictoryScreen({
   tier,
+  characterConfig,
   isAlreadyPurified = false,
   correctCount,
   totalOrders,
@@ -138,7 +140,7 @@ export function FunctionForgeVictoryScreen({
   const cfg = FORGE_TIERS[tier];
 
   return (
-    <FunctionForgeCinematicCamera outcome="victory">
+    <FunctionForgeCinematicCamera outcome="victory" characterConfig={characterConfig}>
       <div className="w-full max-w-lg rounded-sm border-2 border-emerald-400/90 bg-[#06120f]/90 px-4 py-3 sm:px-5 sm:py-4 shadow-[0_12px_36px_rgba(0,0,0,0.72)]">
         <div className="flex flex-col gap-2 text-center sm:text-left">
           <div className="flex flex-wrap items-center justify-center sm:justify-between gap-2">
@@ -208,6 +210,7 @@ export function FunctionForgeVictoryScreen({
 }
 
 interface DefeatProps {
+  characterConfig?: CharacterConfig;
   reason: 'hearts' | 'timeout';
   correctCount: number;
   totalOrders: number;
@@ -216,6 +219,7 @@ interface DefeatProps {
 }
 
 export function FunctionForgeDefeatScreen({
+  characterConfig,
   reason,
   correctCount,
   totalOrders,
@@ -223,7 +227,7 @@ export function FunctionForgeDefeatScreen({
   onExit,
 }: DefeatProps) {
   return (
-    <FunctionForgeCinematicCamera outcome="defeat">
+    <FunctionForgeCinematicCamera outcome="defeat" characterConfig={characterConfig}>
       <div className="w-full max-w-lg rounded-sm border-2 border-rose-500/90 bg-[#15080c]/92 px-4 py-3 sm:px-5 sm:py-4 shadow-[0_12px_36px_rgba(0,0,0,0.78)]">
         <div className="flex flex-col gap-2 text-center sm:text-left">
           <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">

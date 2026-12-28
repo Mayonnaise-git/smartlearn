@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useEffect, useRef } from 'react';
+import type { CharacterConfig } from '@/components/character/PixelCharacter';
+import { getSkinTintedHandDrawable } from '@/lib/game-engine/hand-skin-tint';
 import {
   FORGE_ELEMENTS,
   FORGE_STATIC_ASSETS,
@@ -32,6 +34,7 @@ interface FunctionForgeStageProps {
   hoverIntensity: number; // 0..1 subtle glow while hovering options
   isFatalCrack?: boolean; // true ONLY when last life is lost (triggers full explosion)
   smithDialogue: string;
+  characterConfig?: CharacterConfig;
   onEnterComplete?: () => void;
   onCarveComplete?: () => void;
   onEmbedComplete?: () => void;
@@ -157,12 +160,17 @@ export function FunctionForgeStage({
   hoverIntensity,
   isFatalCrack = false,
   smithDialogue,
+  characterConfig,
   onEnterComplete,
   onCarveComplete,
   onEmbedComplete,
   onPurifyComplete,
   onCrackComplete,
 }: FunctionForgeStageProps) {
+  const isFemale = characterConfig?.gender === 'female';
+  const skinTone = characterConfig?.skinTone ?? 'medium_light';
+  const handProfileRef = useRef({ isFemale, skinTone });
+  handProfileRef.current = { isFemale, skinTone };
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const imgCacheRef = useRef<Map<string, HTMLImageElement>>(new Map());
   const glowSpriteCacheRef = useRef<Map<string, HTMLCanvasElement>>(new Map());
@@ -254,6 +262,10 @@ export function FunctionForgeStage({
       FORGE_STATIC_ASSETS.handLeftGrip,
       FORGE_STATIC_ASSETS.handRightChisel,
       FORGE_STATIC_ASSETS.handRightEmbed,
+      FORGE_STATIC_ASSETS.handLeftSteadyFemale,
+      FORGE_STATIC_ASSETS.handLeftGripFemale,
+      FORGE_STATIC_ASSETS.handRightChiselFemale,
+      FORGE_STATIC_ASSETS.handRightEmbedFemale,
       FORGE_STATIC_ASSETS.handSmith,
       FORGE_STATIC_ASSETS.handSmithRelease,
       FORGE_STATIC_ASSETS.handSmithGrip,
@@ -669,7 +681,14 @@ export function FunctionForgeStage({
         const smithOpenImg = getImage(FORGE_STATIC_ASSETS.handSmith);
         const smithThumbsUpImg = getImage(FORGE_STATIC_ASSETS.handSmithThumbsUp);
         const smithThumbsDownImg = getImage(FORGE_STATIC_ASSETS.handSmithThumbsDown);
-        const leftGripImg = getImage(FORGE_STATIC_ASSETS.handLeftGrip);
+        const leftGripSrc = handProfileRef.current.isFemale
+          ? FORGE_STATIC_ASSETS.handLeftGripFemale
+          : FORGE_STATIC_ASSETS.handLeftGrip;
+        const leftGripImg = getSkinTintedHandDrawable(
+          leftGripSrc,
+          getImage(leftGripSrc),
+          handProfileRef.current.skinTone
+        );
 
         // Chest stowage state when a weapon is successfully socketed (adventurer's left hand tucks it inside the embedded left chest!)
         let weaponScale = 1;
@@ -1145,9 +1164,30 @@ export function FunctionForgeStage({
         };
 
         // 3. Hands, Crow & Stage State Machine
-        const leftHandImg = getImage(FORGE_STATIC_ASSETS.handLeftSteady);
-        const chiselHandImg = getImage(FORGE_STATIC_ASSETS.handRightChisel);
-        const embedHandImg = getImage(FORGE_STATIC_ASSETS.handRightEmbed);
+        const leftSteadySrc = handProfileRef.current.isFemale
+          ? FORGE_STATIC_ASSETS.handLeftSteadyFemale
+          : FORGE_STATIC_ASSETS.handLeftSteady;
+        const rightChiselSrc = handProfileRef.current.isFemale
+          ? FORGE_STATIC_ASSETS.handRightChiselFemale
+          : FORGE_STATIC_ASSETS.handRightChisel;
+        const rightEmbedSrc = handProfileRef.current.isFemale
+          ? FORGE_STATIC_ASSETS.handRightEmbedFemale
+          : FORGE_STATIC_ASSETS.handRightEmbed;
+        const leftHandImg = getSkinTintedHandDrawable(
+          leftSteadySrc,
+          getImage(leftSteadySrc),
+          handProfileRef.current.skinTone
+        );
+        const chiselHandImg = getSkinTintedHandDrawable(
+          rightChiselSrc,
+          getImage(rightChiselSrc),
+          handProfileRef.current.skinTone
+        );
+        const embedHandImg = getSkinTintedHandDrawable(
+          rightEmbedSrc,
+          getImage(rightEmbedSrc),
+          handProfileRef.current.skinTone
+        );
         const crowFlyInImg = getImage(FORGE_STATIC_ASSETS.crowFlyIn);
         const crowPerchImg = getImage(FORGE_STATIC_ASSETS.crowPerchCaw);
         const crowTakeoffImg = getImage(FORGE_STATIC_ASSETS.crowTakeoffCaw);

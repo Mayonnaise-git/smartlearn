@@ -2,6 +2,8 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { FastForward } from 'lucide-react';
+import type { CharacterConfig } from '@/components/character/PixelCharacter';
+import { getSkinTintedHandDrawable } from '@/lib/game-engine/hand-skin-tint';
 import {
   FORGE_WORKSHOP_CAMERA_FRAMES,
   getForgeEndingDrawable,
@@ -26,6 +28,7 @@ import {
 
 interface FunctionForgeCinematicCameraProps {
   outcome: ForgeCinematicOutcome;
+  characterConfig?: CharacterConfig;
   durationMs?: number;
   onSettled?: () => void;
   /** Result card / HUD rendered strictly over the panoramic stage viewport */
@@ -88,10 +91,15 @@ function createDepthMotes(): DepthDustMote[] {
 
 export function FunctionForgeCinematicCamera({
   outcome,
+  characterConfig,
   durationMs = DEFAULT_CAMERA_DURATION_MS,
   onSettled,
   children,
 }: FunctionForgeCinematicCameraProps) {
+  const isFemale = characterConfig?.gender === 'female';
+  const skinTone = characterConfig?.skinTone ?? 'medium_light';
+  const charRef = useRef({ isFemale, skinTone });
+  charRef.current = { isFemale, skinTone };
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const cameraRef = useRef<WorkshopCameraState>(
     createWorkshopCamera(outcome, durationMs)
@@ -479,7 +487,16 @@ export function FunctionForgeCinematicCamera({
 
           // 2) Draw pixel-locked Master Runesmith (zero expensive shadowBlur — grounded ambient shadow handles depth at 60 FPS!)
           const drawSmithImg = (key: ForgeEndingSpriteKey, alpha: number) => {
-            const img = getForgeEndingDrawable(key);
+            const rawImg = getForgeEndingDrawable(key);
+            const img =
+              key === 'smithHandshakeClasp'
+                ? getSkinTintedHandDrawable(
+                    'ending-smith-clasp-hand',
+                    rawImg,
+                    charRef.current.skinTone,
+                    { x0: 0.37, y0: 0.74, x1: 0.51, y1: 0.92 }
+                  )
+                : rawImg;
             if (!img || alpha <= 0.005) return;
             ctx.save();
             ctx.globalAlpha = alpha;
@@ -568,7 +585,14 @@ export function FunctionForgeCinematicCamera({
         // Defeat:  reflexive head-grab & tender rubbing right after the bonk!
         // ===================================================================
         if (outcome === 'victory') {
-          const handImg = getForgeEndingDrawable('adventurerHandshake');
+          const handshakeKey: ForgeEndingSpriteKey = charRef.current.isFemale
+            ? 'adventurerHandshakeFemale'
+            : 'adventurerHandshake';
+          const handImg = getSkinTintedHandDrawable(
+            handshakeKey,
+            getForgeEndingDrawable(handshakeKey),
+            charRef.current.skinTone
+          );
           // 1) Warm subtle approval shimmer right over the real interlocked clasp (4.00s -> 4.98s)
           if (tMs >= 3980 && tMs <= 5000) {
             const cEnv = Math.sin(clamp01((tMs - 3980) / 1020) * Math.PI);
@@ -609,7 +633,14 @@ export function FunctionForgeCinematicCamera({
             }
           }
         } else if (outcome === 'defeat' && tMs >= 3880 && tMs <= 5850) {
-          const painImg = getForgeEndingDrawable('adventurerHeadPain');
+          const painKey: ForgeEndingSpriteKey = charRef.current.isFemale
+            ? 'adventurerHeadPainFemale'
+            : 'adventurerHeadPain';
+          const painImg = getSkinTintedHandDrawable(
+            painKey,
+            getForgeEndingDrawable(painKey),
+            charRef.current.skinTone
+          );
           if (painImg) {
             // Fast reflexive wince-grab straight UP to the top of the head right after impact!
             const grabP = easeOutCubic((tMs - 3880) / 300);

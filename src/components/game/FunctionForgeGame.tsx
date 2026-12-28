@@ -281,6 +281,7 @@ export function FunctionForgeGame({
     return (
       <FunctionForgeVictoryScreen
         tier={tier}
+        characterConfig={characterConfig}
         isAlreadyPurified={isAlreadyPurified}
         correctCount={correctCount}
         totalOrders={orders.length}
@@ -294,6 +295,7 @@ export function FunctionForgeGame({
   if (phase === 'defeat') {
     return (
       <FunctionForgeDefeatScreen
+        characterConfig={characterConfig}
         reason={failReason}
         correctCount={correctCount}
         totalOrders={orders.length}
@@ -418,6 +420,7 @@ export function FunctionForgeGame({
           hoverIntensity={hoverIntensity}
           isFatalCrack={hearts <= 0}
           smithDialogue={smithDialogue}
+          characterConfig={characterConfig}
           onEnterComplete={handleEnterComplete}
           onCarveComplete={handleCarveComplete}
           onEmbedComplete={handleEmbedComplete}

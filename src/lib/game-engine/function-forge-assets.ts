@@ -54,6 +54,10 @@ export const FORGE_STATIC_ASSETS = {
   handRightChisel: '/images/function-forge/hands/right-chisel.png',
   handRightCarve: '/images/function-forge/hands/right-carve.png',
   handRightEmbed: '/images/function-forge/hands/right-embed.png',
+  handLeftSteadyFemale: '/images/function-forge/hands/left-steady-female.webp',
+  handLeftGripFemale: '/images/function-forge/hands/left-grip-female.webp',
+  handRightChiselFemale: '/images/function-forge/hands/right-chisel-female.webp',
+  handRightEmbedFemale: '/images/function-forge/hands/right-embed-female.webp',
   handSmith: '/images/function-forge/hands/smith-left-open.webp',
   handSmithRelease: '/images/function-forge/hands/smith-left-release.webp',
   handSmithGrip: '/images/function-forge/hands/smith-left-grip.webp',
@@ -85,10 +89,12 @@ export const FORGE_STATIC_ASSETS = {
   endingSmithHandshake: '/images/function-forge/endings/smith-handshake.webp',
   endingSmithHandshakeClasp: '/images/function-forge/endings/smith-handshake-clasp.webp',
   endingAdventurerHandshake: '/images/function-forge/endings/adventurer-handshake.webp',
+  endingAdventurerHandshakeFemale: '/images/function-forge/endings/adventurer-handshake-female.webp',
   endingSmithPissed: '/images/function-forge/endings/smith-pissed.webp',
   endingSmithThumbsDown: '/images/function-forge/endings/smith-thumbs-down.webp',
   endingSmithBonk: '/images/function-forge/endings/smith-bonk.webp',
   endingAdventurerHeadPain: '/images/function-forge/endings/adventurer-head-pain.webp',
+  endingAdventurerHeadPainFemale: '/images/function-forge/endings/adventurer-head-pain-female.webp',
 } as const;
 
 export const FORGE_ENDING_SPRITE_URLS = {
@@ -97,10 +103,12 @@ export const FORGE_ENDING_SPRITE_URLS = {
   smithHandshake: FORGE_STATIC_ASSETS.endingSmithHandshake,
   smithHandshakeClasp: FORGE_STATIC_ASSETS.endingSmithHandshakeClasp,
   adventurerHandshake: FORGE_STATIC_ASSETS.endingAdventurerHandshake,
+  adventurerHandshakeFemale: FORGE_STATIC_ASSETS.endingAdventurerHandshakeFemale,
   smithPissed: FORGE_STATIC_ASSETS.endingSmithPissed,
   smithThumbsDown: FORGE_STATIC_ASSETS.endingSmithThumbsDown,
   smithBonk: FORGE_STATIC_ASSETS.endingSmithBonk,
   adventurerHeadPain: FORGE_STATIC_ASSETS.endingAdventurerHeadPain,
+  adventurerHeadPainFemale: FORGE_STATIC_ASSETS.endingAdventurerHeadPainFemale,
 } as const;
 
 export type ForgeEndingSpriteKey = keyof typeof FORGE_ENDING_SPRITE_URLS;
