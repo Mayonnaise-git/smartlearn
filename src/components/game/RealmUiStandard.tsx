@@ -35,24 +35,24 @@ export const REALM_UI_TOKENS = {
     'pointer-events-none absolute right-1.5 top-1.5 sm:right-2.5 sm:top-2.5 z-30 max-w-[38%] sm:max-w-[30%] rounded-sm border border-sky-600/75 bg-[#071526]/88 px-1.5 py-0.5 sm:px-2.5 sm:py-1 text-right text-[9px] sm:text-[10px] font-bold text-sky-200 shadow-lg backdrop-blur-[2px]',
   terminalOuter: 'flex min-h-0 flex-1 flex-col overflow-hidden p-1.5 sm:p-2',
   terminalInner:
-    'flex min-h-0 flex-1 flex-col gap-1 sm:gap-1.5 overflow-hidden rounded-sm border border-slate-700/80 bg-[#060b14] p-2',
-  terminalBodyScroll: 'flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto pr-0.5',
+    'flex min-h-0 flex-1 flex-col gap-1 sm:gap-1.5 overflow-hidden rounded-sm border border-slate-700/80 bg-[#060b14] p-1.5 sm:p-2',
+  terminalBodyScroll: 'flex min-h-0 flex-1 flex-col overflow-y-auto lg:overflow-hidden',
   terminalHeader:
     'shrink-0 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2',
   terminalTitle:
     'flex flex-wrap items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-black uppercase tracking-wider text-amber-300',
   terminalSubtitle: 'text-[10px] sm:text-[11px] font-mono text-slate-400',
-  terminalGrid: 'grid min-h-0 flex-1 grid-cols-1 gap-2 lg:grid-cols-12 lg:items-stretch',
+  terminalGrid: 'grid min-h-0 flex-1 grid-cols-1 gap-1.5 sm:gap-2 lg:grid-cols-12 lg:items-stretch lg:overflow-hidden',
   codeBox:
-    'flex-1 overflow-auto rounded-sm border border-slate-700/80 bg-[#03070f] px-2.5 py-1.5 sm:px-3 sm:py-2 font-mono text-[11px] sm:text-xs leading-snug text-emerald-300',
+    'min-h-0 flex-1 overflow-auto rounded-sm border border-slate-700/80 bg-[#03070f] px-2.5 py-1.5 font-mono text-[11px] sm:text-xs leading-tight text-emerald-300',
   editorTextarea:
-    'min-h-[60px] flex-1 w-full rounded-sm border-2 border-slate-700 bg-[#040812] p-2 sm:p-2.5 font-mono text-xs text-emerald-200 focus:border-amber-400 focus:outline-none disabled:opacity-60 resize-none',
+    'min-h-[56px] flex-1 w-full rounded-sm border-2 border-slate-700 bg-[#040812] p-2 font-mono text-xs text-emerald-200 focus:border-amber-400 focus:outline-none disabled:opacity-60 resize-none',
   tokenChip:
     'border border-slate-700 bg-[#0d1628] px-2 py-1 sm:px-1.5 sm:py-0.5 font-mono text-[11px] sm:text-[10px] font-bold text-emerald-300 hover:border-amber-400 hover:text-amber-200 active:scale-95 disabled:opacity-40',
   primaryCtaBtn:
     'inline-flex items-center justify-center gap-1.5 rounded-sm border border-amber-400 bg-amber-400 px-3 py-1.5 text-xs font-black uppercase tracking-wider text-amber-950 hover:bg-amber-300 active:scale-95 transition disabled:opacity-50',
   optionBase:
-    'min-h-[38px] sm:min-h-0 rounded-sm border-2 px-2.5 py-1.5 sm:px-3 sm:py-2 text-left font-mono text-xs sm:text-[13px] font-bold transition active:scale-[0.99] disabled:cursor-not-allowed',
+    'min-h-[34px] sm:min-h-0 rounded-sm border-2 px-2.5 py-1.5 text-left font-mono text-[11px] sm:text-xs font-bold leading-snug transition active:scale-[0.99] disabled:cursor-not-allowed',
   optionIdle:
     'border-slate-700 bg-[#111b2e] text-slate-100 hover:border-amber-400 hover:bg-[#182640]',
   optionSelected:

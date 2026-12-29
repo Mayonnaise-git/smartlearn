@@ -695,7 +695,7 @@ export function ArrayApothecaryGame({
               {/* Side-by-Side C++ Score & Live Coding-Beat Rhythm Sequence Strip */}
               <div className={REALM_UI_TOKENS.terminalGrid}>
                 {/* Left 7 cols: C++ Musical Score */}
-                <div className="flex flex-col gap-1.5 lg:col-span-7">
+                <div className="flex min-h-0 flex-col gap-1 lg:col-span-7 lg:overflow-hidden">
                   <p className="text-xs font-semibold text-slate-200">{currentEncounter.prompt}</p>
                   <pre
                     className={`${REALM_UI_TOKENS.codeBox} border-indigo-500/40 bg-[#030612] text-sky-200`}
@@ -705,7 +705,7 @@ export function ArrayApothecaryGame({
                 </div>
 
                 {/* Right 5 cols: Always-Consistent Coding-Beat Sequence Strip (3 / 4 / 5 Beats) */}
-                <div className="flex flex-col justify-center gap-2 rounded-sm border border-indigo-500/45 bg-[#0a1229] p-2.5 sm:p-3 lg:col-span-5">
+                <div className="flex min-h-0 flex-col justify-center gap-1.5 rounded-sm border border-indigo-500/45 bg-[#0a1229] p-2 sm:p-2.5 lg:col-span-5 lg:overflow-y-auto">
                   <div className="flex items-center justify-between font-mono text-[10px] font-black uppercase tracking-wider text-amber-300">
                     <span>♪ Coding Beat Sequence</span>
                     <span className="text-sky-300">

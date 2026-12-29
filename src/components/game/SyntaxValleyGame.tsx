@@ -1999,7 +1999,7 @@ export function SyntaxValleyGame({
             <div className={REALM_UI_TOKENS.terminalBodyScroll}>
               <div className={REALM_UI_TOKENS.terminalGrid}>
                 {/* Left Column (5 cols): Prompt + Code Reference / Tip */}
-                <div className="flex flex-col gap-1.5 lg:col-span-5">
+                <div className="flex min-h-0 flex-col gap-1 lg:col-span-5 lg:overflow-hidden">
                   <p className="whitespace-normal break-words text-xs sm:text-[13px] font-bold leading-snug text-slate-100">
                     {currentEncounter.mode === 'coding'
                       ? currentEncounter.question.codingChallenge.instruction
@@ -2015,7 +2015,7 @@ export function SyntaxValleyGame({
                 </div>
 
                 {/* Right Column (7 cols): Multiple-Choice Options OR Live C++ Editor */}
-                <div className="flex flex-col justify-between gap-2 lg:col-span-7">
+                <div className="flex min-h-0 flex-col justify-center gap-1.5 lg:col-span-7 lg:overflow-y-auto">
                   {currentEncounter.mode === 'coding' ? (
                     <div className="flex flex-1 flex-col justify-between gap-1.5">
                       <textarea
