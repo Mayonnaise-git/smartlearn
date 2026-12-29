@@ -188,7 +188,9 @@ function createPanoramicAnchors(overrides?: {
   railingTop?: number;
   railingBottom?: number;
   portcullis?: SceneRect;
+  goldenPivotX?: number;
   goldenPivotY?: number;
+  redPivotX?: number;
   redPivotY?: number;
   chains?: SceneChainAnchor[];
   gears?: SceneGearAnchor[];
@@ -196,8 +198,10 @@ function createPanoramicAnchors(overrides?: {
   const railingTop = overrides?.railingTop ?? 0.272;
   const railingBottom = overrides?.railingBottom ?? 0.658;
   const balconyFloorY = overrides?.balconyFloorY ?? 0.338;
-  const goldenPivotY = overrides?.goldenPivotY ?? 0.264;
-  const redPivotY = overrides?.redPivotY ?? 0.264;
+  const goldenPivotX = overrides?.goldenPivotX ?? 0.456;
+  const goldenPivotY = overrides?.goldenPivotY ?? 0.266;
+  const redPivotX = overrides?.redPivotX ?? 0.543;
+  const redPivotY = overrides?.redPivotY ?? 0.266;
 
   return {
     defaultNaturalWidth: 1820,
@@ -205,8 +209,8 @@ function createPanoramicAnchors(overrides?: {
     balcony: {
       floorY: balconyFloorY,
       centerX: 0.5,
-      goldenLeverX: 0.464,
-      redLeverX: 0.536,
+      goldenLeverX: goldenPivotX + 0.008,
+      redLeverX: redPivotX - 0.008,
       avatarHeightNorm: 0.24,
     },
     railingInset: {
@@ -216,16 +220,16 @@ function createPanoramicAnchors(overrides?: {
       left: 0.428,
     },
     goldenLever: {
-      pivotX: 0.456,
+      pivotX: goldenPivotX,
       pivotY: goldenPivotY,
       lengthNorm: 0.068,
-      mask: { left: 0.441, top: goldenPivotY - 0.068, width: 0.022, height: 0.062 },
+      mask: { left: goldenPivotX - 0.015, top: goldenPivotY - 0.068, width: 0.022, height: 0.062 },
     },
     redLever: {
-      pivotX: 0.544,
+      pivotX: redPivotX,
       pivotY: redPivotY,
       lengthNorm: 0.068,
-      mask: { left: 0.538, top: redPivotY - 0.068, width: 0.022, height: 0.062 },
+      mask: { left: redPivotX - 0.006, top: redPivotY - 0.068, width: 0.022, height: 0.062 },
     },
     portcullis: overrides?.portcullis ?? {
       left: 0.467,
@@ -295,8 +299,10 @@ export const LOGIC_GATE_SETTINGS: Record<LogicGateSettingId, LogicGateSettingCon
       balconyFloorY: 0.338,
       railingTop: 0.272,
       railingBottom: 0.658,
-      goldenPivotY: 0.262,
-      redPivotY: 0.262,
+      goldenPivotX: 0.456,
+      goldenPivotY: 0.266,
+      redPivotX: 0.543,
+      redPivotY: 0.266,
       portcullis: { left: 0.467, top: 0.422, width: 0.066, height: 0.262 },
       chains: [
         { x: 0.394, topY: 0.32, height: 0.31, linkedTo: 'portcullis' },
@@ -333,8 +339,10 @@ export const LOGIC_GATE_SETTINGS: Record<LogicGateSettingId, LogicGateSettingCon
       balconyFloorY: 0.332,
       railingTop: 0.264,
       railingBottom: 0.662,
-      goldenPivotY: 0.258,
-      redPivotY: 0.258,
+      goldenPivotX: 0.456,
+      goldenPivotY: 0.256,
+      redPivotX: 0.544,
+      redPivotY: 0.256,
       portcullis: { left: 0.466, top: 0.412, width: 0.068, height: 0.275 },
       chains: [
         { x: 0.455, topY: 0.45, height: 0.22, linkedTo: 'portcullis' },
@@ -373,8 +381,10 @@ export const LOGIC_GATE_SETTINGS: Record<LogicGateSettingId, LogicGateSettingCon
       balconyFloorY: 0.336,
       railingTop: 0.271,
       railingBottom: 0.66,
-      goldenPivotY: 0.262,
-      redPivotY: 0.262,
+      goldenPivotX: 0.458,
+      goldenPivotY: 0.264,
+      redPivotX: 0.542,
+      redPivotY: 0.264,
       portcullis: { left: 0.466, top: 0.415, width: 0.068, height: 0.272 },
       chains: [
         { x: 0.445, topY: 0.47, height: 0.2, linkedTo: 'portcullis' },
@@ -406,12 +416,14 @@ export const LOGIC_GATE_SETTINGS: Record<LogicGateSettingId, LogicGateSettingCon
     trapdoorLeafBg: 'linear-gradient(180deg, #875830 0%, #633d1e 100%)',
     leverBackdropColor: '#7a7265',
     anchors: createPanoramicAnchors({
-      // Eden's balcony sits slightly lower in the 1820x512 sunlit composition
+      // Eden's balcony sits slightly lower & narrower in the 1820x512 sunlit composition
       balconyFloorY: 0.372,
       railingTop: 0.308,
       railingBottom: 0.624,
-      goldenPivotY: 0.298,
-      redPivotY: 0.298,
+      goldenPivotX: 0.4626,
+      goldenPivotY: 0.2969,
+      redPivotX: 0.5374,
+      redPivotY: 0.2969,
       portcullis: { left: 0.468, top: 0.445, width: 0.064, height: 0.232 },
       chains: [
         { x: 0.459, topY: 0.46, height: 0.21, linkedTo: 'portcullis' },

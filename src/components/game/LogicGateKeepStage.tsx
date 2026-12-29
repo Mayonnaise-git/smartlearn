@@ -344,7 +344,7 @@ export function LogicGateKeepStage({
           style={{
             left: `${(anchors.goldenLever.pivotX * 100).toFixed(2)}%`,
             bottom: `${normYToBottomPct(anchors.goldenLever.pivotY).toFixed(2)}%`,
-            height: `${(anchors.goldenLever.lengthNorm * 116).toFixed(2)}%`,
+            height: `${(anchors.goldenLever.lengthNorm * 106).toFixed(2)}%`,
             width: 'auto',
             transformOrigin: '49.54% 92.59%',
             transform:
@@ -378,7 +378,7 @@ export function LogicGateKeepStage({
           style={{
             left: `${(anchors.redLever.pivotX * 100).toFixed(2)}%`,
             bottom: `${normYToBottomPct(anchors.redLever.pivotY).toFixed(2)}%`,
-            height: `${(anchors.redLever.lengthNorm * 116).toFixed(2)}%`,
+            height: `${(anchors.redLever.lengthNorm * 106).toFixed(2)}%`,
             width: 'auto',
             transformOrigin: '50% 92.43%',
             transform:
