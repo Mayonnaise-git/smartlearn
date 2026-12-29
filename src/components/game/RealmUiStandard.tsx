@@ -10,10 +10,11 @@ import React from 'react';
  * and future realms).
  *
  * Architecture guarantees:
- * - Full-viewport flex shell (100% width & 100dvh height, zero page scrolling)
- * - Responsive battlefield/stage area that preserves pixel-art proportions
- * - Dedicated reserved feedback region (`RealmFeedbackSlot`) so hints, errors,
- *   warnings, and explanations NEVER shift or expand the game viewport height
+ * - Full-viewport flex shell (100% width & 100dvh height, zero outer page scrolling)
+ * - Exact aspect-ratio stage framing (`RealmAspectStageShell`) — zero sprite/background squishing
+ * - Clean reserved feedback area (`RealmFeedbackSlot`) exclusively for Hints, Warnings,
+ *   and Answer Explanations (zero permanent filler instructions)
+ * - Consistent full-viewport cutscene framing (`RealmCutsceneShell`) for all intro/victory/defeat scenes
  */
 export const REALM_UI_TOKENS = {
   rootStack: 'flex h-full min-h-0 w-full flex-1 flex-col gap-1.5 sm:gap-2 overflow-hidden',
@@ -32,10 +33,10 @@ export const REALM_UI_TOKENS = {
     'pointer-events-none absolute left-1.5 top-1.5 sm:left-2.5 sm:top-2.5 z-30 max-w-[56%] sm:max-w-[38%] rounded-sm border border-slate-600/80 bg-[#070d18]/85 px-2 py-1 sm:px-2.5 sm:py-1.5 shadow-lg backdrop-blur-[2px]',
   stageCloBadge:
     'pointer-events-none absolute right-1.5 top-1.5 sm:right-2.5 sm:top-2.5 z-30 max-w-[38%] sm:max-w-[30%] rounded-sm border border-sky-600/75 bg-[#071526]/88 px-1.5 py-0.5 sm:px-2.5 sm:py-1 text-right text-[9px] sm:text-[10px] font-bold text-sky-200 shadow-lg backdrop-blur-[2px]',
-  terminalOuter: 'flex min-h-0 flex-1 flex-col overflow-hidden p-1.5 sm:p-2.5',
+  terminalOuter: 'flex min-h-0 flex-1 flex-col overflow-hidden p-1.5 sm:p-2',
   terminalInner:
-    'flex min-h-0 flex-1 flex-col gap-1.5 sm:gap-2 overflow-hidden rounded-sm border border-slate-700/80 bg-[#060b14] p-2 sm:p-2.5',
-  terminalBodyScroll: 'flex min-h-0 flex-1 flex-col gap-1.5 sm:gap-2 overflow-y-auto pr-0.5',
+    'flex min-h-0 flex-1 flex-col gap-1.5 overflow-hidden rounded-sm border border-slate-700/80 bg-[#060b14] p-2 sm:p-2.5',
+  terminalBodyScroll: 'flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto pr-0.5',
   terminalHeader:
     'shrink-0 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2',
   terminalTitle:
@@ -45,7 +46,7 @@ export const REALM_UI_TOKENS = {
   codeBox:
     'flex-1 overflow-auto rounded-sm border border-slate-700/80 bg-[#03070f] px-2.5 py-1.5 sm:px-3 sm:py-2 font-mono text-[11px] sm:text-xs leading-snug text-emerald-300',
   editorTextarea:
-    'min-h-[64px] flex-1 w-full rounded-sm border-2 border-slate-700 bg-[#040812] p-2 sm:p-2.5 font-mono text-xs text-emerald-200 focus:border-amber-400 focus:outline-none disabled:opacity-60 resize-none',
+    'min-h-[60px] flex-1 w-full rounded-sm border-2 border-slate-700 bg-[#040812] p-2 sm:p-2.5 font-mono text-xs text-emerald-200 focus:border-amber-400 focus:outline-none disabled:opacity-60 resize-none',
   tokenChip:
     'border border-slate-700 bg-[#0d1628] px-2 py-1 sm:px-1.5 sm:py-0.5 font-mono text-[11px] sm:text-[10px] font-bold text-emerald-300 hover:border-amber-400 hover:text-amber-200 active:scale-95 disabled:opacity-40',
   primaryCtaBtn:
@@ -120,7 +121,7 @@ export function RealmStageHudOverlay({
 export type RealmFeedbackTone = 'idle' | 'hint' | 'warning' | 'correct' | 'wrong';
 
 const FEEDBACK_SLOT_STYLES: Record<RealmFeedbackTone, string> = {
-  idle: 'border-slate-800/90 bg-[#080f1d] text-slate-400',
+  idle: 'border-slate-800/60 bg-[#050912]/70 text-transparent',
   hint: 'border-amber-500/75 bg-amber-950/60 text-amber-100',
   warning: 'border-red-500/85 bg-red-950/80 text-red-100',
   correct: 'border-emerald-500/80 bg-emerald-950/75 text-emerald-100',
@@ -128,10 +129,10 @@ const FEEDBACK_SLOT_STYLES: Record<RealmFeedbackTone, string> = {
 };
 
 /**
- * Dedicated, fixed-height feedback region inside the game terminal.
- * Guarantees that dynamic hints, warnings, compiler errors, and answer explanations
- * NEVER expand the overall game viewport height or push the battlefield off-screen.
- * Long explanations wrap and scroll cleanly inside this reserved band.
+ * Dedicated reserved feedback region inside the game terminal.
+ * Exclusively displays dynamic Hints, Warnings, and Answer Explanations —
+ * never permanent filler instructions. When idle, stays cleanly empty and unobtrusive.
+ * Guarantees dynamic text NEVER expands the viewport or pushes the battlefield off-screen.
  */
 export function RealmFeedbackSlot({
   tone = 'idle',
@@ -142,21 +143,84 @@ export function RealmFeedbackSlot({
 }: {
   tone?: RealmFeedbackTone;
   icon?: React.ReactNode;
-  children: React.ReactNode;
+  children?: React.ReactNode;
   action?: React.ReactNode;
   className?: string;
 }) {
+  const isIdle = tone === 'idle' && !children && !action;
   return (
     <div
       role={tone === 'warning' || tone === 'wrong' ? 'alert' : 'status'}
       aria-live="polite"
-      className={`shrink-0 h-[64px] sm:h-[68px] flex items-center justify-between gap-2.5 rounded-sm border-2 px-2.5 sm:px-3 py-1.5 transition-colors ${FEEDBACK_SLOT_STYLES[tone]} ${className}`}
+      className={`shrink-0 flex items-center justify-between gap-2.5 rounded-sm border px-2.5 sm:px-3 transition-all ${
+        isIdle
+          ? 'h-[10px] sm:h-[12px] py-0 border-slate-800/40 bg-[#050912]/40'
+          : 'h-[58px] sm:h-[64px] py-1.5 border-2'
+      } ${FEEDBACK_SLOT_STYLES[tone]} ${className}`}
     >
-      <div className="flex min-w-0 flex-1 h-full items-start gap-2 overflow-y-auto pr-1 text-[11px] sm:text-xs leading-snug">
-        {icon && <div className="mt-0.5 shrink-0">{icon}</div>}
-        <div className="min-w-0 flex-1 my-auto whitespace-normal break-words">{children}</div>
-      </div>
-      {action && <div className="shrink-0">{action}</div>}
+      {!isIdle && (
+        <>
+          <div className="flex min-w-0 flex-1 h-full items-start gap-2 overflow-y-auto pr-1 text-[11px] sm:text-xs leading-snug">
+            {icon && <div className="mt-0.5 shrink-0">{icon}</div>}
+            <div className="min-w-0 flex-1 my-auto whitespace-normal break-words">{children}</div>
+          </div>
+          {action && <div className="shrink-0">{action}</div>}
+        </>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Reusable exact-aspect-ratio stage framing shell for panoramic pixel-art realms (1820×560).
+ * Preserves 1:1 natural pixel proportions (zero squishing/stretching) while maximizing
+ * widescreen viewport usage (50dvh on desktop) and adapting seamlessly on mobile.
+ */
+export function RealmAspectStageShell({
+  ambientBgSrc,
+  bgClass = 'bg-[#070c17]',
+  borderClass = 'border-b-2 border-slate-700',
+  children,
+}: {
+  ambientBgSrc?: string;
+  bgClass?: string;
+  borderClass?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      className={`relative shrink-0 flex w-full items-center justify-center overflow-hidden ${bgClass} ${borderClass} sm:h-[clamp(250px,50dvh,475px)]`}
+    >
+      {ambientBgSrc && (
+        <img
+          src={ambientBgSrc}
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 hidden h-full w-full scale-105 object-cover opacity-30 blur-md sm:block"
+        />
+      )}
+      {children}
+    </div>
+  );
+}
+
+/**
+ * Reusable full-viewport container for all Intro, Victory, Defeat, and Narrative cutscenes.
+ * Keeps cutscenes centered within 100dvh, preserves artwork aspect ratios, and allows
+ * internal scrolling only if a narrow mobile screen needs it so CTAs are never clipped.
+ */
+export function RealmCutsceneShell({
+  children,
+  className = '',
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      className={`flex h-full min-h-0 w-full flex-1 flex-col items-center justify-start sm:justify-center overflow-y-auto p-1 sm:p-2 ${className}`}
+    >
+      <div className="w-full max-w-[1440px]">{children}</div>
     </div>
   );
 }

@@ -2163,16 +2163,7 @@ export function SyntaxValleyGame({
                 <span>{activeHintText}</span>
               </RealmFeedbackSlot>
             ) : (
-              <RealmFeedbackSlot
-                tone="idle"
-                icon={<Code2 size={14} className="text-slate-500" />}
-              >
-                <span>
-                  {currentEncounter.mode === 'coding'
-                    ? 'Write your C++ statement above and click Run C++ & Strike (or tap Hint for help).'
-                    : 'Choose the correct C++ answer above to advance along Syntax Valley.'}
-                </span>
-              </RealmFeedbackSlot>
+              <RealmFeedbackSlot />
             )}
           </div>
         </div>

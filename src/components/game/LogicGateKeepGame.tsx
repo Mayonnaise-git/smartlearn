@@ -43,7 +43,11 @@ import {
   settingIdForTier,
 } from '@/lib/game-engine/logic-gate-keep-settings';
 import { LogicGateKeepStage } from '@/components/game/LogicGateKeepStage';
-import { REALM_UI_TOKENS, RealmFeedbackSlot } from '@/components/game/RealmUiStandard';
+import {
+  REALM_UI_TOKENS,
+  RealmCutsceneShell,
+  RealmFeedbackSlot,
+} from '@/components/game/RealmUiStandard';
 import {
   LogicGateDefeatCutscene,
   LogicGateIntroCutscene,
@@ -871,33 +875,39 @@ export function LogicGateKeepGame({
   // ── CUTSCENE PHASES ─────────────────────────────────────────────────────────
   if (phase === 'intro') {
     return (
-      <LogicGateIntroCutscene
-        tier={tier}
-        characterConfig={characterConfig}
-        isPurified={isAlreadyPurified}
-        onDone={() => setPhase('playing')}
-      />
+      <RealmCutsceneShell>
+        <LogicGateIntroCutscene
+          tier={tier}
+          characterConfig={characterConfig}
+          isPurified={isAlreadyPurified}
+          onDone={() => setPhase('playing')}
+        />
+      </RealmCutsceneShell>
     );
   }
 
   if (phase === 'defeat_cutscene') {
     return (
-      <LogicGateDefeatCutscene
-        tier={tier}
-        characterConfig={characterConfig}
-        reason={failReason}
-        onDone={() => setPhase('defeat')}
-      />
+      <RealmCutsceneShell>
+        <LogicGateDefeatCutscene
+          tier={tier}
+          characterConfig={characterConfig}
+          reason={failReason}
+          onDone={() => setPhase('defeat')}
+        />
+      </RealmCutsceneShell>
     );
   }
 
   if (phase === 'victory_cutscene') {
     return (
-      <LogicGateVictoryCutscene
-        tier={tier}
-        characterConfig={characterConfig}
-        onDone={() => setPhase('victory')}
-      />
+      <RealmCutsceneShell>
+        <LogicGateVictoryCutscene
+          tier={tier}
+          characterConfig={characterConfig}
+          onDone={() => setPhase('victory')}
+        />
+      </RealmCutsceneShell>
     );
   }
 
@@ -908,6 +918,7 @@ export function LogicGateKeepGame({
     const stars = accuracy >= 90 ? 3 : accuracy >= 70 ? 2 : 1;
 
     return (
+      <RealmCutsceneShell>
       <div className="flex w-full flex-col gap-3">
         <LogicGateVictoryCelebrationStage
           characterConfig={characterConfig}
@@ -1017,12 +1028,14 @@ export function LogicGateKeepGame({
           )}
         </div>
       </div>
+      </RealmCutsceneShell>
     );
   }
 
   // ── DEFEAT SUMMARY ──────────────────────────────────────────────────────────
   if (phase === 'defeat') {
     return (
+      <RealmCutsceneShell>
       <div className="mx-auto max-w-3xl rounded-sm border-2 border-red-600 bg-[#18070b] p-6 text-center shadow-[0_8px_0_#090204]">
         <div className="mx-auto w-28">
           <img
@@ -1096,6 +1109,7 @@ export function LogicGateKeepGame({
           </button>
         </div>
       </div>
+      </RealmCutsceneShell>
     );
   }
 
@@ -1855,16 +1869,7 @@ export function LogicGateKeepGame({
                 </span>
               </RealmFeedbackSlot>
             ) : (
-              <RealmFeedbackSlot
-                tone="idle"
-                icon={<Code2 size={14} className="text-slate-500" />}
-              >
-                <span>
-                  {activeMode === 'coding'
-                    ? 'Write your C++ branching logic above and press Run C++ Logic (or Ctrl+Enter).'
-                    : 'Inspect the traveler’s variables and choose the true C++ gate condition.'}
-                </span>
-              </RealmFeedbackSlot>
+              <RealmFeedbackSlot />
             )}
           </div>
         </div>

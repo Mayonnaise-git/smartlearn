@@ -2,6 +2,7 @@
 
 import React, { useEffect } from 'react';
 import { Shield, Skull, Sparkles } from 'lucide-react';
+import { RealmAspectStageShell } from '@/components/game/RealmUiStandard';
 import type { CharacterConfig } from '@/components/character/PixelCharacter';
 import { CannonOperatorAvatar } from '@/components/game/CannonOperatorAvatar';
 import {
@@ -244,14 +245,7 @@ export function LoopingLabyrinthStage({
     isAdvanced && !sim.godCannonUnlocked && !(isAeonEvent && aeonT >= 3.6);
 
   return (
-    <div className="relative flex w-full items-center justify-center overflow-hidden bg-[#070c17] sm:h-[clamp(235px,45dvh,420px)]">
-      {/* Subtle atmospheric edge backdrop behind the exact-aspect 1820:560 stage */}
-      <img
-        src={activeBackdrop}
-        alt=""
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 hidden h-full w-full scale-105 object-cover opacity-30 blur-md sm:block"
-      />
+    <RealmAspectStageShell ambientBgSrc={activeBackdrop} bgClass="bg-[#070c17]" borderClass="">
       <div
         className={`relative aspect-[1820/560] w-full sm:h-full sm:w-auto sm:max-w-full overflow-hidden bg-[#0a101d] select-none shadow-[0_0_28px_rgba(0,0,0,0.75)] transition-transform duration-75 ${
         screenShake || (isAeonEvent && ((aeonT >= 10.4 && aeonT < 11.0) || (aeonT >= 22.3 && aeonT < 22.85)))
@@ -1848,6 +1842,6 @@ export function LoopingLabyrinthStage({
         </div>
       )}
       </div>
-    </div>
+    </RealmAspectStageShell>
   );
 }

@@ -20,6 +20,7 @@ import type { CharacterConfig } from '@/components/character/PixelCharacter';
 import { pixelSfx } from '@/lib/game-engine/pixel-sfx';
 import {
   REALM_UI_TOKENS,
+  RealmCutsceneShell,
   RealmFeedbackSlot,
   RealmTopHudBar,
 } from '@/components/game/RealmUiStandard';
@@ -265,44 +266,50 @@ export function FunctionForgeGame({
 
   if (phase === 'intro') {
     return (
-      <FunctionForgeIntroCutscene
-        tier={tier}
-        characterConfig={characterConfig}
-        isAlreadyPurified={isAlreadyPurified}
-        onStart={() => {
-          setStageAnim('entering');
-          setPhase('playing');
-        }}
-        onExit={onExit}
-      />
+      <RealmCutsceneShell>
+        <FunctionForgeIntroCutscene
+          tier={tier}
+          characterConfig={characterConfig}
+          isAlreadyPurified={isAlreadyPurified}
+          onStart={() => {
+            setStageAnim('entering');
+            setPhase('playing');
+          }}
+          onExit={onExit}
+        />
+      </RealmCutsceneShell>
     );
   }
 
   if (phase === 'victory') {
     return (
-      <FunctionForgeVictoryScreen
-        tier={tier}
-        characterConfig={characterConfig}
-        isAlreadyPurified={isAlreadyPurified}
-        correctCount={correctCount}
-        totalOrders={orders.length}
-        bestStreak={bestStreak}
-        onRestart={handleRestart}
-        onExit={onExit}
-      />
+      <RealmCutsceneShell>
+        <FunctionForgeVictoryScreen
+          tier={tier}
+          characterConfig={characterConfig}
+          isAlreadyPurified={isAlreadyPurified}
+          correctCount={correctCount}
+          totalOrders={orders.length}
+          bestStreak={bestStreak}
+          onRestart={handleRestart}
+          onExit={onExit}
+        />
+      </RealmCutsceneShell>
     );
   }
 
   if (phase === 'defeat') {
     return (
-      <FunctionForgeDefeatScreen
-        characterConfig={characterConfig}
-        reason={failReason}
-        correctCount={correctCount}
-        totalOrders={orders.length}
-        onRestart={handleRestart}
-        onExit={onExit}
-      />
+      <RealmCutsceneShell>
+        <FunctionForgeDefeatScreen
+          characterConfig={characterConfig}
+          reason={failReason}
+          correctCount={correctCount}
+          totalOrders={orders.length}
+          onRestart={handleRestart}
+          onExit={onExit}
+        />
+      </RealmCutsceneShell>
     );
   }
 
@@ -570,14 +577,7 @@ export function FunctionForgeGame({
                 </div>
               </RealmFeedbackSlot>
             ) : (
-              <RealmFeedbackSlot
-                tone="idle"
-                icon={<Hammer size={14} className="text-slate-500" />}
-              >
-                <span>
-                  Choose the right C++ function implementation to carve the {currentOrder.glyph.label} glyph.
-                </span>
-              </RealmFeedbackSlot>
+              <RealmFeedbackSlot />
             )}
           </div>
         </div>

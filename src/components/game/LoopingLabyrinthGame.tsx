@@ -21,6 +21,7 @@ import type { CharacterConfig } from '@/components/character/PixelCharacter';
 import { pixelSfx } from '@/lib/game-engine/pixel-sfx';
 import {
   REALM_UI_TOKENS,
+  RealmCutsceneShell,
   RealmFeedbackSlot,
   RealmTopHudBar,
 } from '@/components/game/RealmUiStandard';
@@ -534,40 +535,46 @@ export function LoopingLabyrinthGame({
   // ── PHASE 1: INTRO CUTSCENE ────────────────────────────────────────────────
   if (phase === 'intro') {
     return (
-      <LoopingLabyrinthIntroCutscene
-        tier={tier}
-        characterConfig={characterConfig}
-        isPurified={isAlreadyPurified}
-        onStartBattle={() => {
-          simRef.current = createLabyrinthSimState(tier);
-          setPhase('playing');
-        }}
-      />
+      <RealmCutsceneShell>
+        <LoopingLabyrinthIntroCutscene
+          tier={tier}
+          characterConfig={characterConfig}
+          isPurified={isAlreadyPurified}
+          onStartBattle={() => {
+            simRef.current = createLabyrinthSimState(tier);
+            setPhase('playing');
+          }}
+        />
+      </RealmCutsceneShell>
     );
   }
 
   // ── PHASE 3A-0: POST-BOSS DEFEAT & MASTER CHRONO TIME RELIC RETRIEVAL CUTSCENE ──
   if (phase === 'boss_defeat_cutscene') {
     return (
-      <LoopingLabyrinthBossDefeatCutscene
-        tier={tier}
-        characterConfig={characterConfig}
-        bossDeathPos={sim.lastBossPos}
-        sfxEnabled={sfxEnabled}
-        onContinue={() => setPhase('victory_cutscene')}
-      />
+      <RealmCutsceneShell>
+        <LoopingLabyrinthBossDefeatCutscene
+          tier={tier}
+          characterConfig={characterConfig}
+          bossDeathPos={sim.lastBossPos}
+          sfxEnabled={sfxEnabled}
+          onContinue={() => setPhase('victory_cutscene')}
+        />
+      </RealmCutsceneShell>
     );
   }
 
   // ── PHASE 3A: VICTORY TIME-REWIND CUTSCENE ─────────────────────────────────
   if (phase === 'victory_cutscene') {
     return (
-      <LoopingLabyrinthVictoryCutscene
-        tier={tier}
-        characterConfig={characterConfig}
-        sfxEnabled={sfxEnabled}
-        onContinue={() => setPhase('victory')}
-      />
+      <RealmCutsceneShell>
+        <LoopingLabyrinthVictoryCutscene
+          tier={tier}
+          characterConfig={characterConfig}
+          sfxEnabled={sfxEnabled}
+          onContinue={() => setPhase('victory')}
+        />
+      </RealmCutsceneShell>
     );
   }
 
@@ -576,6 +583,7 @@ export function LoopingLabyrinthGame({
     const creditedTotal = Math.max(1, Math.min(creditedAnswered, tierBalance.questionBudget));
     const accuracy = Math.round((creditedCorrect / creditedTotal) * 100);
     return (
+      <RealmCutsceneShell>
       <div className="overflow-hidden rounded-sm border-2 border-emerald-400/90 bg-[#071512] shadow-[0_8px_0_#030b09]">
         <LoopingLabyrinthVictoryBackdrop
           tier={tier}
@@ -632,21 +640,24 @@ export function LoopingLabyrinthGame({
           </div>
         </div>
       </div>
+      </RealmCutsceneShell>
     );
   }
 
   // ── PHASE 4: DEFEAT CUTSCENE (SURROUNDED -> FINAL ACT WIPE -> DESTROYED SANCTUARY OUTRO) ──
   if (phase === 'defeat_cutscene') {
     return (
-      <LoopingLabyrinthDefeatCutscene
-        tier={tier}
-        characterConfig={characterConfig}
-        reason={failReason}
-        outOfAmmo={defeatOutOfAmmo}
-        sfxEnabled={sfxEnabled}
-        onRetry={handleRestart}
-        onExit={onExit}
-      />
+      <RealmCutsceneShell>
+        <LoopingLabyrinthDefeatCutscene
+          tier={tier}
+          characterConfig={characterConfig}
+          reason={failReason}
+          outOfAmmo={defeatOutOfAmmo}
+          sfxEnabled={sfxEnabled}
+          onRetry={handleRestart}
+          onExit={onExit}
+        />
+      </RealmCutsceneShell>
     );
   }
 
@@ -935,14 +946,7 @@ export function LoopingLabyrinthGame({
                     </div>
                   </RealmFeedbackSlot>
                 ) : (
-                  <RealmFeedbackSlot
-                    tone="idle"
-                    icon={<Code2 size={14} className="text-slate-500" />}
-                  >
-                    <span>
-                      Select the right loop output above to fire the Chrono-Cannon immediately.
-                    </span>
-                  </RealmFeedbackSlot>
+                  <RealmFeedbackSlot />
                 )}
               </div>
             </div>

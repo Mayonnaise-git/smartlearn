@@ -3,6 +3,7 @@
 import React, { useEffect, useRef } from 'react';
 import type { GameDifficultyTier } from '@/lib/game-engine/types';
 import { APOTHECARY_TIERS, type ApothecaryEncounter } from '@/lib/game-engine/array-apothecary-bank';
+import { RealmAspectStageShell } from '@/components/game/RealmUiStandard';
 
 export type ApothecaryStageOutcome = 'idle' | 'sweeping' | 'correct' | 'wrong';
 
@@ -2097,7 +2098,19 @@ export function ArrayApothecaryStage({
   };
 
   return (
-    <div className="relative flex w-full items-center justify-center overflow-hidden border-b border-indigo-500/40 bg-[#050814] sm:h-[clamp(235px,45dvh,420px)]">
+    <RealmAspectStageShell
+      ambientBgSrc={
+        isPurified
+          ? '/images/array-apothecary/stage-eden.webp'
+          : tier === 'advanced'
+            ? '/images/array-apothecary/stage-blight.webp'
+            : tier === 'intermediate'
+              ? '/images/array-apothecary/stage-dread.webp'
+              : '/images/array-apothecary/stage-dusk.webp'
+      }
+      bgClass="bg-[#050814]"
+      borderClass="border-b border-indigo-500/40"
+    >
       <div className="relative aspect-[1820/560] w-full sm:h-full sm:w-auto sm:max-w-full overflow-hidden shadow-[0_0_28px_rgba(0,0,0,0.75)]">
         <canvas
           ref={canvasRef}
@@ -2137,6 +2150,6 @@ export function ArrayApothecaryStage({
         ♩ {bpm} BPM · POTION-ORGAN
       </div>
       </div>
-    </div>
+    </RealmAspectStageShell>
   );
 }

@@ -17,7 +17,10 @@ import {
   type GeneratedForgeOrder,
 } from '@/lib/game-engine/function-forge-bank';
 import { pixelSfx } from '@/lib/game-engine/pixel-sfx';
-import { RealmStageHudOverlay } from '@/components/game/RealmUiStandard';
+import {
+  RealmAspectStageShell,
+  RealmStageHudOverlay,
+} from '@/components/game/RealmUiStandard';
 
 export type ForgeStageAnimState =
   | 'entering'
@@ -2259,7 +2262,11 @@ export function FunctionForgeStage({
         : 'BLIGHT RUNE';
 
   return (
-    <div className="relative flex w-full items-center justify-center overflow-hidden bg-[#080d18] sm:h-[clamp(235px,45dvh,420px)]">
+    <RealmAspectStageShell
+      ambientBgSrc="/images/function-forge/workbench-base.webp"
+      bgClass="bg-[#080d18]"
+      borderClass=""
+    >
       <div className="relative aspect-[1820/560] w-full sm:h-full sm:w-auto sm:max-w-full overflow-hidden bg-[#0b1220] select-none shadow-[0_0_28px_rgba(0,0,0,0.75)]">
       <canvas
         ref={canvasRef}
@@ -2335,6 +2342,6 @@ export function FunctionForgeStage({
         </span>
       </div>
       </div>
-    </div>
+    </RealmAspectStageShell>
   );
 }

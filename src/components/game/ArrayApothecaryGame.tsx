@@ -25,6 +25,7 @@ import {
 import { apothecaryAudio } from '@/lib/game-engine/array-apothecary-audio';
 import {
   REALM_UI_TOKENS,
+  RealmCutsceneShell,
   RealmFeedbackSlot,
   RealmTopHudBar,
 } from '@/components/game/RealmUiStandard';
@@ -452,7 +453,7 @@ export function ArrayApothecaryGame({
   // Intro — "The Grand Library Briefing" (Archivist briefing + live BattlePixelHero + Baton count-in)
   if (status === 'intro') {
     return (
-      <div className={REALM_UI_TOKENS.rootStack}>
+      <RealmCutsceneShell>
         <ArrayApothecaryIntroCutscene
           characterConfig={characterConfig}
           tier={tier}
@@ -463,14 +464,14 @@ export function ArrayApothecaryGame({
           }}
           onExit={onExit}
         />
-      </div>
+      </RealmCutsceneShell>
     );
   }
 
   // Victory — "The Grand Finale Symphony" (slower radial Eden Purification Wave + Maestro Seal)
   if (status === 'victory') {
     return (
-      <div className={REALM_UI_TOKENS.rootStack}>
+      <RealmCutsceneShell>
         <ArrayApothecaryVictoryCutscene
           characterConfig={characterConfig}
           tier={tier}
@@ -482,14 +483,14 @@ export function ArrayApothecaryGame({
           onRestart={handleRestart}
           onExit={onExit}
         />
-      </div>
+      </RealmCutsceneShell>
     );
   }
 
   // Defeat — "Grand Archivist's Library Rant" (sheepish confession -> furious eruption -> exhausted retry)
   if (status === 'defeat') {
     return (
-      <div className={REALM_UI_TOKENS.rootStack}>
+      <RealmCutsceneShell>
         <ArrayApothecaryDefeatCutscene
           characterConfig={characterConfig}
           tier={tier}
@@ -502,7 +503,7 @@ export function ArrayApothecaryGame({
           onRestart={handleRestart}
           onExit={onExit}
         />
-      </div>
+      </RealmCutsceneShell>
     );
   }
 
@@ -795,14 +796,7 @@ export function ArrayApothecaryGame({
                 <span>{currentEncounter.hint}</span>
               </RealmFeedbackSlot>
             ) : (
-              <RealmFeedbackSlot
-                tone="idle"
-                icon={<Music size={14} className="text-indigo-400" />}
-              >
-                <span>
-                  Follow the C++ array indices and tap the matching crystal potions on the beat (keys 0–4).
-                </span>
-              </RealmFeedbackSlot>
+              <RealmFeedbackSlot />
             )}
           </div>
         </div>
