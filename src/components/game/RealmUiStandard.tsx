@@ -28,14 +28,14 @@ export const REALM_UI_TOKENS = {
   hudExitBtn:
     'inline-flex items-center gap-1 rounded-sm border border-red-800 bg-red-950/60 px-2.5 py-1 text-[11px] font-black uppercase text-red-200 hover:bg-red-800 transition',
   unifiedFrame:
-    'flex min-h-0 flex-1 flex-col overflow-hidden rounded-sm border-2 border-slate-700 bg-[#0b1220] shadow-[0_6px_0_#05080f]',
+    'relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-sm border-2 border-slate-700 bg-[#0b1220] shadow-[0_6px_0_#05080f]',
   stageDialogueOverlay:
     'pointer-events-none absolute left-1.5 top-1.5 sm:left-2.5 sm:top-2.5 z-30 max-w-[56%] sm:max-w-[38%] rounded-sm border border-slate-600/80 bg-[#070d18]/85 px-2 py-1 sm:px-2.5 sm:py-1.5 shadow-lg backdrop-blur-[2px]',
   stageCloBadge:
     'pointer-events-none absolute right-1.5 top-1.5 sm:right-2.5 sm:top-2.5 z-30 max-w-[38%] sm:max-w-[30%] rounded-sm border border-sky-600/75 bg-[#071526]/88 px-1.5 py-0.5 sm:px-2.5 sm:py-1 text-right text-[9px] sm:text-[10px] font-bold text-sky-200 shadow-lg backdrop-blur-[2px]',
   terminalOuter: 'flex min-h-0 flex-1 flex-col overflow-hidden p-1.5 sm:p-2',
   terminalInner:
-    'flex min-h-0 flex-1 flex-col gap-1.5 overflow-hidden rounded-sm border border-slate-700/80 bg-[#060b14] p-2 sm:p-2.5',
+    'flex min-h-0 flex-1 flex-col gap-1 sm:gap-1.5 overflow-hidden rounded-sm border border-slate-700/80 bg-[#060b14] p-2',
   terminalBodyScroll: 'flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto pr-0.5',
   terminalHeader:
     'shrink-0 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2',
@@ -155,9 +155,9 @@ export function RealmFeedbackSlot({
     <div
       role={tone === 'warning' || tone === 'wrong' ? 'alert' : 'status'}
       aria-live="polite"
-      className={`shrink-0 min-h-[40px] max-h-[54px] flex items-center justify-between gap-2 rounded-sm border-2 px-2.5 sm:px-3 py-1 transition-all ${FEEDBACK_SLOT_STYLES[tone]} ${className}`}
+      className={`pointer-events-auto absolute left-1/2 top-2 z-50 w-[min(94%,740px)] -translate-x-1/2 flex items-center justify-between gap-2.5 rounded-sm border-2 px-3 py-2 shadow-[0_10px_28px_rgba(0,0,0,0.8)] backdrop-blur-md transition-all ${FEEDBACK_SLOT_STYLES[tone]} ${className}`}
     >
-      <div className="flex min-w-0 flex-1 max-h-[44px] items-start gap-2 overflow-y-auto pr-1 text-[11px] sm:text-xs leading-snug">
+      <div className="flex min-w-0 flex-1 max-h-[84px] items-start gap-2 overflow-y-auto pr-1 text-[11px] sm:text-xs leading-snug">
         {icon && <div className="mt-0.5 shrink-0">{icon}</div>}
         <div className="min-w-0 flex-1 my-auto whitespace-normal break-words">{children}</div>
       </div>
@@ -167,15 +167,11 @@ export function RealmFeedbackSlot({
 }
 
 /**
- * Reusable exact-aspect-ratio stage framing shell for panoramic pixel-art realms.
- * Uses `min(50dvh, calc((100vw - 24px) * aspectH / aspectW))` so the stage preserves
- * 1:1 natural pixel proportions (zero stretching, 100% intact monster pathways) while
- * leaving ~315px+ for the C++ terminal + Hint/Feedback bar so answers NEVER scroll off-screen.
+ * Full-width, exact-aspect-ratio stage wrapper for panoramic pixel-art realms.
+ * Spans 100% edge-to-edge width (`w-full`) with ZERO left/right voids, ZERO background
+ * stretching, and 100% preserved original sprite & monster pathways.
  */
 export function RealmAspectStageShell({
-  ambientBgSrc,
-  aspectW = 1820,
-  aspectH = 560,
   bgClass = 'bg-[#070c17]',
   borderClass = 'border-b-2 border-slate-700',
   children,
@@ -188,20 +184,7 @@ export function RealmAspectStageShell({
   children: React.ReactNode;
 }) {
   return (
-    <div
-      className={`relative shrink-0 flex w-full items-center justify-center overflow-hidden ${bgClass} ${borderClass}`}
-      style={{
-        height: `min(50dvh, calc((100vw - 24px) * ${aspectH} / ${aspectW}))`,
-      }}
-    >
-      {ambientBgSrc && (
-        <img
-          src={ambientBgSrc}
-          alt=""
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 hidden h-full w-full scale-105 object-cover opacity-35 blur-md sm:block"
-        />
-      )}
+    <div className={`relative shrink-0 w-full overflow-hidden ${bgClass} ${borderClass}`}>
       {children}
     </div>
   );

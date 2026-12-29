@@ -177,7 +177,7 @@ export function LogicGateKeepStage({
       >
         <div
           ref={sceneBoxRef}
-          className="relative w-full sm:h-full sm:w-auto sm:max-w-full overflow-hidden select-none shadow-[0_0_28px_rgba(0,0,0,0.75)]"
+          className="relative w-full overflow-hidden select-none"
           style={{ aspectRatio: `${aspectRatio}` }}
         >
         {/* ── LAYER 1 (Z-0): SETTING BACKGROUND ARTWORK ── */}

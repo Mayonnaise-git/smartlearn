@@ -2111,7 +2111,7 @@ export function ArrayApothecaryStage({
       bgClass="bg-[#050814]"
       borderClass="border-b border-indigo-500/40"
     >
-      <div className="relative aspect-[1820/560] w-full sm:h-full sm:w-auto sm:max-w-full overflow-hidden shadow-[0_0_28px_rgba(0,0,0,0.75)]">
+      <div className="relative aspect-[1820/560] w-full overflow-hidden">
         <canvas
           ref={canvasRef}
           width={STAGE_W}

@@ -247,7 +247,7 @@ export function LoopingLabyrinthStage({
   return (
     <RealmAspectStageShell ambientBgSrc={activeBackdrop} bgClass="bg-[#070c17]" borderClass="">
       <div
-        className={`relative aspect-[1820/560] w-full sm:h-full sm:w-auto sm:max-w-full overflow-hidden bg-[#0a101d] select-none shadow-[0_0_28px_rgba(0,0,0,0.75)] transition-transform duration-75 ${
+        className={`relative aspect-[1820/560] w-full overflow-hidden bg-[#0a101d] select-none transition-transform duration-75 ${
         screenShake || (isAeonEvent && ((aeonT >= 10.4 && aeonT < 11.0) || (aeonT >= 22.3 && aeonT < 22.85)))
           ? 'translate-x-1 -translate-y-0.5'
           : ''

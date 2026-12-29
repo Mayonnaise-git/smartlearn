@@ -2267,7 +2267,7 @@ export function FunctionForgeStage({
       bgClass="bg-[#080d18]"
       borderClass=""
     >
-      <div className="relative aspect-[1820/560] w-full sm:h-full sm:w-auto sm:max-w-full overflow-hidden bg-[#0b1220] select-none shadow-[0_0_28px_rgba(0,0,0,0.75)]">
+      <div className="relative aspect-[1820/560] w-full overflow-hidden bg-[#0b1220] select-none">
       <canvas
         ref={canvasRef}
         width={CANVAS_W}
