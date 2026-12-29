@@ -10,7 +10,8 @@ import {
   Trophy,
   RotateCcw,
   BookOpen,
-  Filter,
+  Swords,
+  Skull,
   CheckCircle2,
   Lock,
   Calendar,
@@ -166,7 +167,9 @@ export default function GameRealmPage() {
   const [syllabusConfig, setSyllabusConfig] = useState<LoadedSyllabusConfig | null>(null);
   const [academicScores, setAcademicScores] = useState<TopicAcademicScore[]>([]);
   const [selectedTierByTopic, setSelectedTierByTopic] = useState<Record<string, GameDifficultyTier>>({});
-  const [onlyCurrentNeeds, setOnlyCurrentNeeds] = useState(false);
+  const [bossFightMode, setBossFightMode] = useState(false);
+  const [bossFightTier, setBossFightTier] = useState<GameDifficultyTier>('advanced');
+  const [bossFightNotice, setBossFightNotice] = useState(false);
 
   // Global Realm World Mode: Auto -> Cursed (Red) -> Purified (Emerald Green) -> ??? (Purple Sealed)
   const [realmWorldMode, setRealmWorldMode] = useState<RealmWorldMode>('auto');
@@ -486,11 +489,6 @@ export default function GameRealmPage() {
   const subjectTopicCards = useMemo(() => {
     const evaluations = learningNeedsReport.topicEvaluations
       .filter((item) => item.subjectCode === selectedSubjectCode)
-      .filter((item) => {
-        if (realmWorldMode === 'mystery') return true;
-        if (onlyCurrentNeeds && !item.isCurrentLearningNeed) return false;
-        return true;
-      })
       .sort((a, b) => a.alignment.weekStart - b.alignment.weekStart);
 
     return evaluations
@@ -520,7 +518,7 @@ export default function GameRealmPage() {
         return scenario ? { evaluation, activeTier, scenario } : null;
       })
       .filter((item): item is NonNullable<typeof item> => Boolean(item));
-  }, [learningNeedsReport, selectedSubjectCode, onlyCurrentNeeds, selectedTierByTopic, realmWorldMode]);
+  }, [learningNeedsReport, selectedSubjectCode, selectedTierByTopic, realmWorldMode]);
 
   const displayedScenarios = useMemo(
     () => subjectTopicCards.map((card) => card.scenario),
@@ -1134,25 +1132,32 @@ export default function GameRealmPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setOnlyCurrentNeeds((prev) => !prev)}
-                  className={`inline-flex items-center gap-1.5 border px-3 py-2 text-[10px] font-bold uppercase tracking-wider transition ${
-                    onlyCurrentNeeds
-                      ? 'border-amber-400 bg-amber-400 text-amber-950'
-                      : 'border-emerald-700 bg-[#0d2018] text-emerald-200 hover:border-amber-400'
+                  onClick={() => {
+                    setBossFightMode((prev) => !prev);
+                    setBossFightNotice(false);
+                  }}
+                  className={`inline-flex items-center gap-1.5 border px-3 py-2 text-[10px] font-black uppercase tracking-wider transition ${
+                    bossFightMode
+                      ? 'border-rose-400 bg-rose-600 text-white shadow-[0_0_14px_-2px_rgba(244,63,94,0.65)] hover:bg-rose-500'
+                      : 'border-rose-600/80 bg-[#230b14] text-rose-200 hover:border-amber-400 hover:text-amber-200'
                   }`}
                 >
-                  <Filter size={12} /> {onlyCurrentNeeds ? 'Showing Current Period Needs' : 'Filter: Current Needs Only'}
+                  <Swords size={12} /> {bossFightMode ? 'Back to Realms' : 'Boss Fight'}
                 </button>
                 <span
                   className={`border px-3 py-2 text-[10px] font-mono ${
-                    realmWorldMode === 'mystery'
-                      ? 'border-purple-700/80 bg-purple-950/60 text-purple-200'
-                      : 'border-emerald-800 bg-[#0d2018] text-emerald-200/75'
+                    bossFightMode
+                      ? 'border-rose-700/80 bg-rose-950/60 text-rose-200'
+                      : realmWorldMode === 'mystery'
+                        ? 'border-purple-700/80 bg-purple-950/60 text-purple-200'
+                        : 'border-emerald-800 bg-[#0d2018] text-emerald-200/75'
                   }`}
                 >
-                  {realmWorldMode === 'mystery'
-                    ? `0 OPEN · ${subjectTopicCards.length} SEALED`
-                    : `${subjectTopicCards.filter((c) => c.evaluation.isRealmOpen).length} OPEN · ${subjectTopicCards.filter((c) => !c.evaluation.isRealmOpen).length} LOCKED`}
+                  {bossFightMode
+                    ? '1 BOSS REALM · MERGED'
+                    : realmWorldMode === 'mystery'
+                      ? `0 OPEN · ${subjectTopicCards.length} SEALED`
+                      : `${subjectTopicCards.filter((c) => c.evaluation.isRealmOpen).length} OPEN · ${subjectTopicCards.filter((c) => !c.evaluation.isRealmOpen).length} LOCKED`}
                 </span>
               </div>
             </div>
@@ -1160,6 +1165,145 @@ export default function GameRealmPage() {
             {!loaded ? (
               <div className="border border-emerald-800 bg-[#0d2018] p-6 text-center text-xs text-emerald-100/70">
                 Evaluating your mastery rules and syllabus alignment...
+              </div>
+            ) : bossFightMode ? (
+              /* Single Merged Boss Fight Realm — spans the exact width of all 3 slots & retains the exact realm card height/length (blank thumbnail for now, no 2 realms below) */
+              <div className="w-full">
+                <div className="flex flex-col gap-1.5">
+                  {/* Top Syllabus / Mastery Bar (matches exact h-[22px] of standard realm slots) */}
+                  <div className="flex h-[22px] items-center justify-between gap-1.5 overflow-hidden text-[9px] whitespace-nowrap">
+                    <div className="flex min-w-0 items-center gap-1 overflow-hidden">
+                      <span className="shrink-0 font-black uppercase tracking-wider text-rose-200 border border-rose-600/80 bg-rose-950/90 px-1.5 py-0.5">
+                        CP1-CLO1–CLO5 · W1–W18
+                      </span>
+                      <span className="shrink-0 font-bold text-amber-200 border border-amber-600/70 bg-amber-950/70 px-1.5 py-0.5">
+                        ALL REALMS MERGED
+                      </span>
+                    </div>
+                    <span className="inline-flex shrink-0 items-center gap-1 font-black uppercase text-rose-200 border border-rose-500/80 bg-rose-950/90 px-1.5 py-0.5">
+                      <Skull size={10} className="text-rose-300" /> Final Boss Fight
+                    </span>
+                  </div>
+
+                  {/* Difficulty Tier Selector Strip (matches exact h-[26px] 3-column bar of standard realm slots) */}
+                  <div className="grid h-[26px] grid-cols-3 gap-1">
+                    {(['easy', 'intermediate', 'advanced'] as GameDifficultyTier[]).map((tier) => {
+                      const active = bossFightTier === tier;
+                      return (
+                        <button
+                          key={tier}
+                          type="button"
+                          onClick={() => setBossFightTier(tier)}
+                          className={`flex h-full items-center justify-center gap-1 border px-2 text-[9px] font-black uppercase tracking-wider transition ${
+                            active
+                              ? 'border-amber-400 bg-amber-400 text-amber-950'
+                              : 'border-rose-900/80 bg-[#1a0a11] text-rose-200/80 hover:border-amber-400/70 hover:text-amber-200'
+                          }`}
+                        >
+                          <span>{tier === 'easy' ? 'Easy' : tier === 'intermediate' ? 'Interm.' : 'Advanced'}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Single Merged Boss Realm Card (exact h-[540px] card length, spanning full 3-slot width) */}
+                  <div className="group relative flex h-[540px] w-full flex-col overflow-hidden border-2 border-rose-600/85 bg-gradient-to-b from-[#230b14] to-[#0e060b] text-left shadow-[0_6px_0_#090205,0_0_26px_-6px_rgba(244,63,94,0.45)] transition-all duration-200">
+                    {/* Blank Thumbnail Stage (exact h-36 height — left blank intentionally for future boss thumbnail) */}
+                    <div className="relative h-36 w-full shrink-0 overflow-hidden border-b-2 border-black/60 bg-[#09050a]">
+                      {/* Top-left Boss Realm Slot Tag */}
+                      <div className="absolute left-3 top-2.5 z-10 flex items-center gap-1.5">
+                        <span className="border border-rose-400/50 bg-black/80 px-2 py-0.5 text-[9px] font-black uppercase tracking-widest text-amber-300">
+                          BOSS REALM
+                        </span>
+                        <span className="border border-white/10 bg-black/70 px-1.5 py-0.5 text-[8px] font-bold uppercase text-stone-200">
+                          FINAL GAUNTLET · W1–W18
+                        </span>
+                      </div>
+
+                      {/* Top-right Boss Fight Badge */}
+                      <div className="absolute right-3 top-2.5 z-10">
+                        <span className="inline-flex items-center gap-1 border border-rose-400/80 bg-rose-950/90 px-2 py-0.5 text-[8px] font-black uppercase tracking-wider text-rose-200">
+                          <Flame size={10} className="text-rose-400" /> BOSS FIGHT
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Card Body (exact same vertical structure & spacing as standard RealmCard) */}
+                    <div className="flex flex-1 flex-col justify-between px-4 py-3.5">
+                      <div>
+                        <div className="flex h-5 items-center justify-between gap-1.5 overflow-hidden">
+                          <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">
+                            <span className="shrink-0 border border-rose-600/80 bg-rose-950/70 px-1.5 py-0.5 text-[7.5px] font-bold uppercase whitespace-nowrap text-rose-200">
+                              {bossFightTier === 'easy'
+                                ? 'FOUNDATIONAL · BOSS TRIAL'
+                                : bossFightTier === 'intermediate'
+                                  ? 'CHARGED · BOSS TRIAL'
+                                  : 'CONFIDENT · FINAL BOSS GAUNTLET'}
+                            </span>
+                            <span className="truncate text-[9.5px] font-mono text-stone-400">
+                              All 5 C++ Realms Combined · Boss Encounter
+                            </span>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-1">
+                            {[1, 2, 3].map((step) => (
+                              <span
+                                key={step}
+                                className="h-2 w-2 rounded-full border border-rose-500/70 bg-rose-950"
+                              />
+                            ))}
+                          </div>
+                        </div>
+
+                        <h3 className="mt-1.5 truncate text-[16px] font-black leading-5 text-rose-100">
+                          The Sovereign Boss Citadel · Final Boss Fight
+                        </h3>
+                        <p className="mt-0.5 truncate text-[11px] font-semibold leading-4 text-amber-300/90">
+                          Comprehensive C++ Mastery · Variables, Logic Gates, Loops, Functions &amp; Arrays
+                        </p>
+
+                        <p className="mt-2 h-[74px] overflow-hidden text-[11px] leading-[18px] text-stone-300/90">
+                          All five realms converge into a single ultimate boss arena. Face the combined guardians of Syntax Valley,
+                          Logic Gate Keep, Looping Labyrinth, Function Forge, and Array Apothecary in one unified C++ boss battle.
+                        </p>
+
+                        <div className="mt-2.5 flex h-9 items-center gap-2 overflow-hidden border border-rose-500/80 bg-rose-950/60 px-2.5 text-[9.5px] font-bold leading-tight text-rose-200">
+                          <ShieldAlert size={13} className="shrink-0 text-rose-400" />
+                          <span className="truncate">
+                            {bossFightNotice
+                              ? 'BOSS ARENA PREPARING · Thumbnail & boss encounter ready for configuration!'
+                              : `FINAL BOSS GAUNTLET · ${bossFightTier.toUpperCase()} TIER · Combined CP1-CLO1 to CP1-CLO5`}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Footer (matches exact RealmCard footer structure) */}
+                      <div className="mt-2.5 shrink-0 border-t border-stone-800/80 pt-2.5">
+                        <div className="mb-2 flex h-4 items-center truncate text-[10px] font-mono text-stone-400">
+                          ULTIMATE BOSS REALM &middot; CONQUER TO CLAIM THE SOVEREIGN CROWN
+                        </div>
+
+                        <div className="mb-2.5 flex h-7 items-center gap-2 overflow-hidden rounded border border-rose-800/60 bg-rose-950/35 px-2 text-[9px] text-rose-200">
+                          <Swords size={11} className="shrink-0 text-amber-300" />
+                          <span className="truncate font-bold">
+                            Relic: Sovereign C++ Boss Crest
+                          </span>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => setBossFightNotice(true)}
+                          className="flex w-full items-center justify-center gap-2 border-2 border-rose-400 bg-rose-600 px-4 py-2.5 text-xs font-black uppercase tracking-wider text-white shadow-[0_3px_0_#4c0519] transition hover:bg-rose-500 active:translate-y-0.5"
+                        >
+                          <Swords size={14} /> Enter Boss Fight
+                        </button>
+
+                        <p className="mt-2 truncate text-[9.5px] text-stone-400">
+                          Merged single-slot boss realm &mdash; click &ldquo;Back to Realms&rdquo; above to return to the 5 standard realms.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
             ) : subjectTopicCards.length > 0 ? (
               <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
@@ -1542,19 +1686,11 @@ export default function GameRealmPage() {
                   <>
                     <CheckCircle2 className="mx-auto text-emerald-300" size={28} />
                     <h3 className="mt-3 text-sm font-black uppercase text-emerald-200">
-                      All current-period learning needs mastered!
+                      No realms available in this view
                     </h3>
                     <p className="mx-auto mt-2 max-w-xl text-xs leading-5 text-emerald-100/70">
-                      You have met the target mastery for all active-period syllabus topics in {selectedSubject?.name || selectedSubjectCode}.
-                      Turn off the filter to practice upcoming topics or replay realms.
+                      Switch back to the syllabus realms for {selectedSubject?.name || selectedSubjectCode}.
                     </p>
-                    <button
-                      type="button"
-                      onClick={() => setOnlyCurrentNeeds(false)}
-                      className="mt-4 inline-flex border border-amber-500 bg-amber-500 px-4 py-2 text-[10px] font-black uppercase text-amber-950"
-                    >
-                      Show All Syllabus Realms
-                    </button>
                   </>
                 )}
               </div>
