@@ -676,9 +676,9 @@ export function LogicGateKeepGame({
       };
     }
     if (machineState === 'ally_lever' || machineState === 'ally_walking_in') {
-      // Stand right beside the Golden Lever (0.464 + 0.018 = 0.482, facing left) without crossing to Red Lever!
+      // Stand right beside the Golden Lever (0.464 + 0.014 = 0.478, facing left) so hands grip the golden knob!
       return {
-        leftPct: (b.goldenLeverX + 0.018) * 100,
+        leftPct: (b.goldenLeverX + 0.014) * 100,
         pose: 'pull_lever',
         facing: -1,
         showStaff: false,
@@ -690,7 +690,7 @@ export function LogicGateKeepGame({
       machineState === 'wrong_monster_entering'
     ) {
       return {
-        leftPct: (b.goldenLeverX + 0.018) * 100,
+        leftPct: (b.goldenLeverX + 0.014) * 100,
         pose: machineState === 'wrong_monster_entering' ? 'shocked' : 'pull_lever',
         facing: -1,
         showStaff: false,
@@ -703,9 +703,9 @@ export function LogicGateKeepGame({
       machineState === 'wrong_ally_lever' ||
       machineState === 'wrong_ally_falling'
     ) {
-      // Stand right beside the Red Lever (0.536 - 0.018 = 0.518, facing right) without blocking it!
+      // Stand right beside the Red Lever (0.536 - 0.014 = 0.522, facing right) so hands grip the crimson knob!
       return {
-        leftPct: (b.redLeverX - 0.018) * 100,
+        leftPct: (b.redLeverX - 0.014) * 100,
         pose: 'pull_lever',
         facing: 1,
         showStaff: false,

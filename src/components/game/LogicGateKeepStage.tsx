@@ -145,7 +145,7 @@ export function LogicGateKeepStage({
         borderClassOverride ?? setting.stageBorderClass
       } ${shaking ? 'animate-[shake_0.35s_ease-in-out_1]' : ''}`}
     >
-      {/* Inline scoped keyframes for restrained one-shot anchored moat splash (zero bouncing!) */}
+      {/* Inline scoped keyframes for restrained one-shot anchored moat splash + mechanical lever lock-in feedback */}
       <style jsx>{`
         @keyframes lgkMoatSplashOnce {
           0% {
@@ -163,6 +163,34 @@ export function LogicGateKeepStage({
           100% {
             opacity: 0;
             transform: translate(-50%, 8%) scale(0.96);
+          }
+        }
+        @keyframes lgkGoldenLeverPull {
+          0% {
+            transform: translate(-50%, 7.5%) rotate(-32deg);
+          }
+          72% {
+            transform: translate(-50%, 7.5%) rotate(45deg);
+          }
+          86% {
+            transform: translate(-50%, 7.5%) rotate(40.5deg);
+          }
+          100% {
+            transform: translate(-50%, 7.5%) rotate(42deg);
+          }
+        }
+        @keyframes lgkRedLeverPull {
+          0% {
+            transform: translate(-50%, 7.6%) rotate(32deg);
+          }
+          72% {
+            transform: translate(-50%, 7.6%) rotate(-45deg);
+          }
+          86% {
+            transform: translate(-50%, 7.6%) rotate(-40.5deg);
+          }
+          100% {
+            transform: translate(-50%, 7.6%) rotate(-42deg);
           }
         }
       `}</style>
@@ -301,57 +329,83 @@ export function LogicGateKeepStage({
           />
         </div>
 
-        {/* ── LAYER 4 (Z-14): PHYSICALLY PIVOTING GOLDEN & RED LEVERS (NORMALIZED ANCHORS) ── */}
-        <div
-          className="pointer-events-none absolute z-[14]"
-          style={{
-            left: `${(anchors.goldenLever.pivotX * 100).toFixed(2)}%`,
-            bottom: `${normYToBottomPct(anchors.goldenLever.pivotY).toFixed(2)}%`,
-            width: '1.0%',
-            height: `${(anchors.goldenLever.lengthNorm * 100).toFixed(2)}%`,
-            transform: 'translateX(-50%)',
-          }}
-        >
-          <div
-            className="h-full w-full origin-bottom transition-transform duration-300 ease-out"
-            style={{
-              transform: activeLever === 'golden' ? 'rotate(44deg)' : 'rotate(-28deg)',
-              opacity: activeLever === 'golden' ? 1 : 0,
-            }}
-          >
-            <div className="mx-auto h-full w-[3px] rounded-full border border-amber-950 bg-amber-300 shadow-[0_0_6px_rgba(251,191,36,0.9)]" />
-            <div className="absolute -top-1 left-1/2 h-2.5 w-2.5 -translate-x-1/2 rounded-full border border-amber-950 bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.95)]" />
-          </div>
-        </div>
-
-        <div
-          className="pointer-events-none absolute z-[14]"
-          style={{
-            left: `${(anchors.redLever.pivotX * 100).toFixed(2)}%`,
-            bottom: `${normYToBottomPct(anchors.redLever.pivotY).toFixed(2)}%`,
-            width: '1.0%',
-            height: `${(anchors.redLever.lengthNorm * 100).toFixed(2)}%`,
-            transform: 'translateX(-50%)',
-          }}
-        >
-          <div
-            className="h-full w-full origin-bottom transition-transform duration-300 ease-out"
-            style={{
-              transform: activeLever === 'red' ? 'rotate(-44deg)' : 'rotate(28deg)',
-              opacity: activeLever === 'red' ? 1 : 0,
-            }}
-          >
-            <div className="mx-auto h-full w-[3px] rounded-full border border-red-950 bg-red-400 shadow-[0_0_6px_rgba(248,113,113,0.9)]" />
-            <div className="absolute -top-1 left-1/2 h-2.5 w-2.5 -translate-x-1/2 rounded-full border border-red-950 bg-red-500 shadow-[0_0_8px_rgba(248,113,113,0.95)]" />
-          </div>
-        </div>
-
         {/* ── LAYER 5 (Z-18): STUDENT AVATAR ON BALCONY (BEHIND RAILING MASK) ── */}
         {balconyLayer && (
           <div className="pointer-events-none absolute inset-0 z-[18]">
             {renderLayer(balconyLayer)}
           </div>
         )}
+
+        {/* ── LAYER 5B (Z-19): MECHANICALLY ANIMATED GOLDEN (LEFT/TRUE) & RED (RIGHT/FALSE) LEVER SPRITES ── */}
+        {/* Exact measured circular pivot center: Golden (49.54%, 92.59%), Red (50.00%, 92.43%).
+            Base pin stays 100% locked inside the balcony housing behind the foreground railing mask (Z-22). */}
+        <div
+          className="pointer-events-none absolute z-[19]"
+          style={{
+            left: `${(anchors.goldenLever.pivotX * 100).toFixed(2)}%`,
+            bottom: `${normYToBottomPct(anchors.goldenLever.pivotY).toFixed(2)}%`,
+            height: `${(anchors.goldenLever.lengthNorm * 116).toFixed(2)}%`,
+            width: 'auto',
+            transformOrigin: '49.54% 92.59%',
+            transform:
+              activeLever === 'golden'
+                ? 'translate(-50%, 7.5%) rotate(42deg)'
+                : 'translate(-50%, 7.5%) rotate(-32deg)',
+            animation:
+              activeLever === 'golden'
+                ? 'lgkGoldenLeverPull 360ms cubic-bezier(0.35, 0, 0.25, 1) forwards'
+                : undefined,
+            transition:
+              activeLever === 'golden'
+                ? undefined
+                : 'transform 420ms cubic-bezier(0.4, 0, 0.2, 1)',
+            filter:
+              activeLever === 'golden'
+                ? 'drop-shadow(0 0 6px rgba(251,191,36,0.9)) drop-shadow(0 2px 3px rgba(0,0,0,0.75))'
+                : 'drop-shadow(0 1px 2px rgba(0,0,0,0.65))',
+          }}
+        >
+          <img
+            src="/images/logic-gate-keep/prop-lever-golden.png"
+            alt="Golden Gate Lever"
+            draggable={false}
+            className="h-full w-auto max-w-none select-none object-contain"
+          />
+        </div>
+
+        <div
+          className="pointer-events-none absolute z-[19]"
+          style={{
+            left: `${(anchors.redLever.pivotX * 100).toFixed(2)}%`,
+            bottom: `${normYToBottomPct(anchors.redLever.pivotY).toFixed(2)}%`,
+            height: `${(anchors.redLever.lengthNorm * 116).toFixed(2)}%`,
+            width: 'auto',
+            transformOrigin: '50% 92.43%',
+            transform:
+              activeLever === 'red'
+                ? 'translate(-50%, 7.6%) rotate(-42deg)'
+                : 'translate(-50%, 7.6%) rotate(32deg)',
+            animation:
+              activeLever === 'red'
+                ? 'lgkRedLeverPull 360ms cubic-bezier(0.35, 0, 0.25, 1) forwards'
+                : undefined,
+            transition:
+              activeLever === 'red'
+                ? undefined
+                : 'transform 420ms cubic-bezier(0.4, 0, 0.2, 1)',
+            filter:
+              activeLever === 'red'
+                ? 'drop-shadow(0 0 6px rgba(248,113,113,0.92)) drop-shadow(0 2px 3px rgba(0,0,0,0.75))'
+                : 'drop-shadow(0 1px 2px rgba(0,0,0,0.65))',
+          }}
+        >
+          <img
+            src="/images/logic-gate-keep/prop-lever-red.png"
+            alt="Crimson Trapdoor Lever"
+            draggable={false}
+            className="h-full w-auto max-w-none select-none object-contain"
+          />
+        </div>
 
         {/* ── LAYER 6 (Z-22): FOREGROUND BALCONY RAILING MASK (PER-SETTING NORMALIZED INSET!) ── */}
         <img
