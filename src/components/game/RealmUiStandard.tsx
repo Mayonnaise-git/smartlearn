@@ -155,9 +155,9 @@ export function RealmFeedbackSlot({
     <div
       role={tone === 'warning' || tone === 'wrong' ? 'alert' : 'status'}
       aria-live="polite"
-      className={`shrink-0 h-[58px] sm:h-[64px] flex items-center justify-between gap-2.5 rounded-sm border-2 px-2.5 sm:px-3 py-1.5 transition-all ${FEEDBACK_SLOT_STYLES[tone]} ${className}`}
+      className={`shrink-0 min-h-[40px] max-h-[54px] flex items-center justify-between gap-2 rounded-sm border-2 px-2.5 sm:px-3 py-1 transition-all ${FEEDBACK_SLOT_STYLES[tone]} ${className}`}
     >
-      <div className="flex min-w-0 flex-1 h-full items-start gap-2 overflow-y-auto pr-1 text-[11px] sm:text-xs leading-snug">
+      <div className="flex min-w-0 flex-1 max-h-[44px] items-start gap-2 overflow-y-auto pr-1 text-[11px] sm:text-xs leading-snug">
         {icon && <div className="mt-0.5 shrink-0">{icon}</div>}
         <div className="min-w-0 flex-1 my-auto whitespace-normal break-words">{children}</div>
       </div>
@@ -168,9 +168,9 @@ export function RealmFeedbackSlot({
 
 /**
  * Reusable exact-aspect-ratio stage framing shell for panoramic pixel-art realms.
- * Uses `min(63dvh, calc(100vw * aspectH / aspectW))` so the stage fills 100% of the
- * horizontal viewport width on all standard 16:9 monitors with ZERO left/right voids,
- * ZERO background stretching, and 100% preserved sprite/monster pathways.
+ * Uses `min(50dvh, calc((100vw - 24px) * aspectH / aspectW))` so the stage preserves
+ * 1:1 natural pixel proportions (zero stretching, 100% intact monster pathways) while
+ * leaving ~315px+ for the C++ terminal + Hint/Feedback bar so answers NEVER scroll off-screen.
  */
 export function RealmAspectStageShell({
   ambientBgSrc,
@@ -191,7 +191,7 @@ export function RealmAspectStageShell({
     <div
       className={`relative shrink-0 flex w-full items-center justify-center overflow-hidden ${bgClass} ${borderClass}`}
       style={{
-        height: `min(63dvh, calc((100vw - 24px) * ${aspectH} / ${aspectW}))`,
+        height: `min(50dvh, calc((100vw - 24px) * ${aspectH} / ${aspectW}))`,
       }}
     >
       {ambientBgSrc && (
