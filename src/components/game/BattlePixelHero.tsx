@@ -59,12 +59,21 @@ const CW = 176;
 const CH = 160;
 
 const propImageCache = new Map<string, HTMLImageElement>();
+const propLoadListeners = new Set<() => void>();
+function subscribePropImagesLoaded(cb: () => void): () => void {
+  propLoadListeners.add(cb);
+  return () => {
+    propLoadListeners.delete(cb);
+  };
+}
 function getPropImage(src: string): HTMLImageElement | null {
   if (typeof window === 'undefined') return null;
   let img = propImageCache.get(src);
   if (!img) {
     img = new Image();
     img.decoding = 'async';
+    img.onload = () => propLoadListeners.forEach((cb) => cb());
+    img.onerror = () => propImageCache.delete(src);
     img.src = src;
     propImageCache.set(src, img);
   }
@@ -254,7 +263,7 @@ function drawHeroStaticFrame(
   // Draw the razor-sharp 160x160 16-bit composited character at exact integer pixel coordinates!
   // Full-size Arcane Blade & Arcane Logic Staff are baked directly into sword_idle/atk1-3 & staff_hold (ZERO floating overlays!)
   const drawX = Math.round((CW - CHARACTER_SPRITE_SIZE) / 2);
-  const drawY = CH - 158;
+  const drawY = CH - CHARACTER_SPRITE_SIZE;
   ctx.drawImage(sprite, drawX, drawY, CHARACTER_SPRITE_SIZE, CHARACTER_SPRITE_SIZE);
 
   // Per-frame LEFT-HAND weapon attachment system (walk, run, jump, fall):
@@ -551,17 +560,20 @@ export function BattlePixelHero({
       rafId = requestAnimationFrame(render);
     };
 
-    const unsub = subscribeCharacterSpritesLoaded(() => {
+    const handleAssetLoaded = () => {
       const tSec = (performance.now() - startRef.current) / 1000;
       const activeFrame =
         animFrame !== undefined ? animFrame : Math.floor(tSec / speedSec) % maxFrames;
       redrawIfNeeded(activeFrame, true);
-    });
+    };
+    const unsub = subscribeCharacterSpritesLoaded(handleAssetLoaded);
+    const unsubProps = subscribePropImagesLoaded(handleAssetLoaded);
 
     rafId = requestAnimationFrame(render);
 
     return () => {
       unsub();
+      unsubProps();
       cancelAnimationFrame(rafId);
     };
   }, [config, resolvedState, animFrame, facing, hasSword, hasStaff, damageLevel]);

@@ -19,12 +19,20 @@ import type { BanditAgentSnapshot } from '@/lib/game-engine/syntax-valley-physic
  */
 
 const imageCache = new Map<string, HTMLImageElement>();
+const imageRetries = new Map<string, number>();
 
 function loadCachedSprite(src: string, onLoad: () => void): HTMLImageElement | null {
   if (typeof window === 'undefined') return null;
   let img = imageCache.get(src);
   if (!img) {
     img = new window.Image();
+    img.onerror = () => {
+      const n = imageRetries.get(src) ?? 0;
+      if (n < 2) {
+        imageRetries.set(src, n + 1);
+        imageCache.delete(src);
+      }
+    };
     img.src = src;
     imageCache.set(src, img);
   }

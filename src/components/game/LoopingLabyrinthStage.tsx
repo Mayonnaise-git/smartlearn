@@ -1013,11 +1013,11 @@ export function LoopingLabyrinthStage({
               filter: timeStopFilter,
             }}
           >
-            {/* Compact Grounded HP Bar above monster (Boss also has the grand top banner) */}
+            {/* Compact Grounded HP Bar floating cleanly ABOVE monster (out of flex flow so feet stay locked to enemy.pos.y!) */}
             {!isDying && (
               <div
-                className="mb-0.5 flex flex-col items-center whitespace-nowrap"
-                style={{ transform: `translateY(${Math.min(0, offsetY * 0.6)}px)` }}
+                className="pointer-events-none absolute bottom-full left-1/2 mb-1 flex flex-col items-center whitespace-nowrap"
+                style={{ transform: `translate(-50%, ${Math.min(0, offsetY * 0.6)}px)` }}
               >
                 {isBoss && (
                   <span className="mb-0.5 rounded-sm border border-rose-400 bg-rose-950/95 px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider text-rose-100 shadow">
@@ -1077,8 +1077,9 @@ export function LoopingLabyrinthStage({
                 <img
                   src={activeSprite}
                   alt={enemy.spec.name}
-                  className="relative h-full w-auto object-contain"
+                  className="relative h-full w-auto max-w-none shrink-0 object-contain object-bottom"
                   style={{
+                    imageRendering: 'pixelated',
                     filter:
                       enemy.hitFlashTimerSec > 0
                         ? 'brightness(2.2) saturate(0.4) drop-shadow(0 0 8px rgba(255,255,255,0.95))'

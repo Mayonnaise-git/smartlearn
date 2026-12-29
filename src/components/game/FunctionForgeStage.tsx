@@ -217,6 +217,7 @@ export function FunctionForgeStage({
       return existing.complete && existing.naturalWidth > 0 ? existing : null;
     }
     const img = new Image();
+    img.onerror = () => cache.delete(src);
     img.src = src;
     cache.set(src, img);
     return null;
@@ -292,6 +293,7 @@ export function FunctionForgeStage({
     urls.forEach((u) => {
       if (!imgCacheRef.current.has(u)) {
         const img = new Image();
+        img.onerror = () => imgCacheRef.current.delete(u);
         img.src = u;
         imgCacheRef.current.set(u, img);
       }

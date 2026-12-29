@@ -390,6 +390,7 @@ const ALL_POSES: CharacterSpritePose[] = [
 const ASSET_V = 'v10';
 
 const imageCache = new Map<string, HTMLImageElement>();
+const imageRetryCounts = new Map<string, number>();
 const compositeCache = new Map<string, HTMLCanvasElement>();
 const listeners = new Set<() => void>();
 
@@ -410,7 +411,18 @@ function loadImg(src: string): HTMLImageElement | null {
   if (!img) {
     img = new Image();
     img.decoding = 'async';
-    img.onload = () => notifyListeners();
+    img.onload = () => {
+      imageRetryCounts.delete(src);
+      notifyListeners();
+    };
+    img.onerror = () => {
+      const retries = imageRetryCounts.get(src) ?? 0;
+      if (retries < 2) {
+        imageRetryCounts.set(src, retries + 1);
+        imageCache.delete(src);
+        window.setTimeout(() => notifyListeners(), 350 * (retries + 1));
+      }
+    };
     img.src = src;
     imageCache.set(src, img);
   }

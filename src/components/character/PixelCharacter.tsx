@@ -45,30 +45,30 @@ const VARIANT_SPECS: Record<
     srcH: number;
   }
 > = {
-  // Full body grounded flush at bottom, exact 1:1 integer pixels
+  // Full body grounded flush at bottom, exact 1:1 integer pixels (srcY=2 preserves tall spiky/curly/ponytail hair!)
   full: {
-    canvasW: 112,
-    canvasH: 152,
-    srcX: 24,
-    srcY: 6,
-    srcW: 112,
-    srcH: 152,
+    canvasW: 115,
+    canvasH: 156,
+    srcX: 22,
+    srcY: 2,
+    srcW: 115,
+    srcH: 156,
   },
-  // Compact HUD portrait: centered head, hair, eyes, collar & ID lanyard
+  // Compact HUD portrait: centered head, full tall hair, eyes, collar & ID lanyard
   portrait: {
     canvasW: 96,
     canvasH: 76,
     srcX: 32,
-    srcY: 10,
+    srcY: 2,
     srcW: 96,
     srcH: 76,
   },
-  // RPG Adventurer Card bust: head + shoulders + PLMUN polo/blouse & ID card
+  // RPG Adventurer Card bust: full tall hair + head + shoulders + PLMUN polo/blouse & ID card
   bust: {
     canvasW: 96,
     canvasH: 108,
     srcX: 32,
-    srcY: 10,
+    srcY: 2,
     srcW: 96,
     srcH: 108,
   },

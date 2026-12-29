@@ -12,8 +12,9 @@ import {
 } from '@/lib/game-engine/character-sprite-engine';
 import { pixelSfx } from '@/lib/game-engine/pixel-sfx';
 
-// Matches original 44:48 aspect ratio at crisp 16-bit resolution (accommodates 160x160 sprites)
-const CW = 148;
+// Full-width 168x160 crisp 16-bit canvas so 160x160 operator sprites + extended hands/mallet/shell NEVER clip!
+// CH remains 160 so display height (`h-15 sm:h-[66px] w-auto`) preserves exact original visual scale.
+const CW = 168;
 const CH = 160;
 
 interface CannonOperatorAvatarProps {
@@ -83,9 +84,9 @@ export function CannonOperatorAvatar({
       ctx.ellipse(CW / 2, CH - 4, 28, 6, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Exact integer 1:1 sprite placement shifted slightly right so hands meet the cannon breech flush!
-      const drawX = Math.round((CW - CHARACTER_SPRITE_SIZE) / 2) + 8;
-      const drawY = CH - 158;
+      // Exact integer 1:1 sprite placement centered cleanly inside 168x160 (zero right-edge or bottom clipping!)
+      const drawX = Math.round((CW - CHARACTER_SPRITE_SIZE) / 2);
+      const drawY = CH - CHARACTER_SPRITE_SIZE;
       ctx.drawImage(sprite, drawX, drawY, CHARACTER_SPRITE_SIZE, CHARACTER_SPRITE_SIZE);
 
       // State-specific crisp pixel props
