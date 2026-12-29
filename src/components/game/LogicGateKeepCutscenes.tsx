@@ -113,6 +113,7 @@ export function LogicGateIntroCutscene({
   onDone,
 }: LogicGateIntroCutsceneProps) {
   const [step, setStep] = useState<0 | 1 | 2>(0);
+  const [acceptStage, setAcceptStage] = useState<'idle' | 'walk' | 'reach' | 'equipped'>('idle');
   const tierInfo = LOGIC_GATE_TIERS[tier];
   const settingId = isPurified ? 'eden' : settingIdForTier(tier);
   const setting = LOGIC_GATE_SETTINGS[settingId];
@@ -125,10 +126,10 @@ export function LogicGateIntroCutscene({
     const t2 = window.setTimeout(() => {
       setStep(2);
       pixelSfx.playNpcHelp();
-    }, 7000);
+    }, 8200);
     const t3 = window.setTimeout(() => {
       onDone();
-    }, 10500);
+    }, 11800);
     return () => {
       window.clearTimeout(t1);
       window.clearTimeout(t2);
@@ -136,11 +137,46 @@ export function LogicGateIntroCutscene({
     };
   }, [onDone]);
 
+  // Choreographed Staff Acceptance Animation during Act II: Walk forward -> Reach & Grip -> Equip with Arcane Flash!
+  useEffect(() => {
+    if (step !== 1) {
+      setAcceptStage('idle');
+      return;
+    }
+    setAcceptStage('walk');
+    const tReach = window.setTimeout(() => {
+      setAcceptStage('reach');
+    }, 750);
+    const tEquip = window.setTimeout(() => {
+      setAcceptStage('equipped');
+      pixelSfx.playNpcHelp();
+    }, 1450);
+    return () => {
+      window.clearTimeout(tReach);
+      window.clearTimeout(tEquip);
+    };
+  }, [step]);
+
   const captions = [
     `Grand Citadel Judge: "Gatekeeper! Disguised spies march toward Logic Gate Keep (${setting.name})."`,
     'Grand Citadel Judge: "Take this Arcane Logic Staff! Use the levers for travelers—and BLAST the towering Final Boss with this Staff!"',
     `You ascend behind the Guardhouse Balcony railing with your Arcane Logic Staff. Protect ${setting.name} from ${tierInfo.boss.name}!`,
   ];
+
+  const heroLeft =
+    step === 0
+      ? '57%'
+      : acceptStage === 'walk' || acceptStage === 'reach' || acceptStage === 'equipped'
+        ? '50.5%'
+        : '57%';
+  const heroPose =
+    step === 1 && acceptStage === 'walk'
+      ? 'walk'
+      : step === 1 && acceptStage === 'reach'
+        ? 'inspect_pickup'
+        : 'idle';
+  const heroHasStaff = step === 1 && acceptStage === 'equipped';
+  const showOfferedStaff = step === 0 || (step === 1 && acceptStage !== 'equipped');
 
   return (
     <div className="overflow-hidden rounded-sm border-2 border-amber-500/80 bg-[#090d18] shadow-[0_8px_0_#04070e]">
@@ -161,7 +197,7 @@ export function LogicGateIntroCutscene({
                 }}
               />
 
-              {/* New Grand Citadel Judge standing in front of the Tribunal Podium */}
+              {/* Grand Citadel Judge facing RIGHT directly toward the Student Adventurer */}
               <div
                 className="absolute z-20 transition-all duration-700"
                 style={{
@@ -176,20 +212,24 @@ export function LogicGateIntroCutscene({
                 <img
                   src="/images/logic-gate-keep/npc-citadel-judge.webp"
                   alt="Grand Citadel Judge"
-                  className="h-full w-auto object-contain object-bottom"
+                  className="h-full w-auto -scale-x-100 object-contain object-bottom"
                   style={{ imageRendering: 'pixelated' }}
                 />
               </div>
 
-              {/* Arcane Logic Staff offered by the Judge in Act I before equipping in Act II */}
-              {step === 0 && (
+              {/* Full-size Arcane Logic Staff matching exact held scale (36% stage height), smoothly gliding into hero's hand on accept */}
+              {showOfferedStaff && (
                 <div
-                  className="pointer-events-none absolute z-25 transition-all duration-700"
+                  className="pointer-events-none absolute z-[25] transition-all duration-700 ease-out"
                   style={{
-                    left: '46.5%',
-                    bottom: '22%',
-                    width: '4.4%',
-                    transform: 'translateX(-50%) rotate(14deg)',
+                    left: step === 1 && acceptStage === 'reach' ? '48.8%' : '45.2%',
+                    bottom: step === 1 && acceptStage === 'reach' ? '11%' : '13%',
+                    height: '36%',
+                    transform:
+                      step === 1 && acceptStage === 'reach'
+                        ? 'translateX(-50%) rotate(0deg) scale(1.03)'
+                        : 'translateX(-50%) rotate(10deg)',
+                    transformOrigin: 'bottom center',
                     filter:
                       'drop-shadow(0 0 14px rgba(56,189,248,0.95)) drop-shadow(0 0 24px rgba(251,191,36,0.65))',
                   }}
@@ -197,30 +237,47 @@ export function LogicGateIntroCutscene({
                   <img
                     src="/images/logic-gate-keep/prop-arcane-staff.webp"
                     alt="Arcane Logic Staff"
-                    className="h-auto w-full animate-pulse"
+                    className="h-full w-auto object-contain object-bottom animate-pulse"
                     style={{ imageRendering: 'pixelated' }}
                   />
                 </div>
               )}
 
-              {/* Student Adventurer facing the Judge, equipping the Arcane Logic Staff in hand in Act II */}
+              {/* Arcane acceptance sparkle burst when hero grips & equips the Staff */}
+              {step === 1 && (acceptStage === 'reach' || acceptStage === 'equipped') && (
+                <div
+                  className="pointer-events-none absolute z-[24] h-28 w-28 rounded-full transition-opacity duration-500 animate-ping"
+                  style={{
+                    left: '49.5%',
+                    bottom: '22%',
+                    transform: 'translateX(-50%)',
+                    background:
+                      'radial-gradient(circle, rgba(254,240,138,0.65) 0%, rgba(56,189,248,0.45) 45%, transparent 72%)',
+                    opacity: acceptStage === 'reach' ? 0.9 : 0.45,
+                  }}
+                />
+              )}
+
+              {/* Student Adventurer walking forward, reaching out, and equipping the Arcane Logic Staff */}
               <div
-                className="absolute z-20 transition-all duration-700"
+                className="absolute z-20 transition-all duration-700 ease-out"
                 style={{
-                  left: step === 0 ? '57%' : '53%',
+                  left: heroLeft,
                   bottom: '10%',
                   transform: 'translateX(-50%)',
                   transformOrigin: 'bottom center',
-                  filter: 'drop-shadow(0 6px 8px rgba(0,0,0,0.72))',
+                  filter: heroHasStaff
+                    ? 'drop-shadow(0 0 12px rgba(56,189,248,0.75)) drop-shadow(0 6px 8px rgba(0,0,0,0.72))'
+                    : 'drop-shadow(0 6px 8px rgba(0,0,0,0.72))',
                 }}
               >
                 <BattlePixelHero
                   config={characterConfig}
-                  pose="idle"
+                  pose={heroPose}
                   facing={-1}
                   scale={heroScale(0.35)}
                   hasSword={false}
-                  hasStaff={step === 1}
+                  hasStaff={heroHasStaff}
                 />
               </div>
 

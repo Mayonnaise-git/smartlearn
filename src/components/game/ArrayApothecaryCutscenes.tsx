@@ -1070,8 +1070,8 @@ export function ArrayApothecaryIntroCutscene({
         )}
       </div>
 
-      {/* Story Dialogue & Navigation Footer matching Realm 3 Official Cutscene UI */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-t-2 border-slate-700 bg-[#0d1424] px-4 py-3.5">
+      {/* Story Dialogue Caption Bar — keeps Realm 5's unique in-dialogue Grand Archivist button & top-right Skip Intro */}
+      <div className="flex items-center justify-between gap-4 border-t-2 border-slate-700 bg-[#0d1424] px-4 py-3">
         <div className="min-w-0 flex-1">
           <div className="text-[10px] font-black uppercase tracking-widest text-amber-300">
             {currentDialogue.speaker} · ARRAY APOTHECARY
@@ -1079,39 +1079,6 @@ export function ArrayApothecaryIntroCutscene({
           <p className="mt-1 text-xs sm:text-sm leading-relaxed text-slate-100">
             &ldquo;{currentDialogue.text}&rdquo;
           </p>
-        </div>
-
-        <div className="flex shrink-0 items-center justify-end gap-2">
-          <div className="mr-2 flex items-center gap-1.5">
-            {['brief_0', 'brief_1', 'depart'].map((stepKey) => (
-              <span
-                key={stepKey}
-                className={`h-2 w-5 rounded-sm transition ${
-                  phase === stepKey || (phase === 'walk_in' && stepKey === 'brief_0')
-                    ? 'bg-amber-400'
-                    : 'bg-slate-700'
-                }`}
-              />
-            ))}
-          </div>
-          {phase === 'brief_0' || phase === 'walk_in' ? (
-            <button
-              type="button"
-              onClick={handleAdvance}
-              className="inline-flex items-center gap-1.5 rounded-sm border border-amber-400 bg-amber-400 px-4 py-2 text-xs font-black uppercase tracking-wider text-amber-950 hover:bg-amber-300 transition"
-            >
-              Next <ChevronRight size={14} />
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={handleRaiseBaton}
-              disabled={countIn !== null}
-              className="inline-flex items-center gap-1.5 rounded-sm border border-emerald-400 bg-emerald-400 px-4 py-2 text-xs font-black uppercase tracking-wider text-emerald-950 hover:bg-emerald-300 transition shadow-[0_3px_0_#065f46] disabled:opacity-60"
-            >
-              <Play size={13} className="fill-emerald-950" /> Enter Organ Room
-            </button>
-          )}
         </div>
       </div>
     </div>
