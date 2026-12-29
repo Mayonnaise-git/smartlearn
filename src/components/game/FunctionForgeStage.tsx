@@ -2263,7 +2263,7 @@ export function FunctionForgeStage({
 
   return (
     <RealmAspectStageShell
-      ambientBgSrc="/images/function-forge/workbench-base.webp"
+      ambientBgSrc="/images/function-forge/workbench-bg.webp"
       bgClass="bg-[#080d18]"
       borderClass=""
     >

@@ -148,33 +148,28 @@ export function RealmFeedbackSlot({
   className?: string;
 }) {
   const isIdle = tone === 'idle' && !children && !action;
+  if (isIdle) {
+    return null;
+  }
   return (
     <div
       role={tone === 'warning' || tone === 'wrong' ? 'alert' : 'status'}
       aria-live="polite"
-      className={`shrink-0 flex items-center justify-between gap-2.5 rounded-sm border px-2.5 sm:px-3 transition-all ${
-        isIdle
-          ? 'h-[10px] sm:h-[12px] py-0 border-slate-800/40 bg-[#050912]/40'
-          : 'h-[58px] sm:h-[64px] py-1.5 border-2'
-      } ${FEEDBACK_SLOT_STYLES[tone]} ${className}`}
+      className={`shrink-0 h-[58px] sm:h-[64px] flex items-center justify-between gap-2.5 rounded-sm border-2 px-2.5 sm:px-3 py-1.5 transition-all ${FEEDBACK_SLOT_STYLES[tone]} ${className}`}
     >
-      {!isIdle && (
-        <>
-          <div className="flex min-w-0 flex-1 h-full items-start gap-2 overflow-y-auto pr-1 text-[11px] sm:text-xs leading-snug">
-            {icon && <div className="mt-0.5 shrink-0">{icon}</div>}
-            <div className="min-w-0 flex-1 my-auto whitespace-normal break-words">{children}</div>
-          </div>
-          {action && <div className="shrink-0">{action}</div>}
-        </>
-      )}
+      <div className="flex min-w-0 flex-1 h-full items-start gap-2 overflow-y-auto pr-1 text-[11px] sm:text-xs leading-snug">
+        {icon && <div className="mt-0.5 shrink-0">{icon}</div>}
+        <div className="min-w-0 flex-1 my-auto whitespace-normal break-words">{children}</div>
+      </div>
+      {action && <div className="shrink-0">{action}</div>}
     </div>
   );
 }
 
 /**
- * Reusable exact-aspect-ratio stage framing shell for panoramic pixel-art realms (1820×560).
+ * Reusable exact-aspect-ratio stage framing shell for panoramic pixel-art realms.
  * Preserves 1:1 natural pixel proportions (zero squishing/stretching) while maximizing
- * widescreen viewport usage (50dvh on desktop) and adapting seamlessly on mobile.
+ * widescreen viewport usage (56dvh on desktop) and adapting seamlessly on mobile.
  */
 export function RealmAspectStageShell({
   ambientBgSrc,
@@ -189,14 +184,14 @@ export function RealmAspectStageShell({
 }) {
   return (
     <div
-      className={`relative shrink-0 flex w-full items-center justify-center overflow-hidden ${bgClass} ${borderClass} sm:h-[clamp(250px,50dvh,475px)]`}
+      className={`relative shrink-0 flex w-full items-center justify-center overflow-hidden ${bgClass} ${borderClass} sm:h-[clamp(260px,56dvh,510px)]`}
     >
       {ambientBgSrc && (
         <img
           src={ambientBgSrc}
           alt=""
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 hidden h-full w-full scale-105 object-cover opacity-30 blur-md sm:block"
+          className="pointer-events-none absolute inset-0 hidden h-full w-full scale-105 object-cover opacity-35 blur-md sm:block"
         />
       )}
       {children}
