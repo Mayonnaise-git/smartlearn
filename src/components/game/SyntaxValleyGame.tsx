@@ -66,6 +66,7 @@ import {
 } from './SyntaxValleyCutscenes';
 import {
   REALM_UI_TOKENS,
+  RealmAspectStageShell,
   RealmCutsceneShell,
   RealmFeedbackSlot,
   RealmStageHudOverlay,
@@ -1314,88 +1315,49 @@ export function SyntaxValleyGame({
         }
       />
 
-      {/* ── UNIFIED GAME FRAME (Full-Viewport Responsive Shell: Stage + Side-by-Side C++ Terminal) ── */}
+      {/* ── UNIFIED GAME FRAME (Realm 2–5 Official Full-Viewport Shell: Exact Panoramic Stage + Side-by-Side C++ Terminal) ── */}
       <div className={`${REALM_UI_TOKENS.unifiedFrame} ${critShake ? 'stage-crit-shake' : ''}`}>
-        {/* Slim integrated Valley Road Progress Bar */}
-        <div className="shrink-0 flex items-center gap-2 border-b border-slate-800 bg-[#070d18] px-3 py-1">
-          <span className="shrink-0 text-[9px] font-black uppercase tracking-wider text-amber-300/85">
-            VALLEY ROAD
-          </span>
-          <div className="relative flex flex-1 items-center justify-between">
-            <div className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 bg-slate-800" />
-            <div
-              className="absolute left-0 top-1/2 h-0.5 -translate-y-1/2 bg-amber-400 transition-all duration-500"
-              style={{
-                width: `${encounters.length > 1 ? Math.round((currentIndex / (encounters.length - 1)) * 100) : 100}%`,
-              }}
-            />
-            {encounters.map((enc, idx) => {
-              const isPast = idx < currentIndex;
-              const isCurr = idx === currentIndex;
-              return (
-                <span
-                  key={enc.encounterNumber}
-                  title={`Stage ${idx + 1}${enc.isBoss ? ' (Final Boss)' : ''}`}
-                  className={`relative z-10 flex items-center justify-center border transition-all ${
-                    enc.isBoss
-                      ? 'h-3.5 w-3.5 border-rose-400 bg-rose-950 text-[7px] text-amber-300'
-                      : isCurr
-                        ? 'h-3 w-3 scale-125 border-amber-300 bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)]'
-                        : isPast
-                          ? 'h-2 w-2 border-emerald-400 bg-emerald-400'
-                          : 'h-2 w-2 border-slate-700 bg-slate-900'
-                  }`}
-                >
-                  {enc.isBoss ? '★' : ''}
-                </span>
-              );
-            })}
-          </div>
-          <span className="shrink-0 font-mono text-[9px] font-bold text-amber-300">
-            {Math.round(((currentIndex + 1) / encounters.length) * 100)}%
-          </span>
-        </div>
-
-        {/* 2D Horizontal Side-View Forest Battlefield (Responsive Full-Viewport Stage) */}
-        <div
-          className={`relative w-full overflow-hidden border-b-2 border-slate-700 transition-all duration-500 ${
-            defeatCutscenePhase === 'eaten_overlay' || victoryCutscenePhase === 'victory_overlay'
-              ? 'flex-1 min-h-[260px]'
-              : 'shrink-0 h-[clamp(170px,33dvh,280px)] sm:h-[clamp(220px,42dvh,390px)]'
-          }`}
-        >
-          {/* In-Stage Dialogue & CLO Overlay matching Realm 2 Standard */}
-          {defeatCutscenePhase === 'none' && victoryCutscenePhase === 'none' && (
-            <RealmStageHudOverlay
-              speaker={
-                currentEncounter.kind === 'npc'
-                  ? `${currentEncounter.npcName || 'Villager'} · ${currentEncounter.npcRole || 'Valley Resident'}`
-                  : currentEncounter.isBoss
-                    ? `FINAL BOSS · ${activeMonsterName}`
-                    : `${activeMonsterName} · Monster Encounter`
+        {/* 2D Horizontal Side-View Forest Battlefield — Exact 1820:560 Panoramic Ratio matching Realms 2–5 */}
+        <RealmAspectStageShell bgClass="bg-[#0a0d16]" borderClass="border-b-2 border-slate-700">
+          <div
+            className={`relative w-full overflow-hidden select-none transition-all duration-500 ${
+              defeatCutscenePhase === 'eaten_overlay' || victoryCutscenePhase === 'victory_overlay'
+                ? 'min-h-[340px] h-[56dvh]'
+                : 'aspect-[1820/560]'
+            }`}
+          >
+            {/* In-Stage Dialogue & CLO Overlay matching Realm 2–5 Standard */}
+            {defeatCutscenePhase === 'none' && victoryCutscenePhase === 'none' && (
+              <RealmStageHudOverlay
+                speaker={
+                  currentEncounter.kind === 'npc'
+                    ? `${currentEncounter.npcName || 'Villager'} · ${currentEncounter.npcRole || 'Valley Resident'}`
+                    : currentEncounter.isBoss
+                      ? `FINAL BOSS · ${activeMonsterName}`
+                      : `${activeMonsterName} · Monster Encounter`
+                }
+                speakerClass={currentEncounter.isBoss ? 'text-red-400' : 'text-amber-300'}
+                dialogue={
+                  currentEncounter.kind === 'npc'
+                    ? currentEncounter.question.npcDialogue
+                    : currentEncounter.question.monsterFlavor
+                }
+                cloLabel={`${currentEncounter.question.cloCode} · ${currentEncounter.question.concept}`}
+              />
+            )}
+            <PixelForestStageBackdrop
+              tier={tier}
+              purified={isMapPurified}
+              progressRatio={encounters.length > 1 ? currentIndex / (encounters.length - 1) : 0}
+              cameraOffsetX={phys.cameraOffsetX}
+              worldScrollX={phys.worldScrollX}
+              scrollSpeed={phys.scrollSpeed}
+              scrolling={
+                victoryCutscenePhase === 'none' &&
+                (defeatCutscenePhase === 'flee' ||
+                  (defeatCutscenePhase === 'none' && phys.scrollSpeed > 18))
               }
-              speakerClass={currentEncounter.isBoss ? 'text-red-400' : 'text-amber-300'}
-              dialogue={
-                currentEncounter.kind === 'npc'
-                  ? currentEncounter.question.npcDialogue
-                  : currentEncounter.question.monsterFlavor
-              }
-              cloLabel={`${currentEncounter.question.cloCode} · ${currentEncounter.question.concept}`}
             />
-          )}
-          <PixelForestStageBackdrop
-            tier={tier}
-            purified={isMapPurified}
-            progressRatio={encounters.length > 1 ? currentIndex / (encounters.length - 1) : 0}
-            cameraOffsetX={phys.cameraOffsetX}
-            worldScrollX={phys.worldScrollX}
-            scrollSpeed={phys.scrollSpeed}
-            scrolling={
-              victoryCutscenePhase === 'none' &&
-              (defeatCutscenePhase === 'flee' ||
-                (defeatCutscenePhase === 'none' && phys.scrollSpeed > 18))
-            }
-          />
 
           {/* FINAL BOSS WARNING BANNER */}
           {bossWarningVisible && defeatCutscenePhase === 'none' && victoryCutscenePhase === 'none' && (
@@ -1411,7 +1373,7 @@ export function SyntaxValleyGame({
 
           {/* Mobile-only translucent touch controls for optional bridge walk/run/jump (hidden on sm+) */}
           {defeatCutscenePhase === 'none' && victoryCutscenePhase === 'none' && runEnded === 'none' && (
-            <div className="sm:hidden absolute inset-x-2 bottom-2 z-40 flex items-center justify-between pointer-events-none select-none">
+            <div className="sm:hidden absolute inset-x-2 bottom-7 z-40 flex items-center justify-between pointer-events-none select-none">
               <div className="flex items-center gap-1.5 pointer-events-auto">
                 <button
                   type="button"
@@ -1964,7 +1926,50 @@ export function SyntaxValleyGame({
             </div>
             )}
           </div>
+
+          {/* Slim Translucent Valley Road Progress Strip (anchored at bridge base below 15.8% floor — zero sprite overlap) */}
+          {defeatCutscenePhase === 'none' && victoryCutscenePhase === 'none' && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex items-center gap-2 border-t border-slate-700/60 bg-[#070d18]/75 px-3 py-1 backdrop-blur-[2px]">
+              <span className="shrink-0 text-[9px] font-black uppercase tracking-wider text-amber-300/90">
+                VALLEY ROAD
+              </span>
+              <div className="relative flex flex-1 items-center justify-between">
+                <div className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 bg-slate-700/80" />
+                <div
+                  className="absolute left-0 top-1/2 h-0.5 -translate-y-1/2 bg-amber-400 transition-all duration-500"
+                  style={{
+                    width: `${encounters.length > 1 ? Math.round((currentIndex / (encounters.length - 1)) * 100) : 100}%`,
+                  }}
+                />
+                {encounters.map((enc, idx) => {
+                  const isPast = idx < currentIndex;
+                  const isCurr = idx === currentIndex;
+                  return (
+                    <span
+                      key={enc.encounterNumber}
+                      title={`Stage ${idx + 1}${enc.isBoss ? ' (Final Boss)' : ''}`}
+                      className={`relative z-10 flex items-center justify-center border transition-all ${
+                        enc.isBoss
+                          ? 'h-3.5 w-3.5 border-rose-400 bg-rose-950 text-[7px] text-amber-300'
+                          : isCurr
+                            ? 'h-3 w-3 scale-125 border-amber-300 bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)]'
+                            : isPast
+                              ? 'h-2 w-2 border-emerald-400 bg-emerald-400'
+                              : 'h-2 w-2 border-slate-600 bg-slate-900'
+                      }`}
+                    >
+                      {enc.isBoss ? '★' : ''}
+                    </span>
+                  );
+                })}
+              </div>
+              <span className="shrink-0 font-mono text-[9px] font-bold text-amber-300">
+                {Math.round(((currentIndex + 1) / encounters.length) * 100)}%
+              </span>
+            </div>
+          )}
         </div>
+        </RealmAspectStageShell>
 
         {/* ── COMPACT SIDE-BY-SIDE C++ TERMINAL (Realm 2 Official UI Standard) ── */}
         <div className={REALM_UI_TOKENS.terminalOuter}>
