@@ -363,15 +363,16 @@ export function StudyHallView({
             </p>
           </div>
 
-          {/* Wooden Step Buttons Flanking the Wide Stone Staircase */}
+          {/* Wooden Step Buttons Seated Together Beside Each Other at the Lodge Entrance */}
           <div
-            className="absolute z-40 flex items-center justify-end gap-1"
-            style={{ left: '5.2%', top: '86.0%', width: '15.2%' }}
+            className="absolute z-40 flex items-center justify-center gap-1.5"
+            style={{ left: '13.0%', top: '86.0%', width: '35.6%' }}
           >
             {(
               [
                 { id: 'prelim', label: 'PRELIMS' },
                 { id: 'midterm', label: 'MIDTERMS' },
+                { id: 'finals', label: 'FINALS' },
               ] as const
             ).map((btn) => {
               const active = termFilter === btn.id;
@@ -380,7 +381,7 @@ export function StudyHallView({
                   key={btn.id}
                   type="button"
                   onClick={() => toggleTermFilter(btn.id)}
-                  className={`cursor-pointer whitespace-nowrap border-2 px-1.5 py-0.5 text-[7.5px] font-black uppercase tracking-wider shadow-[0_2px_0_#1a0f06] transition lg:px-2 lg:text-[8px] ${
+                  className={`cursor-pointer whitespace-nowrap border-2 px-2 py-0.5 text-[7.5px] font-black uppercase tracking-wider shadow-[0_2px_0_#1a0f06] transition lg:px-2.5 lg:text-[8px] ${
                     active
                       ? 'border-amber-300 bg-gradient-to-b from-amber-400 to-amber-500 text-[#261404]'
                       : 'border-[#b3894c] bg-gradient-to-b from-[#694624] to-[#432b14] text-amber-100 hover:border-amber-300 hover:brightness-110'
@@ -390,23 +391,6 @@ export function StudyHallView({
                 </button>
               );
             })}
-          </div>
-
-          <div
-            className="absolute z-40 flex items-center justify-start gap-1"
-            style={{ left: '41.2%', top: '86.0%', width: '17.6%' }}
-          >
-            <button
-              type="button"
-              onClick={() => toggleTermFilter('finals')}
-              className={`cursor-pointer whitespace-nowrap border-2 px-2 py-0.5 text-[7.5px] font-black uppercase tracking-wider shadow-[0_2px_0_#1a0f06] transition lg:px-2.5 lg:text-[8px] ${
-                termFilter === 'finals'
-                  ? 'border-amber-300 bg-gradient-to-b from-amber-400 to-amber-500 text-[#261404]'
-                  : 'border-[#b3894c] bg-gradient-to-b from-[#694624] to-[#432b14] text-amber-100 hover:border-amber-300 hover:brightness-110'
-              }`}
-            >
-              FINALS
-            </button>
           </div>
 
           {/* ── B2. RIGHT BUILDING OVERLAY: FILTER SCROLLS KIOSK (FRONT-FACING SHOP) ── */}
@@ -789,7 +773,7 @@ export function StudyHallView({
       </div>
 
       {/* ═══════════════════════════════════════════════════════════════════ */}
-      {/* STUDY HALL ARCHIVE MODAL (ALL 45 SCROLLS BY TERM & WEEK)           */}
+      {/* STUDY HALL ARCHIVE MODAL (ALL 45 SCROLLS IN 3-PER-ROW SCROLL GRID) */}
       {/* ═══════════════════════════════════════════════════════════════════ */}
       {isArchiveOpen && (
         <div
@@ -800,7 +784,7 @@ export function StudyHallView({
           onClick={() => setIsArchiveOpen(false)}
         >
           <div
-            className="relative flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden border-2 border-[#c39856] bg-[#091810] text-amber-50 shadow-2xl"
+            className="relative flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden border-2 border-[#c39856] bg-[#091810] text-amber-50 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Archive Header */}
@@ -880,22 +864,19 @@ export function StudyHallView({
               </div>
             </div>
 
-            {/* Archive Scrollable Week-by-Week List */}
-            <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
+            {/* Archive Scrollable Week-by-Week 3-Per-Row Parchment Scroll Grid */}
+            <div className="flex-1 space-y-5 overflow-y-auto bg-gradient-to-b from-[#0b1f14] via-[#091a11] to-[#06120c] p-4 sm:p-5">
               {archiveGroupedByWeek.map(([week, weekItems]) => {
                 const termKey = inferStudyTermFromWeek(week);
                 const termLabel = STUDY_TERM_META[termKey].label;
                 return (
-                  <div
-                    key={`archive-week-${week}`}
-                    className="overflow-hidden border border-[#7e5b31]/80 bg-[#0d1f16]"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#7e5b31]/50 bg-[#1a2e22] px-3.5 py-2">
+                  <div key={`archive-week-${week}`} className="space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#7e5b31]/60 pb-1.5">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs font-black uppercase text-amber-200">
+                        <span className="font-mono text-xs font-black uppercase tracking-wider text-amber-200">
                           Week {week}
                         </span>
-                        <span className="border border-amber-500/40 bg-amber-950/60 px-1.5 py-0.5 text-[9px] font-black uppercase text-amber-200">
+                        <span className="border border-amber-500/40 bg-amber-950/70 px-1.5 py-0.5 text-[9px] font-black uppercase text-amber-200">
                           {termLabel}
                         </span>
                         {week === latestWeek && (
@@ -909,48 +890,73 @@ export function StudyHallView({
                       </span>
                     </div>
 
-                    <div className="divide-y divide-emerald-900/60">
-                      {weekItems.map((item) => {
+                    {/* 3-Per-Row Authentic 16-Bit Parchment Scroll Cards (1 1 1) */}
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                      {weekItems.map((item, idx) => {
                         const cat = getCategoryMeta(item);
                         const CatIcon = cat.icon;
                         const isRead = readScrollIds.has(item.id);
                         const estMin = estimateReadMinutes(item);
+                        const numPrefix = String(idx + 1).padStart(2, '0');
+                        const cleanSummary = item.content.replace(/\s+/g, ' ').trim();
+
                         return (
                           <button
                             key={item.id}
                             type="button"
                             onClick={() => setSelectedScroll(item)}
-                            className="flex w-full cursor-pointer items-start justify-between gap-3 px-3.5 py-2.5 text-left transition hover:bg-emerald-900/35"
+                            className="group relative min-h-[190px] aspect-[1054/674] w-full cursor-pointer text-left transition duration-200 hover:-translate-y-1 focus:outline-none md:min-h-0 md:aspect-auto md:h-[178px] lg:h-[190px]"
                           >
-                            <div className="min-w-0 flex-1">
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <span
-                                  className={`inline-flex items-center gap-1 rounded-[3px] border px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider ${cat.pillClass}`}
-                                >
-                                  <CatIcon size={9} />
-                                  <span>{cat.label}</span>
-                                </span>
-                                <span className="inline-flex items-center gap-0.5 text-[10px] text-amber-200/75">
-                                  <Clock size={10} />
-                                  {estMin} min
+                            <img
+                              src="/images/study-scroll-frame.webp"
+                              alt=""
+                              aria-hidden="true"
+                              className="pointer-events-none absolute inset-0 h-full w-full object-fill drop-shadow-[0_10px_18px_rgba(0,0,0,0.65)]"
+                              style={{ imageRendering: 'pixelated' }}
+                            />
+
+                            <div className="relative z-10 flex h-full w-full flex-col justify-between px-[14.5%] pb-[20.5%] pt-[16.5%] text-[#26180b]">
+                              <div>
+                                <div className="flex items-start justify-between gap-1">
+                                  <span
+                                    className={`inline-flex shrink-0 items-center gap-1 rounded-[3px] border px-1.5 py-0.5 text-[7px] font-black uppercase tracking-wider shadow-sm lg:text-[7.5px] ${cat.pillClass}`}
+                                  >
+                                    <CatIcon size={8} />
+                                    <span>{cat.label}</span>
+                                  </span>
+
+                                  <div className="flex flex-col items-end gap-0.5 text-[7px] font-extrabold leading-none">
+                                    <span
+                                      className={`rounded-[2px] border px-1 py-0.5 uppercase ${
+                                        isRead
+                                          ? 'border-emerald-700/60 bg-emerald-100 text-emerald-900'
+                                          : 'border-[#b4833e] bg-[#fbf1d6] text-[#7c4209]'
+                                      }`}
+                                    >
+                                      {isRead ? 'READ ✓' : `W${week} · UNREAD`}
+                                    </span>
+                                    <span className="inline-flex items-center gap-0.5 pt-0.5 text-[#6b4f2e]">
+                                      <Clock size={7.5} />
+                                      {estMin} min
+                                    </span>
+                                  </div>
+                                </div>
+
+                                <h4 className="mt-1 line-clamp-2 text-[10.5px] font-black leading-[13px] text-[#221509] group-hover:text-[#7c3a04] lg:text-[11px] lg:leading-[13.5px]">
+                                  {numPrefix}. {item.title}
+                                </h4>
+
+                                <p className="mt-0.5 line-clamp-2 text-[8.5px] leading-[11.5px] text-[#4a3620] lg:text-[9px] lg:leading-[12px]">
+                                  {cleanSummary}
+                                </p>
+                              </div>
+
+                              <div className="text-center text-[8px] leading-none lg:text-[8.5px]">
+                                <span className="italic text-[#6b5030] group-hover:text-[#231407]">
+                                  ( Click scroll to open )
                                 </span>
                               </div>
-                              <p className="mt-1 text-xs font-bold text-amber-50 sm:text-[13px]">
-                                {item.title}
-                              </p>
-                              <p className="mt-0.5 line-clamp-1 text-[11px] text-emerald-100/70">
-                                {item.content.replace(/\s+/g, ' ').trim()}
-                              </p>
                             </div>
-                            <span
-                              className={`shrink-0 self-center rounded-[2px] border px-2 py-0.5 text-[9px] font-black uppercase ${
-                                isRead
-                                  ? 'border-emerald-500/60 bg-emerald-950 text-emerald-300'
-                                  : 'border-amber-500/50 bg-amber-950/70 text-amber-200'
-                              }`}
-                            >
-                              {isRead ? 'READ ✓' : 'OPEN'}
-                            </span>
                           </button>
                         );
                       })}
