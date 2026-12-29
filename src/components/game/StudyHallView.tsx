@@ -111,12 +111,13 @@ export function StudyHallView({
     [materials]
   );
 
-  // Latest week to showcase on the main Study Hall grid by default
+  // Latest week to showcase on the main Study Hall grid by default (literally the newest/highest week, e.g. Week 16)
   const latestWeek = useMemo(() => {
-    if (allAvailableMaterials.some((m) => resolveScrollWeek(m) === activeWeek)) {
-      return activeWeek;
-    }
-    return allAvailableMaterials.length > 0 ? resolveScrollWeek(allAvailableMaterials[0]) : activeWeek;
+    if (allAvailableMaterials.length === 0) return activeWeek;
+    return allAvailableMaterials.reduce(
+      (maxWeek, item) => Math.max(maxWeek, resolveScrollWeek(item)),
+      1
+    );
   }, [allAvailableMaterials, activeWeek]);
 
   // Materials matching the main grid filter (Latest week by default, or Prelims / Midterms / Finals)
@@ -552,11 +553,11 @@ export function StudyHallView({
                 <span>STUDY HALL</span>
               </span>
               <span className="border border-[#c99e56] bg-[#36220e]/90 px-2 py-0.5 text-[9px] font-black uppercase text-amber-200">
-                {subjectCode} · W{activeWeek}
+                {subjectCode} · W{latestWeek}
               </span>
             </div>
             <p className="mt-1 text-[10px] leading-4 text-emerald-100/85">
-              Review Week {activeWeek} Lecture Notes, Video Guides &amp; Lab Handouts before entering the Realms.
+              Review Week {latestWeek} Lecture Notes, Video Guides &amp; Lab Handouts before entering the Realms.
             </p>
           </div>
         </div>
