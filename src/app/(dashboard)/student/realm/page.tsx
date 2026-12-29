@@ -63,6 +63,7 @@ import {
 import { LoopingLabyrinthGame } from '@/components/game/LoopingLabyrinthGame';
 import { FunctionForgeGame } from '@/components/game/FunctionForgeGame';
 import { ArrayApothecaryGame } from '@/components/game/ArrayApothecaryGame';
+import { AzragothBossGame } from '@/components/game/AzragothBossGame';
 import { recordLogicGateTelemetry } from '@/lib/game-engine/logic-gate-telemetry';
 import { EntrancePassGame } from '@/components/game/EntrancePassGame';
 import {
@@ -217,6 +218,7 @@ export default function GameRealmPage() {
     realmTitle: string;
     cloCode: string;
   } | null>(null);
+  const [activeBossFight, setActiveBossFight] = useState(false);
   const [entrancePassByTopic, setEntrancePassByTopic] = useState<Record<string, EntrancePassResult>>({});
   const [entrancePassModes, setEntrancePassModes] = useState<Record<Cp1TopicId, RealmAccessMode>>(
     DEFAULT_ENTRANCE_PASS_MODES
@@ -928,7 +930,7 @@ export default function GameRealmPage() {
     }
   };
 
-  const isGameActive = Boolean(activeScenario || activeEntrancePass);
+  const isGameActive = Boolean(activeScenario || activeEntrancePass || activeBossFight);
 
   useEffect(() => {
     setFullscreenGame(isGameActive);
@@ -977,7 +979,14 @@ export default function GameRealmPage() {
       {/* ─────────────────────────────────────────────────────────────────── */}
       {/* VIEW A: REALM SELECTION HUB                                         */}
       {/* ─────────────────────────────────────────────────────────────────── */}
-      {activeEntrancePass && profile?.id ? (
+      {activeBossFight ? (
+        <AzragothBossGame
+          characterConfig={characterConfig}
+          characterReady={characterReady}
+          studentName={profile?.display_name || 'Adventurer'}
+          onExit={() => setActiveBossFight(false)}
+        />
+      ) : activeEntrancePass && profile?.id ? (
         /* ─────────────────────────────────────────────────────────────────── */
         /* VIEW A-0: PER-REALM ENTRANCE PASS (10-ITEM MEDIEVAL WIZARD EXAM)    */
         /* ─────────────────────────────────────────────────────────────────── */
@@ -1257,7 +1266,10 @@ export default function GameRealmPage() {
 
                         <button
                           type="button"
-                          onClick={() => setBossFightNotice(true)}
+                          onClick={() => {
+                            setBossFightNotice(false);
+                            setActiveBossFight(true);
+                          }}
                           className="flex w-full items-center justify-center gap-2 border-2 border-rose-400 bg-rose-600 px-4 py-2.5 text-xs font-black uppercase tracking-wider text-white shadow-[0_3px_0_#4c0519] transition hover:bg-rose-500 active:translate-y-0.5"
                         >
                           <Swords size={14} /> Enter Boss Fight
