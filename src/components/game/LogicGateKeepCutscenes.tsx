@@ -14,7 +14,7 @@ import {
 import { LogicGateKeepStage } from '@/components/game/LogicGateKeepStage';
 import { pixelSfx } from '@/lib/game-engine/pixel-sfx';
 
-/** Shared responsive 1820x512 cutscene stage frame matching LogicGateKeepStage proportions */
+/** Shared responsive 1820x640 cutscene stage frame matching Realm 3's exact screen scale & ratio */
 export function LogicGateCutsceneBackdrop({
   bgPath,
   alt,
@@ -29,7 +29,7 @@ export function LogicGateCutsceneBackdrop({
   children: (heroScaleForNormHeight: (heightNorm: number) => number) => React.ReactNode;
 }) {
   const boxRef = useRef<HTMLDivElement | null>(null);
-  const [renderedHeight, setRenderedHeight] = useState(290);
+  const [renderedHeight, setRenderedHeight] = useState(420);
 
   useEffect(() => {
     const el = boxRef.current;
@@ -50,7 +50,7 @@ export function LogicGateCutsceneBackdrop({
 
   const heroScaleForNormHeight = (heightNorm: number) => {
     const raw = (renderedHeight * heightNorm) / 60;
-    return Math.max(0.75, Math.min(2.6, Number(raw.toFixed(2))));
+    return Math.max(0.75, Math.min(3.2, Number(raw.toFixed(2))));
   };
 
   return (
@@ -61,20 +61,38 @@ export function LogicGateCutsceneBackdrop({
     >
       <div
         ref={boxRef}
-        className="relative w-full overflow-hidden select-none"
-        style={{
-          aspectRatio: `${1820 / 512}`,
-          maxHeight: 'clamp(255px, 42vh, 360px)',
-        }}
+        className="relative aspect-[1820/640] w-full overflow-hidden select-none"
       >
         <img
           src={bgPath}
           alt={alt}
-          className="absolute inset-0 z-0 h-full w-full object-fill"
+          className="absolute inset-0 z-0 h-full w-full object-cover object-center"
           style={{ imageRendering: 'pixelated' }}
         />
         {children(heroScaleForNormHeight)}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Wraps the live 1820x512 LogicGateKeepStage inside the exact 1820x640 Realm 3 cutscene
+ * frame so every lever, gear, chain, portcullis, trapdoor, balcony, and bridge anchor
+ * remains 100% pixel-locked while matching Realm 3's full cinematic scale & ratio.
+ */
+function LogicGateCutsceneKeepStageFrame({
+  stage,
+  overlay,
+}: {
+  stage: React.ReactNode;
+  overlay?: React.ReactNode;
+}) {
+  return (
+    <div className="relative aspect-[1820/640] w-full overflow-hidden bg-[#070d18] select-none">
+      <div className="absolute left-1/2 top-0 h-full aspect-[1820/512] -translate-x-1/2">
+        {stage}
+      </div>
+      {overlay && <div className="pointer-events-none absolute inset-0 z-30 [&_*]:pointer-events-auto">{overlay}</div>}
     </div>
   );
 }
@@ -226,30 +244,34 @@ export function LogicGateIntroCutscene({
           )}
         </LogicGateCutsceneBackdrop>
       ) : (
-        <LogicGateKeepStage
-          settingId={settingId}
-          borderClassOverride="border-0"
-          balconyLayer={(metrics) => (
-            <div
-              className="absolute transition-all duration-700"
-              style={{
-                left: `${(metrics.anchors.balcony.centerX * 100).toFixed(2)}%`,
-                bottom: `${normYToBottomPct(metrics.anchors.balcony.floorY).toFixed(2)}%`,
-                transform: 'translateX(-50%)',
-                transformOrigin: 'bottom center',
-              }}
-            >
-              <BattlePixelHero
-                config={characterConfig}
-                pose="idle"
-                facing={-1}
-                scale={metrics.heroScaleForNormHeight(metrics.anchors.balcony.avatarHeightNorm)}
-                hasSword={false}
-                hasStaff
-              />
-            </div>
-          )}
-          overlayLayer={
+        <LogicGateCutsceneKeepStageFrame
+          stage={
+            <LogicGateKeepStage
+              settingId={settingId}
+              borderClassOverride="border-0"
+              balconyLayer={(metrics) => (
+                <div
+                  className="absolute transition-all duration-700"
+                  style={{
+                    left: `${(metrics.anchors.balcony.centerX * 100).toFixed(2)}%`,
+                    bottom: `${normYToBottomPct(metrics.anchors.balcony.floorY).toFixed(2)}%`,
+                    transform: 'translateX(-50%)',
+                    transformOrigin: 'bottom center',
+                  }}
+                >
+                  <BattlePixelHero
+                    config={characterConfig}
+                    pose="idle"
+                    facing={-1}
+                    scale={metrics.heroScaleForNormHeight(metrics.anchors.balcony.avatarHeightNorm)}
+                    hasSword={false}
+                    hasStaff
+                  />
+                </div>
+              )}
+            />
+          }
+          overlay={
             <>
               <div className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-sm border border-amber-400/70 bg-[#0b1220]/90 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-amber-300">
                 <Sparkles size={12} />
@@ -363,10 +385,9 @@ export function LogicGateDefeatCutscene({
   return (
     <div className="overflow-hidden rounded-sm border-2 border-rose-600/85 bg-[#18070e] shadow-[0_8px_0_#04070e]">
       {phase === 0 ? (
-        <LogicGateKeepStage
-          settingId={settingId}
-          borderClassOverride="border-0"
-          overlayLayer={
+        <LogicGateCutsceneKeepStageFrame
+          stage={<LogicGateKeepStage settingId={settingId} borderClassOverride="border-0" />}
+          overlay={
             <>
               <div className="absolute left-3 top-3 flex items-center gap-2 border border-red-500/80 bg-red-950/90 px-3 py-1 text-[11px] font-black uppercase tracking-[0.18em] text-red-200">
                 <Scale size={13} className="text-amber-300" />
@@ -653,131 +674,135 @@ export function LogicGateVictoryCutscene({
   return (
     <div className="overflow-hidden rounded-sm border-2 border-emerald-500/80 bg-[#071a16] shadow-[0_8px_0_#04070e]">
       {!isPurified ? (
-        <LogicGateKeepStage
-          settingId={startSettingId}
-          borderClassOverride="border-0"
-          balconyLayer={(metrics) =>
-            phase === 'descend' ? (
-              <div
-                className="absolute transition-all duration-700"
-                style={{
-                  left: `${(metrics.anchors.balcony.centerX * 100).toFixed(2)}%`,
-                  bottom: `${normYToBottomPct(metrics.anchors.balcony.floorY).toFixed(2)}%`,
-                  transform: 'translateX(-50%)',
-                  transformOrigin: 'bottom center',
-                }}
-              >
-                <BattlePixelHero
-                  config={characterConfig}
-                  pose="run"
-                  facing={1}
-                  scale={metrics.heroScaleForNormHeight(metrics.anchors.balcony.avatarHeightNorm)}
-                  hasSword={false}
-                  hasStaff
-                />
-              </div>
-            ) : null
-          }
-          bridgeLayer={(metrics) => (
-            <>
-              <div
-                className="absolute transition-all duration-700"
-                style={{
-                  left: `${(metrics.anchors.bridge.gemX * 100).toFixed(2)}%`,
-                  bottom: `${normYToBottomPct(metrics.anchors.bridge.gemY).toFixed(2)}%`,
-                  width: '4.4%',
-                  transform: 'translateX(-50%)',
-                  filter:
-                    chantIndex >= 0
-                      ? 'drop-shadow(0 0 16px rgba(56,189,248,0.95))'
-                      : 'brightness(0.85)',
-                }}
-              >
-                <img
-                  src="/images/logic-gate-keep/relic-royal-gem.png"
-                  alt="Logic Gate Keep Gem"
-                  className="h-auto w-full animate-pulse"
-                  style={{ imageRendering: 'pixelated' }}
-                />
-              </div>
-
-              {phase !== 'descend' && (
-                <div
-                  className="absolute transition-all duration-700"
-                  style={{
-                    left: `${(metrics.anchors.bridge.heroCutsceneX * 100).toFixed(2)}%`,
-                    bottom: `${normYToBottomPct(metrics.anchors.bridge.groundY).toFixed(2)}%`,
-                    transform: 'translateX(-50%)',
-                    transformOrigin: 'bottom center',
-                    filter: activeSetting.spriteFilter,
-                  }}
-                >
-                  <BattlePixelHero
-                    config={characterConfig}
-                    pose={chantIndex >= 0 ? 'chant' : 'dance'}
-                    facing={1}
-                    scale={metrics.heroScaleForNormHeight(metrics.anchors.bridge.heroCutsceneHeightNorm)}
-                    hasSword={false}
-                    hasStaff={false}
-                  />
-                </div>
-              )}
-
-              {/* Dedicated Flying C++ Control-Structure Syntax Tokens & Arcane Beam streaming from Hero's Chanting Hands -> Royal Logic Gem! */}
-              {chantIndex >= 0 && (
-                <>
-                  <svg
-                    viewBox="0 0 1000 320"
-                    preserveAspectRatio="none"
-                    className="pointer-events-none absolute inset-0 z-20 h-full w-full"
-                    aria-hidden="true"
+        <LogicGateCutsceneKeepStageFrame
+          stage={
+            <LogicGateKeepStage
+              settingId={startSettingId}
+              borderClassOverride="border-0"
+              balconyLayer={(metrics) =>
+                phase === 'descend' ? (
+                  <div
+                    className="absolute transition-all duration-700"
+                    style={{
+                      left: `${(metrics.anchors.balcony.centerX * 100).toFixed(2)}%`,
+                      bottom: `${normYToBottomPct(metrics.anchors.balcony.floorY).toFixed(2)}%`,
+                      transform: 'translateX(-50%)',
+                      transformOrigin: 'bottom center',
+                    }}
                   >
-                    <line
-                      x1={Math.round(metrics.anchors.bridge.heroCutsceneX * 1000 + 22)}
-                      y1={Math.round(metrics.anchors.bridge.groundY * 320 - 38)}
-                      x2={Math.round(metrics.anchors.bridge.gemX * 1000)}
-                      y2={Math.round(metrics.anchors.bridge.gemY * 320 - 16)}
-                      stroke="#38bdf8"
-                      strokeWidth={4 + chantIndex * 2}
-                      strokeDasharray="10 7"
-                      opacity={0.78}
+                    <BattlePixelHero
+                      config={characterConfig}
+                      pose="run"
+                      facing={1}
+                      scale={metrics.heroScaleForNormHeight(metrics.anchors.balcony.avatarHeightNorm)}
+                      hasSword={false}
+                      hasStaff
                     />
-                    <line
-                      x1={Math.round(metrics.anchors.bridge.heroCutsceneX * 1000 + 22)}
-                      y1={Math.round(metrics.anchors.bridge.groundY * 320 - 38)}
-                      x2={Math.round(metrics.anchors.bridge.gemX * 1000)}
-                      y2={Math.round(metrics.anchors.bridge.gemY * 320 - 16)}
-                      stroke="#fef08a"
-                      strokeWidth={2 + chantIndex}
-                      opacity={0.85}
+                  </div>
+                ) : null
+              }
+              bridgeLayer={(metrics) => (
+                <>
+                  <div
+                    className="absolute transition-all duration-700"
+                    style={{
+                      left: `${(metrics.anchors.bridge.gemX * 100).toFixed(2)}%`,
+                      bottom: `${normYToBottomPct(metrics.anchors.bridge.gemY).toFixed(2)}%`,
+                      width: '4.4%',
+                      transform: 'translateX(-50%)',
+                      filter:
+                        chantIndex >= 0
+                          ? 'drop-shadow(0 0 16px rgba(56,189,248,0.95))'
+                          : 'brightness(0.85)',
+                    }}
+                  >
+                    <img
+                      src="/images/logic-gate-keep/relic-royal-gem.png"
+                      alt="Logic Gate Keep Gem"
+                      className="h-auto w-full animate-pulse"
+                      style={{ imageRendering: 'pixelated' }}
                     />
-                  </svg>
-                  {['if (true)', 'else', 'switch', 'case:', 'break;', '&&', '||'].map((tok, i) => (
-                    <span
-                      key={tok}
-                      className="pointer-events-none absolute z-30 whitespace-nowrap rounded-sm border border-sky-300/85 bg-[#071a2f]/90 px-1.5 py-0.5 font-mono text-[9px] font-black text-amber-200 shadow-[0_0_10px_rgba(56,189,248,0.85)]"
+                  </div>
+
+                  {phase !== 'descend' && (
+                    <div
+                      className="absolute transition-all duration-700"
                       style={{
-                        left: `${(metrics.anchors.bridge.heroCutsceneX * 100 + 2).toFixed(1)}%`,
-                        bottom: `${(normYToBottomPct(metrics.anchors.bridge.groundY) + 10).toFixed(1)}%`,
-                        animation: `lgkSyntaxFly 1.5s ease-in-out ${(i * 0.22).toFixed(2)}s infinite`,
+                        left: `${(metrics.anchors.bridge.heroCutsceneX * 100).toFixed(2)}%`,
+                        bottom: `${normYToBottomPct(metrics.anchors.bridge.groundY).toFixed(2)}%`,
+                        transform: 'translateX(-50%)',
+                        transformOrigin: 'bottom center',
+                        filter: activeSetting.spriteFilter,
                       }}
                     >
-                      {tok}
-                    </span>
-                  ))}
-                  <style>{`
-                    @keyframes lgkSyntaxFly {
-                      0%   { transform: translate(0px, 0px) scale(0.8); opacity: 0; }
-                      18%  { opacity: 1; }
-                      55%  { transform: translate(62px, -22px) scale(1.08); opacity: 1; }
-                      100% { transform: translate(128px, -10px) scale(0.7); opacity: 0; }
-                    }
-                  `}</style>
+                      <BattlePixelHero
+                        config={characterConfig}
+                        pose={chantIndex >= 0 ? 'chant' : 'dance'}
+                        facing={1}
+                        scale={metrics.heroScaleForNormHeight(metrics.anchors.bridge.heroCutsceneHeightNorm)}
+                        hasSword={false}
+                        hasStaff={false}
+                      />
+                    </div>
+                  )}
+
+                  {/* Dedicated Flying C++ Control-Structure Syntax Tokens & Arcane Beam streaming from Hero's Chanting Hands -> Royal Logic Gem! */}
+                  {chantIndex >= 0 && (
+                    <>
+                      <svg
+                        viewBox="0 0 1000 320"
+                        preserveAspectRatio="none"
+                        className="pointer-events-none absolute inset-0 z-20 h-full w-full"
+                        aria-hidden="true"
+                      >
+                        <line
+                          x1={Math.round(metrics.anchors.bridge.heroCutsceneX * 1000 + 22)}
+                          y1={Math.round(metrics.anchors.bridge.groundY * 320 - 38)}
+                          x2={Math.round(metrics.anchors.bridge.gemX * 1000)}
+                          y2={Math.round(metrics.anchors.bridge.gemY * 320 - 16)}
+                          stroke="#38bdf8"
+                          strokeWidth={4 + chantIndex * 2}
+                          strokeDasharray="10 7"
+                          opacity={0.78}
+                        />
+                        <line
+                          x1={Math.round(metrics.anchors.bridge.heroCutsceneX * 1000 + 22)}
+                          y1={Math.round(metrics.anchors.bridge.groundY * 320 - 38)}
+                          x2={Math.round(metrics.anchors.bridge.gemX * 1000)}
+                          y2={Math.round(metrics.anchors.bridge.gemY * 320 - 16)}
+                          stroke="#fef08a"
+                          strokeWidth={2 + chantIndex}
+                          opacity={0.85}
+                        />
+                      </svg>
+                      {['if (true)', 'else', 'switch', 'case:', 'break;', '&&', '||'].map((tok, i) => (
+                        <span
+                          key={tok}
+                          className="pointer-events-none absolute z-30 whitespace-nowrap rounded-sm border border-sky-300/85 bg-[#071a2f]/90 px-1.5 py-0.5 font-mono text-[9px] font-black text-amber-200 shadow-[0_0_10px_rgba(56,189,248,0.85)]"
+                          style={{
+                            left: `${(metrics.anchors.bridge.heroCutsceneX * 100 + 2).toFixed(1)}%`,
+                            bottom: `${(normYToBottomPct(metrics.anchors.bridge.groundY) + 10).toFixed(1)}%`,
+                            animation: `lgkSyntaxFly 1.5s ease-in-out ${(i * 0.22).toFixed(2)}s infinite`,
+                          }}
+                        >
+                          {tok}
+                        </span>
+                      ))}
+                      <style>{`
+                        @keyframes lgkSyntaxFly {
+                          0%   { transform: translate(0px, 0px) scale(0.8); opacity: 0; }
+                          18%  { opacity: 1; }
+                          55%  { transform: translate(62px, -22px) scale(1.08); opacity: 1; }
+                          100% { transform: translate(128px, -10px) scale(0.7); opacity: 0; }
+                        }
+                      `}</style>
+                    </>
+                  )}
                 </>
               )}
-            </>
-          )}
-          overlayLayer={
+            />
+          }
+          overlay={
             <>
               <div className="absolute left-3 top-3 flex items-center gap-2 border border-amber-400/80 bg-black/80 px-3 py-1 text-[11px] font-black uppercase tracking-[0.18em] text-amber-200">
                 <Sparkles size={13} className="text-sky-300" />

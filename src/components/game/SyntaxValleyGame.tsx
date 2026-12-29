@@ -1359,8 +1359,8 @@ export function SyntaxValleyGame({
         <RealmAspectStageShell bgClass="bg-[#0a0d16]" borderClass="border-b-2 border-slate-700">
           <div
             className={`relative w-full overflow-hidden select-none transition-all duration-500 ${
-              defeatCutscenePhase === 'eaten_overlay' || victoryCutscenePhase === 'victory_overlay'
-                ? 'min-h-[340px] h-[56dvh]'
+              defeatCutscenePhase !== 'none' || victoryCutscenePhase !== 'none'
+                ? 'aspect-[1820/640]'
                 : 'aspect-[1820/560]'
             }`}
           >

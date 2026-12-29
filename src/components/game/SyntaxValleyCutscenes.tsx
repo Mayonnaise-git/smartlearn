@@ -196,7 +196,7 @@ export function IntroCutsceneStage({
 
   return (
     <RealmAspectStageShell bgClass="bg-[#0a0d16]" borderClass="">
-      <div className="relative aspect-[1820/560] w-full overflow-hidden select-none">
+      <div className="relative aspect-[1820/640] w-full overflow-hidden select-none">
       <PixelForestStageBackdrop
         tier={tier}
         purified={purified}

@@ -514,12 +514,14 @@ function ApothecaryCutsceneStage({
   }, [mode, tier, isAlreadyPurified]);
 
   return (
-    <canvas
-      ref={canvasRef}
-      width={STAGE_W}
-      height={STAGE_H}
-      className="block w-full aspect-[1820/560] select-none"
-    />
+    <div className="relative aspect-[1820/640] w-full overflow-hidden bg-[#050814] select-none">
+      <canvas
+        ref={canvasRef}
+        width={STAGE_W}
+        height={STAGE_H}
+        className="block h-full w-full object-cover select-none"
+      />
+    </div>
   );
 }
 
@@ -897,8 +899,8 @@ export function ArrayApothecaryIntroCutscene({
     <div className="flex flex-col overflow-hidden rounded-sm border-2 border-amber-500/80 bg-[#090d18] shadow-[0_8px_0_#04070e]">
       <style>{LIBRARY_STYLES}</style>
 
-      {/* Grand Library Wide Pixel-Art Stage (1280×427 = exact 3:1 aspect) */}
-      <div className="relative w-full aspect-[3/1] overflow-hidden bg-[#0a0f1f] select-none">
+      {/* Grand Library Wide Pixel-Art Stage matching Realm 3's exact 1820/640 cutscene scale & ratio */}
+      <div className="relative aspect-[1820/640] w-full overflow-hidden bg-[#0a0f1f] select-none">
         {/* Layer 0: Full Grand Library Backdrop */}
         <img
           src="/images/array-apothecary/bg-grand-library.webp"
@@ -1420,9 +1422,9 @@ export function ArrayApothecaryDefeatCutscene({
     >
       <style>{LIBRARY_STYLES}</style>
 
-      {/* Grand Library Defeat Stage */}
+      {/* Grand Library Defeat Stage matching Realm 3's exact 1820/640 cutscene scale & ratio */}
       <div
-        className="relative w-full aspect-[3/1] overflow-hidden bg-[#0a0f1f] select-none"
+        className="relative aspect-[1820/640] w-full overflow-hidden bg-[#0a0f1f] select-none"
         style={{
           animation: shaking ? 'realm5Shake 0.45s cubic-bezier(.36,.07,.19,.97) both' : undefined,
         }}
