@@ -43,6 +43,7 @@ import {
   settingIdForTier,
 } from '@/lib/game-engine/logic-gate-keep-settings';
 import { LogicGateKeepStage } from '@/components/game/LogicGateKeepStage';
+import { REALM_UI_TOKENS, RealmFeedbackSlot } from '@/components/game/RealmUiStandard';
 import {
   LogicGateDefeatCutscene,
   LogicGateIntroCutscene,
@@ -1147,7 +1148,7 @@ export function LogicGateKeepGame({
   })();
 
   return (
-    <div className="flex w-full flex-col gap-2.5">
+    <div className={REALM_UI_TOKENS.rootStack}>
       {/* Scoped subtle walk-stride & idle-breathe animations synchronized with movement */}
       <style jsx>{`
         @keyframes lgkWalkStride {
@@ -1210,7 +1211,7 @@ export function LogicGateKeepGame({
 
       {/* ── TOP HUD BAR (COMPACT, FITS FULL GAME ON ONE SCREEN) ── */}
       <div
-        className={`flex flex-wrap items-center justify-between gap-2 rounded-sm border-2 ${activeSetting.hudBorderClass} ${activeSetting.hudBgClass} px-3.5 py-1.5 shadow-[0_3px_0_#050811]`}
+        className={`shrink-0 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 rounded-sm border-2 ${activeSetting.hudBorderClass} ${activeSetting.hudBgClass} px-2.5 sm:px-3.5 py-1 sm:py-1.5 shadow-[0_3px_0_#050811]`}
       >
         <div className="flex items-center gap-3">
           {/* Player Lives (Hearts) */}
@@ -1312,8 +1313,8 @@ export function LogicGateKeepGame({
         </div>
       </div>
 
-      {/* ── UNIFIED GAME FRAME: 16:9 GATEHOUSE STAGE + DIALOGUE + C++ TERMINAL ── */}
-      <div className="flex flex-col overflow-hidden rounded-sm border-2 border-slate-700 bg-[#0b1220] shadow-[0_6px_0_#05080f]">
+      {/* ── UNIFIED GAME FRAME: GATEHOUSE STAGE + DIALOGUE + C++ TERMINAL ── */}
+      <div className={`relative ${REALM_UI_TOKENS.unifiedFrame}`}>
         <LogicGateKeepStage
           settingId={activeSettingId}
           portcullisOpen={portcullisOpen}
@@ -1602,9 +1603,9 @@ export function LogicGateKeepGame({
           )}
         />
 
-        {/* ── COLLAPSIBLE GATEKEEPER'S C++ DECREE QUICK-REFERENCE SCROLL ── */}
+        {/* ── FLOATING GATEKEEPER'S C++ DECREE QUICK-REFERENCE OVERLAY (Zero Layout Shift!) ── */}
         {showDecree && (
-          <div className="border-b border-slate-700 bg-[#07111f] px-3 py-2 text-[11px] text-slate-200">
+          <div className="absolute inset-x-2 top-2 z-50 rounded-sm border-2 border-amber-500/80 bg-[#07111f]/95 px-3 py-2 text-[11px] text-slate-200 shadow-2xl backdrop-blur-sm">
             <div className="flex items-center justify-between gap-2 pb-1.5">
               <div className="flex items-center gap-1.5 font-black uppercase tracking-wider text-amber-300">
                 <ScrollText size={13} /> Gatekeeper&apos;s C++ Control-Structures Decree (CP1-CLO2)
@@ -1641,10 +1642,10 @@ export function LogicGateKeepGame({
         )}
 
         {/* ── COMPACT SIDE-BY-SIDE C++ CONTROL TERMINAL (ZERO SCROLLING, STAGE ALWAYS VISIBLE!) ── */}
-        <div className="p-2.5 sm:p-3">
-          <div className="space-y-2 rounded-sm border border-slate-700/80 bg-[#060b14] p-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-[11px] sm:text-xs font-black uppercase tracking-wider text-amber-300">
+        <div className={REALM_UI_TOKENS.terminalOuter}>
+          <div className={REALM_UI_TOKENS.terminalInner}>
+            <div className={REALM_UI_TOKENS.terminalHeader}>
+              <div className={REALM_UI_TOKENS.terminalTitle}>
                 <Code2 size={14} />
                 <span>
                   {activeMode === 'coding'
@@ -1682,180 +1683,188 @@ export function LogicGateKeepGame({
               </div>
             </div>
 
-            {hintActive && !answerResolved && (
-              <div className="flex items-center gap-2 rounded-sm border border-emerald-500/70 bg-emerald-950/60 px-2.5 py-1.5 text-[11px] text-emerald-100">
-                <Lightbulb size={13} className="shrink-0 text-emerald-300" />
-                <span className="font-mono font-black text-emerald-200">
+            <div className={REALM_UI_TOKENS.terminalBodyScroll}>
+              <div className={REALM_UI_TOKENS.terminalGrid}>
+                {/* Left Column: Prompt + Code Reference (spoiler-free context in Live Coding mode!) */}
+                <div className="flex flex-col gap-1.5 lg:col-span-5">
+                  <p className="whitespace-normal break-words text-xs sm:text-[13px] font-bold leading-snug text-slate-100">
+                    {activeMode === 'coding'
+                      ? activeQuestion.codingChallenge.instruction
+                      : activeQuestion.prompt}
+                  </p>
+                  <pre className={REALM_UI_TOKENS.codeBox}>
+                    <code>
+                      {activeMode === 'coding'
+                        ? activeQuestion.codingChallenge.contextCode
+                        : activeQuestion.code}
+                    </code>
+                  </pre>
+                </div>
+
+                {/* Right Column: Student Coding Editor OR Multiple-Choice Options */}
+                <div className="flex flex-col justify-between gap-2 lg:col-span-7">
+                  {activeMode === 'multiple_choice' ? (
+                    <div className="grid grid-cols-1 gap-1.5 sm:gap-2 my-auto">
+                      {activeOptions.map((opt, idx) => {
+                        const isSelected = selectedOptionId === opt.id;
+                        const letter = ['A', 'B', 'C'][idx] ?? '•';
+                        let btnClass =
+                          'border-slate-700 bg-[#111b2e] text-slate-100 hover:border-amber-400 hover:bg-[#182640]';
+                        if (answerResolved) {
+                          if (opt.isCorrect) {
+                            btnClass = 'border-emerald-400 bg-emerald-950/90 text-emerald-200';
+                          } else if (isSelected && !opt.isCorrect) {
+                            btnClass = 'border-red-500 bg-red-950/90 text-red-200';
+                          } else {
+                            btnClass = 'border-slate-800 bg-slate-900/50 text-slate-500';
+                          }
+                        }
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            disabled={!canInteract}
+                            onClick={() => handleSelectOption(opt.id, opt.isCorrect)}
+                            className={`${REALM_UI_TOKENS.optionBase} ${btnClass}`}
+                          >
+                            <span className={REALM_UI_TOKENS.optionLetterBadge}>
+                              {letter}
+                            </span>
+                            <span>{opt.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="flex flex-1 flex-col justify-between gap-1.5">
+                      {commentTip && (
+                        <p className="font-mono text-[11px] text-sky-300/90">{commentTip}</p>
+                      )}
+                      <textarea
+                        value={codingInput}
+                        onChange={(e) => setCodingInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && canInteract && codingInput.trim()) {
+                            e.preventDefault();
+                            handleSubmitCoding();
+                          }
+                        }}
+                        disabled={answerResolved}
+                        rows={3}
+                        spellCheck={false}
+                        placeholder="Write your C++ if / else / switch logic here... (Ctrl+Enter to run)"
+                        className={REALM_UI_TOKENS.editorTextarea}
+                      />
+                      {!answerResolved && (
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <div className="flex flex-wrap items-center gap-1">
+                            <span className="mr-0.5 text-[10px] font-bold uppercase text-slate-400">
+                              Tokens:
+                            </span>
+                            {CPP_QUICK_CHIPS.map((chip) => (
+                              <button
+                                key={chip}
+                                type="button"
+                                disabled={!canInteract}
+                                onClick={() => handleAppendChip(chip)}
+                                className={REALM_UI_TOKENS.tokenChip}
+                              >
+                                {chip}
+                              </button>
+                            ))}
+                          </div>
+                          <button
+                            type="button"
+                            disabled={!canInteract || !codingInput.trim()}
+                            onClick={handleSubmitCoding}
+                            className={REALM_UI_TOKENS.primaryCtaBtn}
+                          >
+                            {currentEncounter.isBoss ? (
+                              <>
+                                <Wand2 size={13} /> Cast Arcane Blast
+                              </>
+                            ) : (
+                              <>
+                                <Sparkles size={13} /> Run C++ Logic
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Dedicated Reserved Feedback / Hint Band (Zero Vertical Layout Shift!) */}
+            {answerResolved ? (
+              <RealmFeedbackSlot
+                tone={lastWasCorrect ? 'correct' : 'wrong'}
+                icon={
+                  lastWasCorrect ? (
+                    <CheckCircle2 size={15} className="text-emerald-400" />
+                  ) : (
+                    <XCircle size={15} className="text-red-400" />
+                  )
+                }
+                action={
+                  shields > 0 && lastWasCorrect ? (
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-emerald-300">
+                      <Sparkles size={13} className="animate-pulse" />
+                      {currentIdx + 1 >= encounters.length
+                        ? 'Claiming Gem...'
+                        : 'Advancing...'}
+                    </span>
+                  ) : shields > 0 ? (
+                    <button
+                      type="button"
+                      disabled={!resolutionComplete}
+                      onClick={handleNextEncounter}
+                      className={REALM_UI_TOKENS.primaryCtaBtn}
+                    >
+                      <span>
+                        {!resolutionComplete
+                          ? 'Resolving...'
+                          : currentIdx + 1 >= encounters.length
+                            ? 'Claim Gem'
+                            : 'Continue'}
+                      </span>
+                      <ArrowRight size={13} />
+                    </button>
+                  ) : null
+                }
+              >
+                <span className="block">{feedbackText}</span>
+                {!lastWasCorrect && (
+                  <span className="block font-mono text-[10px] text-amber-200/90">
+                    {getLogicTraceSummary(activeQuestion)}
+                  </span>
+                )}
+              </RealmFeedbackSlot>
+            ) : hintActive ? (
+              <RealmFeedbackSlot
+                tone="hint"
+                icon={<Lightbulb size={14} className="text-amber-300" />}
+              >
+                <span className="font-mono font-black text-amber-200">
                   ANSWER:{' '}
                   {activeMode === 'coding' && activeQuestion.codingChallenge?.sampleSolution
                     ? `(Auto-filled) ${activeQuestion.codingChallenge.sampleSolution.trim()}`
                     : activeOptions.find((o) => o.isCorrect)?.label ?? ''}
                 </span>
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-12 lg:items-stretch">
-              {/* Left Column: Prompt + Code Reference (spoiler-free context in Live Coding mode!) */}
-              <div className="flex flex-col gap-1.5 lg:col-span-5">
-                <p className="whitespace-normal break-words text-xs sm:text-[13px] font-bold leading-snug text-slate-100">
-                  {activeMode === 'coding'
-                    ? activeQuestion.codingChallenge.instruction
-                    : activeQuestion.prompt}
-                </p>
-                <pre className="flex-1 overflow-x-auto rounded-sm border border-slate-700/80 bg-[#03070f] px-3 py-2 font-mono text-[11px] sm:text-xs leading-snug text-emerald-300">
-                  <code>
-                    {activeMode === 'coding'
-                      ? activeQuestion.codingChallenge.contextCode
-                      : activeQuestion.code}
-                  </code>
-                </pre>
-              </div>
-
-              {/* Right Column: Student Coding Editor OR Multiple-Choice Options */}
-              <div className="flex flex-col justify-between gap-2 lg:col-span-7">
-                {activeMode === 'multiple_choice' ? (
-                  <div className="grid grid-cols-1 gap-2 my-auto">
-                    {activeOptions.map((opt, idx) => {
-                      const isSelected = selectedOptionId === opt.id;
-                      const letter = ['A', 'B', 'C'][idx] ?? '•';
-                      let btnClass =
-                        'border-slate-700 bg-[#111b2e] text-slate-100 hover:border-amber-400 hover:bg-[#182640]';
-                      if (answerResolved) {
-                        if (opt.isCorrect) {
-                          btnClass = 'border-emerald-400 bg-emerald-950/90 text-emerald-200';
-                        } else if (isSelected && !opt.isCorrect) {
-                          btnClass = 'border-red-500 bg-red-950/90 text-red-200';
-                        } else {
-                          btnClass = 'border-slate-800 bg-slate-900/50 text-slate-500';
-                        }
-                      }
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          disabled={!canInteract}
-                          onClick={() => handleSelectOption(opt.id, opt.isCorrect)}
-                          className={`rounded-sm border-2 px-3 py-2 text-left font-mono text-xs sm:text-[13px] font-bold transition disabled:cursor-not-allowed ${btnClass}`}
-                        >
-                          <span className="mr-2 inline-block border border-amber-400/60 px-1.5 py-0.5 text-[10px] font-black text-amber-300">
-                            {letter}
-                          </span>
-                          <span>{opt.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <div className="flex flex-1 flex-col justify-between gap-1.5">
-                    {commentTip && (
-                      <p className="font-mono text-[11px] text-sky-300/90">{commentTip}</p>
-                    )}
-                    <textarea
-                      value={codingInput}
-                      onChange={(e) => setCodingInput(e.target.value)}
-                      onKeyDown={(e) => {
-                        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && canInteract && codingInput.trim()) {
-                          e.preventDefault();
-                          handleSubmitCoding();
-                        }
-                      }}
-                      disabled={answerResolved}
-                      rows={3}
-                      spellCheck={false}
-                      placeholder="Write your C++ if / else / switch logic here... (Ctrl+Enter to run)"
-                      className="min-h-[74px] flex-1 w-full rounded-sm border-2 border-slate-700 bg-[#040812] p-2.5 font-mono text-xs text-emerald-200 focus:border-amber-400 focus:outline-none disabled:opacity-60"
-                    />
-                    {!answerResolved && (
-                      <div className="flex flex-wrap items-center justify-between gap-1.5">
-                        <div className="flex flex-wrap items-center gap-1">
-                          <span className="mr-0.5 text-[10px] font-bold uppercase text-slate-400">
-                            Tokens:
-                          </span>
-                          {CPP_QUICK_CHIPS.map((chip) => (
-                            <button
-                              key={chip}
-                              type="button"
-                              disabled={!canInteract}
-                              onClick={() => handleAppendChip(chip)}
-                              className="border border-slate-700 bg-[#0d1628] px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-300 hover:border-amber-400 hover:text-amber-200 disabled:opacity-40"
-                            >
-                              {chip}
-                            </button>
-                          ))}
-                        </div>
-                        <button
-                          type="button"
-                          disabled={!canInteract || !codingInput.trim()}
-                          onClick={handleSubmitCoding}
-                          className="inline-flex items-center gap-1.5 rounded-sm border border-amber-400 bg-amber-400 px-3.5 py-1.5 text-xs font-black uppercase tracking-wider text-amber-950 hover:bg-amber-300 transition disabled:opacity-50"
-                        >
-                          {currentEncounter.isBoss ? (
-                            <>
-                              <Wand2 size={13} /> Cast Arcane Blast
-                            </>
-                          ) : (
-                            <>
-                              <Sparkles size={13} /> Run C++ Logic
-                            </>
-                          )}
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Feedback + Synchronized Next Button (enabled ONLY after full visual resolution completes!) */}
-            {answerResolved && (
-              <div
-                className={`flex flex-wrap items-center justify-between gap-2.5 rounded-sm border-2 px-3 py-2 ${
-                  lastWasCorrect
-                    ? 'border-emerald-500/80 bg-emerald-950/75 text-emerald-100'
-                    : 'border-red-500/80 bg-red-950/75 text-red-100'
-                }`}
+              </RealmFeedbackSlot>
+            ) : (
+              <RealmFeedbackSlot
+                tone="idle"
+                icon={<Code2 size={14} className="text-slate-500" />}
               >
-                <div className="flex min-w-0 flex-1 items-start gap-2 text-xs leading-snug">
-                  {lastWasCorrect ? (
-                    <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-400" />
-                  ) : (
-                    <XCircle size={15} className="mt-0.5 shrink-0 text-red-400" />
-                  )}
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <span className="block whitespace-normal break-words">{feedbackText}</span>
-                    {!lastWasCorrect && (
-                      <span className="block font-mono text-[10px] text-amber-200/90">
-                        {getLogicTraceSummary(activeQuestion)}
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {shields > 0 && lastWasCorrect ? (
-                  <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-emerald-300">
-                    <Sparkles size={13} className="animate-pulse" />
-                    {currentIdx + 1 >= encounters.length
-                      ? 'Claiming Logic Gate Gem...'
-                      : 'Next traveler approaching...'}
-                  </span>
-                ) : shields > 0 ? (
-                  <button
-                    type="button"
-                    disabled={!resolutionComplete}
-                    onClick={handleNextEncounter}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-sm border border-amber-400 bg-amber-400 px-3.5 py-1.5 text-xs font-black uppercase tracking-wider text-amber-950 hover:bg-amber-300 transition disabled:cursor-wait disabled:opacity-50"
-                  >
-                    <span>
-                      {!resolutionComplete
-                        ? 'Resolving...'
-                        : currentIdx + 1 >= encounters.length
-                          ? 'Claim Logic Gate Gem'
-                          : 'I Understand — Continue'}
-                    </span>
-                    <ArrowRight size={13} />
-                  </button>
-                ) : null}
-              </div>
+                <span>
+                  {activeMode === 'coding'
+                    ? 'Write your C++ branching logic above and press Run C++ Logic (or Ctrl+Enter).'
+                    : 'Inspect the traveler’s variables and choose the true C++ gate condition.'}
+                </span>
+              </RealmFeedbackSlot>
             )}
           </div>
         </div>

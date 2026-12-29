@@ -25,6 +25,7 @@ import {
 import { apothecaryAudio } from '@/lib/game-engine/array-apothecary-audio';
 import {
   REALM_UI_TOKENS,
+  RealmFeedbackSlot,
   RealmTopHudBar,
 } from '@/components/game/RealmUiStandard';
 import {
@@ -605,29 +606,33 @@ export function ArrayApothecaryGame({
 
       {/* Unified Stage + Musical C++ Score Terminal Frame */}
       <div className={`${REALM_UI_TOKENS.unifiedFrame} border-indigo-500/60`}>
-        {/* 60 FPS Ultra-Wide Panoramic Potion-Organ Conservatory Stage */}
-        <ArrayApothecaryStage
-          tier={tier}
-          isPurified={isAlreadyPurified}
-          encounter={currentEncounter}
-          bpm={tierCfg.bpm}
-          beatPhaseRef={beatPhaseRef}
-          beatCountRef={beatCountRef}
-          activeSweepIndex={activeSweepIndex}
-          selectedVialIndex={selectedVial}
-          sequenceProgress={sequenceProgress}
-          outcome={stageOutcome}
-          shatterEvent={shatterEvent}
-          beatCallout={beatCallout}
-          harmonyStreak={streak}
-          interactive={!answerLocked}
-          onTapVial={handleTapVial}
-          onGlideVial={handleGlideVial}
-          onGlassRestore={() => apothecaryAudio.playGlassRestore()}
-        />
+        {/* 60 FPS Ultra-Wide Panoramic Potion-Organ Conservatory Stage (aspect-locked, viewport-capped) */}
+        <div className="shrink-0 w-full bg-[#070c1c] border-b border-indigo-500/40 flex justify-center overflow-hidden">
+          <div className="w-full max-w-[calc(44dvh*1820/560)]">
+            <ArrayApothecaryStage
+              tier={tier}
+              isPurified={isAlreadyPurified}
+              encounter={currentEncounter}
+              bpm={tierCfg.bpm}
+              beatPhaseRef={beatPhaseRef}
+              beatCountRef={beatCountRef}
+              activeSweepIndex={activeSweepIndex}
+              selectedVialIndex={selectedVial}
+              sequenceProgress={sequenceProgress}
+              outcome={stageOutcome}
+              shatterEvent={shatterEvent}
+              beatCallout={beatCallout}
+              harmonyStreak={streak}
+              interactive={!answerLocked}
+              onTapVial={handleTapVial}
+              onGlideVial={handleGlideVial}
+              onGlassRestore={() => apothecaryAudio.playGlassRestore()}
+            />
+          </div>
+        </div>
 
         {/* Mobile-Only 5-Potion Quick-Tap Rhythm Pad (hidden on md+ so desktop stays 100% identical) */}
-        <div className="md:hidden border-b border-indigo-500/40 bg-[#070c1c] px-2 py-2">
+        <div className="shrink-0 md:hidden border-b border-indigo-500/40 bg-[#070c1c] px-2 py-1.5">
           <div className="mb-1.5 flex items-center justify-between font-mono text-[10px] font-bold text-amber-200/90">
             <span>♪ TAP POTION ON THE BEAT</span>
             <span className="text-sky-300">♩ {tierCfg.bpm} BPM</span>
@@ -687,113 +692,119 @@ export function ArrayApothecaryGame({
               </div>
             </div>
 
-            {showHint && (
-              <div className={REALM_UI_TOKENS.hintBanner}>
-                <Lightbulb size={13} className="mt-0.5 shrink-0 text-amber-300" />
-                <span>{currentEncounter.hint}</span>
-              </div>
-            )}
-
-            {/* Side-by-Side C++ Score & Live Coding-Beat Rhythm Sequence Strip */}
-            <div className={REALM_UI_TOKENS.terminalGrid}>
-              {/* Left 7 cols: C++ Musical Score */}
-              <div className="flex flex-col gap-1.5 lg:col-span-7">
-                <p className="text-xs font-semibold text-slate-200">{currentEncounter.prompt}</p>
-                <pre
-                  className={`${REALM_UI_TOKENS.codeBox} border-indigo-500/40 bg-[#030612] text-sky-200`}
-                >
-                  <code>{currentEncounter.code}</code>
-                </pre>
-              </div>
-
-              {/* Right 5 cols: Always-Consistent Coding-Beat Sequence Strip (3 / 4 / 5 Beats) */}
-              <div className="flex flex-col justify-center gap-2.5 rounded-sm border border-indigo-500/45 bg-[#0a1229] p-3 lg:col-span-5">
-                <div className="flex items-center justify-between font-mono text-[10px] font-black uppercase tracking-wider text-amber-300">
-                  <span>♪ Coding Beat Sequence</span>
-                  <span className="text-sky-300">
-                    {sequenceProgress.length} / {currentEncounter.targetSequence.length} Potions
-                  </span>
+            <div className={REALM_UI_TOKENS.terminalBodyScroll}>
+              {/* Side-by-Side C++ Score & Live Coding-Beat Rhythm Sequence Strip */}
+              <div className={REALM_UI_TOKENS.terminalGrid}>
+                {/* Left 7 cols: C++ Musical Score */}
+                <div className="flex flex-col gap-1.5 lg:col-span-7">
+                  <p className="text-xs font-semibold text-slate-200">{currentEncounter.prompt}</p>
+                  <pre
+                    className={`${REALM_UI_TOKENS.codeBox} border-indigo-500/40 bg-[#030612] text-sky-200`}
+                  >
+                    <code>{currentEncounter.code}</code>
+                  </pre>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {currentEncounter.targetSequence.map((_, stepIdx) => {
-                    const playedIdx = sequenceProgress[stepIdx];
-                    const isDone = playedIdx !== undefined;
-                    const isCurrent = stepIdx === sequenceProgress.length && !answerLocked;
-                    return (
-                      <React.Fragment key={stepIdx}>
-                        <div
-                          className={`flex min-w-[54px] flex-col items-center rounded-sm border-2 px-2 py-1.5 font-mono transition ${
-                            isDone
-                              ? 'border-emerald-400 bg-emerald-950/80 text-emerald-200'
-                              : isCurrent
-                                ? 'border-amber-400 bg-amber-950/60 text-amber-200 animate-pulse'
-                                : 'border-slate-700 bg-slate-900/60 text-slate-500'
-                          }`}
-                        >
-                          <span className="text-[9px] uppercase opacity-75">Beat {stepIdx + 1}</span>
-                          <span className="text-xs font-black">
-                            {isDone ? `[${playedIdx}] ♪` : isCurrent ? '[ ? ]' : '···'}
-                          </span>
-                        </div>
-                        {stepIdx < currentEncounter.targetSequence.length - 1 && (
-                          <span className="font-mono text-xs font-bold text-indigo-400">→</span>
-                        )}
-                      </React.Fragment>
-                    );
-                  })}
-                </div>
+                {/* Right 5 cols: Always-Consistent Coding-Beat Sequence Strip (3 / 4 / 5 Beats) */}
+                <div className="flex flex-col justify-center gap-2 rounded-sm border border-indigo-500/45 bg-[#0a1229] p-2.5 sm:p-3 lg:col-span-5">
+                  <div className="flex items-center justify-between font-mono text-[10px] font-black uppercase tracking-wider text-amber-300">
+                    <span>♪ Coding Beat Sequence</span>
+                    <span className="text-sky-300">
+                      {sequenceProgress.length} / {currentEncounter.targetSequence.length} Potions
+                    </span>
+                  </div>
 
-                <p className="font-mono text-[10px] text-slate-300">
-                  Tap the crystal potions directly on the organ above in order (or press keys 0–4).
-                </p>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {currentEncounter.targetSequence.map((_, stepIdx) => {
+                      const playedIdx = sequenceProgress[stepIdx];
+                      const isDone = playedIdx !== undefined;
+                      const isCurrent = stepIdx === sequenceProgress.length && !answerLocked;
+                      return (
+                        <React.Fragment key={stepIdx}>
+                          <div
+                            className={`flex min-w-[50px] flex-col items-center rounded-sm border-2 px-1.5 py-1 font-mono transition ${
+                              isDone
+                                ? 'border-emerald-400 bg-emerald-950/80 text-emerald-200'
+                                : isCurrent
+                                  ? 'border-amber-400 bg-amber-950/60 text-amber-200 animate-pulse'
+                                  : 'border-slate-700 bg-slate-900/60 text-slate-500'
+                            }`}
+                          >
+                            <span className="text-[9px] uppercase opacity-75">Beat {stepIdx + 1}</span>
+                            <span className="text-xs font-black">
+                              {isDone ? `[${playedIdx}] ♪` : isCurrent ? '[ ? ]' : '···'}
+                            </span>
+                          </div>
+                          {stepIdx < currentEncounter.targetSequence.length - 1 && (
+                            <span className="font-mono text-xs font-bold text-indigo-400">→</span>
+                          )}
+                        </React.Fragment>
+                      );
+                    })}
+                  </div>
+
+                  <p className="font-mono text-[10px] text-slate-300">
+                    Tap the crystal potions directly on the organ above in order (or press keys 0–4).
+                  </p>
+                </div>
               </div>
             </div>
 
-            {/* Resolution Feedback Banner */}
-            {feedback && (
-              <div
-                className={
-                  feedback.isCorrect
-                    ? REALM_UI_TOKENS.feedbackCorrect
-                    : REALM_UI_TOKENS.feedbackWrong
+            {/* Dedicated Reserved Feedback / Hint Band (Zero Vertical Layout Shift!) */}
+            {feedback ? (
+              <RealmFeedbackSlot
+                tone={feedback.isCorrect ? 'correct' : 'wrong'}
+                icon={
+                  feedback.isCorrect ? (
+                    <CheckCircle2 size={15} className="text-emerald-300" />
+                  ) : (
+                    <XCircle size={15} className="text-rose-300" />
+                  )
+                }
+                action={
+                  hearts > 0 ? (
+                    <button
+                      type="button"
+                      onClick={handleNext}
+                      className={REALM_UI_TOKENS.primaryCtaBtn}
+                    >
+                      {encIdx + 1 >= encounters.length ? 'Finish' : 'Next'}
+                      <ArrowRight size={13} />
+                    </button>
+                  ) : null
                 }
               >
-                <div className="flex items-start gap-2">
-                  {feedback.isCorrect ? (
-                    <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-300" />
-                  ) : (
-                    <XCircle size={16} className="mt-0.5 shrink-0 text-rose-300" />
+                <div className="flex flex-wrap items-center gap-1.5 font-black">
+                  <span>{feedback.message}</span>
+                  {feedback.beatLabel && (
+                    <span className="rounded-sm border border-amber-300/60 bg-amber-950/60 px-1.5 py-0.5 font-mono text-[10px] text-amber-200">
+                      {feedback.beatLabel}
+                    </span>
                   )}
-                  <div className="space-y-0.5">
-                    <div className="flex flex-wrap items-center gap-2 text-xs font-black">
-                      <span>{feedback.message}</span>
-                      {feedback.beatLabel && (
-                        <span className="rounded-sm border border-amber-300/60 bg-amber-950/60 px-1.5 py-0.5 font-mono text-[10px] text-amber-200">
-                          {feedback.beatLabel}
-                        </span>
-                      )}
-                      {feedback.isCorrect && (
-                        <span className="rounded-sm border border-emerald-400/50 bg-emerald-950/60 px-1.5 py-0.5 font-mono text-[10px] text-emerald-200">
-                          Next in 1.3s…
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-[11px] opacity-90">{feedback.explanation}</p>
-                  </div>
+                  {feedback.isCorrect && (
+                    <span className="rounded-sm border border-emerald-400/50 bg-emerald-950/60 px-1.5 py-0.5 font-mono text-[10px] text-emerald-200">
+                      Next in 1.3s…
+                    </span>
+                  )}
                 </div>
-
-                {hearts > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleNext}
-                    className={REALM_UI_TOKENS.primaryCtaBtn}
-                  >
-                    {encIdx + 1 >= encounters.length ? 'Finish Harmony' : 'Next Measure'}
-                    <ArrowRight size={13} />
-                  </button>
-                )}
-              </div>
+                <p className="text-[11px] opacity-90">{feedback.explanation}</p>
+              </RealmFeedbackSlot>
+            ) : showHint ? (
+              <RealmFeedbackSlot
+                tone="hint"
+                icon={<Lightbulb size={13} className="text-amber-300" />}
+              >
+                <span>{currentEncounter.hint}</span>
+              </RealmFeedbackSlot>
+            ) : (
+              <RealmFeedbackSlot
+                tone="idle"
+                icon={<Music size={14} className="text-indigo-400" />}
+              >
+                <span>
+                  Follow the C++ array indices and tap the matching crystal potions on the beat (keys 0–4).
+                </span>
+              </RealmFeedbackSlot>
             )}
           </div>
         </div>

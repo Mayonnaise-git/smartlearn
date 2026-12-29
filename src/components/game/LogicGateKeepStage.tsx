@@ -167,14 +167,16 @@ export function LogicGateKeepStage({
       `}</style>
 
       {/* Scene Coordinate Container: strictly locked to the loaded scenery's natural aspect ratio */}
-      <div
-        ref={sceneBoxRef}
-        className="relative w-full overflow-hidden select-none"
-        style={{
-          aspectRatio: `${aspectRatio}`,
-          maxHeight: 'clamp(255px, 42vh, 360px)',
-        }}
-      >
+      <div className="shrink-0 w-full bg-[#070d18] border-b-2 border-slate-700 flex justify-center overflow-hidden">
+        <div
+          ref={sceneBoxRef}
+          className="relative w-full overflow-hidden select-none"
+          style={{
+            aspectRatio: `${aspectRatio}`,
+            maxHeight: 'clamp(175px, 42dvh, 410px)',
+            maxWidth: `calc(clamp(175px, 42dvh, 410px) * ${aspectRatio})`,
+          }}
+        >
         {/* ── LAYER 1 (Z-0): SETTING BACKGROUND ARTWORK ── */}
         <img
           src={setting.bgPath}
@@ -476,6 +478,7 @@ export function LogicGateKeepStage({
         {overlayLayer && (
           <div className="absolute inset-0 z-[35]">{renderLayer(overlayLayer)}</div>
         )}
+        </div>
       </div>
     </div>
   );

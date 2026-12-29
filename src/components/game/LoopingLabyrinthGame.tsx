@@ -21,6 +21,7 @@ import type { CharacterConfig } from '@/components/character/PixelCharacter';
 import { pixelSfx } from '@/lib/game-engine/pixel-sfx';
 import {
   REALM_UI_TOKENS,
+  RealmFeedbackSlot,
   RealmTopHudBar,
 } from '@/components/game/RealmUiStandard';
 import {
@@ -733,24 +734,28 @@ export function LoopingLabyrinthGame({
 
       {/* Unified Grounded Stage + Answer-Triggered C++ Loop Console */}
       <div className={REALM_UI_TOKENS.unifiedFrame}>
-        <LoopingLabyrinthStage
-          tierCfg={tierCfg}
-          sim={sim}
-          characterConfig={characterConfig}
-          isPurified={isAlreadyPurified}
-          cloLabel={currentQuestion?.cloFocus || 'CP1-CLO3 · Iteration & Loops'}
-          speaker={stageSpeaker}
-          dialogue={stageDialogue}
-          reserveReloadActive={reserveReloadActive}
-          reserveShellsLeft={
-            isReservePhase && !deckExhausted
-              ? Math.max(0, questionDeck.length - questionIdx)
-              : 0
-          }
-          isFleeing={isFleeing}
-          aeonEventSec={aeonEventSec}
-          onSkipAeonEvent={finishAeonEvent}
-        />
+        <div className="shrink-0 w-full bg-[#0a101d] border-b-2 border-slate-700 flex justify-center overflow-hidden">
+          <div className="w-full max-w-[calc(44dvh*1820/560)]">
+            <LoopingLabyrinthStage
+              tierCfg={tierCfg}
+              sim={sim}
+              characterConfig={characterConfig}
+              isPurified={isAlreadyPurified}
+              cloLabel={currentQuestion?.cloFocus || 'CP1-CLO3 · Iteration & Loops'}
+              speaker={stageSpeaker}
+              dialogue={stageDialogue}
+              reserveReloadActive={reserveReloadActive}
+              reserveShellsLeft={
+                isReservePhase && !deckExhausted
+                  ? Math.max(0, questionDeck.length - questionIdx)
+                  : 0
+              }
+              isFleeing={isFleeing}
+              aeonEventSec={aeonEventSec}
+              onSkipAeonEvent={finishAeonEvent}
+            />
+          </div>
+        </div>
 
         {/* Answer-Driven MCQ-Only Cannon Control Terminal (NO Submit Button, Anti-Spam Jam) */}
         {aeonEventSec !== null ? (
@@ -847,9 +852,80 @@ export function LoopingLabyrinthGame({
                   </button>
                 </div>
 
-                {showHint && (
-                  <div className={REALM_UI_TOKENS.hintBanner}>
-                    <Lightbulb size={13} className="mt-0.5 shrink-0 text-amber-300" />
+                <div className={REALM_UI_TOKENS.terminalBodyScroll}>
+                  <div className={REALM_UI_TOKENS.terminalGrid}>
+                    {/* Left Column: Question Prompt + C++ Code Snippet */}
+                    <div className="flex flex-col gap-2 lg:col-span-5">
+                      <p className="text-xs sm:text-[13px] font-bold leading-snug text-slate-100">
+                        {currentQuestion.prompt}
+                      </p>
+                      {currentQuestion.codeSnippet && (
+                        <pre className={REALM_UI_TOKENS.codeBox}>
+                          <code>{currentQuestion.codeSnippet}</code>
+                        </pre>
+                      )}
+                    </div>
+
+                    {/* Right Column: Instant-Fire MCQ Choices (100% MCQ-Only, Shuffled Options) */}
+                    <div className="flex flex-col gap-2 lg:col-span-7">
+                      {currentQuestion.options && (
+                        <div className="grid grid-cols-1 gap-1.5 sm:gap-2 sm:grid-cols-2 my-auto">
+                          {currentQuestion.options.map((opt, idx) => {
+                            const isPicked = selectedOpt === idx;
+                            const isRight = idx === currentQuestion.correctIndex;
+                            const isDisabled =
+                              answerLocked || antiMashLocked || sim.cannonJamTimerSec > 0;
+                            let stateClass: string = REALM_UI_TOKENS.optionIdle;
+                            if (answerLocked) {
+                              if (isRight) stateClass = REALM_UI_TOKENS.optionCorrect;
+                              else if (isPicked) stateClass = REALM_UI_TOKENS.optionWrong;
+                              else stateClass = REALM_UI_TOKENS.optionMuted;
+                            } else if (isPicked) {
+                              stateClass = REALM_UI_TOKENS.optionSelected;
+                            }
+                            const letter = String.fromCharCode(65 + idx);
+                            return (
+                              <button
+                                key={idx}
+                                type="button"
+                                disabled={isDisabled}
+                                onMouseEnter={markOperatorPreparing}
+                                onClick={() => handleSelectOption(idx)}
+                                className={`${REALM_UI_TOKENS.optionBase} ${stateClass} ${
+                                  antiMashLocked && !answerLocked ? 'opacity-70 cursor-wait' : ''
+                                }`}
+                              >
+                                <span className={REALM_UI_TOKENS.optionLetterBadge}>{letter}</span>
+                                <span>{opt}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Dedicated Reserved Feedback / Hint Band (Zero Vertical Layout Shift!) */}
+                {lastFeedback ? (
+                  <RealmFeedbackSlot
+                    tone={lastFeedback.isCorrect ? 'correct' : 'wrong'}
+                    icon={
+                      lastFeedback.isCorrect ? (
+                        <CheckCircle2 size={15} className="text-emerald-300" />
+                      ) : (
+                        <XCircle size={15} className="text-rose-300" />
+                      )
+                    }
+                  >
+                    <span className="font-black">{lastFeedback.message}</span>{' '}
+                    <span className="opacity-90">{lastFeedback.trace}</span>
+                  </RealmFeedbackSlot>
+                ) : showHint ? (
+                  <RealmFeedbackSlot
+                    tone="hint"
+                    icon={<Lightbulb size={13} className="text-amber-300" />}
+                  >
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span>{currentQuestion.hint}</span>
                       {/* TEMPORARY DEBUG: remove when user asks to revert */}
@@ -859,82 +935,16 @@ export function LoopingLabyrinthGame({
                         </span>
                       )}
                     </div>
-                  </div>
-                )}
-
-                <div className={REALM_UI_TOKENS.terminalGrid}>
-                  {/* Left Column: Question Prompt + C++ Code Snippet */}
-                  <div className="flex flex-col gap-2 lg:col-span-5">
-                    <p className="text-xs sm:text-[13px] font-bold leading-snug text-slate-100">
-                      {currentQuestion.prompt}
-                    </p>
-                    {currentQuestion.codeSnippet && (
-                      <pre className={REALM_UI_TOKENS.codeBox}>
-                        <code>{currentQuestion.codeSnippet}</code>
-                      </pre>
-                    )}
-                  </div>
-
-                  {/* Right Column: Instant-Fire MCQ Choices (100% MCQ-Only, Shuffled Options) */}
-                  <div className="flex flex-col gap-2 lg:col-span-7">
-                    {currentQuestion.options && (
-                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                        {currentQuestion.options.map((opt, idx) => {
-                          const isPicked = selectedOpt === idx;
-                          const isRight = idx === currentQuestion.correctIndex;
-                          const isDisabled =
-                            answerLocked || antiMashLocked || sim.cannonJamTimerSec > 0;
-                          let stateClass: string = REALM_UI_TOKENS.optionIdle;
-                          if (answerLocked) {
-                            if (isRight) stateClass = REALM_UI_TOKENS.optionCorrect;
-                            else if (isPicked) stateClass = REALM_UI_TOKENS.optionWrong;
-                            else stateClass = REALM_UI_TOKENS.optionMuted;
-                          } else if (isPicked) {
-                            stateClass = REALM_UI_TOKENS.optionSelected;
-                          }
-                          const letter = String.fromCharCode(65 + idx);
-                          return (
-                            <button
-                              key={idx}
-                              type="button"
-                              disabled={isDisabled}
-                              onMouseEnter={markOperatorPreparing}
-                              onClick={() => handleSelectOption(idx)}
-                              className={`${REALM_UI_TOKENS.optionBase} ${stateClass} ${
-                                antiMashLocked && !answerLocked ? 'opacity-70 cursor-wait' : ''
-                              }`}
-                            >
-                              <span className={REALM_UI_TOKENS.optionLetterBadge}>{letter}</span>
-                              <span>{opt}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Non-Blocking Live Feedback Ribbon (Enemies continue advancing!) */}
-                {lastFeedback && (
-                  <div
-                    className={
-                      lastFeedback.isCorrect
-                        ? REALM_UI_TOKENS.feedbackCorrect
-                        : REALM_UI_TOKENS.feedbackWrong
-                    }
+                  </RealmFeedbackSlot>
+                ) : (
+                  <RealmFeedbackSlot
+                    tone="idle"
+                    icon={<Code2 size={14} className="text-slate-500" />}
                   >
-                    <div className="flex items-start gap-2">
-                      {lastFeedback.isCorrect ? (
-                        <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-300" />
-                      ) : (
-                        <XCircle size={15} className="mt-0.5 shrink-0 text-rose-300" />
-                      )}
-                      <div className="text-[11px] leading-snug">
-                        <span className="font-black">{lastFeedback.message}</span>{' '}
-                        <span className="opacity-90">{lastFeedback.trace}</span>
-                      </div>
-                    </div>
-                  </div>
+                    <span>
+                      Select the right loop output above to fire the Chrono-Cannon immediately.
+                    </span>
+                  </RealmFeedbackSlot>
                 )}
               </div>
             </div>

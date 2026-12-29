@@ -20,6 +20,7 @@ import type { CharacterConfig } from '@/components/character/PixelCharacter';
 import { pixelSfx } from '@/lib/game-engine/pixel-sfx';
 import {
   REALM_UI_TOKENS,
+  RealmFeedbackSlot,
   RealmTopHudBar,
 } from '@/components/game/RealmUiStandard';
 import {
@@ -413,23 +414,27 @@ export function FunctionForgeGame({
 
       {/* Unified Stage + C++ Forge Terminal Frame */}
       <div className={REALM_UI_TOKENS.unifiedFrame}>
-        {/* Interactive POV Workbench Stage */}
-        <FunctionForgeStage
-          order={currentOrder}
-          animState={stageAnim}
-          hoverIntensity={hoverIntensity}
-          isFatalCrack={hearts <= 0}
-          smithDialogue={smithDialogue}
-          characterConfig={characterConfig}
-          onEnterComplete={handleEnterComplete}
-          onCarveComplete={handleCarveComplete}
-          onEmbedComplete={handleEmbedComplete}
-          onPurifyComplete={handlePurifyComplete}
-          onCrackComplete={handleCrackComplete}
-        />
+        {/* Interactive POV Workbench Stage (aspect-locked, capped proportionally to viewport) */}
+        <div className="shrink-0 w-full bg-[#0b1220] flex justify-center overflow-hidden">
+          <div className="w-full max-w-[calc(44dvh*1820/560)]">
+            <FunctionForgeStage
+              order={currentOrder}
+              animState={stageAnim}
+              hoverIntensity={hoverIntensity}
+              isFatalCrack={hearts <= 0}
+              smithDialogue={smithDialogue}
+              characterConfig={characterConfig}
+              onEnterComplete={handleEnterComplete}
+              onCarveComplete={handleCarveComplete}
+              onEmbedComplete={handleEmbedComplete}
+              onPurifyComplete={handlePurifyComplete}
+              onCrackComplete={handleCrackComplete}
+            />
+          </div>
+        </div>
 
         {/* Forge Progress Bar */}
-        <div className="flex items-center gap-1 border-t border-slate-800 bg-[#070d19] px-3 py-1.5">
+        <div className="shrink-0 flex items-center gap-1 border-y border-slate-800 bg-[#070d19] px-3 py-1">
           {orders.map((ord, idx) => (
             <div
               key={ord.orderNumber}
@@ -473,9 +478,90 @@ export function FunctionForgeGame({
               </button>
             </div>
 
-            {showHint && (
-              <div className={REALM_UI_TOKENS.hintBanner}>
-                <Lightbulb size={13} className="mt-0.5 shrink-0 text-amber-300" />
+            <div className={REALM_UI_TOKENS.terminalBodyScroll}>
+              <div className={REALM_UI_TOKENS.terminalGrid}>
+                {/* Left Column: Prompt + C++ Code Snippet */}
+                <div className="flex flex-col gap-2 lg:col-span-5">
+                  <p className="text-xs sm:text-[13px] font-bold leading-snug text-slate-100">
+                    {currentOrder.question.prompt}
+                  </p>
+                  <pre className={REALM_UI_TOKENS.codeBox}>
+                    <code>{currentOrder.question.codeSnippet}</code>
+                  </pre>
+                </div>
+
+                {/* Right Column: 4 Shuffled MCQ Choices */}
+                <div className="flex flex-col justify-center gap-2 lg:col-span-7">
+                  <div className="grid grid-cols-1 gap-1.5 sm:gap-2 sm:grid-cols-2">
+                    {currentOrder.shuffledOptions.map((opt, idx) => {
+                      const isPicked = selectedOpt === idx;
+                      const isRight = idx === currentOrder.correctIndex;
+                      let stateClass: string = REALM_UI_TOKENS.optionIdle;
+                      if (answerLocked) {
+                        if (isRight) stateClass = REALM_UI_TOKENS.optionCorrect;
+                        else if (isPicked) stateClass = REALM_UI_TOKENS.optionWrong;
+                        else stateClass = REALM_UI_TOKENS.optionMuted;
+                      } else if (isPicked) {
+                        stateClass = REALM_UI_TOKENS.optionSelected;
+                      }
+                      const letter = String.fromCharCode(65 + idx);
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          disabled={answerLocked}
+                          onMouseEnter={() => {
+                            if (!answerLocked) setHoverIntensity(0.85);
+                          }}
+                          onMouseLeave={() => {
+                            if (!answerLocked) setHoverIntensity(0);
+                          }}
+                          onClick={() => handleSelectOption(idx)}
+                          className={`${REALM_UI_TOKENS.optionBase} ${stateClass}`}
+                        >
+                          <span className={REALM_UI_TOKENS.optionLetterBadge}>{letter}</span>
+                          <span className="break-words">{opt}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Dedicated Reserved Feedback / Hint Band (Zero Vertical Layout Shift!) */}
+            {feedback ? (
+              <RealmFeedbackSlot
+                tone={feedback.isCorrect ? 'correct' : 'wrong'}
+                icon={
+                  feedback.isCorrect ? (
+                    <CheckCircle2 size={15} className="text-emerald-300" />
+                  ) : (
+                    <XCircle size={15} className="text-rose-300" />
+                  )
+                }
+                action={
+                  !feedback.isCorrect ? (
+                    <button
+                      type="button"
+                      disabled={!canProceed}
+                      onClick={handleAdvanceOrder}
+                      className={REALM_UI_TOKENS.primaryCtaBtn}
+                    >
+                      Continue
+                      <ArrowRight size={13} />
+                    </button>
+                  ) : null
+                }
+              >
+                <div className="font-black">{feedback.message}</div>
+                <div className="opacity-90">{feedback.explanation}</div>
+              </RealmFeedbackSlot>
+            ) : showHint ? (
+              <RealmFeedbackSlot
+                tone="hint"
+                icon={<Lightbulb size={13} className="text-amber-300" />}
+              >
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span>{currentOrder.question.hint}</span>
                   {/* DEBUG ANSWER HELPER (enabled across all 3 difficulties per user request) */}
@@ -484,92 +570,17 @@ export function FunctionForgeGame({
                     {currentOrder.shuffledOptions[currentOrder.correctIndex]})
                   </span>
                 </div>
-              </div>
+              </RealmFeedbackSlot>
+            ) : (
+              <RealmFeedbackSlot
+                tone="idle"
+                icon={<Hammer size={14} className="text-slate-500" />}
+              >
+                <span>
+                  Choose the right C++ function implementation to carve the {currentOrder.glyph.label} glyph.
+                </span>
+              </RealmFeedbackSlot>
             )}
-
-            <div className={REALM_UI_TOKENS.terminalGrid}>
-              {/* Left Column: Prompt + C++ Code Snippet */}
-              <div className="flex flex-col gap-2 lg:col-span-5">
-                <p className="text-xs sm:text-[13px] font-bold leading-snug text-slate-100">
-                  {currentOrder.question.prompt}
-                </p>
-                <pre className={REALM_UI_TOKENS.codeBox}>
-                  <code>{currentOrder.question.codeSnippet}</code>
-                </pre>
-              </div>
-
-              {/* Right Column: 4 Shuffled MCQ Choices */}
-              <div className="flex flex-col justify-between gap-2 lg:col-span-7">
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {currentOrder.shuffledOptions.map((opt, idx) => {
-                    const isPicked = selectedOpt === idx;
-                    const isRight = idx === currentOrder.correctIndex;
-                    let stateClass: string = REALM_UI_TOKENS.optionIdle;
-                    if (answerLocked) {
-                      if (isRight) stateClass = REALM_UI_TOKENS.optionCorrect;
-                      else if (isPicked) stateClass = REALM_UI_TOKENS.optionWrong;
-                      else stateClass = REALM_UI_TOKENS.optionMuted;
-                    } else if (isPicked) {
-                      stateClass = REALM_UI_TOKENS.optionSelected;
-                    }
-                    const letter = String.fromCharCode(65 + idx);
-                    return (
-                      <button
-                        key={idx}
-                        type="button"
-                        disabled={answerLocked}
-                        onMouseEnter={() => {
-                          if (!answerLocked) setHoverIntensity(0.85);
-                        }}
-                        onMouseLeave={() => {
-                          if (!answerLocked) setHoverIntensity(0);
-                        }}
-                        onClick={() => handleSelectOption(idx)}
-                        className={`${REALM_UI_TOKENS.optionBase} ${stateClass}`}
-                      >
-                        <span className={REALM_UI_TOKENS.optionLetterBadge}>{letter}</span>
-                        <span className="break-words">{opt}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Live Feedback + Advance CTA */}
-                {feedback && (
-                  <div
-                    className={
-                      feedback.isCorrect
-                        ? REALM_UI_TOKENS.feedbackCorrect
-                        : REALM_UI_TOKENS.feedbackWrong
-                    }
-                  >
-                    <div className="flex min-w-0 flex-1 items-start gap-2">
-                      {feedback.isCorrect ? (
-                        <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-300" />
-                      ) : (
-                        <XCircle size={16} className="mt-0.5 shrink-0 text-rose-300" />
-                      )}
-                      <div className="min-w-0 text-[11px] leading-snug">
-                        <div className="font-black">{feedback.message}</div>
-                        <div className="mt-0.5 opacity-90">{feedback.explanation}</div>
-                      </div>
-                    </div>
-
-                    {!feedback.isCorrect && (
-                      <button
-                        type="button"
-                        disabled={!canProceed}
-                        onClick={handleAdvanceOrder}
-                        className={REALM_UI_TOKENS.primaryCtaBtn}
-                      >
-                        I Understand
-                        <ArrowRight size={13} />
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
           </div>
         </div>
       </div>

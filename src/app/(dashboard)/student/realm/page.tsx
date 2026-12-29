@@ -19,6 +19,7 @@ import {
   Sprout,
 } from 'lucide-react';
 import { useProfile } from '@/hooks/useProfile';
+import { useAdventureFullscreen } from '@/contexts/AdventureFullscreenContext';
 import { createClient } from '@/lib/supabase/client';
 import { broadcastRealtimeEvent } from '@/lib/realtime';
 import { GAME_SCENARIOS } from '@/lib/game-engine/scenarios';
@@ -146,6 +147,7 @@ function getDifficultyProgressKey(scenarioId: string, difficulty?: TopicDifficul
 
 export default function GameRealmPage() {
   const { profile } = useProfile();
+  const { setFullscreenGame } = useAdventureFullscreen();
 
   // Character appearance configuration from student profile
   const [characterConfig, setCharacterConfig] = useState<CharacterConfig>(DEFAULT_CHARACTER);
@@ -929,24 +931,39 @@ export default function GameRealmPage() {
     }
   };
 
-  return (
-    <div className="mx-auto max-w-6xl space-y-6 text-emerald-50">
-      {/* ── TOP NAVIGATION LINK ── */}
-      <div className="flex items-center justify-between">
-        <Link
-          href="/student"
-          className="inline-flex items-center gap-2 text-xs font-bold text-emerald-300 hover:text-amber-300 transition"
-        >
-          <ArrowLeft size={15} />
-          <span>Back to Student Hub</span>
-        </Link>
+  const isGameActive = Boolean(activeScenario || activeEntrancePass);
 
-        <div className="flex items-center gap-2 text-[10px] text-emerald-200/60 font-mono">
-          <span>Optional Practice Mode</span>
-          <span>&middot;</span>
-          <span>Independent of Course Grades</span>
+  useEffect(() => {
+    setFullscreenGame(isGameActive);
+    return () => setFullscreenGame(false);
+  }, [isGameActive, setFullscreenGame]);
+
+  return (
+    <div
+      className={
+        isGameActive
+          ? 'flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden text-emerald-50'
+          : 'mx-auto max-w-6xl space-y-6 text-emerald-50'
+      }
+    >
+      {/* ── TOP NAVIGATION LINK (hidden during full-viewport gameplay) ── */}
+      {!isGameActive && (
+        <div className="flex items-center justify-between">
+          <Link
+            href="/student"
+            className="inline-flex items-center gap-2 text-xs font-bold text-emerald-300 hover:text-amber-300 transition"
+          >
+            <ArrowLeft size={15} />
+            <span>Back to Student Hub</span>
+          </Link>
+
+          <div className="flex items-center gap-2 text-[10px] text-emerald-200/60 font-mono">
+            <span>Optional Practice Mode</span>
+            <span>&middot;</span>
+            <span>Independent of Course Grades</span>
+          </div>
         </div>
-      </div>
+      )}
 
       {progressError && (
         <div role="alert" className="border border-red-700 bg-red-950/70 px-4 py-3 text-xs text-red-200">
@@ -967,18 +984,20 @@ export default function GameRealmPage() {
         /* ─────────────────────────────────────────────────────────────────── */
         /* VIEW A-0: PER-REALM ENTRANCE PASS (10-ITEM MEDIEVAL WIZARD EXAM)    */
         /* ─────────────────────────────────────────────────────────────────── */
-        <EntrancePassGame
-          studentId={profile.id}
-          studentName={profile.display_name || 'Student'}
-          topicId={activeEntrancePass.topicId}
-          realmTitle={activeEntrancePass.realmTitle}
-          cloCode={activeEntrancePass.cloCode}
-          onComplete={(result) => {
-            setEntrancePassByTopic((prev) => ({ ...prev, [result.topicId]: result }));
-            setActiveEntrancePass(null);
-          }}
-          onExit={() => setActiveEntrancePass(null)}
-        />
+        <div className="flex-1 min-h-0 overflow-y-auto">
+          <EntrancePassGame
+            studentId={profile.id}
+            studentName={profile.display_name || 'Student'}
+            topicId={activeEntrancePass.topicId}
+            realmTitle={activeEntrancePass.realmTitle}
+            cloCode={activeEntrancePass.cloCode}
+            onComplete={(result) => {
+              setEntrancePassByTopic((prev) => ({ ...prev, [result.topicId]: result }));
+              setActiveEntrancePass(null);
+            }}
+            onExit={() => setActiveEntrancePass(null)}
+          />
+        </div>
       ) : !activeScenario ? (
         <>
           {/* Main Hero Header */}
@@ -1735,7 +1754,7 @@ export default function GameRealmPage() {
         /* ─────────────────────────────────────────────────────────────────── */
         /* VIEW B: ACTIVE INTERACTIVE RPG REALM SESSION                        */
         /* ─────────────────────────────────────────────────────────────────── */
-        <div className="space-y-5">
+        <div className="flex-1 min-h-0 overflow-y-auto space-y-4">
           {/* Top In-Game Adventure HUD */}
           <AdventureHUD
             scenarioTitle={activeScenario.title}

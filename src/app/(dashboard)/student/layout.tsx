@@ -5,6 +5,47 @@ import { useRouter } from 'next/navigation';
 import { Navbar } from '@/components/layout/Navbar';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { useProfile } from '@/hooks/useProfile';
+import {
+  AdventureFullscreenProvider,
+  useAdventureFullscreen,
+} from '@/contexts/AdventureFullscreenContext';
+
+function StudentLayoutShell({
+  displayName,
+  avatarUrl,
+  children,
+}: {
+  displayName: string;
+  avatarUrl?: string;
+  children: React.ReactNode;
+}) {
+  const { isFullscreenGame } = useAdventureFullscreen();
+
+  // During active Adventure Mode gameplay, completely unmount the persistent
+  // left navigation sidebar (and top portal chrome) so the game reclaims 100%
+  // of the viewport width and height (100dvh) with zero page scrolling.
+  if (isFullscreenGame) {
+    return (
+      <div className="pixel-portal flex h-screen h-[100dvh] w-full flex-col overflow-hidden bg-[#050b08]">
+        <main className="flex min-h-0 flex-1 w-full flex-col overflow-hidden p-1.5 sm:p-2.5">
+          {children}
+        </main>
+      </div>
+    );
+  }
+
+  return (
+    <div className="pixel-portal min-h-screen flex flex-col">
+      <Navbar role="student" userName={displayName} avatarUrl={avatarUrl} />
+      <div className="flex-1 flex max-w-[1500px] w-full mx-auto min-w-0">
+        <Sidebar role="student" />
+        <main className="flex-1 min-w-0 p-2.5 pt-16 sm:p-6 sm:pt-6 lg:p-8 overflow-y-auto overflow-x-hidden">
+          {children}
+        </main>
+      </div>
+    </div>
+  );
+}
 
 export default function StudentLayout({
   children,
@@ -40,14 +81,13 @@ export default function StudentLayout({
   const displayName = profile.display_name || profile.email?.split('@')[0] || 'Student';
 
   return (
-    <div className="pixel-portal min-h-screen flex flex-col">
-      <Navbar role="student" userName={displayName} avatarUrl={profile.avatar_url || undefined} />
-      <div className="flex-1 flex max-w-[1500px] w-full mx-auto min-w-0">
-        <Sidebar role="student" />
-        <main className="flex-1 min-w-0 p-2.5 pt-16 sm:p-6 sm:pt-6 lg:p-8 overflow-y-auto overflow-x-hidden">
-          {children}
-        </main>
-      </div>
-    </div>
+    <AdventureFullscreenProvider>
+      <StudentLayoutShell
+        displayName={displayName}
+        avatarUrl={profile.avatar_url || undefined}
+      >
+        {children}
+      </StudentLayoutShell>
+    </AdventureFullscreenProvider>
   );
 }

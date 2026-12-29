@@ -66,6 +66,7 @@ import {
 } from './SyntaxValleyCutscenes';
 import {
   REALM_UI_TOKENS,
+  RealmFeedbackSlot,
   RealmStageHudOverlay,
   RealmTopHudBar,
 } from './RealmUiStandard';
@@ -1310,17 +1311,10 @@ export function SyntaxValleyGame({
         }
       />
 
-      {antiCheatWarning && (
-        <div role="alert" className="flex items-center gap-2 rounded-sm border-2 border-red-500 bg-red-950/80 px-3.5 py-2 text-xs text-red-100">
-          <AlertTriangle size={15} className="shrink-0 text-red-300" />
-          <span>{antiCheatWarning}</span>
-        </div>
-      )}
-
-      {/* ── UNIFIED GAME FRAME (Realm 2 Standard: Stage + Side-by-Side C++ Terminal) ── */}
+      {/* ── UNIFIED GAME FRAME (Full-Viewport Responsive Shell: Stage + Side-by-Side C++ Terminal) ── */}
       <div className={`${REALM_UI_TOKENS.unifiedFrame} ${critShake ? 'stage-crit-shake' : ''}`}>
         {/* Slim integrated Valley Road Progress Bar */}
-        <div className="flex items-center gap-2 border-b border-slate-800 bg-[#070d18] px-3 py-1">
+        <div className="shrink-0 flex items-center gap-2 border-b border-slate-800 bg-[#070d18] px-3 py-1">
           <span className="shrink-0 text-[9px] font-black uppercase tracking-wider text-amber-300/85">
             VALLEY ROAD
           </span>
@@ -1359,12 +1353,12 @@ export function SyntaxValleyGame({
           </span>
         </div>
 
-        {/* 2D Horizontal Side-View Forest Battlefield (Preserves 100% of Realm 1 Scenery & Physics) */}
+        {/* 2D Horizontal Side-View Forest Battlefield (Responsive Full-Viewport Stage) */}
         <div
           className={`relative w-full overflow-hidden border-b-2 border-slate-700 transition-all duration-500 ${
             defeatCutscenePhase === 'eaten_overlay' || victoryCutscenePhase === 'victory_overlay'
-              ? 'min-h-[21rem]'
-              : 'h-64 sm:h-[272px]'
+              ? 'flex-1 min-h-[260px]'
+              : 'shrink-0 h-[clamp(170px,33dvh,280px)] sm:h-[clamp(220px,42dvh,390px)]'
           }`}
         >
           {/* In-Stage Dialogue & CLO Overlay matching Realm 2 Standard */}
@@ -1999,172 +1993,186 @@ export function SyntaxValleyGame({
               </div>
             </div>
 
-            {activeHintText && !feedback && (
-              <div className={REALM_UI_TOKENS.hintBanner}>
-                <ScrollText size={14} className="mt-0.5 shrink-0 text-amber-300" />
-                <span>{activeHintText}</span>
-              </div>
-            )}
-
-            <div className={REALM_UI_TOKENS.terminalGrid}>
-              {/* Left Column (5 cols): Prompt + Code Reference / Tip */}
-              <div className="flex flex-col gap-1.5 lg:col-span-5">
-                <p className="whitespace-normal break-words text-xs sm:text-[13px] font-bold leading-snug text-slate-100">
-                  {currentEncounter.mode === 'coding'
-                    ? currentEncounter.question.codingChallenge.instruction
-                    : currentEncounter.question.prompt}
-                </p>
-                <pre className={REALM_UI_TOKENS.codeBox}>
-                  <code>
+            <div className={REALM_UI_TOKENS.terminalBodyScroll}>
+              <div className={REALM_UI_TOKENS.terminalGrid}>
+                {/* Left Column (5 cols): Prompt + Code Reference / Tip */}
+                <div className="flex flex-col gap-1.5 lg:col-span-5">
+                  <p className="whitespace-normal break-words text-xs sm:text-[13px] font-bold leading-snug text-slate-100">
                     {currentEncounter.mode === 'coding'
-                      ? codingStarterParts.commentTip || '// Write your C++ statement on the right'
-                      : currentEncounter.question.code}
-                  </code>
-                </pre>
-              </div>
+                      ? currentEncounter.question.codingChallenge.instruction
+                      : currentEncounter.question.prompt}
+                  </p>
+                  <pre className={REALM_UI_TOKENS.codeBox}>
+                    <code>
+                      {currentEncounter.mode === 'coding'
+                        ? codingStarterParts.commentTip || '// Write your C++ statement on the right'
+                        : currentEncounter.question.code}
+                    </code>
+                  </pre>
+                </div>
 
-              {/* Right Column (7 cols): Multiple-Choice Options OR Live C++ Editor */}
-              <div className="flex flex-col justify-between gap-2 lg:col-span-7">
-                {currentEncounter.mode === 'coding' ? (
-                  <div className="flex flex-1 flex-col justify-between gap-1.5">
-                    <textarea
-                      rows={3}
-                      spellCheck={false}
-                      disabled={Boolean(feedback)}
-                      value={studentCode}
-                      onChange={(e) => setStudentCode(e.target.value)}
-                      placeholder="Type your C++ code here..."
-                      className={REALM_UI_TOKENS.editorTextarea}
-                    />
-                    {!feedback && (
-                      <div className="flex flex-wrap items-center justify-between gap-1.5">
-                        <div className="flex flex-wrap items-center gap-1">
-                          <span className="mr-0.5 text-[10px] font-bold uppercase text-slate-400">
-                            Tokens:
-                          </span>
-                          {['int', 'double', 'string', 'bool', 'char', 'cout <<', ';'].map((chip) => (
-                            <button
-                              key={chip}
-                              type="button"
-                              onClick={() => appendCppSnippet(chip)}
-                              className={REALM_UI_TOKENS.tokenChip}
-                            >
-                              {chip}
-                            </button>
-                          ))}
+                {/* Right Column (7 cols): Multiple-Choice Options OR Live C++ Editor */}
+                <div className="flex flex-col justify-between gap-2 lg:col-span-7">
+                  {currentEncounter.mode === 'coding' ? (
+                    <div className="flex flex-1 flex-col justify-between gap-1.5">
+                      <textarea
+                        rows={3}
+                        spellCheck={false}
+                        disabled={Boolean(feedback)}
+                        value={studentCode}
+                        onChange={(e) => setStudentCode(e.target.value)}
+                        placeholder="Type your C++ code here..."
+                        className={REALM_UI_TOKENS.editorTextarea}
+                      />
+                      {!feedback && (
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <div className="flex flex-wrap items-center gap-1">
+                            <span className="mr-0.5 text-[10px] font-bold uppercase text-slate-400">
+                              Tokens:
+                            </span>
+                            {['int', 'double', 'string', 'bool', 'char', 'cout <<', ';'].map((chip) => (
+                              <button
+                                key={chip}
+                                type="button"
+                                onClick={() => appendCppSnippet(chip)}
+                                className={REALM_UI_TOKENS.tokenChip}
+                              >
+                                {chip}
+                              </button>
+                            ))}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleSubmitAnswer()}
+                            disabled={!studentCode.trim()}
+                            className={REALM_UI_TOKENS.primaryCtaBtn}
+                          >
+                            <Sword size={13} />
+                            <span>
+                              {currentEncounter.isBoss
+                                ? `Strike ${activeMonsterName}`
+                                : 'Run C++ & Strike'}
+                            </span>
+                          </button>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => handleSubmitAnswer()}
-                          disabled={!studentCode.trim()}
-                          className={REALM_UI_TOKENS.primaryCtaBtn}
-                        >
-                          <Sword size={13} />
-                          <span>
-                            {currentEncounter.isBoss
-                              ? `Strike ${activeMonsterName}`
-                              : 'Run C++ & Strike'}
-                          </span>
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 gap-2 my-auto">
-                    {currentEncounter.shuffledOptions.map((option, optIdx) => {
-                      const isSelected = selectedOptionId === option.id;
-                      const isEliminated = eliminatedOptionId === option.id;
-                      const letter = ['A', 'B', 'C'][optIdx];
-                      const stateCls =
-                        isEliminated && !feedback
-                          ? 'border-slate-800 bg-slate-950/60 text-slate-600 line-through opacity-50'
-                          : feedback
-                            ? option.isCorrect
-                              ? REALM_UI_TOKENS.optionCorrect
+                      )}
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 gap-1.5 sm:gap-2 my-auto">
+                      {currentEncounter.shuffledOptions.map((option, optIdx) => {
+                        const isSelected = selectedOptionId === option.id;
+                        const isEliminated = eliminatedOptionId === option.id;
+                        const letter = ['A', 'B', 'C'][optIdx];
+                        const stateCls =
+                          isEliminated && !feedback
+                            ? 'border-slate-800 bg-slate-950/60 text-slate-600 line-through opacity-50'
+                            : feedback
+                              ? option.isCorrect
+                                ? REALM_UI_TOKENS.optionCorrect
+                                : isSelected
+                                  ? REALM_UI_TOKENS.optionWrong
+                                  : REALM_UI_TOKENS.optionMuted
                               : isSelected
-                                ? REALM_UI_TOKENS.optionWrong
-                                : REALM_UI_TOKENS.optionMuted
-                            : isSelected
-                              ? REALM_UI_TOKENS.optionSelected
-                              : REALM_UI_TOKENS.optionIdle;
-                      return (
-                        <button
-                          key={option.id}
-                          type="button"
-                          disabled={Boolean(feedback) || isEliminated || scenePhase !== 'active'}
-                          onClick={() => {
-                            setSelectedOptionId(option.id);
-                            handleSubmitAnswer(option.id);
-                          }}
-                          className={`${REALM_UI_TOKENS.optionBase} ${stateCls}`}
-                        >
-                          <span className={REALM_UI_TOKENS.optionLetterBadge}>{letter}</span>
-                          <span>{option.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
+                                ? REALM_UI_TOKENS.optionSelected
+                                : REALM_UI_TOKENS.optionIdle;
+                        return (
+                          <button
+                            key={option.id}
+                            type="button"
+                            disabled={Boolean(feedback) || isEliminated || scenePhase !== 'active'}
+                            onClick={() => {
+                              setSelectedOptionId(option.id);
+                              handleSubmitAnswer(option.id);
+                            }}
+                            className={`${REALM_UI_TOKENS.optionBase} ${stateCls}`}
+                          >
+                            <span className={REALM_UI_TOKENS.optionLetterBadge}>{letter}</span>
+                            <span>{option.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
 
-            {feedback && (
-              <div
-                className={
-                  feedback.isCorrect
-                    ? REALM_UI_TOKENS.feedbackCorrect
-                    : REALM_UI_TOKENS.feedbackWrong
+            {/* Dedicated Reserved Feedback / Hint / Warning Band (Zero Vertical Layout Shift!) */}
+            {feedback ? (
+              <RealmFeedbackSlot
+                tone={feedback.isCorrect ? 'correct' : 'wrong'}
+                icon={
+                  feedback.isCorrect ? (
+                    <CheckCircle2 size={15} className="text-emerald-400" />
+                  ) : (
+                    <XCircle size={15} className="text-red-400" />
+                  )
+                }
+                action={
+                  feedback.isCorrect ? (
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-emerald-300">
+                      <Sparkles size={13} className="animate-pulse" />
+                      {currentIndex + 1 >= encounters.length
+                        ? 'Finishing...'
+                        : 'Advancing...'}
+                    </span>
+                  ) : survivalUnits === 0 ? (
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-red-300">
+                      <ShieldAlert size={13} />
+                      {defeatCutscenePhase === 'eaten_overlay'
+                        ? 'Retry / Exit above'
+                        : 'Shadow closing in...'}
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleNextEncounter}
+                      disabled={heroPose === 'run'}
+                      className={REALM_UI_TOKENS.primaryCtaBtn}
+                    >
+                      <span>
+                        {currentIndex + 1 >= encounters.length
+                          ? 'Finish'
+                          : 'Continue'}
+                      </span>
+                      <ArrowRight size={13} />
+                    </button>
+                  )
                 }
               >
-                <div className="flex min-w-0 flex-1 items-start gap-2 text-xs leading-snug">
-                  {feedback.isCorrect ? (
-                    <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-400" />
-                  ) : (
-                    <XCircle size={15} className="mt-0.5 shrink-0 text-red-400" />
-                  )}
-                  <div className="min-w-0 flex-1 space-y-0.5">
-                    <span className="block font-bold">{feedback.message}</span>
-                    <span className="block whitespace-normal break-words opacity-90">
-                      {feedback.explanation}
-                    </span>
-                    {feedback.sampleSolution && (
-                      <span className="block font-mono text-[10px] text-amber-200/90">
-                        Sample C++: <code>{feedback.sampleSolution}</code>
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {feedback.isCorrect ? (
-                  <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-emerald-300">
-                    <Sparkles size={13} className="animate-pulse" />
-                    {currentIndex + 1 >= encounters.length
-                      ? 'Finishing Syntax Valley...'
-                      : 'Next encounter approaching...'}
+                <span className="block font-bold">{feedback.message}</span>
+                <span className="block opacity-90">{feedback.explanation}</span>
+                {feedback.sampleSolution && (
+                  <span className="block font-mono text-[10px] text-amber-200/90">
+                    Sample C++: <code>{feedback.sampleSolution}</code>
                   </span>
-                ) : survivalUnits === 0 ? (
-                  <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-red-300">
-                    <ShieldAlert size={13} />
-                    {defeatCutscenePhase === 'eaten_overlay'
-                      ? 'Retry or Exit on stage'
-                      : 'Shadow Abomination closing in...'}
-                  </span>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={handleNextEncounter}
-                    disabled={heroPose === 'run'}
-                    className={REALM_UI_TOKENS.primaryCtaBtn}
-                  >
-                    <span>
-                      {currentIndex + 1 >= encounters.length
-                        ? 'Finish Syntax Valley'
-                        : 'I Understand — Continue'}
-                    </span>
-                    <ArrowRight size={13} />
-                  </button>
                 )}
-              </div>
+              </RealmFeedbackSlot>
+            ) : antiCheatWarning ? (
+              <RealmFeedbackSlot
+                tone="warning"
+                icon={<AlertTriangle size={15} className="text-red-300" />}
+              >
+                <span className="font-bold">{antiCheatWarning}</span>
+              </RealmFeedbackSlot>
+            ) : activeHintText ? (
+              <RealmFeedbackSlot
+                tone="hint"
+                icon={<ScrollText size={14} className="text-amber-300" />}
+              >
+                <span>{activeHintText}</span>
+              </RealmFeedbackSlot>
+            ) : (
+              <RealmFeedbackSlot
+                tone="idle"
+                icon={<Code2 size={14} className="text-slate-500" />}
+              >
+                <span>
+                  {currentEncounter.mode === 'coding'
+                    ? 'Write your C++ statement above and click Run C++ & Strike (or tap Hint for help).'
+                    : 'Choose the correct C++ answer above to advance along Syntax Valley.'}
+                </span>
+              </RealmFeedbackSlot>
             )}
           </div>
         </div>
