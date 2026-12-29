@@ -168,7 +168,6 @@ export default function GameRealmPage() {
   const [academicScores, setAcademicScores] = useState<TopicAcademicScore[]>([]);
   const [selectedTierByTopic, setSelectedTierByTopic] = useState<Record<string, GameDifficultyTier>>({});
   const [bossFightMode, setBossFightMode] = useState(false);
-  const [bossFightTier, setBossFightTier] = useState<GameDifficultyTier>('advanced');
   const [bossFightNotice, setBossFightNotice] = useState(false);
 
   // Global Realm World Mode: Auto -> Cursed (Red) -> Purified (Emerald Green) -> ??? (Purple Sealed)
@@ -1181,32 +1180,11 @@ export default function GameRealmPage() {
                       </span>
                     </div>
                     <span className="inline-flex shrink-0 items-center gap-1 font-black uppercase text-rose-200 border border-rose-500/80 bg-rose-950/90 px-1.5 py-0.5">
-                      <Skull size={10} className="text-rose-300" /> Final Boss Fight
+                      <Skull size={10} className="text-rose-300" /> Final Exam Boss Fight
                     </span>
                   </div>
 
-                  {/* Difficulty Tier Selector Strip (matches exact h-[26px] 3-column bar of standard realm slots) */}
-                  <div className="grid h-[26px] grid-cols-3 gap-1">
-                    {(['easy', 'intermediate', 'advanced'] as GameDifficultyTier[]).map((tier) => {
-                      const active = bossFightTier === tier;
-                      return (
-                        <button
-                          key={tier}
-                          type="button"
-                          onClick={() => setBossFightTier(tier)}
-                          className={`flex h-full items-center justify-center gap-1 border px-2 text-[9px] font-black uppercase tracking-wider transition ${
-                            active
-                              ? 'border-amber-400 bg-amber-400 text-amber-950'
-                              : 'border-rose-900/80 bg-[#1a0a11] text-rose-200/80 hover:border-amber-400/70 hover:text-amber-200'
-                          }`}
-                        >
-                          <span>{tier === 'easy' ? 'Easy' : tier === 'intermediate' ? 'Interm.' : 'Advanced'}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* Single Merged Boss Realm Card (exact h-[540px] card length, spanning full 3-slot width) */}
+                  {/* Single Merged Boss Realm Card (exact h-[540px] card length, spanning full 3-slot width — no difficulty tiers) */}
                   <div className="group relative flex h-[540px] w-full flex-col overflow-hidden border-2 border-rose-600/85 bg-gradient-to-b from-[#230b14] to-[#0e060b] text-left shadow-[0_6px_0_#090205,0_0_26px_-6px_rgba(244,63,94,0.45)] transition-all duration-200">
                     {/* Blank Thumbnail Stage (exact h-36 height — left blank intentionally for future boss thumbnail) */}
                     <div className="relative h-36 w-full shrink-0 overflow-hidden border-b-2 border-black/60 bg-[#09050a]">
@@ -1234,44 +1212,32 @@ export default function GameRealmPage() {
                         <div className="flex h-5 items-center justify-between gap-1.5 overflow-hidden">
                           <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">
                             <span className="shrink-0 border border-rose-600/80 bg-rose-950/70 px-1.5 py-0.5 text-[7.5px] font-bold uppercase whitespace-nowrap text-rose-200">
-                              {bossFightTier === 'easy'
-                                ? 'FOUNDATIONAL · BOSS TRIAL'
-                                : bossFightTier === 'intermediate'
-                                  ? 'CHARGED · BOSS TRIAL'
-                                  : 'CONFIDENT · FINAL BOSS GAUNTLET'}
+                              FINAL EXAM · FULL SYLLABUS BOSS GAUNTLET
                             </span>
                             <span className="truncate text-[9.5px] font-mono text-stone-400">
-                              All 5 C++ Realms Combined · Boss Encounter
+                              All 5 C++ Topics &amp; Whole Syllabus Combined
                             </span>
-                          </div>
-                          <div className="flex shrink-0 items-center gap-1">
-                            {[1, 2, 3].map((step) => (
-                              <span
-                                key={step}
-                                className="h-2 w-2 rounded-full border border-rose-500/70 bg-rose-950"
-                              />
-                            ))}
                           </div>
                         </div>
 
                         <h3 className="mt-1.5 truncate text-[16px] font-black leading-5 text-rose-100">
-                          The Sovereign Boss Citadel · Final Boss Fight
+                          The Sovereign Boss Citadel · Final Exam Boss Fight
                         </h3>
                         <p className="mt-0.5 truncate text-[11px] font-semibold leading-4 text-amber-300/90">
-                          Comprehensive C++ Mastery · Variables, Logic Gates, Loops, Functions &amp; Arrays
+                          Comprehensive C++ Final Exam · Variables, Logic Gates, Loops, Functions &amp; Arrays
                         </p>
 
                         <p className="mt-2 h-[74px] overflow-hidden text-[11px] leading-[18px] text-stone-300/90">
-                          All five realms converge into a single ultimate boss arena. Face the combined guardians of Syntax Valley,
-                          Logic Gate Keep, Looping Labyrinth, Function Forge, and Array Apothecary in one unified C++ boss battle.
+                          All five realms and the entire syllabus converge into a single comprehensive Final Exam boss battle.
+                          Face the combined trials of Syntax Valley, Logic Gate Keep, Looping Labyrinth, Function Forge, and Array Apothecary.
                         </p>
 
                         <div className="mt-2.5 flex h-9 items-center gap-2 overflow-hidden border border-rose-500/80 bg-rose-950/60 px-2.5 text-[9.5px] font-bold leading-tight text-rose-200">
                           <ShieldAlert size={13} className="shrink-0 text-rose-400" />
                           <span className="truncate">
                             {bossFightNotice
-                              ? 'BOSS ARENA PREPARING · Thumbnail & boss encounter ready for configuration!'
-                              : `FINAL BOSS GAUNTLET · ${bossFightTier.toUpperCase()} TIER · Combined CP1-CLO1 to CP1-CLO5`}
+                              ? 'FINAL EXAM BOSS ARENA PREPARING · Thumbnail & boss encounter ready for configuration!'
+                              : 'COMPREHENSIVE FINAL EXAM · All 5 Topics & Full Syllabus (CP1-CLO1 to CP1-CLO5)'}
                           </span>
                         </div>
                       </div>
