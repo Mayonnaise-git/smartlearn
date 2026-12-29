@@ -302,20 +302,6 @@ export function LogicGateKeepStage({
         </div>
 
         {/* ── LAYER 4 (Z-14): PHYSICALLY PIVOTING GOLDEN & RED LEVERS (NORMALIZED ANCHORS) ── */}
-        {activeLever === 'golden' && (
-          <div
-            className="pointer-events-none absolute z-[13]"
-            style={{
-              left: `${(anchors.goldenLever.mask.left * 100).toFixed(2)}%`,
-              top: `${(anchors.goldenLever.mask.top * 100).toFixed(2)}%`,
-              width: `${(anchors.goldenLever.mask.width * 100).toFixed(2)}%`,
-              height: `${(anchors.goldenLever.mask.height * 100).toFixed(2)}%`,
-              background: setting.leverBackdropColor,
-              opacity: 0.92,
-              borderRadius: '2px',
-            }}
-          />
-        )}
         <div
           className="pointer-events-none absolute z-[14]"
           style={{
@@ -338,20 +324,6 @@ export function LogicGateKeepStage({
           </div>
         </div>
 
-        {activeLever === 'red' && (
-          <div
-            className="pointer-events-none absolute z-[13]"
-            style={{
-              left: `${(anchors.redLever.mask.left * 100).toFixed(2)}%`,
-              top: `${(anchors.redLever.mask.top * 100).toFixed(2)}%`,
-              width: `${(anchors.redLever.mask.width * 100).toFixed(2)}%`,
-              height: `${(anchors.redLever.mask.height * 100).toFixed(2)}%`,
-              background: setting.leverBackdropColor,
-              opacity: 0.92,
-              borderRadius: '2px',
-            }}
-          />
-        )}
         <div
           className="pointer-events-none absolute z-[14]"
           style={{
