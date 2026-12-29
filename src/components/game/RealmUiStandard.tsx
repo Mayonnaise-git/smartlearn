@@ -168,23 +168,31 @@ export function RealmFeedbackSlot({
 
 /**
  * Reusable exact-aspect-ratio stage framing shell for panoramic pixel-art realms.
- * Preserves 1:1 natural pixel proportions (zero squishing/stretching) while maximizing
- * widescreen viewport usage (56dvh on desktop) and adapting seamlessly on mobile.
+ * Uses `min(63dvh, calc(100vw * aspectH / aspectW))` so the stage fills 100% of the
+ * horizontal viewport width on all standard 16:9 monitors with ZERO left/right voids,
+ * ZERO background stretching, and 100% preserved sprite/monster pathways.
  */
 export function RealmAspectStageShell({
   ambientBgSrc,
+  aspectW = 1820,
+  aspectH = 560,
   bgClass = 'bg-[#070c17]',
   borderClass = 'border-b-2 border-slate-700',
   children,
 }: {
   ambientBgSrc?: string;
+  aspectW?: number;
+  aspectH?: number;
   bgClass?: string;
   borderClass?: string;
   children: React.ReactNode;
 }) {
   return (
     <div
-      className={`relative shrink-0 flex w-full items-center justify-center overflow-hidden ${bgClass} ${borderClass} sm:h-[clamp(260px,56dvh,510px)]`}
+      className={`relative shrink-0 flex w-full items-center justify-center overflow-hidden ${bgClass} ${borderClass}`}
+      style={{
+        height: `min(63dvh, calc((100vw - 24px) * ${aspectH} / ${aspectW}))`,
+      }}
     >
       {ambientBgSrc && (
         <img

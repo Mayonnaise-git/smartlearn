@@ -167,8 +167,14 @@ export function LogicGateKeepStage({
         }
       `}</style>
 
-      {/* Scene Coordinate Container: exact natural 1820:512 ratio (zero stretching on ultrawide, zero squashing on mobile) */}
-      <RealmAspectStageShell ambientBgSrc={setting.bgPath} bgClass="bg-[#070d18]" borderClass="">
+      {/* Scene Coordinate Container: exact natural 1820:512 ratio (zero stretching, zero left/right voids) */}
+      <RealmAspectStageShell
+        ambientBgSrc={setting.bgPath}
+        aspectW={naturalSize.width}
+        aspectH={naturalSize.height}
+        bgClass="bg-[#070d18]"
+        borderClass=""
+      >
         <div
           ref={sceneBoxRef}
           className="relative w-full sm:h-full sm:w-auto sm:max-w-full overflow-hidden select-none shadow-[0_0_28px_rgba(0,0,0,0.75)]"
