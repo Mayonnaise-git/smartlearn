@@ -414,23 +414,21 @@ export function FunctionForgeGame({
 
       {/* Unified Stage + C++ Forge Terminal Frame */}
       <div className={REALM_UI_TOKENS.unifiedFrame}>
-        {/* Interactive POV Workbench Stage (aspect-locked, capped proportionally to viewport) */}
-        <div className="shrink-0 w-full bg-[#0b1220] flex justify-center overflow-hidden">
-          <div className="w-full max-w-[calc(44dvh*1820/560)]">
-            <FunctionForgeStage
-              order={currentOrder}
-              animState={stageAnim}
-              hoverIntensity={hoverIntensity}
-              isFatalCrack={hearts <= 0}
-              smithDialogue={smithDialogue}
-              characterConfig={characterConfig}
-              onEnterComplete={handleEnterComplete}
-              onCarveComplete={handleCarveComplete}
-              onEmbedComplete={handleEmbedComplete}
-              onPurifyComplete={handlePurifyComplete}
-              onCrackComplete={handleCrackComplete}
-            />
-          </div>
+        {/* Interactive POV Workbench Stage (full edge-to-edge width) */}
+        <div className="shrink-0 w-full bg-[#0b1220] overflow-hidden">
+          <FunctionForgeStage
+            order={currentOrder}
+            animState={stageAnim}
+            hoverIntensity={hoverIntensity}
+            isFatalCrack={hearts <= 0}
+            smithDialogue={smithDialogue}
+            characterConfig={characterConfig}
+            onEnterComplete={handleEnterComplete}
+            onCarveComplete={handleCarveComplete}
+            onEmbedComplete={handleEmbedComplete}
+            onPurifyComplete={handlePurifyComplete}
+            onCrackComplete={handleCrackComplete}
+          />
         </div>
 
         {/* Forge Progress Bar */}

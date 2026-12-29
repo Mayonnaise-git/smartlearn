@@ -606,29 +606,27 @@ export function ArrayApothecaryGame({
 
       {/* Unified Stage + Musical C++ Score Terminal Frame */}
       <div className={`${REALM_UI_TOKENS.unifiedFrame} border-indigo-500/60`}>
-        {/* 60 FPS Ultra-Wide Panoramic Potion-Organ Conservatory Stage (aspect-locked, viewport-capped) */}
-        <div className="shrink-0 w-full bg-[#070c1c] border-b border-indigo-500/40 flex justify-center overflow-hidden">
-          <div className="w-full max-w-[calc(44dvh*1820/560)]">
-            <ArrayApothecaryStage
-              tier={tier}
-              isPurified={isAlreadyPurified}
-              encounter={currentEncounter}
-              bpm={tierCfg.bpm}
-              beatPhaseRef={beatPhaseRef}
-              beatCountRef={beatCountRef}
-              activeSweepIndex={activeSweepIndex}
-              selectedVialIndex={selectedVial}
-              sequenceProgress={sequenceProgress}
-              outcome={stageOutcome}
-              shatterEvent={shatterEvent}
-              beatCallout={beatCallout}
-              harmonyStreak={streak}
-              interactive={!answerLocked}
-              onTapVial={handleTapVial}
-              onGlideVial={handleGlideVial}
-              onGlassRestore={() => apothecaryAudio.playGlassRestore()}
-            />
-          </div>
+        {/* 60 FPS Ultra-Wide Panoramic Potion-Organ Conservatory Stage (full edge-to-edge width) */}
+        <div className="shrink-0 w-full bg-[#070c1c] border-b border-indigo-500/40 overflow-hidden">
+          <ArrayApothecaryStage
+            tier={tier}
+            isPurified={isAlreadyPurified}
+            encounter={currentEncounter}
+            bpm={tierCfg.bpm}
+            beatPhaseRef={beatPhaseRef}
+            beatCountRef={beatCountRef}
+            activeSweepIndex={activeSweepIndex}
+            selectedVialIndex={selectedVial}
+            sequenceProgress={sequenceProgress}
+            outcome={stageOutcome}
+            shatterEvent={shatterEvent}
+            beatCallout={beatCallout}
+            harmonyStreak={streak}
+            interactive={!answerLocked}
+            onTapVial={handleTapVial}
+            onGlideVial={handleGlideVial}
+            onGlassRestore={() => apothecaryAudio.playGlassRestore()}
+          />
         </div>
 
         {/* Mobile-Only 5-Potion Quick-Tap Rhythm Pad (hidden on md+ so desktop stays 100% identical) */}

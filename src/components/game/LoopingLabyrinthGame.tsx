@@ -734,27 +734,25 @@ export function LoopingLabyrinthGame({
 
       {/* Unified Grounded Stage + Answer-Triggered C++ Loop Console */}
       <div className={REALM_UI_TOKENS.unifiedFrame}>
-        <div className="shrink-0 w-full bg-[#0a101d] border-b-2 border-slate-700 flex justify-center overflow-hidden">
-          <div className="w-full max-w-[calc(44dvh*1820/560)]">
-            <LoopingLabyrinthStage
-              tierCfg={tierCfg}
-              sim={sim}
-              characterConfig={characterConfig}
-              isPurified={isAlreadyPurified}
-              cloLabel={currentQuestion?.cloFocus || 'CP1-CLO3 · Iteration & Loops'}
-              speaker={stageSpeaker}
-              dialogue={stageDialogue}
-              reserveReloadActive={reserveReloadActive}
-              reserveShellsLeft={
-                isReservePhase && !deckExhausted
-                  ? Math.max(0, questionDeck.length - questionIdx)
-                  : 0
-              }
-              isFleeing={isFleeing}
-              aeonEventSec={aeonEventSec}
-              onSkipAeonEvent={finishAeonEvent}
-            />
-          </div>
+        <div className="shrink-0 w-full bg-[#0a101d] border-b-2 border-slate-700 overflow-hidden">
+          <LoopingLabyrinthStage
+            tierCfg={tierCfg}
+            sim={sim}
+            characterConfig={characterConfig}
+            isPurified={isAlreadyPurified}
+            cloLabel={currentQuestion?.cloFocus || 'CP1-CLO3 · Iteration & Loops'}
+            speaker={stageSpeaker}
+            dialogue={stageDialogue}
+            reserveReloadActive={reserveReloadActive}
+            reserveShellsLeft={
+              isReservePhase && !deckExhausted
+                ? Math.max(0, questionDeck.length - questionIdx)
+                : 0
+            }
+            isFleeing={isFleeing}
+            aeonEventSec={aeonEventSec}
+            onSkipAeonEvent={finishAeonEvent}
+          />
         </div>
 
         {/* Answer-Driven MCQ-Only Cannon Control Terminal (NO Submit Button, Anti-Spam Jam) */}
