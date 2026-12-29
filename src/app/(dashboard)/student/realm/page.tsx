@@ -1195,8 +1195,15 @@ export default function GameRealmPage() {
 
                   {/* Single Merged Boss Realm Card (exact h-[540px] card length, spanning full 3-slot width — no difficulty tiers) */}
                   <div className="group relative flex h-[540px] w-full flex-col overflow-hidden border-2 border-rose-600/85 bg-gradient-to-b from-[#230b14] to-[#0e060b] text-left shadow-[0_6px_0_#090205,0_0_26px_-6px_rgba(244,63,94,0.45)] transition-all duration-200">
-                    {/* Blank Thumbnail Stage (exact h-36 height — left blank intentionally for future boss thumbnail) */}
+                    {/* Boss Thumbnail Stage (exact h-36 height) */}
                     <div className="relative h-36 w-full shrink-0 overflow-hidden border-b-2 border-black/60 bg-[#09050a]">
+                      <img
+                        src="/images/boss-fight/boss-azragoth-thumb.webp"
+                        alt="The Sovereign Boss Citadel — Final Exam Boss Fight"
+                        className="h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.03]"
+                        style={{ imageRendering: 'pixelated' }}
+                      />
+                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0e060b] via-black/25 to-black/45" />
                       {/* Top-left Boss Realm Slot Tag */}
                       <div className="absolute left-3 top-2.5 z-10 flex items-center gap-1.5">
                         <span className="border border-rose-400/50 bg-black/80 px-2 py-0.5 text-[9px] font-black uppercase tracking-widest text-amber-300">
