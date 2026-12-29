@@ -292,15 +292,15 @@ export function PixelForestStageBackdrop({
           willChange: 'transform',
         }}
       >
-        <img src={bgSrc} alt="" draggable={false} className="h-full w-1/3 shrink-0 object-fill" style={PIXEL_IMG_STYLE} />
+        <img src={bgSrc} alt="" draggable={false} className="h-full w-1/3 shrink-0 object-cover object-bottom" style={PIXEL_IMG_STYLE} />
         <img
           src={bgSrc}
           alt=""
           draggable={false}
-          className="-ml-px h-full w-1/3 shrink-0 object-fill"
+          className="-ml-px h-full w-1/3 shrink-0 object-cover object-bottom"
           style={{ ...PIXEL_IMG_STYLE, transform: 'scaleX(-1.003)' }}
         />
-        <img src={bgSrc} alt="" draggable={false} className="-ml-px h-full w-1/3 shrink-0 object-fill" style={PIXEL_IMG_STYLE} />
+        <img src={bgSrc} alt="" draggable={false} className="-ml-px h-full w-1/3 shrink-0 object-cover object-bottom" style={PIXEL_IMG_STYLE} />
       </div>
 
       {/* FAR SKY PARALLAX LAYER (0.22x — drifting pixel clouds / distant starlight) */}

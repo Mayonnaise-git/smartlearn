@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import { RealmAspectStageShell } from '@/components/game/RealmUiStandard';
 import {
   LOGIC_GATE_SETTINGS,
   LogicGateSettingId,
@@ -166,11 +167,13 @@ export function LogicGateKeepStage({
         }
       `}</style>
 
-      {/* Scene Coordinate Container: full edge-to-edge width matching Syntax Valley */}
-      <div
-        ref={sceneBoxRef}
-        className="relative shrink-0 w-full h-[clamp(175px,33dvh,280px)] sm:h-[clamp(225px,44dvh,400px)] overflow-hidden select-none"
-      >
+      {/* Scene Coordinate Container: exact natural 1820:512 ratio (zero stretching on ultrawide, zero squashing on mobile) */}
+      <RealmAspectStageShell ambientBgSrc={setting.bgPath} bgClass="bg-[#070d18]" borderClass="">
+        <div
+          ref={sceneBoxRef}
+          className="relative w-full sm:h-full sm:w-auto sm:max-w-full overflow-hidden select-none shadow-[0_0_28px_rgba(0,0,0,0.75)]"
+          style={{ aspectRatio: `${aspectRatio}` }}
+        >
         {/* ── LAYER 1 (Z-0): SETTING BACKGROUND ARTWORK ── */}
         <img
           src={setting.bgPath}
@@ -472,7 +475,8 @@ export function LogicGateKeepStage({
         {overlayLayer && (
           <div className="absolute inset-0 z-[35]">{renderLayer(overlayLayer)}</div>
         )}
-      </div>
+        </div>
+      </RealmAspectStageShell>
     </div>
   );
 }

@@ -194,7 +194,7 @@ export function IntroCutsceneStage({
   const chaseWorldScrollX = step === 0 ? t * chaseScrollSpeed : 0;
 
   return (
-    <div className="relative h-64 w-full overflow-hidden">
+    <div className="relative h-[clamp(170px,33dvh,280px)] sm:h-[clamp(220px,42dvh,390px)] w-full overflow-hidden">
       <PixelForestStageBackdrop
         tier={tier}
         purified={purified}
