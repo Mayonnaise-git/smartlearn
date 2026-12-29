@@ -2106,7 +2106,7 @@ export function ArrayApothecaryStage({
         onPointerLeave={handlePointerLeave}
         onPointerDown={handlePointerDown}
         style={{ touchAction: 'manipulation' }}
-        className={`block w-full aspect-[1820/560] select-none ${
+        className={`block w-full h-[clamp(170px,33dvh,260px)] sm:h-[clamp(220px,42dvh,380px)] select-none ${
           interactive ? 'cursor-pointer' : 'cursor-default'
         }`}
       />

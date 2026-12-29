@@ -2259,7 +2259,7 @@ export function FunctionForgeStage({
         : 'BLIGHT RUNE';
 
   return (
-    <div className="relative aspect-[1820/560] w-full overflow-hidden bg-[#0b1220] select-none">
+    <div className="relative w-full h-[clamp(170px,33dvh,260px)] sm:h-[clamp(220px,42dvh,380px)] overflow-hidden bg-[#0b1220] select-none">
       <canvas
         ref={canvasRef}
         width={CANVAS_W}

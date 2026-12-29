@@ -245,7 +245,7 @@ export function LoopingLabyrinthStage({
 
   return (
     <div
-      className={`relative aspect-[1820/560] w-full overflow-hidden bg-[#0a101d] select-none transition-transform duration-75 ${
+      className={`relative w-full h-[clamp(170px,33dvh,260px)] sm:h-[clamp(220px,42dvh,380px)] overflow-hidden bg-[#0a101d] select-none transition-transform duration-75 ${
         screenShake || (isAeonEvent && ((aeonT >= 10.4 && aeonT < 11.0) || (aeonT >= 22.3 && aeonT < 22.85)))
           ? 'translate-x-1 -translate-y-0.5'
           : ''
