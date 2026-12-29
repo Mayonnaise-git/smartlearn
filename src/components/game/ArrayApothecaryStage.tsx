@@ -2097,19 +2097,20 @@ export function ArrayApothecaryStage({
   };
 
   return (
-    <div className="relative w-full overflow-hidden border-b border-indigo-500/40 bg-[#050814]">
-      <canvas
-        ref={canvasRef}
-        width={STAGE_W}
-        height={STAGE_H}
-        onPointerMove={handlePointerMove}
-        onPointerLeave={handlePointerLeave}
-        onPointerDown={handlePointerDown}
-        style={{ touchAction: 'manipulation' }}
-        className={`block w-full h-[clamp(170px,33dvh,260px)] sm:h-[clamp(220px,42dvh,380px)] select-none ${
-          interactive ? 'cursor-pointer' : 'cursor-default'
-        }`}
-      />
+    <div className="relative flex w-full items-center justify-center overflow-hidden border-b border-indigo-500/40 bg-[#050814] sm:h-[clamp(235px,45dvh,420px)]">
+      <div className="relative aspect-[1820/560] w-full sm:h-full sm:w-auto sm:max-w-full overflow-hidden shadow-[0_0_28px_rgba(0,0,0,0.75)]">
+        <canvas
+          ref={canvasRef}
+          width={STAGE_W}
+          height={STAGE_H}
+          onPointerMove={handlePointerMove}
+          onPointerLeave={handlePointerLeave}
+          onPointerDown={handlePointerDown}
+          style={{ touchAction: 'manipulation' }}
+          className={`block h-full w-full select-none ${
+            interactive ? 'cursor-pointer' : 'cursor-default'
+          }`}
+        />
 
       {/* Translucent Frosted Stage HUD Overlays (low opacity so conservatory & musical staff stay unobstructed!) */}
       <div className="pointer-events-none absolute left-1.5 top-1.5 sm:left-2.5 sm:top-2.5 z-30 max-w-[54%] sm:max-w-[29%] rounded-sm border border-slate-500/40 bg-[#070d18]/45 px-2 py-1 sm:px-2.5 sm:py-1.5 shadow-md backdrop-blur-[3px]">
@@ -2134,6 +2135,7 @@ export function ArrayApothecaryStage({
       {/* BPM Tempo Pill (bottom-right) */}
       <div className="hidden sm:block pointer-events-none absolute bottom-2 right-2.5 z-20 rounded-sm border border-indigo-400/35 bg-[#070d1d]/45 px-2.5 py-1 font-mono text-[10px] font-bold text-sky-100 backdrop-blur-[3px]">
         ♩ {bpm} BPM · POTION-ORGAN
+      </div>
       </div>
     </div>
   );
