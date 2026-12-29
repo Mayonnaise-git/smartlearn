@@ -265,12 +265,13 @@ export function PixelForestStageBackdrop({
 
   const deepProgress = Math.min(1, Math.max(0, progressRatio));
 
-  // Velocity-driven seamless mirrored parallax:
-  // A 3-tile [normal, mirrored, normal] track (w-[300%]) guarantees right-edge == left-edge
-  // at every boundary, eliminating any vertical sky seam across all 4 realms!
-  // 2000 logical units = 2 full viewport widths = 66.6667% of the 300% track (exact seamless loop).
+  // Velocity-driven seamless mirrored parallax at the artwork's EXACT 642:228 natural pixel ratio:
+  // Each tile is `h-full aspect-[642/228]` (zero horizontal stretching, zero vertical cropping,
+  // and bridge walkway stays mathematically locked at bottom 15.8% at every screen width!).
+  // A 6-tile [normal, mirrored, ...] strip covers >5000px wide so even ultrawide monitors have zero void,
+  // while scrolling modulo 2 tiles (33.333% of 6 tiles) loops seamlessly with zero seam!
   const wrap2000 = (val: number) => ((val % 2000) + 2000) % 2000;
-  const worldTrackShiftPct = (wrap2000(worldScrollX) / 3000) * 100;
+  const worldTrackShiftPct = (wrap2000(worldScrollX) / 6000) * 100;
   const baseTilePct = (worldScrollX / 1000) * 50;
   const wrapHalf = (val: number) => ((val % 50) + 50) % 50;
   const skyCloudShiftPct = wrapHalf(baseTilePct * 0.22);
@@ -284,23 +285,28 @@ export function PixelForestStageBackdrop({
       className="pointer-events-none absolute inset-0 overflow-hidden bg-[#0a0d16]"
       aria-hidden="true"
     >
-      {/* INTACT WORLD & STONE BRIDGE LAYER (1.00x mirrored 3-tile track — zero vertical seam, synced 1:1 to stride!) */}
+      {/* INTACT WORLD & STONE BRIDGE LAYER (Exact 642:228 natural ratio, mirrored seamless strip — zero stretch, exact 15.8% floor!) */}
       <div
-        className="absolute inset-y-0 left-0 flex w-[300%]"
+        className="absolute inset-y-0 left-0 flex w-max"
         style={{
           transform: `translate3d(calc(${-worldTrackShiftPct.toFixed(3)}% - ${(cameraOffsetX * 0.65).toFixed(1)}px), 0, 0)`,
           willChange: 'transform',
         }}
       >
-        <img src={bgSrc} alt="" draggable={false} className="h-full w-1/3 shrink-0 object-fill" style={PIXEL_IMG_STYLE} />
-        <img
-          src={bgSrc}
-          alt=""
-          draggable={false}
-          className="-ml-px h-full w-1/3 shrink-0 object-fill"
-          style={{ ...PIXEL_IMG_STYLE, transform: 'scaleX(-1.003)' }}
-        />
-        <img src={bgSrc} alt="" draggable={false} className="-ml-px h-full w-1/3 shrink-0 object-fill" style={PIXEL_IMG_STYLE} />
+        {[0, 1, 2, 3, 4, 5].map((tileIdx) => (
+          <img
+            key={tileIdx}
+            src={bgSrc}
+            alt=""
+            draggable={false}
+            className={`${tileIdx > 0 ? '-ml-px ' : ''}h-full aspect-[642/228] w-auto max-w-none shrink-0 object-fill`}
+            style={
+              tileIdx % 2 === 1
+                ? { ...PIXEL_IMG_STYLE, transform: 'scaleX(-1.003)' }
+                : PIXEL_IMG_STYLE
+            }
+          />
+        ))}
       </div>
 
       {/* FAR SKY PARALLAX LAYER (0.22x — drifting pixel clouds / distant starlight) */}

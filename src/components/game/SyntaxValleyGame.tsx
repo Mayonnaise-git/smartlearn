@@ -66,6 +66,7 @@ import {
 } from './SyntaxValleyCutscenes';
 import {
   REALM_UI_TOKENS,
+  RealmCutsceneShell,
   RealmFeedbackSlot,
   RealmStageHudOverlay,
   RealmTopHudBar,
@@ -1044,6 +1045,7 @@ export function SyntaxValleyGame({
     const scene = scenes[cutsceneStep];
 
     return (
+      <RealmCutsceneShell>
       <div className={`overflow-hidden border-2 ${frameBorder} bg-[#070d0a] shadow-2xl`}>
         <div className="flex items-center justify-between bg-black px-4 py-2.5 border-b border-white/10">
           <span
@@ -1089,6 +1091,7 @@ export function SyntaxValleyGame({
           </button>
         </div>
       </div>
+      </RealmCutsceneShell>
     );
   }
 
