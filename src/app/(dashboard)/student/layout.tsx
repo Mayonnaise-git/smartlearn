@@ -21,25 +21,35 @@ function StudentLayoutShell({
 }) {
   const { isFullscreenGame } = useAdventureFullscreen();
 
-  // During active Adventure Mode gameplay, completely unmount the persistent
-  // left navigation sidebar (and top portal chrome) so the game reclaims 100%
-  // of the viewport width and height (100dvh) with zero page scrolling.
-  if (isFullscreenGame) {
-    return (
-      <div className="pixel-portal flex h-screen h-[100dvh] w-full flex-col overflow-hidden bg-[#050b08]">
-        <main className="flex min-h-0 flex-1 w-full flex-col overflow-hidden p-1.5 sm:p-2.5">
-          {children}
-        </main>
-      </div>
-    );
-  }
-
+  // Keep the exact same DOM depth around `{children}` so toggling `isFullscreenGame`
+  // NEVER unmounts the page component (preserving `activeScenarioId` and game state),
+  // while completely unmounting `<Navbar />` and `<Sidebar />` from the DOM!
   return (
-    <div className="pixel-portal min-h-screen flex flex-col">
-      <Navbar role="student" userName={displayName} avatarUrl={avatarUrl} />
-      <div className="flex-1 flex max-w-[1500px] w-full mx-auto min-w-0">
-        <Sidebar role="student" />
-        <main className="flex-1 min-w-0 p-2.5 pt-16 sm:p-6 sm:pt-6 lg:p-8 overflow-y-auto overflow-x-hidden">
+    <div
+      className={
+        isFullscreenGame
+          ? 'pixel-portal flex h-screen h-[100dvh] w-full flex-col overflow-hidden bg-[#050b08]'
+          : 'pixel-portal min-h-screen flex flex-col'
+      }
+    >
+      {!isFullscreenGame && (
+        <Navbar role="student" userName={displayName} avatarUrl={avatarUrl} />
+      )}
+      <div
+        className={
+          isFullscreenGame
+            ? 'flex-1 flex min-h-0 w-full min-w-0 overflow-hidden'
+            : 'flex-1 flex max-w-[1500px] w-full mx-auto min-w-0'
+        }
+      >
+        {!isFullscreenGame && <Sidebar role="student" />}
+        <main
+          className={
+            isFullscreenGame
+              ? 'flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden p-1.5 sm:p-2.5'
+              : 'flex-1 min-w-0 p-2.5 pt-16 sm:p-6 sm:pt-6 lg:p-8 overflow-y-auto overflow-x-hidden'
+          }
+        >
           {children}
         </main>
       </div>
