@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { FastForward, Sparkles, Scale, ShieldAlert } from 'lucide-react';
+import { ArrowRight, FastForward, Sparkles, Scale, ShieldAlert, Swords, Trophy } from 'lucide-react';
 import type { GameDifficultyTier } from '@/lib/game-engine/types';
 import type { CharacterConfig } from '@/components/character/PixelCharacter';
 import { BattlePixelHero } from '@/components/game/BattlePixelHero';
@@ -125,12 +125,12 @@ export function LogicGateIntroCutscene({
   ];
 
   return (
-    <div className="flex w-full flex-col gap-2.5">
+    <div className="overflow-hidden rounded-sm border-2 border-amber-500/80 bg-[#090d18] shadow-[0_8px_0_#04070e]">
       {step < 2 ? (
         <LogicGateCutsceneBackdrop
           bgPath="/images/logic-gate-keep/bg-cutscene-intro.webp"
           alt="Grand Citadel Tribunal Courtyard"
-          borderClass="border-amber-500/85 shadow-[0_6px_0_#070b14]"
+          borderClass="border-0"
         >
           {(heroScale) => (
             <>
@@ -218,7 +218,7 @@ export function LogicGateIntroCutscene({
               <button
                 type="button"
                 onClick={onDone}
-                className="absolute right-3 top-3 z-30 inline-flex items-center gap-1.5 border border-amber-400/80 bg-black/85 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-amber-200 hover:bg-amber-400 hover:text-amber-950 transition"
+                className="absolute right-3 top-3 z-30 inline-flex items-center gap-1 rounded-sm border border-slate-600 bg-slate-900/85 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-slate-200 hover:border-amber-400 hover:text-amber-300 transition"
               >
                 <FastForward size={12} /> Skip Intro
               </button>
@@ -228,6 +228,7 @@ export function LogicGateIntroCutscene({
       ) : (
         <LogicGateKeepStage
           settingId={settingId}
+          borderClassOverride="border-0"
           balconyLayer={(metrics) => (
             <div
               className="absolute transition-all duration-700"
@@ -250,15 +251,15 @@ export function LogicGateIntroCutscene({
           )}
           overlayLayer={
             <>
-              <div className="absolute left-3 top-3 flex items-center gap-2 border border-amber-400/75 bg-black/80 px-3 py-1 text-[11px] font-black uppercase tracking-[0.18em] text-amber-200">
-                <Sparkles size={13} className="text-amber-300" />
+              <div className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-sm border border-amber-400/70 bg-[#0b1220]/90 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-amber-300">
+                <Sparkles size={12} />
                 <span>{setting.name} · ACT III · MAN THE GATEHOUSE</span>
               </div>
 
               <button
                 type="button"
                 onClick={onDone}
-                className="absolute right-3 top-3 inline-flex items-center gap-1.5 border border-amber-400/80 bg-black/85 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-amber-200 hover:bg-amber-400 hover:text-amber-950 transition"
+                className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-sm border border-slate-600 bg-slate-900/85 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-slate-200 hover:border-amber-400 hover:text-amber-300 transition"
               >
                 <FastForward size={12} /> Skip Intro
               </button>
@@ -267,19 +268,45 @@ export function LogicGateIntroCutscene({
         />
       )}
 
-      <div className="w-full rounded-sm border-2 border-amber-500/60 bg-[#0b101d] px-5 py-3.5 text-center shadow-lg">
-        <p className="whitespace-normal break-words text-xs sm:text-sm font-bold text-amber-100 leading-relaxed">
-          {captions[step]}
-        </p>
-        <div className="mt-2 flex items-center justify-center gap-1.5">
-          {[0, 1, 2].map((idx) => (
-            <span
-              key={idx}
-              className={`h-1.5 rounded-full transition-all ${
-                idx === step ? 'w-6 bg-amber-400' : 'w-2 bg-amber-900'
-              }`}
-            />
-          ))}
+      {/* Story Dialogue & Navigation Footer matching Realm 3 Official Cutscene UI */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-t-2 border-slate-700 bg-[#0d1424] px-4 py-3.5">
+        <div className="min-w-0 flex-1">
+          <div className="text-[10px] font-black uppercase tracking-widest text-amber-300">
+            {step < 2 ? 'GRAND CITADEL JUDGE · LOGIC GATE KEEP' : `GATEKEEPER · ${setting.name.toUpperCase()}`}
+          </div>
+          <p className="mt-1 text-xs sm:text-sm leading-relaxed text-slate-100">
+            {captions[step]}
+          </p>
+        </div>
+
+        <div className="flex shrink-0 items-center justify-end gap-2">
+          <div className="mr-2 flex items-center gap-1.5">
+            {[0, 1, 2].map((idx) => (
+              <span
+                key={idx}
+                className={`h-2 w-5 rounded-sm transition ${
+                  idx === step ? 'bg-amber-400' : 'bg-slate-700'
+                }`}
+              />
+            ))}
+          </div>
+          {step < 2 ? (
+            <button
+              type="button"
+              onClick={() => setStep((s) => Math.min(2, s + 1) as 0 | 1 | 2)}
+              className="inline-flex items-center gap-1.5 rounded-sm border border-amber-400 bg-amber-400 px-4 py-2 text-xs font-black uppercase tracking-wider text-amber-950 hover:bg-amber-300 transition"
+            >
+              Next <ArrowRight size={14} />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onDone}
+              className="inline-flex items-center gap-1.5 rounded-sm border border-emerald-400 bg-emerald-400 px-4 py-2 text-xs font-black uppercase tracking-wider text-emerald-950 hover:bg-emerald-300 transition shadow-[0_3px_0_#065f46]"
+            >
+              <Swords size={14} /> Man the Gatehouse
+            </button>
+          )}
         </div>
       </div>
     </div>
@@ -334,11 +361,11 @@ export function LogicGateDefeatCutscene({
       : 'THE CASTLE WAS BREACHED — ALL LIVES LOST!';
 
   return (
-    <div className="flex w-full flex-col gap-2.5">
+    <div className="overflow-hidden rounded-sm border-2 border-rose-600/85 bg-[#18070e] shadow-[0_8px_0_#04070e]">
       {phase === 0 ? (
         <LogicGateKeepStage
           settingId={settingId}
-          borderClassOverride="border-red-600 shadow-[0_6px_0_#090204]"
+          borderClassOverride="border-0"
           overlayLayer={
             <>
               <div className="absolute left-3 top-3 flex items-center gap-2 border border-red-500/80 bg-red-950/90 px-3 py-1 text-[11px] font-black uppercase tracking-[0.18em] text-red-200">
@@ -370,7 +397,7 @@ export function LogicGateDefeatCutscene({
         <LogicGateCutsceneBackdrop
           bgPath="/images/logic-gate-keep/bg-cutscene-defeat.webp"
           alt="Grand Citadel Execution Courtyard"
-          borderClass="border-red-600 shadow-[0_6px_0_#090204]"
+          borderClass="border-0"
           shaking={phase === 3}
         >
           {(heroScale) => (
@@ -538,15 +565,27 @@ export function LogicGateDefeatCutscene({
         </LogicGateCutsceneBackdrop>
       )}
 
-      <div className="w-full rounded-sm border-2 border-red-500/80 bg-[#1a050a] px-5 py-3.5 text-center shadow-lg">
-        <p className="whitespace-normal break-words text-xs sm:text-sm font-black text-red-100 leading-relaxed">
-          {phase === 0 &&
-            `The defenses of ${setting.name} have failed! Monsters slipped past your watch, and the Grand Citadel Judge summons you...`}
-          {phase === 1 &&
-            'Grand Citadel Judge: "You swore to guard Logic Gate Keep by the Laws of Control Structures, yet you let threats walk straight inside!"'}
-          {phase === 2 &&
-            'Grand Citadel Judge: "GUILTY OF BROKEN LOGIC! BY GRAND CITADEL DECREE — YOU ARE SENTENCED TO DEATH!"'}
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-t-2 border-rose-800/80 bg-[#18070e] px-4 py-3.5">
+        <div className="min-w-0 flex-1">
+          <div className="text-[10px] font-black uppercase tracking-widest text-rose-400">
+            {phase === 0 ? `${setting.name.toUpperCase()} · BREACH REPORT` : 'GRAND CITADEL JUDGE · TRIBUNAL VERDICT'}
+          </div>
+          <p className="mt-1 text-xs sm:text-sm text-rose-100">
+            {phase === 0 &&
+              `The defenses of ${setting.name} have failed! Monsters slipped past your watch, and the Grand Citadel Judge summons you...`}
+            {phase === 1 &&
+              '“You swore to guard Logic Gate Keep by the Laws of Control Structures, yet you let threats walk straight inside!”'}
+            {phase === 2 &&
+              '“GUILTY OF BROKEN LOGIC! BY GRAND CITADEL DECREE — YOU ARE SENTENCED TO DEATH!”'}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onDone}
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-sm border border-amber-400 bg-amber-400 px-4 py-2 text-xs font-black uppercase tracking-wider text-amber-950 hover:bg-amber-300 transition shadow-[0_3px_0_#78350f]"
+        >
+          Continue <ArrowRight size={14} />
+        </button>
       </div>
     </div>
   );
@@ -612,10 +651,11 @@ export function LogicGateVictoryCutscene({
     phase === 'chant1' ? 0 : phase === 'chant2' ? 1 : phase === 'chant3' ? 2 : -1;
 
   return (
-    <div className="flex w-full flex-col gap-2.5">
+    <div className="overflow-hidden rounded-sm border-2 border-emerald-500/80 bg-[#071a16] shadow-[0_8px_0_#04070e]">
       {!isPurified ? (
         <LogicGateKeepStage
           settingId={startSettingId}
+          borderClassOverride="border-0"
           balconyLayer={(metrics) =>
             phase === 'descend' ? (
               <div
@@ -766,27 +806,31 @@ export function LogicGateVictoryCutscene({
         />
       )}
 
-      <div className="w-full rounded-sm border-2 border-sky-400/70 bg-[#081221] px-5 py-3.5 text-center shadow-lg">
-        {phase === 'descend' && (
-          <p className="whitespace-normal break-words text-xs sm:text-sm font-bold text-amber-100 leading-relaxed">
-            You descend from the Guardhouse Balcony to claim the Royal Logic Gate Gem!
-          </p>
-        )}
-        {chantIndex >= 0 && (
-          <div>
-            <p className="text-[11px] font-black uppercase tracking-widest text-sky-300">
-              Chanting the Incantation of Logic Gate Keep ({chantIndex + 1}/3)
-            </p>
-            <p className="mt-1 whitespace-normal break-words font-mono text-xs sm:text-sm font-black text-amber-200">
-              {INCANTATION_LINES[chantIndex]}
-            </p>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-t-2 border-emerald-700/70 bg-[#071a16] px-4 py-3.5">
+        <div className="min-w-0 flex-1">
+          <div className="text-[10px] font-black uppercase tracking-widest text-emerald-300">
+            {phase === 'descend'
+              ? 'LOGIC GATE KEEP · CLAIMING THE RELIC'
+              : chantIndex >= 0
+                ? `CHANTING THE INCANTATION (${chantIndex + 1}/3)`
+                : 'GRAND CITADEL JUDGE · REALM PURIFIED'}
           </div>
-        )}
-        {isPurified && (
-          <p className="whitespace-normal break-words text-xs sm:text-sm font-black text-emerald-200 leading-relaxed">
-            Grand Citadel Judge: &ldquo;Hmph... Splendid logic, Gatekeeper. Ha! The entire Citadel celebrates your triumph!&rdquo; ♪
+          <p className={`mt-1 text-xs sm:text-sm ${chantIndex >= 0 ? 'font-mono font-bold text-amber-200' : 'text-emerald-50'}`}>
+            {phase === 'descend' &&
+              'You descend from the Guardhouse Balcony to claim the Royal Logic Gate Gem!'}
+            {chantIndex >= 0 && INCANTATION_LINES[chantIndex]}
+            {isPurified &&
+              '“Hmph... Splendid logic, Gatekeeper. Ha! The entire Citadel celebrates your triumph!” ♪'}
           </p>
-        )}
+        </div>
+
+        <button
+          type="button"
+          onClick={onDone}
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-sm border border-amber-400 bg-amber-400 px-4 py-2 text-xs font-black uppercase tracking-wider text-amber-950 hover:bg-amber-300 transition shadow-[0_3px_0_#78350f]"
+        >
+          <Trophy size={14} /> Claim Victory Rewards
+        </button>
       </div>
     </div>
   );

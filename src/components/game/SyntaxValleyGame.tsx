@@ -1047,51 +1047,73 @@ export function SyntaxValleyGame({
 
     return (
       <RealmCutsceneShell>
-      <div className={`overflow-hidden border-2 ${frameBorder} bg-[#070d0a] shadow-2xl`}>
-        <div className="flex items-center justify-between bg-black px-4 py-2.5 border-b border-white/10">
-          <span
-            className="text-[9px] font-bold uppercase tracking-widest text-amber-300"
-            style={{ fontFamily: "'Press Start 2P', monospace" }}
-          >
-            {scene.chapter}
-          </span>
-          <button
-            type="button"
-            onClick={() => setCutsceneStep(3)}
-            className="inline-flex items-center gap-1 border border-stone-700 bg-stone-900 px-2.5 py-1 text-[9px] font-bold uppercase text-stone-200 hover:border-amber-400 hover:text-amber-300"
-          >
-            Skip <FastForward size={11} />
-          </button>
-        </div>
+        <div className="overflow-hidden rounded-sm border-2 border-amber-500/80 bg-[#090d18] shadow-[0_8px_0_#04070e]">
+          <div className="relative">
+            <IntroCutsceneStage
+              step={cutsceneStep as 0 | 1 | 2}
+              tier={tier}
+              purified={isAlreadyPurified}
+              characterConfig={characterConfig}
+              characterReady={characterReady}
+            />
 
-        <IntroCutsceneStage
-          step={cutsceneStep as 0 | 1 | 2}
-          tier={tier}
-          purified={isAlreadyPurified}
-          characterConfig={characterConfig}
-          characterReady={characterReady}
-        />
-
-        <div className="border-t-2 border-amber-500/70 bg-[#0b1116] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1.5">
-            <span
-              className="inline-block bg-amber-400 px-2 py-0.5 text-[8px] font-black uppercase text-amber-950"
-              style={{ fontFamily: "'Press Start 2P', monospace" }}
-            >
-              {scene.speaker}
-            </span>
-            <p className="text-xs sm:text-sm leading-6 text-emerald-50">{scene.text}</p>
+            {/* Top Floating Bar matching Realm 3 Official Cutscene UI */}
+            <div className="absolute inset-x-3 top-3 z-40 flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-sm border border-amber-400/70 bg-[#0b1220]/90 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-amber-300">
+                <Flame size={12} /> {scene.chapter}
+              </span>
+              <button
+                type="button"
+                onClick={() => setCutsceneStep(3)}
+                className="inline-flex items-center gap-1 rounded-sm border border-slate-600 bg-slate-900/85 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-slate-200 hover:border-amber-400 hover:text-amber-300 transition"
+              >
+                <FastForward size={12} /> Skip Intro
+              </button>
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={() => setCutsceneStep((prev) => ((prev + 1) as 0 | 1 | 2 | 3))}
-            className="shrink-0 inline-flex items-center justify-center gap-2 border-2 border-amber-400 bg-amber-400 px-4 py-2.5 text-[10px] font-black uppercase text-amber-950 hover:bg-amber-300"
-            style={{ fontFamily: "'Press Start 2P', monospace" }}
-          >
-            {cutsceneStep === 2 ? 'Start' : 'Next'} <ArrowRight size={13} />
-          </button>
+
+          {/* Story Dialogue & Navigation Footer matching Realm 3 */}
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-t-2 border-slate-700 bg-[#0d1424] px-4 py-3.5">
+            <div className="min-w-0 flex-1">
+              <div className="text-[10px] font-black uppercase tracking-widest text-amber-300">
+                {scene.speaker}
+              </div>
+              <p className="mt-1 text-xs sm:text-sm leading-relaxed text-slate-100">
+                &ldquo;{scene.text}&rdquo;
+              </p>
+            </div>
+
+            <div className="flex shrink-0 items-center justify-end gap-2">
+              <div className="mr-2 flex items-center gap-1.5">
+                {[0, 1, 2].map((idx) => (
+                  <span
+                    key={idx}
+                    className={`h-2 w-5 rounded-sm transition ${
+                      idx === cutsceneStep ? 'bg-amber-400' : 'bg-slate-700'
+                    }`}
+                  />
+                ))}
+              </div>
+              {cutsceneStep < 2 ? (
+                <button
+                  type="button"
+                  onClick={() => setCutsceneStep((prev) => ((prev + 1) as 0 | 1 | 2 | 3))}
+                  className="inline-flex items-center gap-1.5 rounded-sm border border-amber-400 bg-amber-400 px-4 py-2 text-xs font-black uppercase tracking-wider text-amber-950 hover:bg-amber-300 transition"
+                >
+                  Next <ArrowRight size={14} />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setCutsceneStep(3)}
+                  className="inline-flex items-center gap-1.5 rounded-sm border border-emerald-400 bg-emerald-400 px-4 py-2 text-xs font-black uppercase tracking-wider text-emerald-950 hover:bg-emerald-300 transition shadow-[0_3px_0_#065f46]"
+                >
+                  <Sword size={14} /> Enter Syntax Valley
+                </button>
+              )}
+            </div>
+          </div>
         </div>
-      </div>
       </RealmCutsceneShell>
     );
   }
@@ -1100,10 +1122,10 @@ export function SyntaxValleyGame({
   if (runEnded === 'timeout' || runEnded === 'anticheat') {
     const title =
       runEnded === 'timeout'
-        ? 'Time Expired!'
+        ? 'TIME EXPIRED · SYNTAX VALLEY'
         : runEnded === 'anticheat'
-          ? 'Run Terminated (Anti-Cheat)'
-          : 'Defeated in Syntax Valley!';
+          ? 'RUN TERMINATED · ANTI-CHEAT GUARD'
+          : 'DEFEATED IN SYNTAX VALLEY';
     const detail =
       runEnded === 'timeout'
         ? 'The whole-realm countdown reached 00:00. Your prior personal best remains safe.'
@@ -1112,30 +1134,46 @@ export function SyntaxValleyGame({
           : `You ran out of shield hearts against the ${monsterMeta.name}. Your prior personal best remains preserved.`;
 
     return (
-      <div className="border-2 border-rose-700 bg-[#180a0d] p-8 text-center space-y-4">
-        <ShieldAlert size={44} className="mx-auto text-rose-400" />
-        <h2 className="text-xl font-black text-rose-200">{title}</h2>
-        <p className="mx-auto max-w-lg text-xs leading-6 text-stone-300">{detail}</p>
-        <p className="text-xs font-mono text-amber-300">
-          Encounters Cleared: {score} / {encounters.length}
-        </p>
-        <div className="flex flex-wrap justify-center gap-3 pt-2">
-          <button
-            type="button"
-            onClick={handleRestart}
-            className="inline-flex items-center gap-2 border-2 border-amber-400 bg-amber-400 px-5 py-2.5 text-xs font-black uppercase text-amber-950 hover:bg-amber-300"
-          >
-            <RotateCcw size={14} /> Retry (New Random Run)
-          </button>
-          <button
-            type="button"
-            onClick={onExit}
-            className="inline-flex items-center gap-2 border border-stone-600 bg-stone-900 px-5 py-2.5 text-xs font-bold uppercase text-stone-200 hover:border-stone-400"
-          >
-            <LogOut size={14} /> Exit to Realms
-          </button>
+      <RealmCutsceneShell>
+        <div className="overflow-hidden rounded-sm border-2 border-rose-600/85 bg-[#18070e] shadow-[0_8px_0_#04070e]">
+          <div className="relative flex min-h-[260px] flex-col items-center justify-center bg-[#12040a] px-6 py-10 text-center">
+            <div className="absolute inset-x-3 top-3 flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 rounded-sm border border-rose-500 bg-rose-950/90 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-rose-200">
+                <ShieldAlert size={12} /> {title}
+              </span>
+            </div>
+            <ShieldAlert size={48} className="text-rose-400" />
+            <h2 className="mt-3 text-xl font-black uppercase tracking-wider text-rose-100">{title}</h2>
+            <p className="mt-2 font-mono text-xs font-bold text-amber-300">
+              Encounters Cleared: {score} / {encounters.length}
+            </p>
+          </div>
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-t-2 border-rose-800/80 bg-[#18070e] px-4 py-3.5">
+            <div className="min-w-0 flex-1">
+              <div className="text-[10px] font-black uppercase tracking-widest text-rose-400">
+                SYNTAX VALLEY · RUN SUMMARY
+              </div>
+              <p className="mt-1 text-xs sm:text-sm text-rose-100">&ldquo;{detail}&rdquo;</p>
+            </div>
+            <div className="flex shrink-0 items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={onExit}
+                className="rounded-sm border border-slate-600 bg-slate-900 px-3.5 py-2 text-xs font-black uppercase text-slate-200 hover:border-slate-400 transition"
+              >
+                Return to Hub
+              </button>
+              <button
+                type="button"
+                onClick={handleRestart}
+                className="inline-flex items-center gap-1.5 rounded-sm border border-amber-400 bg-amber-400 px-4 py-2 text-xs font-black uppercase tracking-wider text-amber-950 hover:bg-amber-300 transition shadow-[0_3px_0_#78350f]"
+              >
+                <RotateCcw size={14} /> Retry Run
+              </button>
+            </div>
+          </div>
         </div>
-      </div>
+      </RealmCutsceneShell>
     );
   }
 

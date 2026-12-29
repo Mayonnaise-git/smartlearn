@@ -894,7 +894,7 @@ export function ArrayApothecaryIntroCutscene({
         : INTRO_BEATS[0];
 
   return (
-    <div className="flex flex-col overflow-hidden rounded-sm border-2 border-indigo-500/80 bg-[#050814] shadow-[0_10px_0_#03050d]">
+    <div className="flex flex-col overflow-hidden rounded-sm border-2 border-amber-500/80 bg-[#090d18] shadow-[0_8px_0_#04070e]">
       <style>{LIBRARY_STYLES}</style>
 
       {/* Grand Library Wide Pixel-Art Stage (1280×427 = exact 3:1 aspect) */}
@@ -1030,19 +1030,19 @@ export function ArrayApothecaryIntroCutscene({
           </span>
         </div>
 
-        {/* Top-Right Skip / Hub Controls */}
+        {/* Top-Right Skip / Hub Controls matching Realm 3 */}
         <div className="absolute right-3 top-3 z-20 flex items-center gap-1.5">
           <button
             type="button"
             onClick={handleSkipImmediate}
-            className="inline-flex items-center gap-1 rounded-sm border border-amber-400/70 bg-[#070d20]/90 px-2.5 py-1 font-mono text-[10px] font-black uppercase tracking-wider text-amber-200 transition hover:bg-amber-400 hover:text-amber-950"
+            className="inline-flex items-center gap-1 rounded-sm border border-slate-600 bg-slate-900/85 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-slate-200 transition hover:border-amber-400 hover:text-amber-300"
           >
-            <FastForward size={11} /> Skip
+            <FastForward size={12} /> Skip Intro
           </button>
           <button
             type="button"
             onClick={onExit}
-            className="inline-flex items-center gap-1 rounded-sm border border-slate-500/80 bg-[#070d20]/90 px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-slate-200 transition hover:border-amber-400"
+            className="inline-flex items-center gap-1 rounded-sm border border-slate-600 bg-slate-900/85 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-200 transition hover:border-amber-400"
           >
             <LogOut size={11} /> Hub
           </button>
@@ -1066,6 +1066,51 @@ export function ArrayApothecaryIntroCutscene({
             </div>
           </div>
         )}
+      </div>
+
+      {/* Story Dialogue & Navigation Footer matching Realm 3 Official Cutscene UI */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-t-2 border-slate-700 bg-[#0d1424] px-4 py-3.5">
+        <div className="min-w-0 flex-1">
+          <div className="text-[10px] font-black uppercase tracking-widest text-amber-300">
+            {currentDialogue.speaker} · ARRAY APOTHECARY
+          </div>
+          <p className="mt-1 text-xs sm:text-sm leading-relaxed text-slate-100">
+            &ldquo;{currentDialogue.text}&rdquo;
+          </p>
+        </div>
+
+        <div className="flex shrink-0 items-center justify-end gap-2">
+          <div className="mr-2 flex items-center gap-1.5">
+            {['brief_0', 'brief_1', 'depart'].map((stepKey) => (
+              <span
+                key={stepKey}
+                className={`h-2 w-5 rounded-sm transition ${
+                  phase === stepKey || (phase === 'walk_in' && stepKey === 'brief_0')
+                    ? 'bg-amber-400'
+                    : 'bg-slate-700'
+                }`}
+              />
+            ))}
+          </div>
+          {phase === 'brief_0' || phase === 'walk_in' ? (
+            <button
+              type="button"
+              onClick={handleAdvance}
+              className="inline-flex items-center gap-1.5 rounded-sm border border-amber-400 bg-amber-400 px-4 py-2 text-xs font-black uppercase tracking-wider text-amber-950 hover:bg-amber-300 transition"
+            >
+              Next <ChevronRight size={14} />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleRaiseBaton}
+              disabled={countIn !== null}
+              className="inline-flex items-center gap-1.5 rounded-sm border border-emerald-400 bg-emerald-400 px-4 py-2 text-xs font-black uppercase tracking-wider text-emerald-950 hover:bg-emerald-300 transition shadow-[0_3px_0_#065f46] disabled:opacity-60"
+            >
+              <Play size={13} className="fill-emerald-950" /> Enter Organ Room
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -1125,7 +1170,7 @@ export function ArrayApothecaryVictoryCutscene({
     accuracyPct >= 90 ? 'MAESTRO' : accuracyPct >= 75 ? 'VIRTUOSO' : 'HARMONIST';
 
   return (
-    <div className="flex flex-col overflow-hidden rounded-sm border-2 border-amber-400/90 bg-[#050814] shadow-[0_10px_0_#040712]">
+    <div className="flex flex-col overflow-hidden rounded-sm border-2 border-emerald-500/80 bg-[#071a16] shadow-[0_8px_0_#04070e]">
       <style>{LIBRARY_STYLES}</style>
       <div className="relative overflow-hidden">
         <ApothecaryCutsceneStage
@@ -1224,19 +1269,31 @@ export function ArrayApothecaryVictoryCutscene({
         </div>
       </div>
 
-      {/* Bottom Chant / Celebration Caption Bar while the Eden Wave unfolds */}
+      {/* Bottom Chant / Celebration Caption Bar matching Realm 3 Victory Footer */}
       {!showCard && (
-        <div className="border-t-2 border-amber-400/55 bg-[#071022] px-4 py-3 text-center">
-          <div className="font-mono text-[10px] font-black uppercase tracking-widest text-emerald-300">
-            {purified
-              ? 'EDEN PURIFICATION COMPLETE'
-              : `CHANTING THE ARRAY SYMPHONY (${chantIdx + 1}/3)`}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-t-2 border-emerald-700/70 bg-[#071a16] px-4 py-3.5">
+          <div className="min-w-0 flex-1">
+            <div className="text-[10px] font-black uppercase tracking-widest text-emerald-300">
+              {purified
+                ? 'GRAND ARCHIVIST · EDEN PURIFICATION COMPLETE'
+                : `CHANTING THE ARRAY SYMPHONY (${chantIdx + 1}/3)`}
+            </div>
+            <p className={`mt-1 text-xs sm:text-sm ${purified ? 'text-emerald-50' : 'font-mono text-amber-100'}`}>
+              {purified
+                ? '“Magnificent! Not a single index out of place — the Conservatory sings in Eden again!”'
+                : ARRAY_CHANT_LINES[chantIdx]}
+            </p>
           </div>
-          <p className="mt-1 font-mono text-xs text-amber-100">
-            {purified
-              ? 'Grand Archivist: "Magnificent! Not a single index out of place — the Conservatory sings in Eden again!"'
-              : ARRAY_CHANT_LINES[chantIdx]}
-          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setPurified(true);
+              setShowCard(true);
+            }}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-sm border border-amber-400 bg-amber-400 px-4 py-2 text-xs font-black uppercase tracking-wider text-amber-950 hover:bg-amber-300 transition shadow-[0_3px_0_#78350f]"
+          >
+            Claim Victory Rewards
+          </button>
         </div>
       )}
     </div>
@@ -1359,9 +1416,7 @@ export function ArrayApothecaryDefeatCutscene({
 
   return (
     <div
-      className={`flex flex-col overflow-hidden rounded-sm border-2 ${
-        phase === 'shout' ? 'border-rose-500/95' : 'border-indigo-400/75'
-      } bg-[#050814] shadow-[0_10px_0_#040712] transition-colors duration-300`}
+      className="flex flex-col overflow-hidden rounded-sm border-2 border-rose-600/85 bg-[#18070e] shadow-[0_8px_0_#04070e] transition-colors duration-300"
     >
       <style>{LIBRARY_STYLES}</style>
 
@@ -1536,47 +1591,42 @@ export function ArrayApothecaryDefeatCutscene({
         )}
       </div>
 
-      {/* Slim Bottom Stats & Action Bar once the Archivist sighs */}
-      {showControls && (
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-t-2 border-indigo-500/50 bg-[#080d20] px-4 py-3">
-          <div className="flex items-center gap-2.5">
-            <img
-              src="/images/array-apothecary/emblem-fork.webp"
-              alt="Cracked Brass Tuning Fork"
-              className="h-11 w-10 shrink-0 object-contain drop-shadow-[0_0_10px_rgba(129,140,248,0.6)]"
-            />
-            <div className="flex items-center gap-2">
-              <div className="rounded-sm border border-indigo-500/45 bg-[#040714]/90 px-3 py-1.5 text-center">
-                <div className="text-sm font-black text-sky-300">
-                  {correctCount}/{totalEncounters}
-                </div>
-                <div className="text-[9px] font-bold uppercase text-slate-400">Solved</div>
-              </div>
-              <div className="rounded-sm border border-indigo-500/45 bg-[#040714]/90 px-3 py-1.5 text-center">
-                <div className="text-sm font-black text-amber-300">{bestStreak}</div>
-                <div className="text-[9px] font-bold uppercase text-slate-400">Best Streak</div>
-              </div>
-            </div>
+      {/* Bottom Defeat Dialogue & Action Bar matching Realm 3 Defeat UI */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-t-2 border-rose-800/80 bg-[#18070e] px-4 py-3.5">
+        <div className="min-w-0 flex-1">
+          <div className="text-[10px] font-black uppercase tracking-widest text-rose-400">
+            {phase === 'shout'
+              ? 'GRAND ARCHIVIST · FURIOUS'
+              : showControls
+                ? `GRAND ARCHIVIST · SOLVED ${correctCount}/${totalEncounters} · STREAK ${bestStreak}`
+                : 'ARRAY APOTHECARY · ORGAN DISCORDANT'}
           </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={onRestart}
-              className="inline-flex items-center gap-1.5 rounded-sm border-2 border-amber-300 bg-amber-400 px-4 py-2 text-xs font-black uppercase tracking-wider text-amber-950 shadow-[0_3px_0_#78350f] transition hover:bg-amber-300"
-            >
-              <RotateCcw size={13} /> Retune Organ
-            </button>
-            <button
-              type="button"
-              onClick={onExit}
-              className="inline-flex items-center gap-1.5 rounded-sm border border-slate-500 bg-slate-900/90 px-4 py-2 text-xs font-bold uppercase tracking-wider text-slate-200 transition hover:border-amber-400"
-            >
-              <LogOut size={13} /> Return to Hub
-            </button>
-          </div>
+          <p className="mt-1 text-xs sm:text-sm text-rose-100">
+            {phase === 'shout'
+              ? '“YOU BROKE WHAT?! I LITERALLY TOLD YOU NOT TO BREAK IT!!”'
+              : showControls
+                ? '“*Sigh…* Three centuries of C++ arrays… reduced to discordant brass. Go back in there and retune it before the Dean hears!”'
+                : '“Um… Grand Archivist? The Potion-Organ hit a few wrong indices…”'}
+          </p>
         </div>
-      )}
+
+        <div className="flex shrink-0 items-center justify-end gap-2">
+          <button
+            type="button"
+            onClick={onExit}
+            className="rounded-sm border border-slate-600 bg-slate-900 px-3.5 py-2 text-xs font-black uppercase text-slate-200 hover:border-slate-400 transition"
+          >
+            Return to Hub
+          </button>
+          <button
+            type="button"
+            onClick={onRestart}
+            className="inline-flex items-center gap-1.5 rounded-sm border border-amber-400 bg-amber-400 px-4 py-2 text-xs font-black uppercase tracking-wider text-amber-950 hover:bg-amber-300 transition shadow-[0_3px_0_#78350f]"
+          >
+            <RotateCcw size={14} /> Retune Organ
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
