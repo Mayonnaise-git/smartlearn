@@ -58,46 +58,45 @@ interface AzragothBossGameProps {
 
 /**
  * Grounded ">" 5-character formation on the 1820x560 gothic cathedral stone floor
- * with natural 2.5D camera-distance depth scaling (smaller in back, larger in foreground)
- * and non-overlapping per-slot answer plaque anchors:
- * - Slot 0 (Top Wing, back-left, farthest): smallest
+ * (walkable floor tiles span y = 60%..100% in 1-point perspective):
+ * - Slot 0 (Top Wing, back-left, farthest from camera): smallest, feet on back floor tiles
  * - Slot 1 (Upper Flank, mid-back): medium-small
  * - Leader (Center Tip of ">", mid-depth): standard
  * - Slot 2 (Lower Flank, mid-front): medium-large
- * - Slot 3 (Bottom Wing, front-left, closest): largest
+ * - Slot 3 (Bottom Wing, front-left, closest to camera): largest, feet on foreground floor tiles
  */
 const COMPANION_FORMATION_SLOTS = [
   {
     leftPct: 11,
-    topPct: 51.5,
-    depthScale: 0.76,
+    topPct: 65,
+    depthScale: 0.72,
     zIndex: 20,
     slotLabel: 'TOP WING',
     keyHint: '1',
     plaquePos: 'above' as const,
   },
   {
-    leftPct: 21.5,
-    topPct: 60.5,
-    depthScale: 0.88,
+    leftPct: 22,
+    topPct: 72.5,
+    depthScale: 0.85,
     zIndex: 22,
     slotLabel: 'UPPER FLANK',
     keyHint: '2',
     plaquePos: 'right-up' as const,
   },
   {
-    leftPct: 21.5,
-    topPct: 79.5,
-    depthScale: 1.08,
+    leftPct: 22,
+    topPct: 87.5,
+    depthScale: 1.1,
     zIndex: 26,
     slotLabel: 'LOWER FLANK',
     keyHint: '3',
     plaquePos: 'right-down' as const,
   },
   {
-    leftPct: 10.5,
-    topPct: 88.5,
-    depthScale: 1.22,
+    leftPct: 10,
+    topPct: 95,
+    depthScale: 1.24,
     zIndex: 28,
     slotLabel: 'BOTTOM WING',
     keyHint: '4',
@@ -105,13 +104,13 @@ const COMPANION_FORMATION_SLOTS = [
   },
 ] as const;
 
-const LEADER_FORMATION_POS = { leftPct: 30.5, topPct: 70, depthScale: 1.0, zIndex: 24 };
+const LEADER_FORMATION_POS = { leftPct: 32, topPct: 80, depthScale: 0.98, zIndex: 24 };
 
 const LOCKED_VOID_COMPANIONS = [
-  { id: 'void-1', name: '??? · Void Blade', weaponLabel: 'Void Sword', silhouette: '/images/boss-fight/companions/c-10-idle.webp' },
-  { id: 'void-2', name: '??? · Rift Weaver', weaponLabel: 'Void Staff', silhouette: '/images/boss-fight/companions/c-11-idle.webp' },
-  { id: 'void-3', name: '??? · Eclipse Archer', weaponLabel: 'Void Bow', silhouette: '/images/boss-fight/companions/c-12-idle.webp' },
-  { id: 'void-4', name: '??? · Abyssal Breaker', weaponLabel: 'Void Hammer', silhouette: '/images/boss-fight/companions/c-14-idle.webp' },
+  { id: 'void-1', name: '??? · Void Blade', weaponLabel: 'Void Sword', silhouette: '/images/boss-fight/companions/c-10-idle.png' },
+  { id: 'void-2', name: '??? · Rift Weaver', weaponLabel: 'Void Staff', silhouette: '/images/boss-fight/companions/c-11-idle.png' },
+  { id: 'void-3', name: '??? · Eclipse Archer', weaponLabel: 'Void Bow', silhouette: '/images/boss-fight/companions/c-12-idle.png' },
+  { id: 'void-4', name: '??? · Abyssal Breaker', weaponLabel: 'Void Hammer', silhouette: '/images/boss-fight/companions/c-14-idle.png' },
 ] as const;
 
 function getSquadSynergyTitle(party: BossCompanion[]): { title: string; subtitle: string } {
@@ -170,8 +169,8 @@ const MAX_PARTY_HP = 15;
 const TOTAL_EXAM_QUESTIONS = 50;
 
 /**
- * Weapon hold offset relative to each companion sprite so the runed Realm 4 weapon
- * sits naturally in their hand in both idle and attack poses.
+ * Realistic weapon grip anchoring: pivots each weapon directly at its hilt/grip
+ * and places it onto the companion's front hand in both idle and attack poses.
  */
 function getWeaponHoldStyle(
   weaponClass: BossWeaponClass,
@@ -180,38 +179,43 @@ function getWeaponHoldStyle(
   switch (weaponClass) {
     case 'sword':
       return {
-        right: isAttacking ? '-46%' : '-30%',
-        top: isAttacking ? '24%' : '34%',
-        width: '88%',
-        transform: isAttacking ? 'rotate(-16deg) scale(1.12)' : 'rotate(-26deg)',
+        left: isAttacking ? '66%' : '56%',
+        top: isAttacking ? '44%' : '58%',
+        width: '78%',
+        transformOrigin: '18% 52%',
+        transform: isAttacking ? 'rotate(12deg) scale(1.12)' : 'rotate(-42deg)',
       };
     case 'staff':
       return {
-        right: isAttacking ? '-42%' : '-28%',
-        top: isAttacking ? '14%' : '22%',
-        width: '92%',
-        transform: isAttacking ? 'rotate(-10deg) scale(1.1)' : 'rotate(-62deg)',
+        left: isAttacking ? '60%' : '46%',
+        top: isAttacking ? '38%' : '52%',
+        width: '86%',
+        transformOrigin: '42% 50%',
+        transform: isAttacking ? 'rotate(-22deg) scale(1.08)' : 'rotate(-78deg)',
       };
     case 'bow':
       return {
-        right: isAttacking ? '-32%' : '-20%',
-        top: isAttacking ? '22%' : '28%',
-        width: '84%',
-        transform: isAttacking ? 'rotate(90deg) scale(1.08)' : 'rotate(74deg)',
+        left: isAttacking ? '56%' : '44%',
+        top: isAttacking ? '42%' : '48%',
+        width: '72%',
+        transformOrigin: '50% 50%',
+        transform: isAttacking ? 'rotate(90deg) scale(1.08)' : 'rotate(82deg)',
       };
     case 'dagger':
       return {
-        right: isAttacking ? '-34%' : '-20%',
-        top: isAttacking ? '34%' : '42%',
-        width: '66%',
-        transform: isAttacking ? 'rotate(6deg) scale(1.12)' : 'rotate(-18deg)',
+        left: isAttacking ? '68%' : '58%',
+        top: isAttacking ? '48%' : '62%',
+        width: '48%',
+        transformOrigin: '20% 52%',
+        transform: isAttacking ? 'rotate(8deg) scale(1.14)' : 'rotate(-26deg)',
       };
     case 'axe':
       return {
-        right: isAttacking ? '-48%' : '-32%',
-        top: isAttacking ? '22%' : '26%',
-        width: '94%',
-        transform: isAttacking ? 'rotate(24deg) scale(1.14)' : 'rotate(-36deg)',
+        left: isAttacking ? '64%' : '52%',
+        top: isAttacking ? '44%' : '54%',
+        width: '82%',
+        transformOrigin: '22% 52%',
+        transform: isAttacking ? 'rotate(24deg) scale(1.14)' : 'rotate(-54deg)',
       };
   }
 }
@@ -1161,17 +1165,42 @@ export function AzragothBossGame({
                 }}
               />
 
-              {/* Mid-Battle Boss Phase Transition Banner */}
-              {phaseBanner && phase === 'battle' && (
-                <div className="pointer-events-none absolute inset-x-0 top-[20%] z-45 flex justify-center">
-                  <div className="border-y-2 border-rose-400/90 bg-black/85 px-8 py-2 text-center shadow-[0_0_32px_rgba(244,63,94,0.65)]">
+              {/* Mid-Battle Boss Phase Transition Banner & Sovereign Overdrive Flash Banner */}
+              {(phaseBanner || overdriveActive) && phase === 'battle' && (
+                <div className="pointer-events-none absolute inset-x-0 top-[18%] z-45 flex justify-center">
+                  <div
+                    className={`border-y-2 bg-black/88 px-8 py-2 text-center ${
+                      overdriveActive
+                        ? 'border-amber-300 shadow-[0_0_36px_rgba(251,191,36,0.8)]'
+                        : 'border-rose-400/90 shadow-[0_0_32px_rgba(244,63,94,0.65)]'
+                    }`}
+                  >
                     <div className="text-[9px] font-black uppercase tracking-[0.28em] text-amber-300">
-                      AZRAGOTH, THE PRIMORDIAL DECAY
+                      {overdriveActive ? '5-STREAK CHAIN ATTACK · +1 PARTY HP' : 'AZRAGOTH, THE PRIMORDIAL DECAY'}
                     </div>
-                    <div className="text-sm sm:text-base font-black uppercase tracking-[0.2em] text-rose-100">
-                      {phaseBanner}
+                    <div
+                      className={`text-sm sm:text-base font-black uppercase tracking-[0.2em] ${
+                        overdriveActive ? 'text-amber-100' : 'text-rose-100'
+                      }`}
+                    >
+                      {overdriveActive ? '⚡ SOVEREIGN OVERDRIVE! ⚡' : phaseBanner}
                     </div>
                   </div>
+                </div>
+              )}
+
+              {/* Wrong-Answer Study Pause Floating Continue Banner inside Stage */}
+              {wrongStudyPause && phase === 'battle' && (
+                <div className="absolute inset-x-0 bottom-3 z-45 flex justify-center px-3">
+                  <button
+                    type="button"
+                    onClick={continueAfterWrongPause}
+                    className="inline-flex items-center gap-2 border-2 border-amber-300 bg-[#1a0b12]/95 px-5 py-2 text-xs font-black uppercase tracking-wider text-amber-200 shadow-[0_4px_0_#000,0_0_24px_rgba(251,191,36,0.55)] hover:bg-amber-400 hover:text-amber-950 active:translate-y-0.5"
+                  >
+                    <Shield size={14} className="text-rose-400" />
+                    Review Explanation Below &mdash; Press Space or Click to Continue
+                    <ChevronRight size={14} />
+                  </button>
                 </div>
               )}
 
@@ -1327,12 +1356,12 @@ export function AzragothBossGame({
                 // Non-overlapping per-slot answer plaque anchor classes
                 const plaqueAnchorClass =
                   pos.plaquePos === 'above'
-                    ? 'bottom-[calc(100%+6px)] left-0 w-[205px] sm:w-[235px]'
+                    ? 'bottom-[calc(100%+4px)] left-[-10px] w-[170px] sm:w-[195px]'
                     : pos.plaquePos === 'above-left'
-                      ? 'bottom-[calc(100%+8px)] left-[-14px] w-[195px] sm:w-[220px]'
+                      ? 'bottom-[calc(100%+6px)] left-[-18px] w-[150px] sm:w-[168px]'
                       : pos.plaquePos === 'right-up'
-                        ? 'left-[calc(100%+10px)] top-[-12px] w-[205px] sm:w-[240px]'
-                        : 'left-[calc(100%+10px)] top-[8px] w-[205px] sm:w-[240px]';
+                        ? 'bottom-[calc(100%+2px)] left-[28%] w-[180px] sm:w-[210px]'
+                        : 'left-[calc(100%+12px)] bottom-[8%] w-[185px] sm:w-[215px]';
 
                 return (
                   <button
