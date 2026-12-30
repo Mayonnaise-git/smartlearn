@@ -1438,8 +1438,12 @@ export function AzragothBossGame({
                 );
                 const charHeightPct =
                   STANDARD_HUMANOID_HEIGHT_PCT * pos.depthScale * build.heightMult;
+                const visibleRatio =
+                  animConfig?.animations.wielding_idle?.visibleHeightRatio ??
+                  animConfig?.animations.attack?.visibleHeightRatio ??
+                  ACTION_SHEET_VISIBLE_HEIGHT_RATIO;
                 const containerHeightPct = hasAnimatedSheet
-                  ? charHeightPct / ACTION_SHEET_VISIBLE_HEIGHT_RATIO
+                  ? charHeightPct / visibleRatio
                   : charHeightPct;
                 const isHovered = hoveredSlot === slotIdx && !animLock && !wrongStudyPause && phase === 'battle';
                 const isAttacking = attackingSlot === slotIdx || overdriveActive;

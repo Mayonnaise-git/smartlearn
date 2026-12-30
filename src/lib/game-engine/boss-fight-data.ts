@@ -24,8 +24,9 @@ export interface BossCompanion {
   badgeClass: string;
 }
 
-/** Companion IDs that have full 4x8 class-animated sprite sheets under public/images/boss-fight/companions/sheets/ */
-const ANIMATED_COMPANION_SHEET_IDS = new Set<number>([0, 1, 2, 3, 4]);
+/** Companion IDs that have full 5-category animated sprite sheets under public/images/boss-fight/companions/sheets/ */
+const ANIMATED_COMPANION_SHEET_IDS = new Set<number>([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 17]);
+const COMBINED_5X8_SHEET_IDS = new Set<number>([5, 6, 7, 8, 9, 10, 11, 12, 17]);
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
@@ -93,12 +94,16 @@ function makeCompanion(
     idleSprite: `/images/boss-fight/companions/c-${k}-idle.png`,
     attackSprite: `/images/boss-fight/companions/c-${k}-attack.png`,
     weaponSprite: `/images/boss-fight/weapons/w-${k}.png`,
-    spriteSheet: ANIMATED_COMPANION_SHEET_IDS.has(id)
-      ? `/images/boss-fight/companions/sheets/c-${k}-sheet.webp`
-      : undefined,
-    idleSheet: ANIMATED_COMPANION_SHEET_IDS.has(id)
-      ? `/images/boss-fight/companions/sheets/c-${k}-idle-sheet.webp`
-      : undefined,
+    spriteSheet: COMBINED_5X8_SHEET_IDS.has(id)
+      ? `/images/boss-fight/companions/sheets/c-${k}-5x8.webp`
+      : ANIMATED_COMPANION_SHEET_IDS.has(id)
+        ? `/images/boss-fight/companions/sheets/c-${k}-sheet.webp`
+        : undefined,
+    idleSheet: COMBINED_5X8_SHEET_IDS.has(id)
+      ? `/images/boss-fight/companions/sheets/c-${k}-5x8.webp`
+      : ANIMATED_COMPANION_SHEET_IDS.has(id)
+        ? `/images/boss-fight/companions/sheets/c-${k}-idle-sheet.webp`
+        : undefined,
     vfxPatterns: [
       `/images/boss-fight/vfx/weapons/vfx-${k}-p1.png`,
       `/images/boss-fight/vfx/weapons/vfx-${k}-p2.png`,

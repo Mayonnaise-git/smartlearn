@@ -102,6 +102,15 @@ export interface WeaponAttachmentConfig {
   dualWield: boolean;
 }
 
+export interface CompanionRetargetingMeta {
+  /** Master companion ID (0..4) whose weapon-class motion profile & pose template this companion shares */
+  masterSourceId: number;
+  /** 'master' = original c-00..c-04 reference, 'retargeted' = character-specific 5x8 sheet retargeted from master, 'static_fallback' = awaiting character-specific sheet */
+  mode: 'master' | 'retargeted' | 'static_fallback';
+  /** Weapon class whose shared motion timing, choreography, and frame sequencing are reused */
+  sharedMotionClass: BossWeaponClass;
+}
+
 export interface CompanionAnimationConfig {
   characterId: number;
   slug: string;
@@ -118,6 +127,8 @@ export interface CompanionAnimationConfig {
   animations: Partial<Record<CompanionAnimCategory, SpriteSheetTrack>>;
   weaponAttachment: WeaponAttachmentConfig;
   classProfile: WeaponClassBehaviorProfile;
+  /** Hybrid Animation Retargeting metadata separating shared motion from individual character artwork */
+  retargeting: CompanionRetargetingMeta;
 }
 
 export interface CompanionValidationIssue {
@@ -407,14 +418,30 @@ registerWeaponClassProfile(
 );
 
 /**
+ * Master animation reference ID per weapon class (c-00 through c-04).
+ * All companions in a class share their master's motion timing, frame sequencing,
+ * and choreography while using their own character-specific artwork.
+ */
+export const MASTER_SOURCE_BY_CLASS: Record<BossWeaponClass, number> = {
+  sword: 0,
+  staff: 1,
+  bow: 2,
+  dagger: 3,
+  axe: 4,
+};
+
+/**
  * Character-specific animation sheet asset manifest.
- * ONLY companions with actual character-specific generated sheets are listed here.
+ * ONLY companions with actual character-specific generated/retargeted sheets are listed here.
  * Never substitute another companion's sprite sheet for a missing character!
  *
- * To activate Dread (c-05..c-09), Blight (c-10..c-14), Eden (c-15..c-19), or future companions:
- * simply add their entry here (either combinedSheet5x8 or actionSheet4x8 + idleSheet1x8).
+ * - c-00..c-04 (Dusk): Master 4x8 + 1x8 reference sheets
+ * - c-05..c-09 (Dread): Retargeted 5x8 (160x160) character-specific sheets (5/5 complete)
+ * - c-10..c-12 (Blight): Retargeted 5x8 (160x160) character-specific sheets (3/5 complete; c-13, c-14 queued)
+ * - c-17 (Eden): Retargeted 5x8 (160x160) character-specific sheet (1/5 complete; c-15, c-16, c-18, c-19 queued)
  */
 const COMPANION_SHEET_MANIFEST: Record<number, CompanionSheetAssetSpec> = {
+  // ── DUSK TIER (Master Animation References c-00..c-04) ──
   0: {
     actionSheet4x8: { src: '/images/boss-fight/companions/sheets/c-00-sheet.webp', frameWidth: 176, frameHeight: 176 },
     idleSheet1x8: { src: '/images/boss-fight/companions/sheets/c-00-idle-sheet.webp', frameWidth: 160, frameHeight: 160 },
@@ -435,6 +462,21 @@ const COMPANION_SHEET_MANIFEST: Record<number, CompanionSheetAssetSpec> = {
     actionSheet4x8: { src: '/images/boss-fight/companions/sheets/c-04-sheet.webp', frameWidth: 176, frameHeight: 176 },
     idleSheet1x8: { src: '/images/boss-fight/companions/sheets/c-04-idle-sheet.webp', frameWidth: 160, frameHeight: 160 },
   },
+
+  // ── DREAD TIER (Retargeted 5x8 Sheets c-05..c-09 — 5/5 Complete) ──
+  5: { combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-05-5x8.webp', frameWidth: 160, frameHeight: 160 } },
+  6: { combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-06-5x8.webp', frameWidth: 160, frameHeight: 160 } },
+  7: { combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-07-5x8.webp', frameWidth: 160, frameHeight: 160 } },
+  8: { combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-08-5x8.webp', frameWidth: 160, frameHeight: 160 } },
+  9: { combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-09-5x8.webp', frameWidth: 160, frameHeight: 160 } },
+
+  // ── BLIGHT TIER (Retargeted 5x8 Sheets c-10..c-12) ──
+  10: { combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-10-5x8.webp', frameWidth: 160, frameHeight: 160 } },
+  11: { combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-11-5x8.webp', frameWidth: 160, frameHeight: 160 } },
+  12: { combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-12-5x8.webp', frameWidth: 160, frameHeight: 160 } },
+
+  // ── EDEN TIER (Retargeted 5x8 Sheet c-17) ──
+  17: { combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-17-5x8.webp', frameWidth: 160, frameHeight: 160 } },
 };
 
 function buildTracksFromAssetSpec(
@@ -538,6 +580,13 @@ export function registerCompanionAnimation(
   const animations = buildTracksFromAssetSpec(sheetSpec, profile);
   const hasAllFive = REQUIRED_ANIM_CATEGORIES.every((cat) => Boolean(animations[cat]));
 
+  const masterSourceId = MASTER_SOURCE_BY_CLASS[companion.weaponClass];
+  const retargetMode: CompanionRetargetingMeta['mode'] = !hasAllFive
+    ? 'static_fallback'
+    : companion.id === masterSourceId
+      ? 'master'
+      : 'retargeted';
+
   const config: CompanionAnimationConfig = {
     characterId: companion.id,
     slug,
@@ -558,6 +607,11 @@ export function registerCompanionAnimation(
       dualWield: profile.dualWield,
     },
     classProfile: profile,
+    retargeting: {
+      masterSourceId,
+      mode: retargetMode,
+      sharedMotionClass: companion.weaponClass,
+    },
   };
 
   companionRegistry.set(companion.id, config);
@@ -592,10 +646,7 @@ export function validateCompanionAnimationConfig(
     const track = config.animations[cat];
     if (!track) {
       missingCategories.push(cat);
-      const expectedPath =
-        cat === 'wielding_idle'
-          ? `/images/boss-fight/companions/sheets/${config.slug}-idle-sheet.webp`
-          : `/images/boss-fight/companions/sheets/${config.slug}-sheet.webp`;
+      const expectedPath = `/images/boss-fight/companions/sheets/${config.slug}-5x8.webp`;
       if (!expectedAssets.includes(expectedPath)) {
         expectedAssets.push(expectedPath);
       }
