@@ -63,7 +63,7 @@ import {
 import { LoopingLabyrinthGame } from '@/components/game/LoopingLabyrinthGame';
 import { FunctionForgeGame } from '@/components/game/FunctionForgeGame';
 import { ArrayApothecaryGame } from '@/components/game/ArrayApothecaryGame';
-import { AzragothBossGame } from '@/components/game/AzragothBossGame';
+import { AzragothBossGame, type AzragothBossResult } from '@/components/game/AzragothBossGame';
 import { recordLogicGateTelemetry } from '@/lib/game-engine/logic-gate-telemetry';
 import { EntrancePassGame } from '@/components/game/EntrancePassGame';
 import {
@@ -219,6 +219,46 @@ export default function GameRealmPage() {
     cloCode: string;
   } | null>(null);
   const [activeBossFight, setActiveBossFight] = useState(false);
+  const [bossRecord, setBossRecord] = useState<{
+    conquered: boolean;
+    bestScore: number;
+    bestStreak: number;
+    attempts: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const storageKey = `smartlearn_boss_azragoth_record_v1_${profile?.id || 'guest'}`;
+      const raw = window.localStorage.getItem(storageKey);
+      if (raw) {
+        setBossRecord(JSON.parse(raw));
+      }
+    } catch {
+      // Ignore storage read errors
+    }
+  }, [profile?.id]);
+
+  const handleBossComplete = useCallback(
+    (result: AzragothBossResult) => {
+      setBossRecord((prev) => {
+        const next = {
+          conquered: Boolean(prev?.conquered || result.defeatedBoss),
+          bestScore: Math.max(prev?.bestScore ?? 0, result.score),
+          bestStreak: Math.max(prev?.bestStreak ?? 0, result.bestStreak),
+          attempts: (prev?.attempts ?? 0) + 1,
+        };
+        try {
+          const storageKey = `smartlearn_boss_azragoth_record_v1_${profile?.id || 'guest'}`;
+          window.localStorage.setItem(storageKey, JSON.stringify(next));
+        } catch {
+          // Ignore storage write errors
+        }
+        return next;
+      });
+    },
+    [profile?.id]
+  );
   const [entrancePassByTopic, setEntrancePassByTopic] = useState<Record<string, EntrancePassResult>>({});
   const [entrancePassModes, setEntrancePassModes] = useState<Record<Cp1TopicId, RealmAccessMode>>(
     DEFAULT_ENTRANCE_PASS_MODES
@@ -984,6 +1024,7 @@ export default function GameRealmPage() {
           characterConfig={characterConfig}
           characterReady={characterReady}
           studentName={profile?.display_name || 'Adventurer'}
+          onComplete={handleBossComplete}
           onExit={() => setActiveBossFight(false)}
         />
       ) : activeEntrancePass && profile?.id ? (
@@ -1215,7 +1256,12 @@ export default function GameRealmPage() {
                       </div>
 
                       {/* Top-right Boss Fight Badge */}
-                      <div className="absolute right-3 top-2.5 z-10">
+                      <div className="absolute right-3 top-2.5 z-10 flex items-center gap-1.5">
+                        {bossRecord?.conquered && (
+                          <span className="inline-flex items-center gap-1 border border-amber-400 bg-amber-950/90 px-2 py-0.5 text-[8px] font-black uppercase tracking-wider text-amber-200 shadow-[0_0_10px_rgba(251,191,36,0.45)]">
+                            <Trophy size={10} className="text-amber-300" /> CONQUERED · {bossRecord.bestScore}%
+                          </span>
+                        )}
                         <span className="inline-flex items-center gap-1 border border-rose-400/80 bg-rose-950/90 px-2 py-0.5 text-[8px] font-black uppercase tracking-wider text-rose-200">
                           <Flame size={10} className="text-rose-400" /> BOSS FIGHT
                         </span>
@@ -1264,11 +1310,18 @@ export default function GameRealmPage() {
                           ULTIMATE BOSS REALM &middot; CONQUER TO CLAIM THE SOVEREIGN CROWN
                         </div>
 
-                        <div className="mb-2.5 flex h-7 items-center gap-2 overflow-hidden rounded border border-rose-800/60 bg-rose-950/35 px-2 text-[9px] text-rose-200">
-                          <Swords size={11} className="shrink-0 text-amber-300" />
-                          <span className="truncate font-bold">
-                            Relic: Sovereign C++ Boss Crest
+                        <div className="mb-2.5 flex h-7 items-center justify-between gap-2 overflow-hidden rounded border border-rose-800/60 bg-rose-950/35 px-2 text-[9px] text-rose-200">
+                          <span className="inline-flex min-w-0 items-center gap-1.5 truncate font-bold">
+                            <Swords size={11} className="shrink-0 text-amber-300" />
+                            <span className="truncate">
+                              Relic: Sovereign C++ Boss Crest {bossRecord?.conquered ? '· CLAIMED' : ''}
+                            </span>
                           </span>
+                          {bossRecord && (
+                            <span className="shrink-0 font-mono text-[8.5px] text-amber-300">
+                              Best: {bossRecord.bestScore}% · {bossRecord.bestStreak}x Streak
+                            </span>
+                          )}
                         </div>
 
                         <button

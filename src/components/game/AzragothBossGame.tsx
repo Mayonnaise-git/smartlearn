@@ -3,9 +3,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
+  ChevronRight,
   Crown,
   Flame,
   Heart,
+  Lock,
   LogOut,
   RotateCcw,
   Shield,
@@ -41,6 +43,7 @@ export interface AzragothBossResult {
   score: number;
   correctCount: number;
   totalQuestions: number;
+  bestStreak: number;
   defeatedBoss: boolean;
   accuracy: number;
 }
@@ -54,21 +57,114 @@ interface AzragothBossGameProps {
 }
 
 /**
- * Exact ">" 5-character formation coordinates on the 1820x560 gothic cathedral floor:
- * - Slot 0 (Top Wing): Companion 1
- * - Slot 1 (Upper Mid): Companion 2
- * - Leader (Center Tip of ">"): Adventurer
- * - Slot 2 (Lower Mid): Companion 3
- * - Slot 3 (Bottom Wing): Companion 4
+ * Grounded ">" 5-character formation on the 1820x560 gothic cathedral stone floor
+ * with natural 2.5D camera-distance depth scaling (smaller in back, larger in foreground)
+ * and non-overlapping per-slot answer plaque anchors:
+ * - Slot 0 (Top Wing, back-left, farthest): smallest
+ * - Slot 1 (Upper Flank, mid-back): medium-small
+ * - Leader (Center Tip of ">", mid-depth): standard
+ * - Slot 2 (Lower Flank, mid-front): medium-large
+ * - Slot 3 (Bottom Wing, front-left, closest): largest
  */
 const COMPANION_FORMATION_SLOTS = [
-  { leftPct: 10.5, topPct: 33, zIndex: 21, slotLabel: 'TOP WING', keyHint: '1' },
-  { leftPct: 19.5, topPct: 45, zIndex: 23, slotLabel: 'UPPER FLANK', keyHint: '2' },
-  { leftPct: 19.5, topPct: 68, zIndex: 25, slotLabel: 'LOWER FLANK', keyHint: '3' },
-  { leftPct: 10.5, topPct: 80, zIndex: 27, slotLabel: 'BOTTOM WING', keyHint: '4' },
+  {
+    leftPct: 11,
+    topPct: 51.5,
+    depthScale: 0.76,
+    zIndex: 20,
+    slotLabel: 'TOP WING',
+    keyHint: '1',
+    plaquePos: 'above' as const,
+  },
+  {
+    leftPct: 21.5,
+    topPct: 60.5,
+    depthScale: 0.88,
+    zIndex: 22,
+    slotLabel: 'UPPER FLANK',
+    keyHint: '2',
+    plaquePos: 'right-up' as const,
+  },
+  {
+    leftPct: 21.5,
+    topPct: 79.5,
+    depthScale: 1.08,
+    zIndex: 26,
+    slotLabel: 'LOWER FLANK',
+    keyHint: '3',
+    plaquePos: 'right-down' as const,
+  },
+  {
+    leftPct: 10.5,
+    topPct: 88.5,
+    depthScale: 1.22,
+    zIndex: 28,
+    slotLabel: 'BOTTOM WING',
+    keyHint: '4',
+    plaquePos: 'above-left' as const,
+  },
 ] as const;
 
-const LEADER_FORMATION_POS = { leftPct: 28.5, topPct: 56.5, zIndex: 24 };
+const LEADER_FORMATION_POS = { leftPct: 30.5, topPct: 70, depthScale: 1.0, zIndex: 24 };
+
+const LOCKED_VOID_COMPANIONS = [
+  { id: 'void-1', name: '??? · Void Blade', weaponLabel: 'Void Sword', silhouette: '/images/boss-fight/companions/c-10-idle.webp' },
+  { id: 'void-2', name: '??? · Rift Weaver', weaponLabel: 'Void Staff', silhouette: '/images/boss-fight/companions/c-11-idle.webp' },
+  { id: 'void-3', name: '??? · Eclipse Archer', weaponLabel: 'Void Bow', silhouette: '/images/boss-fight/companions/c-12-idle.webp' },
+  { id: 'void-4', name: '??? · Abyssal Breaker', weaponLabel: 'Void Hammer', silhouette: '/images/boss-fight/companions/c-14-idle.webp' },
+] as const;
+
+function getSquadSynergyTitle(party: BossCompanion[]): { title: string; subtitle: string } {
+  if (party.length < 4) {
+    return { title: 'Recruiting Party...', subtitle: 'Select 4 companions' };
+  }
+  const uniqueTiers = new Set(party.map((c) => c.tier));
+  const uniqueWeapons = new Set(party.map((c) => c.weaponClass));
+
+  if (uniqueTiers.size === 1) {
+    const tier = party[0].tier;
+    const map: Record<BossCompanionTier, { title: string; subtitle: string }> = {
+      dusk: { title: 'Dusk Vanguard', subtitle: '4× Easy / Dusk Synergy' },
+      dread: { title: 'Dread Legion', subtitle: '4× Interm. / Dread Synergy' },
+      blight: { title: 'Blight Reapers', subtitle: '4× Adv. / Blight Synergy' },
+      eden: { title: 'Radiant Eden Crusade', subtitle: '4× Purified / Eden Synergy' },
+    };
+    return map[tier];
+  }
+  if (uniqueWeapons.size === 1) {
+    const w = party[0].weaponLabel;
+    return { title: `Quad ${w} Storm`, subtitle: `4× ${w} Specialist Squad` };
+  }
+  if (uniqueWeapons.size === 4) {
+    return { title: 'Balanced Grand Arsenal', subtitle: '4 Distinct Weapon Classes' };
+  }
+  if (uniqueTiers.size === 4) {
+    return { title: 'Four-Realm Coalition', subtitle: 'Dusk · Dread · Blight · Eden' };
+  }
+  return { title: 'Sovereign Strike Party', subtitle: 'Custom Mixed Formation' };
+}
+
+function getBossPhaseInfo(hp: number): { phaseNum: 1 | 2 | 3; name: string; badgeClass: string } {
+  if (hp <= 17) {
+    return {
+      phaseNum: 3,
+      name: 'PHASE III · CATACLYSM OF DECAY',
+      badgeClass: 'border-fuchsia-400 bg-fuchsia-950/90 text-fuchsia-200',
+    };
+  }
+  if (hp <= 34) {
+    return {
+      phaseNum: 2,
+      name: 'PHASE II · PRIMORDIAL AWAKENING',
+      badgeClass: 'border-rose-400 bg-rose-950/90 text-rose-200',
+    };
+  }
+  return {
+    phaseNum: 1,
+    name: 'PHASE I · THE WHISPERING ROT',
+    badgeClass: 'border-amber-500/80 bg-amber-950/85 text-amber-200',
+  };
+}
 
 const MAX_PARTY_HP = 15;
 const TOTAL_EXAM_QUESTIONS = 50;
@@ -194,7 +290,7 @@ export function AzragothBossGame({
 
   // ── Companion Recruitment State (Pick ANY 4 of the 20 companions — zero weapon restriction)
   const [selectedIds, setSelectedIds] = useState<number[]>([0, 6, 12, 19]);
-  const [tierFilter, setTierFilter] = useState<'all' | BossCompanionTier>('all');
+  const [tierFilter, setTierFilter] = useState<'all' | BossCompanionTier | 'void'>('all');
 
   // ── Battle State
   const [deck, setDeck] = useState<BossExamQuestion[]>(() => buildShuffledFinalExamDeck());
@@ -204,6 +300,11 @@ export function AzragothBossGame({
   const [correctCount, setCorrectCount] = useState(0);
   const [streak, setStreak] = useState(0);
   const [bestStreak, setBestStreak] = useState(0);
+  const [overdriveCharge, setOverdriveCharge] = useState(0);
+  const [overdriveActive, setOverdriveActive] = useState(false);
+  const [phaseBanner, setPhaseBanner] = useState<string | null>(null);
+  const [bossHitFlash, setBossHitFlash] = useState(false);
+  const [wrongStudyPause, setWrongStudyPause] = useState(false);
   const [muted, setMuted] = useState(false);
 
   // Per-archive breakdown for end-of-exam review diagnostics
@@ -271,11 +372,16 @@ export function AzragothBossGame({
 
   const filteredRoster = useMemo(
     () =>
-      tierFilter === 'all'
-        ? BOSS_COMPANIONS
-        : BOSS_COMPANIONS.filter((c) => c.tier === tierFilter),
+      tierFilter === 'void'
+        ? []
+        : tierFilter === 'all'
+          ? BOSS_COMPANIONS
+          : BOSS_COMPANIONS.filter((c) => c.tier === tierFilter),
     [tierFilter]
   );
+
+  const squadSynergy = useMemo(() => getSquadSynergyTitle(recruitedParty), [recruitedParty]);
+  const bossPhaseInfo = useMemo(() => getBossPhaseInfo(bossHp), [bossHp]);
 
   const currentQuestion: BossExamQuestion | undefined = deck[questionIndex];
 
@@ -313,6 +419,11 @@ export function AzragothBossGame({
     setCorrectCount(0);
     setStreak(0);
     setBestStreak(0);
+    setOverdriveCharge(0);
+    setOverdriveActive(false);
+    setPhaseBanner('PHASE I · THE WHISPERING ROT');
+    setBossHitFlash(false);
+    setWrongStudyPause(false);
     setArchiveStats({
       cp1_variables: { correct: 0, total: 0 },
       cp1_conditionals: { correct: 0, total: 0 },
@@ -325,11 +436,20 @@ export function AzragothBossGame({
     setLastFeedback(null);
     setAnimLock(false);
     setPhase('battle');
+    const tBanner = window.setTimeout(() => setPhaseBanner(null), 1600);
+    timersRef.current.push(tBanner);
   };
+
+  const continueAfterWrongPause = useCallback(() => {
+    if (!wrongStudyPause) return;
+    setWrongStudyPause(false);
+    setAnimLock(false);
+    setQuestionIndex((prev) => prev + 1);
+  }, [wrongStudyPause]);
 
   const handleCompanionClick = useCallback(
     (slotIdx: number) => {
-      if (phase !== 'battle' || animLock || !currentQuestion) return;
+      if (phase !== 'battle' || animLock || wrongStudyPause || !currentQuestion) return;
       const companion = recruitedParty[slotIdx];
       if (!companion) return;
 
@@ -351,49 +471,85 @@ export function AzragothBossGame({
       const patternIdx = (questionIndex + slotIdx) % 3;
 
       if (isCorrect) {
-        // 1) Companion launches jelly attack + weapon VFX
+        const nextCorrect = correctCount + 1;
+        const nextStreak = streak + 1;
+        const nextBestStreak = Math.max(bestStreak, nextStreak);
+        const nextBossHp = Math.max(0, bossHp - 1);
+        const nextCharge = overdriveCharge + 1;
+        const triggeredOverdrive = nextCharge >= 5;
+        const prevPhaseNum = getBossPhaseInfo(bossHp).phaseNum;
+        const nextPhaseInfo = getBossPhaseInfo(nextBossHp);
+
+        // 1) Companion launches jelly attack + weapon VFX (or 5-Hero Sovereign Overdrive!)
         setAttackingSlot(slotIdx);
-        playBossSfx('hit', muted);
+        playBossSfx(triggeredOverdrive ? 'victory' : 'hit', muted);
+        if (triggeredOverdrive) {
+          setOverdriveActive(true);
+          setOverdriveCharge(0);
+          setPartyHp((hp) => Math.min(MAX_PARTY_HP, hp + 1));
+        } else {
+          setOverdriveCharge(nextCharge);
+        }
+
         setActiveWeaponVfx({
-          src: companion.vfxPatterns[patternIdx],
+          src: companion.vfxPatterns[triggeredOverdrive ? 2 : patternIdx],
           weaponClass: companion.weaponClass,
-          patternIdx,
+          patternIdx: triggeredOverdrive ? 2 : patternIdx,
           fromSlot: slotIdx,
-          accentHex: companion.accentHex,
+          accentHex: triggeredOverdrive ? '#fbbf24' : companion.accentHex,
           key: vfxKey,
         });
 
-        const nextCorrect = correctCount + 1;
-        const nextStreak = streak + 1;
-        const nextBossHp = Math.max(0, bossHp - 1);
         setCorrectCount(nextCorrect);
         setStreak(nextStreak);
-        setBestStreak((prev) => Math.max(prev, nextStreak));
+        setBestStreak(nextBestStreak);
 
         setLastFeedback({
           isCorrect: true,
-          companionName: companion.name,
-          attackStyle: companion.attackStyleLabel,
+          companionName: triggeredOverdrive ? `${studentName} & ${companion.name}` : companion.name,
+          attackStyle: triggeredOverdrive
+            ? 'SOVEREIGN OVERDRIVE (+1 PARTY HP!)'
+            : companion.attackStyleLabel,
           correctAnswer: currentQuestion.choices[currentQuestion.correctIndex],
           explanation: currentQuestion.explanation,
         });
 
-        // 2) Boss hit impact + screen shake + damage pop
-        const t1 = window.setTimeout(() => {
+        // 2) Boss hit-stop white flash + jelly recoil + screen shake + damage pop
+        const tFlashOn = window.setTimeout(() => {
+          setBossHitFlash(true);
           setBossState('hurt');
           setBossHp(nextBossHp);
-          setStageShake('light');
+          setStageShake(triggeredOverdrive || patternIdx === 2 ? 'heavy' : 'light');
           setDamageFloat({
-            text: nextStreak >= 3 ? `CRIT -1! (${nextStreak}x)` : `-1 HP!`,
+            text: triggeredOverdrive
+              ? `OVERDRIVE! -1 HP · +1 PARTY HP`
+              : nextStreak >= 3
+                ? `CRIT -1! (${nextStreak}x)`
+                : `-1 HP!`,
             side: 'boss',
-            color: companion.accentHex,
+            color: triggeredOverdrive ? '#fde047' : companion.accentHex,
             key: vfxKey,
           });
-        }, 260);
+        }, 240);
+
+        const tFlashOff = window.setTimeout(() => {
+          setBossHitFlash(false);
+        }, 330);
+
+        // Phase transition banner when Azragoth crosses 34 HP or 17 HP!
+        if (nextPhaseInfo.phaseNum !== prevPhaseNum && nextBossHp > 0) {
+          const tPhase = window.setTimeout(() => {
+            setPhaseBanner(nextPhaseInfo.name);
+            const tPhaseClear = window.setTimeout(() => setPhaseBanner(null), 1900);
+            timersRef.current.push(tPhaseClear);
+          }, 680);
+          timersRef.current.push(tPhase);
+        }
 
         // 3) Advance to next question or Victory
         const t2 = window.setTimeout(() => {
           setAttackingSlot(null);
+          setOverdriveActive(false);
           setActiveWeaponVfx(null);
           setStageShake('none');
           setDamageFloat(null);
@@ -407,6 +563,7 @@ export function AzragothBossGame({
               score: Math.round((nextCorrect / deck.length) * 100),
               correctCount: nextCorrect,
               totalQuestions: deck.length,
+              bestStreak: nextBestStreak,
               defeatedBoss: true,
               accuracy: Math.round((nextCorrect / deck.length) * 100),
             });
@@ -415,9 +572,9 @@ export function AzragothBossGame({
             setQuestionIndex((prev) => prev + 1);
             setAnimLock(false);
           }
-        }, 1100);
+        }, triggeredOverdrive ? 1320 : 1080);
 
-        timersRef.current.push(t1, t2);
+        timersRef.current.push(tFlashOn, tFlashOff, t2);
       } else {
         // Wrong answer: companion attempts lunge, Azragoth counters with one of its 4 eldritch VFX!
         const bossAttack = AZRAGOTH_ATTACK_VFX[questionIndex % AZRAGOTH_ATTACK_VFX.length];
@@ -425,6 +582,7 @@ export function AzragothBossGame({
         setBossState('attack');
         playBossSfx('bossHit', muted);
         setStreak(0);
+        setOverdriveCharge(0);
 
         const nextPartyHp = Math.max(0, partyHp - 1);
 
@@ -469,6 +627,7 @@ export function AzragothBossGame({
               score: Math.round((correctCount / deck.length) * 100),
               correctCount,
               totalQuestions: deck.length,
+              bestStreak,
               defeatedBoss: false,
               accuracy: Math.round((correctCount / Math.max(1, questionIndex + 1)) * 100),
             });
@@ -481,14 +640,15 @@ export function AzragothBossGame({
               score: Math.round((correctCount / deck.length) * 100),
               correctCount,
               totalQuestions: deck.length,
+              bestStreak,
               defeatedBoss: true,
               accuracy: Math.round((correctCount / deck.length) * 100),
             });
           } else {
-            setQuestionIndex((prev) => prev + 1);
-            setAnimLock(false);
+            // Pause briefly on mistakes so the student can read the C++ explanation before continuing!
+            setWrongStudyPause(true);
           }
-        }, 1250);
+        }, 1150);
 
         timersRef.current.push(t1, t2);
       }
@@ -496,12 +656,16 @@ export function AzragothBossGame({
     [
       phase,
       animLock,
+      wrongStudyPause,
       currentQuestion,
       recruitedParty,
       questionIndex,
       muted,
       correctCount,
       streak,
+      bestStreak,
+      overdriveCharge,
+      studentName,
       bossHp,
       partyHp,
       deck.length,
@@ -509,17 +673,22 @@ export function AzragothBossGame({
     ]
   );
 
-  // Keyboard shortcuts 1–4 for quick companion attack selection
+  // Keyboard shortcuts 1–4 for companion attacks, Space/Enter to continue after wrong-answer study pause
   useEffect(() => {
     if (phase !== 'battle') return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (wrongStudyPause && (e.key === ' ' || e.key === 'Enter')) {
+        e.preventDefault();
+        continueAfterWrongPause();
+        return;
+      }
       if (e.key >= '1' && e.key <= '4') {
         handleCompanionClick(Number(e.key) - 1);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [phase, handleCompanionClick]);
+  }, [phase, wrongStudyPause, continueAfterWrongPause, handleCompanionClick]);
 
   const bossHpPct = Math.max(0, Math.round((bossHp / TOTAL_EXAM_QUESTIONS) * 100));
   const partyHpPct = Math.max(0, Math.round((partyHp / MAX_PARTY_HP) * 100));
@@ -726,11 +895,12 @@ export function AzragothBossGame({
               <div className="flex flex-wrap items-center gap-1.5">
                 {(
                   [
-                    ['all', 'All 20'],
+                    ['all', 'All (20+4)'],
                     ['dusk', 'Easy · Dusk'],
                     ['dread', 'Interm. · Dread'],
                     ['blight', 'Adv. · Blight'],
                     ['eden', 'Purified · Eden'],
+                    ['void', 'Void (Locked)'],
                   ] as const
                 ).map(([key, label]) => (
                   <button
@@ -835,6 +1005,44 @@ export function AzragothBossGame({
                   </button>
                 );
               })}
+
+              {/* 4 Sealed Void Companion Silhouettes (unlocks with Void Realms) */}
+              {(tierFilter === 'all' || tierFilter === 'void') &&
+                LOCKED_VOID_COMPANIONS.map((vc) => (
+                  <div
+                    key={vc.id}
+                    className="relative flex flex-col items-center rounded-sm border-2 border-purple-900/70 bg-gradient-to-b from-[#13081f] to-[#08040e] p-2.5 text-center opacity-80 select-none"
+                  >
+                    <div className="flex w-full items-center justify-between gap-1">
+                      <span className="border border-purple-500/70 bg-purple-950/90 px-1.5 py-0.5 text-[8px] font-black uppercase text-purple-200">
+                        VOID TIER
+                      </span>
+                      <span className="inline-flex items-center gap-0.5 text-[8px] font-black uppercase text-fuchsia-300">
+                        <Lock size={9} /> SEALED
+                      </span>
+                    </div>
+                    <div className="relative my-2 flex h-24 w-24 items-end justify-center">
+                      <div className="absolute bottom-1 h-3 w-16 rounded-full bg-purple-950/80 blur-[2px]" />
+                      <img
+                        src={vc.silhouette}
+                        alt={vc.name}
+                        className="pixel-crisp h-20 w-20 object-contain brightness-0 contrast-200 opacity-55 drop-shadow-[0_0_8px_rgba(192,132,252,0.55)]"
+                        draggable={false}
+                      />
+                      <Lock size={22} className="absolute top-1/2 -translate-y-1/2 text-fuchsia-300/90 drop-shadow-[0_2px_4px_#000]" />
+                    </div>
+                    <div className="w-full truncate text-[12px] font-black text-purple-200/80">
+                      {vc.name}
+                    </div>
+                    <div className="w-full truncate text-[9px] text-purple-300/60">
+                      Unlocks with Void Realms
+                    </div>
+                    <div className="mt-1.5 flex w-full items-center justify-between gap-1 border-t border-purple-500/20 pt-1.5 text-[8.5px] font-bold">
+                      <span className="text-fuchsia-300 uppercase">{vc.weaponLabel}</span>
+                      <span className="truncate text-purple-400/70">Locked</span>
+                    </div>
+                  </div>
+                ))}
             </div>
           </div>
 
@@ -880,9 +1088,14 @@ export function AzragothBossGame({
                   );
                 })}
 
-                <div className="hidden xl:flex h-12 items-center gap-2 border border-amber-500/70 bg-amber-950/40 px-2.5 text-[10px] font-black text-amber-200">
-                  <Crown size={13} className="text-amber-300" />
-                  <span>Leader: {studentName}</span>
+                <div className="hidden xl:flex h-12 flex-col justify-center border border-amber-500/70 bg-amber-950/40 px-2.5 text-left">
+                  <div className="flex items-center gap-1.5 text-[10px] font-black text-amber-200">
+                    <Crown size={12} className="text-amber-300" />
+                    <span>{squadSynergy.title}</span>
+                  </div>
+                  <div className="text-[8.5px] font-bold text-amber-300/80">
+                    Leader: {studentName} · {squadSynergy.subtitle}
+                  </div>
                 </div>
               </div>
 
@@ -931,32 +1144,79 @@ export function AzragothBossGame({
                 className="pixel-crisp absolute inset-0 h-full w-full object-cover"
                 draggable={false}
               />
-              {/* Atmospheric Vignette */}
+              {/* Dynamic Boss Phase Atmospheric Vignette & Low-HP Heartbeat */}
               <div
-                className="pointer-events-none absolute inset-0"
+                className="pointer-events-none absolute inset-0 transition-all duration-700"
                 style={{
                   background:
-                    'radial-gradient(ellipse at center, transparent 48%, rgba(8,3,12,0.68) 100%)',
+                    bossPhaseInfo.phaseNum === 3
+                      ? 'radial-gradient(ellipse at 65% 55%, rgba(244,63,94,0.16) 0%, rgba(45,6,34,0.45) 55%, rgba(8,2,12,0.82) 100%)'
+                      : bossPhaseInfo.phaseNum === 2
+                        ? 'radial-gradient(ellipse at 65% 55%, rgba(244,63,94,0.08) 0%, rgba(24,5,20,0.28) 55%, rgba(8,3,12,0.74) 100%)'
+                        : 'radial-gradient(ellipse at center, transparent 48%, rgba(8,3,12,0.68) 100%)',
+                  boxShadow:
+                    partyHp <= 4 && phase === 'battle'
+                      ? 'inset 0 0 48px rgba(244,63,94,0.55)'
+                      : undefined,
                 }}
               />
 
-              {/* Top-Left Party HP Bar + Top-Right Azragoth Boss HP Bar */}
+              {/* Mid-Battle Boss Phase Transition Banner */}
+              {phaseBanner && phase === 'battle' && (
+                <div className="pointer-events-none absolute inset-x-0 top-[20%] z-45 flex justify-center">
+                  <div className="border-y-2 border-rose-400/90 bg-black/85 px-8 py-2 text-center shadow-[0_0_32px_rgba(244,63,94,0.65)]">
+                    <div className="text-[9px] font-black uppercase tracking-[0.28em] text-amber-300">
+                      AZRAGOTH, THE PRIMORDIAL DECAY
+                    </div>
+                    <div className="text-sm sm:text-base font-black uppercase tracking-[0.2em] text-rose-100">
+                      {phaseBanner}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Top-Left Party HP + Overdrive Gauge | Center Archive Pill | Top-Right Azragoth Boss HP + Phase */}
               <div className="pointer-events-none absolute left-3 right-3 top-2.5 z-40 flex items-start justify-between gap-4">
-                {/* Party HP */}
+                {/* Party HP & Sovereign Overdrive Gauge */}
                 <div className="w-56 sm:w-64 border-2 border-emerald-500/80 bg-[#071510]/90 px-2.5 py-1.5 shadow-[0_3px_0_#000]">
                   <div className="flex items-center justify-between text-[9.5px] font-black uppercase text-emerald-200">
-                    <span className="inline-flex items-center gap-1">
-                      <Heart size={10} className="fill-rose-400 text-rose-400" /> {studentName}&apos;s Party
+                    <span className="inline-flex items-center gap-1 truncate">
+                      <Heart size={10} className="fill-rose-400 text-rose-400 shrink-0" /> {squadSynergy.title}
                     </span>
-                    <span className="font-mono text-amber-300">
-                      {partyHp} / {MAX_PARTY_HP} HP
+                    <span className="font-mono text-amber-300 shrink-0">
+                      {partyHp}/{MAX_PARTY_HP}
                     </span>
                   </div>
                   <div className="mt-1 h-2 w-full overflow-hidden border border-black bg-stone-900">
                     <div
-                      className="h-full bg-gradient-to-r from-emerald-500 to-lime-400 transition-all duration-300"
+                      className={`h-full transition-all duration-300 ${
+                        partyHp <= 4
+                          ? 'bg-gradient-to-r from-rose-600 to-amber-400'
+                          : 'bg-gradient-to-r from-emerald-500 to-lime-400'
+                      }`}
                       style={{ width: `${partyHpPct}%` }}
                     />
+                  </div>
+                  {/* 5-Pip Sovereign Overdrive Gauge */}
+                  <div className="mt-1 flex items-center justify-between gap-1.5">
+                    <span className="inline-flex items-center gap-0.5 text-[7.5px] font-black uppercase tracking-wider text-amber-300">
+                      <Zap size={8} /> Overdrive
+                    </span>
+                    <div className="flex flex-1 items-center gap-1">
+                      {[0, 1, 2, 3, 4].map((pip) => (
+                        <div
+                          key={pip}
+                          className={`h-1.5 flex-1 border border-black transition-all duration-200 ${
+                            overdriveActive || pip < overdriveCharge
+                              ? 'bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.9)]'
+                              : 'bg-stone-800'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <span className="font-mono text-[7.5px] font-bold text-amber-200">
+                      {overdriveActive ? 'MAX!' : `${overdriveCharge}/5`}
+                    </span>
                   </div>
                 </div>
 
@@ -972,7 +1232,7 @@ export function AzragothBossGame({
                   </div>
                 )}
 
-                {/* Boss HP */}
+                {/* Boss HP & Phase Badge */}
                 <div className="w-60 sm:w-72 border-2 border-rose-500/90 bg-[#1c070f]/92 px-2.5 py-1.5 shadow-[0_3px_0_#000]">
                   <div className="flex items-center justify-between text-[9.5px] font-black uppercase text-rose-200">
                     <span className="inline-flex items-center gap-1">
@@ -988,51 +1248,71 @@ export function AzragothBossGame({
                       style={{ width: `${bossHpPct}%` }}
                     />
                   </div>
+                  <div className="mt-1 flex items-center justify-between text-[7.5px] font-black uppercase tracking-wider">
+                    <span className={`border px-1.5 py-0.25 ${bossPhaseInfo.badgeClass}`}>
+                      {bossPhaseInfo.name}
+                    </span>
+                    <span className="text-stone-400">50-Q EXAM</span>
+                  </div>
                 </div>
               </div>
 
-              {/* ── ADVENTURER LEADER (CENTER TIP OF ">" FORMATION) ── */}
+              {/* ── ADVENTURER LEADER (CENTER TIP OF ">" FORMATION, GROUNDED ON FLOOR) ── */}
               <div
-                className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
+                className="pointer-events-none absolute -translate-x-1/2 -translate-y-full"
                 style={{
                   left: `${LEADER_FORMATION_POS.leftPct}%`,
                   top: `${LEADER_FORMATION_POS.topPct}%`,
-                  zIndex: LEADER_FORMATION_POS.zIndex,
-                  animation: partyHurt ? 'partyHurtRecoil 0.55s ease-out' : undefined,
+                  zIndex: overdriveActive ? 38 : LEADER_FORMATION_POS.zIndex,
+                  animation: overdriveActive
+                    ? 'companionDashSlash 0.9s cubic-bezier(0.34, 1.56, 0.64, 1)'
+                    : partyHurt
+                      ? 'partyHurtRecoil 0.55s ease-out'
+                      : undefined,
                 }}
               >
-                <div className="mb-1 flex justify-center">
-                  <span className="inline-flex items-center gap-1 border border-amber-400/90 bg-[#1a0f07]/95 px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider text-amber-200 shadow-[0_2px_0_#000]">
-                    <Crown size={9} className="text-amber-300" /> LEADER
-                  </span>
-                </div>
                 <div className="relative flex flex-col items-center">
-                  <div className="jelly-idle">
+                  {overdriveActive && (
+                    <div className="pointer-events-none absolute -inset-4 rounded-full border-2 border-amber-300/90 bg-amber-400/20 blur-[1px] animate-ping" />
+                  )}
+                  <div
+                    className="jelly-idle"
+                    style={{
+                      filter: overdriveActive
+                        ? 'drop-shadow(0 0 18px rgba(251,191,36,0.95)) brightness(1.25)'
+                        : overdriveCharge === 4
+                          ? 'drop-shadow(0 0 10px rgba(251,191,36,0.65))'
+                          : 'drop-shadow(0 4px 5px rgba(0,0,0,0.85))',
+                    }}
+                  >
                     {characterReady ? (
                       <BattlePixelHero
                         config={characterConfig}
                         pose={
                           partyHurt
                             ? 'hurt'
-                            : attackingSlot !== null
+                            : overdriveActive || attackingSlot !== null
                               ? 'cheer'
                               : 'idle'
                         }
-                        scale={2.45}
+                        scale={2.5}
                       />
                     ) : (
                       <div className="h-20 w-14 rounded bg-amber-500/30" />
                     )}
                   </div>
-                  <div className="mt-[-4px] h-2.5 w-14 rounded-full bg-black/65 blur-[2px]" />
+                  <div className="mt-[-4px] h-2.5 w-16 rounded-full bg-black/70 blur-[2px]" />
+                  <span className="mt-0.5 inline-flex items-center gap-0.5 border border-amber-400/90 bg-[#1a0f07]/95 px-1.5 py-0.25 text-[7.5px] font-black uppercase tracking-wider text-amber-200 shadow-[0_2px_0_#000]">
+                    <Crown size={8} className="text-amber-300" /> {overdriveActive ? 'OVERDRIVE!' : 'LEADER'}
+                  </span>
                 </div>
               </div>
 
-              {/* ── 4 TOUCHABLE RECRUITED COMPANIONS IN ">" FORMATION ── */}
+              {/* ── 4 TOUCHABLE RECRUITED COMPANIONS IN GROUNDED ">" PERSPECTIVE FORMATION ── */}
               {recruitedParty.map((comp, slotIdx) => {
                 const pos = COMPANION_FORMATION_SLOTS[slotIdx];
-                const isHovered = hoveredSlot === slotIdx && !animLock && phase === 'battle';
-                const isAttacking = attackingSlot === slotIdx;
+                const isHovered = hoveredSlot === slotIdx && !animLock && !wrongStudyPause && phase === 'battle';
+                const isAttacking = attackingSlot === slotIdx || overdriveActive;
                 const choiceText = currentQuestion?.choices[slotIdx] ?? '';
 
                 const attackAnimName =
@@ -1044,21 +1324,31 @@ export function AzragothBossGame({
                         ? 'companionDashSlash 0.85s cubic-bezier(0.34, 1.56, 0.64, 1)'
                         : 'companionCastRanged 0.78s cubic-bezier(0.34, 1.56, 0.64, 1)';
 
+                // Non-overlapping per-slot answer plaque anchor classes
+                const plaqueAnchorClass =
+                  pos.plaquePos === 'above'
+                    ? 'bottom-[calc(100%+6px)] left-0 w-[205px] sm:w-[235px]'
+                    : pos.plaquePos === 'above-left'
+                      ? 'bottom-[calc(100%+8px)] left-[-14px] w-[195px] sm:w-[220px]'
+                      : pos.plaquePos === 'right-up'
+                        ? 'left-[calc(100%+10px)] top-[-12px] w-[205px] sm:w-[240px]'
+                        : 'left-[calc(100%+10px)] top-[8px] w-[205px] sm:w-[240px]';
+
                 return (
                   <button
                     key={`${comp.id}-${slotIdx}`}
                     type="button"
-                    disabled={animLock || phase !== 'battle'}
-                    onMouseEnter={() => !animLock && setHoveredSlot(slotIdx)}
+                    disabled={animLock || wrongStudyPause || phase !== 'battle'}
+                    onMouseEnter={() => !animLock && !wrongStudyPause && setHoveredSlot(slotIdx)}
                     onMouseLeave={() => setHoveredSlot((prev) => (prev === slotIdx ? null : prev))}
-                    onFocus={() => !animLock && setHoveredSlot(slotIdx)}
+                    onFocus={() => !animLock && !wrongStudyPause && setHoveredSlot(slotIdx)}
                     onBlur={() => setHoveredSlot((prev) => (prev === slotIdx ? null : prev))}
                     onClick={() => handleCompanionClick(slotIdx)}
-                    className="group absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer focus:outline-none disabled:cursor-default"
+                    className="group absolute -translate-x-1/2 -translate-y-full cursor-pointer focus:outline-none disabled:cursor-default"
                     style={{
                       left: `${pos.leftPct}%`,
                       top: `${pos.topPct}%`,
-                      zIndex: isAttacking ? 36 : isHovered ? 34 : pos.zIndex,
+                      zIndex: isAttacking ? 44 : isHovered ? 42 : pos.zIndex,
                     }}
                   >
                     <div
@@ -1071,13 +1361,13 @@ export function AzragothBossGame({
                             : undefined,
                       }}
                     >
-                      {/* Touchable Answer Speech Banner right on the Companion */}
+                      {/* Non-Overlapping Touchable Answer Plaque Anchored Per Slot */}
                       {phase === 'battle' && currentQuestion && (
                         <div
-                          className={`mb-1 max-w-[210px] sm:max-w-[235px] border-2 px-2 py-1 text-left transition-all duration-150 ${
+                          className={`absolute ${plaqueAnchorClass} border-2 px-2 py-1 text-left transition-all duration-150 ${
                             isHovered || isAttacking
-                              ? 'scale-105 bg-[#120b1b] text-white'
-                              : 'border-stone-600/90 bg-[#0b0912]/92 text-stone-100 hover:border-amber-400'
+                              ? 'scale-[1.04] bg-[#120b1b] text-white'
+                              : 'border-stone-600/90 bg-[#0b0912]/94 text-stone-100 hover:border-amber-400'
                           }`}
                           style={{
                             borderColor: isHovered || isAttacking ? comp.accentHex : undefined,
@@ -1088,58 +1378,95 @@ export function AzragothBossGame({
                           }}
                         >
                           <div className="flex items-center justify-between gap-1.5 text-[8px] font-black uppercase tracking-wider">
-                            <span style={{ color: comp.accentHex }}>
+                            <span className="truncate" style={{ color: comp.accentHex }}>
                               [{pos.keyHint}] {comp.name}
                             </span>
                             {isHovered && (
-                              <span className="inline-flex items-center gap-0.5 text-amber-300">
+                              <span className="inline-flex shrink-0 items-center gap-0.5 text-amber-300">
                                 <Swords size={8} /> STRIKE
                               </span>
                             )}
                           </div>
-                          <div className="mt-0.5 font-mono text-[10px] sm:text-[11px] font-bold leading-tight text-white">
+                          <div className="mt-0.5 font-mono text-[9.5px] sm:text-[10.5px] font-bold leading-tight text-white">
                             {choiceText}
                           </div>
                         </div>
                       )}
 
-                      {/* Companion Sprite + Embedded Runed Weapon with Jelly Physics & Hover Aura */}
+                      {/* Weapon-Specific Hover Telegraph ("Tell") */}
+                      {isHovered && (
+                        <>
+                          {comp.weaponClass === 'bow' && (
+                            <div
+                              className="pointer-events-none absolute left-[85%] top-[42%] h-[2px] w-44 origin-left"
+                              style={{
+                                backgroundImage: `repeating-linear-gradient(to right, ${comp.accentHex} 0 8px, transparent 8px 14px)`,
+                                boxShadow: `0 0 8px ${comp.glowRgba}`,
+                              }}
+                            />
+                          )}
+                          {comp.weaponClass === 'staff' && (
+                            <div
+                              className="pointer-events-none absolute bottom-[-4px] h-6 w-20 rounded-full border-2 border-dashed opacity-90 animate-pulse"
+                              style={{ borderColor: comp.accentHex, boxShadow: `0 0 12px ${comp.glowRgba}` }}
+                            />
+                          )}
+                          {comp.weaponClass === 'dagger' && (
+                            <div
+                              className="pointer-events-none absolute inset-0 -translate-x-3 opacity-35 blur-[1px]"
+                              style={{ transform: `scale(${pos.depthScale}) translateX(-10px)` }}
+                            >
+                              <img src={comp.idleSprite} alt="" className="pixel-crisp h-full w-full object-contain" />
+                            </div>
+                          )}
+                        </>
+                      )}
+
+                      {/* Companion Sprite + Embedded Runed Weapon Scaled by Camera Distance */}
                       <div
-                        className={`relative h-16 w-16 sm:h-20 sm:w-20 transition-all duration-150 ${
-                          isAttacking ? '' : isHovered ? 'jelly-hover' : 'jelly-idle'
-                        }`}
                         style={{
-                          filter:
-                            isHovered || isAttacking
-                              ? `drop-shadow(0 0 14px ${comp.glowRgba}) drop-shadow(0 0 4px #ffffff) brightness(1.16)`
-                              : 'drop-shadow(0 4px 5px rgba(0,0,0,0.85))',
+                          transform: `scale(${pos.depthScale})`,
+                          transformOrigin: 'bottom center',
                         }}
                       >
-                        <img
-                          src={isAttacking ? comp.attackSprite : comp.idleSprite}
-                          alt={comp.name}
-                          className="pixel-crisp h-full w-full object-contain"
-                          draggable={false}
-                        />
-                        <img
-                          src={comp.weaponSprite}
-                          alt={comp.weaponLabel}
-                          style={getWeaponHoldStyle(comp.weaponClass, isAttacking)}
-                          className="pixel-crisp pointer-events-none absolute object-contain"
-                          draggable={false}
-                        />
+                        <div
+                          className={`relative h-16 w-16 sm:h-20 sm:w-20 transition-all duration-150 ${
+                            isAttacking ? '' : isHovered ? 'jelly-hover' : 'jelly-idle'
+                          }`}
+                          style={{
+                            filter:
+                              isHovered || isAttacking
+                                ? `drop-shadow(0 0 14px ${comp.glowRgba}) drop-shadow(0 0 4px #ffffff) brightness(1.18)`
+                                : 'drop-shadow(0 4px 5px rgba(0,0,0,0.88))',
+                          }}
+                        >
+                          <img
+                            src={isAttacking ? comp.attackSprite : comp.idleSprite}
+                            alt={comp.name}
+                            className="pixel-crisp h-full w-full object-contain"
+                            draggable={false}
+                          />
+                          <img
+                            src={comp.weaponSprite}
+                            alt={comp.weaponLabel}
+                            style={getWeaponHoldStyle(comp.weaponClass, isAttacking)}
+                            className="pixel-crisp pointer-events-none absolute object-contain"
+                            draggable={false}
+                          />
+                        </div>
                       </div>
 
-                      {/* Ground Glow Ring when Hovered */}
+                      {/* Ground Contact Shadow / Hover Glow Ring Scaled by Depth */}
                       <div
-                        className="mt-[-4px] h-2.5 w-14 rounded-full transition-all duration-150"
+                        className="mt-[-4px] h-2.5 rounded-full transition-all duration-150"
                         style={{
+                          width: `${Math.round(54 * pos.depthScale)}px`,
                           background:
                             isHovered || isAttacking
                               ? `radial-gradient(ellipse, ${comp.glowRgba} 0%, transparent 72%)`
-                              : 'rgba(0,0,0,0.65)',
+                              : 'rgba(0,0,0,0.72)',
                           boxShadow:
-                            isHovered || isAttacking ? `0 0 12px ${comp.glowRgba}` : undefined,
+                            isHovered || isAttacking ? `0 0 14px ${comp.glowRgba}` : undefined,
                         }}
                       />
                     </div>
@@ -1147,15 +1474,25 @@ export function AzragothBossGame({
                 );
               })}
 
-              {/* ── AZRAGOTH, THE PRIMORDIAL DECAY (OPPOSITE RIGHT SIDE) ── */}
+              {/* ── AZRAGOTH, THE PRIMORDIAL DECAY (MASSIVE TOWERING BOSS ON RIGHT SIDE) ── */}
               <div
-                className="pointer-events-none absolute bottom-[4%] right-[1.5%] z-20 flex flex-col items-end"
-                style={{ width: '40%', maxWidth: '520px' }}
+                className="pointer-events-none absolute bottom-[-3%] right-[-2%] z-19 flex flex-col items-end"
+                style={{ width: '54%', maxWidth: '720px' }}
               >
                 <img
                   src="/images/boss-fight/azragoth-idle.webp"
                   alt="Azragoth, the Primordial Decay"
-                  className={`pixel-crisp w-full object-contain drop-shadow-[0_10px_24px_rgba(0,0,0,0.92)] transition-opacity duration-700 ${
+                  style={{
+                    transformOrigin: 'bottom center',
+                    filter: bossHitFlash
+                      ? 'brightness(4) saturate(0) drop-shadow(0 0 28px #ffffff)'
+                      : bossPhaseInfo.phaseNum === 3
+                        ? 'drop-shadow(0 12px 28px rgba(0,0,0,0.95)) drop-shadow(0 0 24px rgba(244,63,94,0.65)) saturate(1.18)'
+                        : bossPhaseInfo.phaseNum === 2
+                          ? 'drop-shadow(0 12px 26px rgba(0,0,0,0.94)) drop-shadow(0 0 14px rgba(244,63,94,0.42))'
+                          : 'drop-shadow(0 12px 24px rgba(0,0,0,0.92))',
+                  }}
+                  className={`pixel-crisp w-full object-contain transition-opacity duration-700 ${
                     bossState === 'attack'
                       ? 'azragoth-attack'
                       : bossState === 'hurt'
@@ -1354,41 +1691,67 @@ export function AzragothBossGame({
               </div>
             )}
 
-            {/* Live Strike / Retaliation Explanation Bar */}
-            <div className="mt-2 flex items-center justify-between gap-3 border-t border-white/10 pt-2 text-[11px]">
-              {lastFeedback ? (
-                <div
-                  className={`flex min-w-0 flex-1 items-center gap-2 ${
-                    lastFeedback.isCorrect ? 'text-emerald-300' : 'text-rose-300'
-                  }`}
-                >
-                  {lastFeedback.isCorrect ? (
-                    <Sparkles size={14} className="shrink-0 text-amber-300" />
-                  ) : (
-                    <Shield size={14} className="shrink-0 text-rose-400" />
-                  )}
-                  <span className="truncate">
-                    <strong className="uppercase">
-                      {lastFeedback.isCorrect
-                        ? `${lastFeedback.companionName} landed ${lastFeedback.attackStyle}!`
-                        : `Azragoth countered with ${lastFeedback.attackStyle}! Correct: "${lastFeedback.correctAnswer}"`}
-                    </strong>{' '}
-                    &mdash; <span className="text-stone-300">{lastFeedback.explanation}</span>
-                  </span>
+            {/* Live Strike / Retaliation Explanation Bar (Pauses on Wrong Answers so Students Study!) */}
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-2 text-[11px]">
+              {wrongStudyPause && lastFeedback ? (
+                <div className="flex w-full flex-wrap items-center justify-between gap-3 border border-rose-500/80 bg-rose-950/55 px-3 py-2">
+                  <div className="flex min-w-0 flex-1 items-start gap-2 text-rose-100">
+                    <Shield size={15} className="mt-0.5 shrink-0 text-rose-400" />
+                    <div className="min-w-0">
+                      <div className="text-[10px] font-black uppercase tracking-wider text-rose-300">
+                        Azragoth Countered ({lastFeedback.attackStyle}) &mdash; Correct Answer:{' '}
+                        <span className="font-mono text-amber-300">&ldquo;{lastFeedback.correctAnswer}&rdquo;</span>
+                      </div>
+                      <p className="mt-0.5 text-[11px] leading-snug text-stone-200">
+                        {lastFeedback.explanation}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={continueAfterWrongPause}
+                    className="inline-flex shrink-0 items-center gap-1 border-2 border-amber-400 bg-amber-400 px-3.5 py-1.5 text-[10.5px] font-black uppercase tracking-wider text-amber-950 shadow-[0_2px_0_#000] hover:bg-amber-300 active:translate-y-0.5"
+                  >
+                    Study &amp; Continue <ChevronRight size={13} />
+                  </button>
                 </div>
               ) : (
-                <div className="flex items-center gap-2 text-stone-400">
-                  <Swords size={13} className="text-amber-300" />
-                  <span>
-                    Hover any recruited companion on the battlefield to highlight their attack target, then click (or press 1–4) to unleash their runed weapon!
-                  </span>
-                </div>
-              )}
+                <>
+                  {lastFeedback ? (
+                    <div
+                      className={`flex min-w-0 flex-1 items-center gap-2 ${
+                        lastFeedback.isCorrect ? 'text-emerald-300' : 'text-rose-300'
+                      }`}
+                    >
+                      {lastFeedback.isCorrect ? (
+                        <Sparkles size={14} className="shrink-0 text-amber-300" />
+                      ) : (
+                        <Shield size={14} className="shrink-0 text-rose-400" />
+                      )}
+                      <span className="truncate">
+                        <strong className="uppercase">
+                          {lastFeedback.isCorrect
+                            ? `${lastFeedback.companionName} landed ${lastFeedback.attackStyle}!`
+                            : `Azragoth countered with ${lastFeedback.attackStyle}! Correct: "${lastFeedback.correctAnswer}"`}
+                        </strong>{' '}
+                        &mdash; <span className="text-stone-300">{lastFeedback.explanation}</span>
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2 text-stone-400">
+                      <Swords size={13} className="text-amber-300" />
+                      <span>
+                        Hover any recruited companion on the battlefield to highlight their attack target, then click (or press 1–4) to unleash their runed weapon!
+                      </span>
+                    </div>
+                  )}
 
-              <div className="shrink-0 font-mono text-[10px] text-stone-400">
-                Accuracy: <strong className="text-amber-300">{correctCount}</strong> /{' '}
-                {Math.max(1, questionIndex + (lastFeedback ? 1 : 0))}
-              </div>
+                  <div className="shrink-0 font-mono text-[10px] text-stone-400">
+                    Accuracy: <strong className="text-amber-300">{correctCount}</strong> /{' '}
+                    {Math.max(1, questionIndex + (lastFeedback ? 1 : 0))}
+                  </div>
+                </>
+              )}
             </div>
           </div>
         </div>
