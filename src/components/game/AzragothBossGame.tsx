@@ -1058,6 +1058,7 @@ export function AzragothBossGame({
                         <div className="relative z-10 flex h-24 w-24 items-end justify-center">
                           <CompanionSheetSprite
                             sheetSrc={comp.spriteSheet}
+                            idleSheetSrc={comp.idleSheet}
                             alt={comp.name}
                             weaponClass={comp.weaponClass}
                             mode={hoveredRecruitId === comp.id ? 'walk' : 'idle'}
@@ -1600,6 +1601,7 @@ export function AzragothBossGame({
                         <div className="relative z-10 flex h-full items-end justify-center">
                           <CompanionSheetSprite
                             sheetSrc={comp.spriteSheet}
+                            idleSheetSrc={comp.idleSheet}
                             alt={comp.name}
                             weaponClass={comp.weaponClass}
                             mode={isAttacking ? 'choreo' : isHovered ? 'ready' : 'idle'}

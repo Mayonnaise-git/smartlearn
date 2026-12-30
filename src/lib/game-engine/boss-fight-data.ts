@@ -15,6 +15,8 @@ export interface BossCompanion {
   weaponSprite: string;
   /** Optional 4x8 animated sprite sheet (Walk, Run, Jump, Attack — weapon drawn natively in hands) */
   spriteSheet?: string;
+  /** Optional 1x8 animated idle breathing sprite sheet (weapon drawn natively in hands) */
+  idleSheet?: string;
   vfxPatterns: [string, string, string];
   accentHex: string;
   glowRgba: string;
@@ -93,6 +95,9 @@ function makeCompanion(
     weaponSprite: `/images/boss-fight/weapons/w-${k}.png`,
     spriteSheet: ANIMATED_COMPANION_SHEET_IDS.has(id)
       ? `/images/boss-fight/companions/sheets/c-${k}-sheet.webp`
+      : undefined,
+    idleSheet: ANIMATED_COMPANION_SHEET_IDS.has(id)
+      ? `/images/boss-fight/companions/sheets/c-${k}-idle-sheet.webp`
       : undefined,
     vfxPatterns: [
       `/images/boss-fight/vfx/weapons/vfx-${k}-p1.png`,

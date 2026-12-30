@@ -13,9 +13,19 @@ import type { BossWeaponClass } from '@/lib/game-engine/boss-fight-data';
 export type CompanionAnimRow = 0 | 1 | 2 | 3;
 export type CompanionAnimMode = 'idle' | 'ready' | 'walk' | 'run' | 'jump' | 'attack' | 'choreo';
 
-// Calibration for 176x176 cells: visible humanoid height ~142px, foot bottom at y ~168px
+// Calibration for 176x176 4x8 action cells: visible humanoid height ~142px, foot bottom at y ~168px
 export const SHEET_VISIBLE_HEIGHT_RATIO = 142 / 176;
 export const SHEET_BOTTOM_PAD_PCT = (8 / 176) * 100;
+// Calibration for 160x160 1x8 idle cells: foot bottom at y ~156px
+export const IDLE_SHEET_BOTTOM_PAD_PCT = (4 / 160) * 100;
+
+const IDLE_FRAME_DURATION_MS: Record<BossWeaponClass, number> = {
+  sword: 175,
+  staff: 195,
+  bow: 155,
+  dagger: 140,
+  axe: 210,
+};
 
 export interface CycleSpec {
   row: CompanionAnimRow;
@@ -380,6 +390,8 @@ export const WEAPON_ANIMATION_PROFILES: Record<BossWeaponClass, WeaponAnimationP
 
 interface CompanionSheetSpriteProps {
   sheetSrc: string;
+  /** Optional 1x8 dedicated idle breathing sprite sheet (1280x160) */
+  idleSheetSrc?: string;
   alt: string;
   weaponClass: BossWeaponClass;
   mode: CompanionAnimMode;
@@ -394,6 +406,7 @@ interface CompanionSheetSpriteProps {
 
 export function CompanionSheetSprite({
   sheetSrc,
+  idleSheetSrc,
   alt,
   weaponClass,
   mode,
@@ -403,6 +416,7 @@ export function CompanionSheetSprite({
   className = '',
 }: CompanionSheetSpriteProps) {
   const profile = WEAPON_ANIMATION_PROFILES[weaponClass];
+  const useIdleSheet = mode === 'idle' && Boolean(idleSheetSrc);
   const [frameState, setFrameState] = useState<{
     row: CompanionAnimRow;
     col: number;
@@ -416,10 +430,25 @@ export function CompanionSheetSprite({
   });
 
   useEffect(() => {
-    // Calm grounded standing baseline — zero idle bouncing or wriggling
+    // Calm grounded 8-frame idle breathing sheet (when provided) or static grounded stance
     if (mode === 'idle') {
+      if (!idleSheetSrc) {
+        setFrameState({ row: 0, col: 0, dx: 0, dy: 0 });
+        return;
+      }
+      let cancelled = false;
+      let colIdx = 0;
+      const frameMs = IDLE_FRAME_DURATION_MS[weaponClass];
       setFrameState({ row: 0, col: 0, dx: 0, dy: 0 });
-      return;
+      const intervalId = window.setInterval(() => {
+        if (cancelled) return;
+        colIdx = (colIdx + 1) % 8;
+        setFrameState({ row: 0, col: colIdx, dx: 0, dy: 0 });
+      }, frameMs);
+      return () => {
+        cancelled = true;
+        window.clearInterval(intervalId);
+      };
     }
     // Grounded weapon-ready combat stance on hover
     if (mode === 'ready') {
@@ -484,15 +513,17 @@ export function CompanionSheetSprite({
       cancelled = true;
       if (timerId !== null) window.clearTimeout(timerId);
     };
-  }, [mode, profile, animKey]);
+  }, [mode, profile, animKey, idleSheetSrc, weaponClass]);
 
   const { row, col, dx, dy } = frameState;
+  const activeSrc = useIdleSheet && idleSheetSrc ? idleSheetSrc : sheetSrc;
+  const bottomPadPct = useIdleSheet ? IDLE_SHEET_BOTTOM_PAD_PCT : SHEET_BOTTOM_PAD_PCT;
 
   return (
     <div
       className={`relative aspect-square h-full overflow-hidden ${className}`}
       style={{
-        transform: `translate(${dx}px, ${dy}px) translateY(${SHEET_BOTTOM_PAD_PCT.toFixed(2)}%)${
+        transform: `translate(${dx}px, ${dy}px) translateY(${bottomPadPct.toFixed(2)}%)${
           widthMult !== 1 ? ` scaleX(${widthMult})` : ''
         }`,
         transformOrigin: 'bottom center',
@@ -504,14 +535,16 @@ export function CompanionSheetSprite({
       }}
     >
       <img
-        src={sheetSrc}
+        src={activeSrc}
         alt={alt}
         draggable={false}
         className="pixel-crisp pointer-events-none block max-w-none select-none"
         style={{
           width: '800%',
-          height: '400%',
-          transform: `translate(-${(col * 100) / 8}%, -${(row * 100) / 4}%)`,
+          height: useIdleSheet ? '100%' : '400%',
+          transform: useIdleSheet
+            ? `translate(-${(col * 100) / 8}%, 0%)`
+            : `translate(-${(col * 100) / 8}%, -${(row * 100) / 4}%)`,
         }}
       />
     </div>
