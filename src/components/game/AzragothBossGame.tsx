@@ -23,6 +23,11 @@ import {
 } from 'lucide-react';
 import { BattlePixelHero } from '@/components/game/BattlePixelHero';
 import {
+  CompanionSheetSprite,
+  SHEET_VISIBLE_HEIGHT_RATIO,
+  WEAPON_ANIMATION_PROFILES,
+} from '@/components/game/CompanionSheetSprite';
+import {
   REALM_UI_TOKENS,
   RealmAspectStageShell,
   RealmTopHudBar,
@@ -367,8 +372,10 @@ export function AzragothBossGame({
     cp1_arrays: { correct: 0, total: 0 },
   });
 
-  // ── Interactive Stage & Jelly Animation State
+  // ── Interactive Stage & Class Animation State
   const [hoveredSlot, setHoveredSlot] = useState<number | null>(null);
+  const [hoveredRecruitId, setHoveredRecruitId] = useState<number | null>(null);
+  const [attackAnimKey, setAttackAnimKey] = useState(0);
   const [animLock, setAnimLock] = useState(false);
   const [attackingSlot, setAttackingSlot] = useState<number | null>(null);
   const [activeWeaponVfx, setActiveWeaponVfx] = useState<{
@@ -529,9 +536,18 @@ export function AzragothBossGame({
         const prevPhaseNum = getBossPhaseInfo(bossHp).phaseNum;
         const nextPhaseInfo = getBossPhaseInfo(nextBossHp);
 
-        // 1) Companion launches jelly attack + weapon VFX (or 5-Hero Sovereign Overdrive!)
+        // 1) Companion launches class-personality choreography + weapon VFX (or 5-Hero Sovereign Overdrive!)
+        const animProfile = WEAPON_ANIMATION_PROFILES[companion.weaponClass];
+        const usesSheet = Boolean(companion.spriteSheet);
+        const impactDelayMs = usesSheet ? animProfile.impactMs : 240;
+        const finishDelayMs = usesSheet
+          ? Math.max(animProfile.totalChoreoMs + 90, triggeredOverdrive ? 1320 : 1080)
+          : triggeredOverdrive
+            ? 1320
+            : 1080;
+
+        setAttackAnimKey((k) => k + 1);
         setAttackingSlot(slotIdx);
-        playBossSfx(triggeredOverdrive ? 'victory' : 'hit', muted);
         if (triggeredOverdrive) {
           setOverdriveActive(true);
           setOverdriveCharge(0);
@@ -540,14 +556,24 @@ export function AzragothBossGame({
           setOverdriveCharge(nextCharge);
         }
 
-        setActiveWeaponVfx({
-          src: companion.vfxPatterns[triggeredOverdrive ? 2 : patternIdx],
-          weaponClass: companion.weaponClass,
-          patternIdx: triggeredOverdrive ? 2 : patternIdx,
-          fromSlot: slotIdx,
-          accentHex: triggeredOverdrive ? '#fbbf24' : companion.accentHex,
-          key: vfxKey,
-        });
+        const launchVfx = () => {
+          playBossSfx(triggeredOverdrive ? 'victory' : 'hit', muted);
+          setActiveWeaponVfx({
+            src: companion.vfxPatterns[triggeredOverdrive ? 2 : patternIdx],
+            weaponClass: companion.weaponClass,
+            patternIdx: triggeredOverdrive ? 2 : patternIdx,
+            fromSlot: slotIdx,
+            accentHex: triggeredOverdrive ? '#fbbf24' : companion.accentHex,
+            key: vfxKey,
+          });
+        };
+
+        if (usesSheet) {
+          const tVfx = window.setTimeout(launchVfx, Math.max(0, impactDelayMs - 90));
+          timersRef.current.push(tVfx);
+        } else {
+          launchVfx();
+        }
 
         setCorrectCount(nextCorrect);
         setStreak(nextStreak);
@@ -563,12 +589,16 @@ export function AzragothBossGame({
           explanation: currentQuestion.explanation,
         });
 
-        // 2) Boss hit-stop white flash + jelly recoil + screen shake + damage pop
+        // 2) Boss hit-stop white flash + jelly recoil + screen shake + damage pop (synced to weapon impact frame!)
         const tFlashOn = window.setTimeout(() => {
           setBossHitFlash(true);
           setBossState('hurt');
           setBossHp(nextBossHp);
-          setStageShake(triggeredOverdrive || patternIdx === 2 ? 'heavy' : 'light');
+          setStageShake(
+            triggeredOverdrive || patternIdx === 2 || companion.weaponClass === 'axe'
+              ? 'heavy'
+              : 'light'
+          );
           setDamageFloat({
             text: triggeredOverdrive
               ? `OVERDRIVE! -1 HP · +1 PARTY HP`
@@ -579,11 +609,11 @@ export function AzragothBossGame({
             color: triggeredOverdrive ? '#fde047' : companion.accentHex,
             key: vfxKey,
           });
-        }, 240);
+        }, impactDelayMs);
 
         const tFlashOff = window.setTimeout(() => {
           setBossHitFlash(false);
-        }, 330);
+        }, impactDelayMs + 95);
 
         // Phase transition banner when Azragoth crosses 34 HP or 17 HP!
         if (nextPhaseInfo.phaseNum !== prevPhaseNum && nextBossHp > 0) {
@@ -591,7 +621,7 @@ export function AzragothBossGame({
             setPhaseBanner(nextPhaseInfo.name);
             const tPhaseClear = window.setTimeout(() => setPhaseBanner(null), 1900);
             timersRef.current.push(tPhaseClear);
-          }, 680);
+          }, impactDelayMs + 420);
           timersRef.current.push(tPhase);
         }
 
@@ -621,7 +651,7 @@ export function AzragothBossGame({
             setQuestionIndex((prev) => prev + 1);
             setAnimLock(false);
           }
-        }, triggeredOverdrive ? 1320 : 1080);
+        }, finishDelayMs);
 
         timersRef.current.push(tFlashOn, tFlashOff, t2);
       } else {
@@ -992,6 +1022,10 @@ export function AzragothBossGame({
                   <button
                     key={comp.id}
                     type="button"
+                    onMouseEnter={() => setHoveredRecruitId(comp.id)}
+                    onMouseLeave={() =>
+                      setHoveredRecruitId((prev) => (prev === comp.id ? null : prev))
+                    }
                     onClick={() => toggleRecruit(comp.id)}
                     className={`group relative flex flex-col items-center rounded-sm border-2 p-2.5 text-center transition-all duration-150 ${
                       isSelected
@@ -1015,35 +1049,48 @@ export function AzragothBossGame({
                       )}
                     </div>
 
-                    {/* Stable Grounded Sprite + Embedded Runed Weapon */}
+                    {/* Stable Grounded Sprite (4x8 Sheet with Class Walk Preview on Hover, or Fallback Static Sprite) */}
                     <div className="relative my-2 flex h-24 w-24 items-end justify-center">
                       <div
                         className="absolute bottom-0.5 h-3 w-14 rounded-full bg-black/65 blur-[2px]"
                       />
-                      <div
-                        className="relative inline-flex h-20 items-end justify-center"
-                        style={{
-                          transform:
-                            comp.weaponClass === 'axe'
-                              ? 'scaleX(1.12) scaleY(1.06)'
-                              : undefined,
-                          transformOrigin: 'bottom center',
-                        }}
-                      >
-                        <img
-                          src={comp.idleSprite}
-                          alt={comp.name}
-                          className="pixel-crisp h-full w-auto object-contain"
-                          draggable={false}
-                        />
-                        <img
-                          src={comp.weaponSprite}
-                          alt={comp.weaponLabel}
-                          style={getWeaponHoldStyle(comp.weaponClass, false)}
-                          className="pixel-crisp pointer-events-none absolute object-contain drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)]"
-                          draggable={false}
-                        />
-                      </div>
+                      {comp.spriteSheet ? (
+                        <div className="relative z-10 flex h-24 w-24 items-end justify-center">
+                          <CompanionSheetSprite
+                            sheetSrc={comp.spriteSheet}
+                            alt={comp.name}
+                            weaponClass={comp.weaponClass}
+                            mode={hoveredRecruitId === comp.id ? 'walk' : 'idle'}
+                            widthMult={comp.weaponClass === 'axe' ? 1.12 : 1}
+                            filter="drop-shadow(0 2px 4px rgba(0,0,0,0.85))"
+                          />
+                        </div>
+                      ) : (
+                        <div
+                          className="relative inline-flex h-20 items-end justify-center"
+                          style={{
+                            transform:
+                              comp.weaponClass === 'axe'
+                                ? 'scaleX(1.12) scaleY(1.06)'
+                                : undefined,
+                            transformOrigin: 'bottom center',
+                          }}
+                        >
+                          <img
+                            src={comp.idleSprite}
+                            alt={comp.name}
+                            className="pixel-crisp h-full w-auto object-contain"
+                            draggable={false}
+                          />
+                          <img
+                            src={comp.weaponSprite}
+                            alt={comp.weaponLabel}
+                            style={getWeaponHoldStyle(comp.weaponClass, false)}
+                            className="pixel-crisp pointer-events-none absolute object-contain drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)]"
+                            draggable={false}
+                          />
+                        </div>
+                      )}
                     </div>
 
                     {/* Name & Weapon Class */}
@@ -1404,8 +1451,12 @@ export function AzragothBossGame({
               {recruitedParty.map((comp, slotIdx) => {
                 const pos = COMPANION_FORMATION_SLOTS[slotIdx];
                 const build = getBodyBuildScale(comp.weaponClass);
+                const hasSheet = Boolean(comp.spriteSheet);
                 const charHeightPct =
                   STANDARD_HUMANOID_HEIGHT_PCT * pos.depthScale * build.heightMult;
+                const containerHeightPct = hasSheet
+                  ? charHeightPct / SHEET_VISIBLE_HEIGHT_RATIO
+                  : charHeightPct;
                 const isHovered = hoveredSlot === slotIdx && !animLock && !wrongStudyPause && phase === 'battle';
                 const isAttacking = attackingSlot === slotIdx || overdriveActive;
                 const choiceText = currentQuestion?.choices[slotIdx] ?? '';
@@ -1443,18 +1494,19 @@ export function AzragothBossGame({
                     style={{
                       left: `${pos.leftPct}%`,
                       top: `${pos.topPct}%`,
-                      height: `${charHeightPct.toFixed(2)}%`,
+                      height: `${containerHeightPct.toFixed(2)}%`,
                       zIndex: isAttacking ? 44 : isHovered ? 42 : pos.zIndex,
                     }}
                   >
                     <div
                       className="relative flex h-full items-end justify-center"
                       style={{
-                        animation: isAttacking
-                          ? attackAnimName
-                          : partyHurt
-                            ? 'partyHurtRecoil 0.55s ease-out'
-                            : undefined,
+                        animation:
+                          !hasSheet && isAttacking
+                            ? attackAnimName
+                            : partyHurt
+                              ? 'partyHurtRecoil 0.55s ease-out'
+                              : undefined,
                       }}
                     >
                       {/* Non-Overlapping Touchable Answer Plaque Anchored Per Slot */}
@@ -1509,9 +1561,19 @@ export function AzragothBossGame({
                           )}
                           {comp.weaponClass === 'dagger' && (
                             <div
-                              className="pointer-events-none absolute inset-0 z-0 -translate-x-2.5 opacity-30 blur-[1px]"
+                              className="pointer-events-none absolute inset-0 z-0 flex items-end justify-center -translate-x-2.5 opacity-30 blur-[1px]"
                             >
-                              <img src={comp.idleSprite} alt="" className="pixel-crisp h-full w-auto object-contain" />
+                              {comp.spriteSheet ? (
+                                <CompanionSheetSprite
+                                  sheetSrc={comp.spriteSheet}
+                                  alt=""
+                                  weaponClass={comp.weaponClass}
+                                  mode="ready"
+                                  widthMult={build.widthMult}
+                                />
+                              ) : (
+                                <img src={comp.idleSprite} alt="" className="pixel-crisp h-full w-auto object-contain" />
+                              )}
                             </div>
                           )}
                         </>
@@ -1533,32 +1595,50 @@ export function AzragothBossGame({
                         }}
                       />
 
-                      {/* Companion Sprite + Embedded Runed Weapon (Normalized to Exact Visible Height & Grounded Feet) */}
-                      <div
-                        className="relative z-10 inline-flex h-full items-end justify-center transition-all duration-150"
-                        style={{
-                          transform: build.widthMult !== 1 ? `scaleX(${build.widthMult})` : undefined,
-                          transformOrigin: 'bottom center',
-                          filter:
-                            isHovered || isAttacking
-                              ? `drop-shadow(0 0 12px ${comp.glowRgba}) drop-shadow(0 0 3px #ffffff) brightness(1.14)`
-                              : 'drop-shadow(0 3px 4px rgba(0,0,0,0.88))',
-                        }}
-                      >
-                        <img
-                          src={isAttacking ? comp.attackSprite : comp.idleSprite}
-                          alt={comp.name}
-                          className="pixel-crisp block h-full w-auto max-w-none object-contain"
-                          draggable={false}
-                        />
-                        <img
-                          src={comp.weaponSprite}
-                          alt={comp.weaponLabel}
-                          style={getWeaponHoldStyle(comp.weaponClass, isAttacking)}
-                          className="pixel-crisp pointer-events-none absolute object-contain"
-                          draggable={false}
-                        />
-                      </div>
+                      {/* Companion Sprite: Full 4x8 Class-Animated Sheet (weapon native in hands) or Static Fallback */}
+                      {comp.spriteSheet ? (
+                        <div className="relative z-10 flex h-full items-end justify-center">
+                          <CompanionSheetSprite
+                            sheetSrc={comp.spriteSheet}
+                            alt={comp.name}
+                            weaponClass={comp.weaponClass}
+                            mode={isAttacking ? 'choreo' : isHovered ? 'ready' : 'idle'}
+                            animKey={attackAnimKey}
+                            widthMult={build.widthMult}
+                            filter={
+                              isHovered || isAttacking
+                                ? `drop-shadow(0 0 12px ${comp.glowRgba}) drop-shadow(0 0 3px #ffffff) brightness(1.14)`
+                                : 'drop-shadow(0 3px 4px rgba(0,0,0,0.88))'
+                            }
+                          />
+                        </div>
+                      ) : (
+                        <div
+                          className="relative z-10 inline-flex h-full items-end justify-center transition-all duration-150"
+                          style={{
+                            transform: build.widthMult !== 1 ? `scaleX(${build.widthMult})` : undefined,
+                            transformOrigin: 'bottom center',
+                            filter:
+                              isHovered || isAttacking
+                                ? `drop-shadow(0 0 12px ${comp.glowRgba}) drop-shadow(0 0 3px #ffffff) brightness(1.14)`
+                                : 'drop-shadow(0 3px 4px rgba(0,0,0,0.88))',
+                          }}
+                        >
+                          <img
+                            src={isAttacking ? comp.attackSprite : comp.idleSprite}
+                            alt={comp.name}
+                            className="pixel-crisp block h-full w-auto max-w-none object-contain"
+                            draggable={false}
+                          />
+                          <img
+                            src={comp.weaponSprite}
+                            alt={comp.weaponLabel}
+                            style={getWeaponHoldStyle(comp.weaponClass, isAttacking)}
+                            className="pixel-crisp pointer-events-none absolute object-contain"
+                            draggable={false}
+                          />
+                        </div>
+                      )}
                     </div>
                   </button>
                 );
