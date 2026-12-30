@@ -57,46 +57,76 @@ interface AzragothBossGameProps {
 }
 
 /**
- * Grounded ">" 5-character formation on the 1820x560 gothic cathedral stone floor
- * (walkable floor tiles span y = 60%..100% in 1-point perspective):
- * - Slot 0 (Top Wing, back-left, farthest from camera): smallest, feet on back floor tiles
- * - Slot 1 (Upper Flank, mid-back): medium-small
- * - Leader (Center Tip of ">", mid-depth): standard
- * - Slot 2 (Lower Flank, mid-front): medium-large
- * - Slot 3 (Bottom Wing, front-left, closest to camera): largest, feet on foreground floor tiles
+ * Perspective ground-plane calibration for the 1820x560 gothic cathedral stone floor
+ * (walkable floor tiles span y = 60%..100% in 1-point perspective).
+ * All characters share ONE world-space camera perspective formula:
+ *   depthScale(y) = (y - GROUND_HORIZON_PCT) / (REF_GROUND_PCT - GROUND_HORIZON_PCT)
+ * Standard humanoids share ONE consistent head-to-foot height at REF_GROUND_PCT (y = 80%).
+ */
+const GROUND_HORIZON_PCT = 34;
+const REF_GROUND_PCT = 80;
+const STANDARD_HUMANOID_HEIGHT_PCT = 21.5;
+
+// BattlePixelHero visible character occupies 126/160 (0.7875) of its canvas height with 6/160 (3.75%) bottom pad
+const LEADER_VISIBLE_HEIGHT_RATIO = 126 / 160;
+const LEADER_BOTTOM_PAD_PCT = (6 / 160) * 100;
+
+function getPerspectiveDepthScale(groundYPct: number): number {
+  return (groundYPct - GROUND_HORIZON_PCT) / (REF_GROUND_PCT - GROUND_HORIZON_PCT);
+}
+
+/**
+ * Special body-type exception:
+ * Waraxe/Warhammer wielders ('axe') have a noticeably heavier, taller, and broader build
+ * than ordinary humanoid characters (who all share the same standard height & proportions).
+ */
+function getBodyBuildScale(weaponClass: BossWeaponClass): { heightMult: number; widthMult: number } {
+  if (weaponClass === 'axe') {
+    return { heightMult: 1.12, widthMult: 1.16 };
+  }
+  return { heightMult: 1.0, widthMult: 1.0 };
+}
+
+/**
+ * Grounded ">" 5-character formation on the 1820x560 gothic cathedral stone floor:
+ * - Slot 0 (Top Wing, upper-left, back floor row): farthest from camera
+ * - Slot 1 (Upper Flank, upper-middle, mid-back floor row)
+ * - Leader (Center Tip of ">", mid-depth floor row)
+ * - Slot 2 (Lower Flank, lower-middle, mid-front floor row)
+ * - Slot 3 (Bottom Wing, lower-left, foreground floor row): closest to camera
  */
 const COMPANION_FORMATION_SLOTS = [
   {
-    leftPct: 11,
-    topPct: 65,
-    depthScale: 0.72,
+    leftPct: 16,
+    topPct: 67,
+    depthScale: getPerspectiveDepthScale(67),
     zIndex: 20,
     slotLabel: 'TOP WING',
     keyHint: '1',
     plaquePos: 'above' as const,
   },
   {
-    leftPct: 22,
-    topPct: 72.5,
-    depthScale: 0.85,
+    leftPct: 26,
+    topPct: 73,
+    depthScale: getPerspectiveDepthScale(73),
     zIndex: 22,
     slotLabel: 'UPPER FLANK',
     keyHint: '2',
     plaquePos: 'right-up' as const,
   },
   {
-    leftPct: 22,
-    topPct: 87.5,
-    depthScale: 1.1,
+    leftPct: 21,
+    topPct: 89,
+    depthScale: getPerspectiveDepthScale(89),
     zIndex: 26,
     slotLabel: 'LOWER FLANK',
     keyHint: '3',
     plaquePos: 'right-down' as const,
   },
   {
-    leftPct: 10,
-    topPct: 95,
-    depthScale: 1.24,
+    leftPct: 9.5,
+    topPct: 95.5,
+    depthScale: getPerspectiveDepthScale(95.5),
     zIndex: 28,
     slotLabel: 'BOTTOM WING',
     keyHint: '4',
@@ -104,7 +134,12 @@ const COMPANION_FORMATION_SLOTS = [
   },
 ] as const;
 
-const LEADER_FORMATION_POS = { leftPct: 32, topPct: 80, depthScale: 0.98, zIndex: 24 };
+const LEADER_FORMATION_POS = {
+  leftPct: 36,
+  topPct: REF_GROUND_PCT,
+  depthScale: getPerspectiveDepthScale(REF_GROUND_PCT),
+  zIndex: 24,
+};
 
 const LOCKED_VOID_COMPANIONS = [
   { id: 'void-1', name: '??? · Void Blade', weaponLabel: 'Void Sword', silhouette: '/images/boss-fight/companions/c-10-idle.png' },
@@ -169,8 +204,8 @@ const MAX_PARTY_HP = 15;
 const TOTAL_EXAM_QUESTIONS = 50;
 
 /**
- * Realistic weapon grip anchoring: pivots each weapon directly at its hilt/grip
- * and places it onto the companion's front hand in both idle and attack poses.
+ * Realistic weapon grip anchoring relative to the tight-cropped character sprite height:
+ * sizes by height (width: auto) so weapons stay consistent across idle & attack poses.
  */
 function getWeaponHoldStyle(
   weaponClass: BossWeaponClass,
@@ -179,43 +214,53 @@ function getWeaponHoldStyle(
   switch (weaponClass) {
     case 'sword':
       return {
-        left: isAttacking ? '66%' : '56%',
-        top: isAttacking ? '44%' : '58%',
-        width: '78%',
+        left: isAttacking ? '74%' : '68%',
+        top: isAttacking ? '44%' : '57%',
+        height: '28%',
+        width: 'auto',
+        maxWidth: 'none',
         transformOrigin: '18% 52%',
-        transform: isAttacking ? 'rotate(12deg) scale(1.12)' : 'rotate(-42deg)',
+        transform: isAttacking ? 'rotate(10deg) scale(1.08)' : 'rotate(-42deg)',
       };
     case 'staff':
       return {
-        left: isAttacking ? '60%' : '46%',
-        top: isAttacking ? '38%' : '52%',
-        width: '86%',
+        left: isAttacking ? '68%' : '58%',
+        top: isAttacking ? '38%' : '50%',
+        height: '32%',
+        width: 'auto',
+        maxWidth: 'none',
         transformOrigin: '42% 50%',
-        transform: isAttacking ? 'rotate(-22deg) scale(1.08)' : 'rotate(-78deg)',
+        transform: isAttacking ? 'rotate(-22deg) scale(1.06)' : 'rotate(-78deg)',
       };
     case 'bow':
       return {
-        left: isAttacking ? '56%' : '44%',
-        top: isAttacking ? '42%' : '48%',
-        width: '72%',
+        left: isAttacking ? '66%' : '54%',
+        top: isAttacking ? '38%' : '45%',
+        height: '32%',
+        width: 'auto',
+        maxWidth: 'none',
         transformOrigin: '50% 50%',
-        transform: isAttacking ? 'rotate(90deg) scale(1.08)' : 'rotate(82deg)',
+        transform: isAttacking ? 'rotate(90deg) scale(1.06)' : 'rotate(82deg)',
       };
     case 'dagger':
       return {
-        left: isAttacking ? '68%' : '58%',
-        top: isAttacking ? '48%' : '62%',
-        width: '48%',
+        left: isAttacking ? '76%' : '70%',
+        top: isAttacking ? '48%' : '61%',
+        height: '20%',
+        width: 'auto',
+        maxWidth: 'none',
         transformOrigin: '20% 52%',
-        transform: isAttacking ? 'rotate(8deg) scale(1.14)' : 'rotate(-26deg)',
+        transform: isAttacking ? 'rotate(8deg) scale(1.1)' : 'rotate(-26deg)',
       };
     case 'axe':
       return {
-        left: isAttacking ? '64%' : '52%',
-        top: isAttacking ? '44%' : '54%',
-        width: '82%',
+        left: isAttacking ? '68%' : '60%',
+        top: isAttacking ? '42%' : '52%',
+        height: '36%',
+        width: 'auto',
+        maxWidth: 'none',
         transformOrigin: '22% 52%',
-        transform: isAttacking ? 'rotate(24deg) scale(1.14)' : 'rotate(-54deg)',
+        transform: isAttacking ? 'rotate(24deg) scale(1.1)' : 'rotate(-54deg)',
       };
   }
 }
@@ -800,14 +845,12 @@ export function AzragothBossGame({
         .pixel-crisp {
           image-rendering: pixelated;
           image-rendering: crisp-edges;
-          filter: contrast(1.06) saturate(1.08);
         }
+        /* Stable grounded standing baseline — no excessive bouncing or wriggling */
         .jelly-idle {
-          animation: bossJellyIdle 2.3s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
           transform-origin: bottom center;
         }
         .jelly-hover {
-          animation: bossJellyHover 0.85s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
           transform-origin: bottom center;
         }
         .azragoth-breathe {
@@ -972,16 +1015,25 @@ export function AzragothBossGame({
                       )}
                     </div>
 
-                    {/* Live Jelly Sprite + Embedded Runed Weapon */}
+                    {/* Stable Grounded Sprite + Embedded Runed Weapon */}
                     <div className="relative my-2 flex h-24 w-24 items-end justify-center">
                       <div
-                        className="absolute bottom-1 h-3 w-16 rounded-full bg-black/60 blur-[2px]"
+                        className="absolute bottom-0.5 h-3 w-14 rounded-full bg-black/65 blur-[2px]"
                       />
-                      <div className={`relative h-20 w-20 ${isSelected ? 'jelly-hover' : 'jelly-idle'}`}>
+                      <div
+                        className="relative inline-flex h-20 items-end justify-center"
+                        style={{
+                          transform:
+                            comp.weaponClass === 'axe'
+                              ? 'scaleX(1.12) scaleY(1.06)'
+                              : undefined,
+                          transformOrigin: 'bottom center',
+                        }}
+                      >
                         <img
                           src={comp.idleSprite}
                           alt={comp.name}
-                          className="pixel-crisp h-full w-full object-contain"
+                          className="pixel-crisp h-full w-auto object-contain"
                           draggable={false}
                         />
                         <img
@@ -1292,6 +1344,7 @@ export function AzragothBossGame({
                 style={{
                   left: `${LEADER_FORMATION_POS.leftPct}%`,
                   top: `${LEADER_FORMATION_POS.topPct}%`,
+                  height: `${((STANDARD_HUMANOID_HEIGHT_PCT * LEADER_FORMATION_POS.depthScale) / LEADER_VISIBLE_HEIGHT_RATIO).toFixed(2)}%`,
                   zIndex: overdriveActive ? 38 : LEADER_FORMATION_POS.zIndex,
                   animation: overdriveActive
                     ? 'companionDashSlash 0.9s cubic-bezier(0.34, 1.56, 0.64, 1)'
@@ -1300,18 +1353,26 @@ export function AzragothBossGame({
                       : undefined,
                 }}
               >
-                <div className="relative flex flex-col items-center">
-                  {overdriveActive && (
-                    <div className="pointer-events-none absolute -inset-4 rounded-full border-2 border-amber-300/90 bg-amber-400/20 blur-[1px] animate-ping" />
-                  )}
+                <div className="relative flex h-full items-end justify-center">
+                  {/* Ground Contact Shadow Anchored Directly Beneath Both Feet (Zero Vertical Shift) */}
                   <div
-                    className="jelly-idle"
+                    className="pointer-events-none absolute bottom-[-3px] left-1/2 z-0 h-[10%] w-[58%] -translate-x-1/2 rounded-full bg-black/70 blur-[2px]"
+                  />
+
+                  {overdriveActive && (
+                    <div className="pointer-events-none absolute -inset-3 z-0 rounded-full border-2 border-amber-300/90 bg-amber-400/20 blur-[1px] animate-ping" />
+                  )}
+
+                  <div
+                    className="relative z-10 h-full"
                     style={{
+                      transform: `translateY(${LEADER_BOTTOM_PAD_PCT.toFixed(2)}%)`,
+                      transformOrigin: 'bottom center',
                       filter: overdriveActive
                         ? 'drop-shadow(0 0 18px rgba(251,191,36,0.95)) brightness(1.25)'
                         : overdriveCharge === 4
                           ? 'drop-shadow(0 0 10px rgba(251,191,36,0.65))'
-                          : 'drop-shadow(0 4px 5px rgba(0,0,0,0.85))',
+                          : 'drop-shadow(0 3px 4px rgba(0,0,0,0.85))',
                     }}
                   >
                     {characterReady ? (
@@ -1324,14 +1385,16 @@ export function AzragothBossGame({
                               ? 'cheer'
                               : 'idle'
                         }
-                        scale={2.5}
+                        scale={2.0}
+                        className="!h-full !w-auto block"
                       />
                     ) : (
-                      <div className="h-20 w-14 rounded bg-amber-500/30" />
+                      <div className="h-full aspect-[66/60] rounded bg-amber-500/30" />
                     )}
                   </div>
-                  <div className="mt-[-4px] h-2.5 w-16 rounded-full bg-black/70 blur-[2px]" />
-                  <span className="mt-0.5 inline-flex items-center gap-0.5 border border-amber-400/90 bg-[#1a0f07]/95 px-1.5 py-0.25 text-[7.5px] font-black uppercase tracking-wider text-amber-200 shadow-[0_2px_0_#000]">
+
+                  {/* LEADER Badge Positioned Absolutely Below Ground Anchor (Never Lifts Feet) */}
+                  <span className="absolute top-[calc(100%+3px)] left-1/2 z-20 -translate-x-1/2 whitespace-nowrap inline-flex items-center gap-0.5 border border-amber-400/90 bg-[#1a0f07]/95 px-1.5 py-0.25 text-[7.5px] font-black uppercase tracking-wider text-amber-200 shadow-[0_2px_0_#000]">
                     <Crown size={8} className="text-amber-300" /> {overdriveActive ? 'OVERDRIVE!' : 'LEADER'}
                   </span>
                 </div>
@@ -1340,6 +1403,9 @@ export function AzragothBossGame({
               {/* ── 4 TOUCHABLE RECRUITED COMPANIONS IN GROUNDED ">" PERSPECTIVE FORMATION ── */}
               {recruitedParty.map((comp, slotIdx) => {
                 const pos = COMPANION_FORMATION_SLOTS[slotIdx];
+                const build = getBodyBuildScale(comp.weaponClass);
+                const charHeightPct =
+                  STANDARD_HUMANOID_HEIGHT_PCT * pos.depthScale * build.heightMult;
                 const isHovered = hoveredSlot === slotIdx && !animLock && !wrongStudyPause && phase === 'battle';
                 const isAttacking = attackingSlot === slotIdx || overdriveActive;
                 const choiceText = currentQuestion?.choices[slotIdx] ?? '';
@@ -1356,12 +1422,12 @@ export function AzragothBossGame({
                 // Non-overlapping per-slot answer plaque anchor classes
                 const plaqueAnchorClass =
                   pos.plaquePos === 'above'
-                    ? 'bottom-[calc(100%+4px)] left-[-10px] w-[170px] sm:w-[195px]'
+                    ? 'bottom-[calc(100%+6px)] left-[-12px] w-[170px] sm:w-[195px]'
                     : pos.plaquePos === 'above-left'
                       ? 'bottom-[calc(100%+6px)] left-[-18px] w-[150px] sm:w-[168px]'
                       : pos.plaquePos === 'right-up'
-                        ? 'bottom-[calc(100%+2px)] left-[28%] w-[180px] sm:w-[210px]'
-                        : 'left-[calc(100%+12px)] bottom-[8%] w-[185px] sm:w-[215px]';
+                        ? 'bottom-[calc(100%+4px)] left-[25%] w-[180px] sm:w-[210px]'
+                        : 'left-[calc(100%+14px)] bottom-[10%] w-[185px] sm:w-[215px]';
 
                 return (
                   <button
@@ -1377,11 +1443,12 @@ export function AzragothBossGame({
                     style={{
                       left: `${pos.leftPct}%`,
                       top: `${pos.topPct}%`,
+                      height: `${charHeightPct.toFixed(2)}%`,
                       zIndex: isAttacking ? 44 : isHovered ? 42 : pos.zIndex,
                     }}
                   >
                     <div
-                      className="relative flex flex-col items-center"
+                      className="relative flex h-full items-end justify-center"
                       style={{
                         animation: isAttacking
                           ? attackAnimName
@@ -1393,9 +1460,9 @@ export function AzragothBossGame({
                       {/* Non-Overlapping Touchable Answer Plaque Anchored Per Slot */}
                       {phase === 'battle' && currentQuestion && (
                         <div
-                          className={`absolute ${plaqueAnchorClass} border-2 px-2 py-1 text-left transition-all duration-150 ${
+                          className={`absolute z-30 ${plaqueAnchorClass} border-2 px-2 py-1 text-left transition-all duration-150 ${
                             isHovered || isAttacking
-                              ? 'scale-[1.04] bg-[#120b1b] text-white'
+                              ? 'scale-[1.03] bg-[#120b1b] text-white'
                               : 'border-stone-600/90 bg-[#0b0912]/94 text-stone-100 hover:border-amber-400'
                           }`}
                           style={{
@@ -1427,7 +1494,7 @@ export function AzragothBossGame({
                         <>
                           {comp.weaponClass === 'bow' && (
                             <div
-                              className="pointer-events-none absolute left-[85%] top-[42%] h-[2px] w-44 origin-left"
+                              className="pointer-events-none absolute left-[85%] top-[42%] z-20 h-[2px] w-44 origin-left"
                               style={{
                                 backgroundImage: `repeating-linear-gradient(to right, ${comp.accentHex} 0 8px, transparent 8px 14px)`,
                                 boxShadow: `0 0 8px ${comp.glowRgba}`,
@@ -1436,68 +1503,62 @@ export function AzragothBossGame({
                           )}
                           {comp.weaponClass === 'staff' && (
                             <div
-                              className="pointer-events-none absolute bottom-[-4px] h-6 w-20 rounded-full border-2 border-dashed opacity-90 animate-pulse"
+                              className="pointer-events-none absolute bottom-[-4px] left-1/2 z-0 h-[18%] w-[135%] -translate-x-1/2 rounded-full border-2 border-dashed opacity-90 animate-pulse"
                               style={{ borderColor: comp.accentHex, boxShadow: `0 0 12px ${comp.glowRgba}` }}
                             />
                           )}
                           {comp.weaponClass === 'dagger' && (
                             <div
-                              className="pointer-events-none absolute inset-0 -translate-x-3 opacity-35 blur-[1px]"
-                              style={{ transform: `scale(${pos.depthScale}) translateX(-10px)` }}
+                              className="pointer-events-none absolute inset-0 z-0 -translate-x-2.5 opacity-30 blur-[1px]"
                             >
-                              <img src={comp.idleSprite} alt="" className="pixel-crisp h-full w-full object-contain" />
+                              <img src={comp.idleSprite} alt="" className="pixel-crisp h-full w-auto object-contain" />
                             </div>
                           )}
                         </>
                       )}
 
-                      {/* Companion Sprite + Embedded Runed Weapon Scaled by Camera Distance */}
+                      {/* Ground Contact Shadow Anchored Directly Beneath Both Feet (Zero Vertical Shift) */}
                       <div
+                        className="pointer-events-none absolute bottom-[-3px] left-1/2 z-0 -translate-x-1/2 rounded-full transition-all duration-150"
                         style={{
-                          transform: `scale(${pos.depthScale})`,
-                          transformOrigin: 'bottom center',
-                        }}
-                      >
-                        <div
-                          className={`relative h-16 w-16 sm:h-20 sm:w-20 transition-all duration-150 ${
-                            isAttacking ? '' : isHovered ? 'jelly-hover' : 'jelly-idle'
-                          }`}
-                          style={{
-                            filter:
-                              isHovered || isAttacking
-                                ? `drop-shadow(0 0 14px ${comp.glowRgba}) drop-shadow(0 0 4px #ffffff) brightness(1.18)`
-                                : 'drop-shadow(0 4px 5px rgba(0,0,0,0.88))',
-                          }}
-                        >
-                          <img
-                            src={isAttacking ? comp.attackSprite : comp.idleSprite}
-                            alt={comp.name}
-                            className="pixel-crisp h-full w-full object-contain"
-                            draggable={false}
-                          />
-                          <img
-                            src={comp.weaponSprite}
-                            alt={comp.weaponLabel}
-                            style={getWeaponHoldStyle(comp.weaponClass, isAttacking)}
-                            className="pixel-crisp pointer-events-none absolute object-contain"
-                            draggable={false}
-                          />
-                        </div>
-                      </div>
-
-                      {/* Ground Contact Shadow / Hover Glow Ring Scaled by Depth */}
-                      <div
-                        className="mt-[-4px] h-2.5 rounded-full transition-all duration-150"
-                        style={{
-                          width: `${Math.round(54 * pos.depthScale)}px`,
+                          width: `${Math.round(92 * build.widthMult)}%`,
+                          height: '11%',
                           background:
                             isHovered || isAttacking
                               ? `radial-gradient(ellipse, ${comp.glowRgba} 0%, transparent 72%)`
-                              : 'rgba(0,0,0,0.72)',
+                              : 'rgba(0,0,0,0.74)',
                           boxShadow:
                             isHovered || isAttacking ? `0 0 14px ${comp.glowRgba}` : undefined,
+                          filter: isHovered || isAttacking ? undefined : 'blur(2px)',
                         }}
                       />
+
+                      {/* Companion Sprite + Embedded Runed Weapon (Normalized to Exact Visible Height & Grounded Feet) */}
+                      <div
+                        className="relative z-10 inline-flex h-full items-end justify-center transition-all duration-150"
+                        style={{
+                          transform: build.widthMult !== 1 ? `scaleX(${build.widthMult})` : undefined,
+                          transformOrigin: 'bottom center',
+                          filter:
+                            isHovered || isAttacking
+                              ? `drop-shadow(0 0 12px ${comp.glowRgba}) drop-shadow(0 0 3px #ffffff) brightness(1.14)`
+                              : 'drop-shadow(0 3px 4px rgba(0,0,0,0.88))',
+                        }}
+                      >
+                        <img
+                          src={isAttacking ? comp.attackSprite : comp.idleSprite}
+                          alt={comp.name}
+                          className="pixel-crisp block h-full w-auto max-w-none object-contain"
+                          draggable={false}
+                        />
+                        <img
+                          src={comp.weaponSprite}
+                          alt={comp.weaponLabel}
+                          style={getWeaponHoldStyle(comp.weaponClass, isAttacking)}
+                          className="pixel-crisp pointer-events-none absolute object-contain"
+                          draggable={false}
+                        />
+                      </div>
                     </div>
                   </button>
                 );
