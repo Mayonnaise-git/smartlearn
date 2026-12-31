@@ -52,12 +52,12 @@ export const AZRAGOTH_ATTACK_CONFIGS: Record<AzragothAttackId, AzragothAttackDef
     id: 2,
     key: 'tendril',
     name: 'Aberrant Tendril Barrage',
-    sheetSrc: '/images/boss-fight/azragoth/azragoth-attack-tendril-4x4.webp',
+    sheetSrc: '/images/boss-fight/azragoth/azragoth-attack-tendril-vfx-4x4.webp',
     cols: 4,
     rows: 4,
     totalFrames: 16,
-    includesBossBody: true,
-    // 0-3: eye squints & tendrils coil | 4-7: rapid barbed lash across arena | 8-11: party contact & impact burst | 12-15: retraction
+    includesBossBody: false,
+    // 0-3: tendrils emerge & coil behind Azragoth | 4-7: rapid barbed lash across arena | 8-11: party contact & splatter burst | 12-15: retraction
     frameDurationsMs: [90, 90, 105, 100, 75, 72, 72, 72, 85, 90, 90, 85, 88, 90, 92, 92],
     impactFrame: 8,
   },
@@ -280,29 +280,15 @@ export function AzragothBossAnimator({
   const bossBodyClipPath =
     isBeamAttack && currentFrame >= 12 && currentFrame <= 14
       ? 'inset(0% 0% 0% 36%)'
-      : isTendrilAttack && currentFrame >= 8 && currentFrame <= 10
-        ? 'inset(0% 0% 0% 16%)'
-        : undefined;
+      : undefined;
   const bossBodyMask =
     isBeamAttack && currentFrame >= 12 && currentFrame <= 14
       ? 'linear-gradient(to right, transparent 36%, black 46%, black 100%)'
-      : isTendrilAttack && currentFrame >= 8 && currentFrame <= 10
-        ? 'linear-gradient(to right, transparent 16%, black 26%, black 100%)'
-        : undefined;
+      : undefined;
 
   // ── ATTACK 02 (FLESH DEVOURING WAVE): Continuous floor travel across entire party ──
   const waveEase = 1 - Math.pow(1 - Math.min(1, normalizedProgress / 0.82), 2.1);
   const waveRightPct = 22 + waveEase * 32; // emerges from Azragoth (22%) -> crashes over party (54%)
-
-  // ── ATTACK 03 (ABERRANT TENDRIL BARRAGE): Continuous connected tendril extension & retraction ──
-  const tendrilExtT =
-    currentFrame <= 4
-      ? 0
-      : currentFrame <= 8
-        ? (currentFrame - 4) / 4
-        : currentFrame <= 10
-          ? 1
-          : Math.max(0, 1 - (currentFrame - 10) / 3.5);
 
   // ── ATTACK 04 (CORRUPTED ENERGY DETONATION): Smooth 60fps flight of supplied orb -> detonation on party ──
   // Frames 4..7 correspond to normalizedProgress ~0.25..0.52; arrives at party exactly on Frame 8!
@@ -349,7 +335,7 @@ export function AzragothBossAnimator({
               filter: bossFilter,
             }}
             className={`pixel-crisp block transition-opacity duration-700 ${
-              isWaveAttack
+              isWaveAttack || isTendrilAttack
                 ? currentFrame < 4
                   ? 'azragoth-windup'
                   : currentFrame < 12
@@ -441,49 +427,27 @@ export function AzragothBossAnimator({
         </div>
       )}
 
-      {/* ── ATTACK 03 (ABERRANT TENDRIL BARRAGE): CONNECTED TENDRIL BRIDGE + PARTY IMPACT SPLATTER ── */}
-      {isTendrilAttack && activeCfg && currentFrame >= 5 && currentFrame <= 13 && (
-        <>
-          {/* Bridge segment keeps tendrils physically connected to Azragoth's body */}
-          <div
-            className="pointer-events-none absolute bottom-[-3%]"
-            style={{
-              ...bossBoxBaseStyle,
-              right: `${(6 + tendrilExtT * 9).toFixed(2)}%`,
-              zIndex: 958,
-            }}
-          >
-            <SpriteSheetFrame
-              src={activeCfg.sheetSrc}
-              alt="Aberrant Tendril Bridge"
-              frameIndex={currentFrame}
-              cols={activeCfg.cols}
-              rows={activeCfg.rows}
-              clipPath="inset(14% 52% 22% 6%)"
-              maskImage="linear-gradient(to right, black 6%, black 36%, transparent 48%)"
-            />
-          </div>
-
-          {/* Front lash & impact burst segment lands directly on the companion party */}
-          <div
-            className="pointer-events-none absolute bottom-[-3%]"
-            style={{
-              ...bossBoxBaseStyle,
-              right: `${(8 + tendrilExtT * 19).toFixed(2)}%`,
-              zIndex: 961,
-            }}
-          >
-            <SpriteSheetFrame
-              src={activeCfg.sheetSrc}
-              alt="Aberrant Tendril Barrage Impact"
-              frameIndex={currentFrame}
-              cols={activeCfg.cols}
-              rows={activeCfg.rows}
-              clipPath="inset(6% 56% 16% 0%)"
-              maskImage="linear-gradient(to right, black 0%, black 33%, transparent 44%)"
-            />
-          </div>
-        </>
+      {/* ── ATTACK 03 (ABERRANT TENDRIL BARRAGE): STANDALONE 16-FRAME TENDRIL VFX EMERGING FROM BEHIND AZRAGOTH ── */}
+      {isTendrilAttack && activeCfg && (
+        <div
+          className="pointer-events-none absolute"
+          style={{
+            zIndex: groundZIndex - 1,
+            right: '22%',
+            bottom: '-4%',
+            width: '66%',
+            aspectRatio: '336 / 189',
+          }}
+        >
+          <SpriteSheetFrame
+            src={activeCfg.sheetSrc}
+            alt="Aberrant Tendril Barrage"
+            frameIndex={currentFrame}
+            cols={activeCfg.cols}
+            rows={activeCfg.rows}
+            filter="drop-shadow(0 8px 16px rgba(0,0,0,0.72))"
+          />
+        </div>
       )}
 
       {/* ── ATTACK 04 (CORRUPTED ENERGY DETONATION): SUPPLIED ORB TRAVEL -> DETONATION ON PARTY ── */}

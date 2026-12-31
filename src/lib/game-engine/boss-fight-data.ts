@@ -177,7 +177,7 @@ export const AZRAGOTH_ATTACK_VFX: AzragothAttackVfx[] = [
   {
     id: 2,
     name: 'Aberrant Tendril Barrage',
-    src: '/images/boss-fight/azragoth/azragoth-attack-tendril-4x4.webp',
+    src: '/images/boss-fight/azragoth/azragoth-attack-tendril-vfx-4x4.webp',
     flavor: 'Azragoth narrows its eye and unleashes an Aberrant Tendril Barrage across the battlefield!',
   },
   {
