@@ -97,6 +97,8 @@ export interface CompanionAnimatorProps {
   combatReady?: boolean;
   /** Incrementing trigger ID so a new attack/jump can start cleanly after the previous completes */
   actionTriggerKey?: number;
+  /** Incrementing trigger ID for damage events so HURT plays once per hit without restarting mid-hurt */
+  hurtTriggerKey?: number;
   /** Width multiplier (defaults to classProfile.bodyBuild.widthMult) */
   widthMult?: number;
   /** Optional CSS filter (drop-shadow / hover glow) */
@@ -105,8 +107,8 @@ export interface CompanionAnimatorProps {
   showGroundShadow?: boolean;
   /** Optional glow color for the embedded ground shadow when hovered/attacking */
   shadowGlowRgba?: string;
-  /** Called when a non-looping ATTACKING or JUMPING animation finishes */
-  onActionComplete?: (completedState: 'ATTACKING' | 'JUMPING') => void;
+  /** Called when a non-looping ATTACKING, JUMPING, or HURT animation finishes */
+  onActionComplete?: (completedState: 'ATTACKING' | 'JUMPING' | 'HURT') => void;
   className?: string;
 }
 
@@ -127,6 +129,8 @@ function stateToCategory(state: CompanionAnimState): CompanionAnimCategory {
       return 'jump';
     case 'ATTACKING':
       return 'attack';
+    case 'HURT':
+      return 'hurt';
     case 'WIELDING_IDLE':
     default:
       return 'wielding_idle';
@@ -152,6 +156,7 @@ export function CompanionAnimator({
   onImpact,
   combatReady = false,
   actionTriggerKey = 0,
+  hurtTriggerKey = 0,
   widthMult,
   filter,
   showGroundShadow = false,
@@ -173,8 +178,9 @@ export function CompanionAnimator({
   // Refs for strict state-machine priority & zero timer accumulation
   const activeStateRef = useRef<CompanionAnimState>(activeState);
   const requestedStateRef = useRef<CompanionAnimState>(requestedState);
-  const lockedActionRef = useRef<'ATTACKING' | 'JUMPING' | null>(null);
+  const lockedActionRef = useRef<'ATTACKING' | 'JUMPING' | 'HURT' | null>(null);
   const lastTriggerKeyRef = useRef<number>(actionTriggerKey);
+  const lastHurtTriggerKeyRef = useRef<number>(hurtTriggerKey);
   const rafRef = useRef<number | null>(null);
   const onActionCompleteRef = useRef(onActionComplete);
   const onWorldPositionChangeRef = useRef(onWorldPositionChange);
@@ -191,13 +197,18 @@ export function CompanionAnimator({
   useEffect(() => {
     const locked = lockedActionRef.current;
 
-    // ATTACKING has highest priority: never interrupted by idle/walk/run, never restarts mid-attack
+    // ATTACKING has highest priority: never interrupted by idle/walk/run/hurt, never restarts mid-attack
     if (locked === 'ATTACKING') {
       return;
     }
 
-    // JUMPING completes its full lifecycle without restarting midair (only ATTACKING may preempt)
-    if (locked === 'JUMPING' && requestedState !== 'ATTACKING') {
+    // HURT completes its full 8-frame supplied cycle without restarting on consecutive hits or being overridden by idle
+    if (locked === 'HURT') {
+      return;
+    }
+
+    // JUMPING completes its full lifecycle without restarting midair (ATTACKING or HURT may preempt)
+    if (locked === 'JUMPING' && requestedState !== 'ATTACKING' && requestedState !== 'HURT') {
       return;
     }
 
@@ -210,6 +221,18 @@ export function CompanionAnimator({
       lockedActionRef.current = 'ATTACKING';
       activeStateRef.current = 'ATTACKING';
       setActiveState('ATTACKING');
+      return;
+    }
+
+    if (requestedState === 'HURT') {
+      // Prevent re-triggering the same damage event once completed
+      if (hurtTriggerKey > 0 && lastHurtTriggerKeyRef.current === hurtTriggerKey) {
+        return;
+      }
+      lastHurtTriggerKeyRef.current = hurtTriggerKey;
+      lockedActionRef.current = 'HURT';
+      activeStateRef.current = 'HURT';
+      setActiveState('HURT');
       return;
     }
 
@@ -229,7 +252,7 @@ export function CompanionAnimator({
       activeStateRef.current = requestedState;
       setActiveState(requestedState);
     }
-  }, [requestedState, actionTriggerKey]);
+  }, [requestedState, actionTriggerKey, hurtTriggerKey]);
 
   // 60fps requestAnimationFrame playback engine with smooth sub-frame choreography interpolation
   useEffect(() => {
@@ -394,12 +417,12 @@ export function CompanionAnimator({
       };
     }
 
-    // Standard track playback (WIELDING_IDLE, WALKING, RUNNING, JUMPING, or in-place ATTACKING)
+    // Standard track playback (WIELDING_IDLE, WALKING, RUNNING, JUMPING, HURT, or in-place ATTACKING)
     if (!track || failedSrcs[track.src]) {
       setPlayback({ category, frameCol: 0, dx: 0, dy: 0 });
-      if (activeState === 'ATTACKING' || activeState === 'JUMPING') {
+      if (activeState === 'ATTACKING' || activeState === 'JUMPING' || activeState === 'HURT') {
         const doneState = activeState;
-        const fallbackMs = activeState === 'ATTACKING' ? 760 : 560;
+        const fallbackMs = activeState === 'ATTACKING' ? 760 : activeState === 'HURT' ? 640 : 560;
         const startTime = performance.now();
         const tickFallback = (now: number) => {
           if (cancelled) return;
@@ -438,7 +461,12 @@ export function CompanionAnimator({
       let elapsed = now - startTime;
 
       if (!track.loop && elapsed >= totalTrackMs) {
-        const doneState = activeState === 'ATTACKING' ? 'ATTACKING' : 'JUMPING';
+        const doneState: 'ATTACKING' | 'JUMPING' | 'HURT' =
+          activeState === 'ATTACKING'
+            ? 'ATTACKING'
+            : activeState === 'HURT'
+              ? 'HURT'
+              : 'JUMPING';
         lockedActionRef.current = null;
         const nextState =
           requestedStateRef.current === doneState

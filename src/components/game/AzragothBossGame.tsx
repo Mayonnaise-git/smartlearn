@@ -433,6 +433,7 @@ export function AzragothBossGame({
   } | null>(null);
   const [bossState, setBossState] = useState<'idle' | 'windup' | 'attack' | 'hurt' | 'defeat'>('idle');
   const [partyHurt, setPartyHurt] = useState(false);
+  const [hurtAnimKey, setHurtAnimKey] = useState(0);
   const [stageShake, setStageShake] = useState<'none' | 'light' | 'heavy'>('none');
   const [activeChoreos, setActiveChoreos] = useState<Partial<Record<number, WorldChoreoStep[]>>>({});
   const slotButtonRefs = useRef<(HTMLButtonElement | null)[]>([null, null, null, null]);
@@ -767,6 +768,7 @@ export function AzragothBossGame({
           bossImpactTriggered = true;
           playBossSfx('bossHit', muted);
           setPartyHurt(true);
+          setHurtAnimKey((k) => k + 1);
           setPartyHp(nextPartyHp);
           setStageShake('heavy');
           setDamageFloat({
@@ -1619,7 +1621,7 @@ export function AzragothBossGame({
                         animation:
                           !hasAnimatedSheet && isAttacking
                             ? attackAnimName
-                            : partyHurt
+                            : !hasAnimatedSheet && partyHurt
                               ? 'partyHurtRecoil 0.55s ease-out'
                               : undefined,
                       }}
@@ -1693,7 +1695,7 @@ export function AzragothBossGame({
                       <div className="relative z-10 flex h-full items-end justify-center">
                         <CompanionAnimator
                           characterId={comp.id}
-                          requestedState={isAttacking ? 'ATTACKING' : 'WIELDING_IDLE'}
+                          requestedState={isAttacking ? 'ATTACKING' : partyHurt ? 'HURT' : 'WIELDING_IDLE'}
                           useBattleChoreography
                           worldChoreography={activeChoreos[slotIdx]}
                           onWorldPositionChange={(xPct, yPct) => {
@@ -1716,6 +1718,7 @@ export function AzragothBossGame({
                           }
                           combatReady={isHovered}
                           actionTriggerKey={attackAnimKey}
+                          hurtTriggerKey={hurtAnimKey}
                           widthMult={build.widthMult}
                           showGroundShadow
                           shadowGlowRgba={isHovered || isAttacking ? comp.glowRgba : undefined}

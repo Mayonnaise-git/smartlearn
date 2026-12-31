@@ -5,14 +5,15 @@ import {
 } from '@/lib/game-engine/boss-fight-data';
 
 /**
- * Five required animation categories for every companion in the global system.
+ * Six required animation categories for every companion in the global system.
  */
 export type CompanionAnimCategory =
   | 'walk'
   | 'run'
   | 'jump'
   | 'attack'
-  | 'wielding_idle';
+  | 'wielding_idle'
+  | 'hurt';
 
 export const REQUIRED_ANIM_CATEGORIES: readonly CompanionAnimCategory[] = [
   'walk',
@@ -20,6 +21,7 @@ export const REQUIRED_ANIM_CATEGORIES: readonly CompanionAnimCategory[] = [
   'jump',
   'attack',
   'wielding_idle',
+  'hurt',
 ] as const;
 
 /**
@@ -30,7 +32,8 @@ export type CompanionAnimState =
   | 'WALKING'
   | 'RUNNING'
   | 'JUMPING'
-  | 'ATTACKING';
+  | 'ATTACKING'
+  | 'HURT';
 
 export interface SpriteSheetTrack {
   /** Public URL to the sprite sheet image */
@@ -199,13 +202,24 @@ export interface CompanionSheetAssetSpec {
     visibleHeightRatio?: number;
     bottomPadPct?: number;
   };
+  hurtSheet1x8?: {
+    src: string;
+    frameWidth?: number;
+    frameHeight?: number;
+    visibleHeightRatio?: number;
+    bottomPadPct?: number;
+  };
 }
 
-// Calibration constants matching our verified 176x176 action sheets and 160x160 idle sheets
+// Calibration constants matching our verified 176x176 action sheets, 160x160 idle sheets, and 250x250 hurt sheets
 export const ACTION_SHEET_VISIBLE_HEIGHT_RATIO = 142 / 176;
 export const ACTION_SHEET_BOTTOM_PAD_PCT = (8 / 176) * 100;
 export const IDLE_SHEET_VISIBLE_HEIGHT_RATIO = 138 / 160;
 export const IDLE_SHEET_BOTTOM_PAD_PCT = (4 / 160) * 100;
+export const HURT_SHEET_FRAMES = [0, 1, 2, 3, 4, 5, 6, 7];
+export const HURT_SHEET_DURATIONS_MS = [65, 75, 80, 95, 95, 80, 75, 75];
+export const HURT_SHEET_VISIBLE_HEIGHT_RATIO = 212 / 250;
+export const HURT_SHEET_BOTTOM_PAD_PCT = (6 / 250) * 100;
 
 function buildApproachSteps(
   category: CompanionAnimCategory,
@@ -463,44 +477,94 @@ const COMPANION_SHEET_MANIFEST: Record<number, CompanionSheetAssetSpec> = {
   0: {
     actionSheet4x8: { src: '/images/boss-fight/companions/sheets/c-00-sheet.webp', frameWidth: 176, frameHeight: 176 },
     idleSheet1x8: { src: '/images/boss-fight/companions/sheets/c-00-idle-sheet.webp', frameWidth: 160, frameHeight: 160 },
+    hurtSheet1x8: { src: '/images/boss-fight/companions/sheets/c-00-hurt-sheet.webp', frameWidth: 250, frameHeight: 250, bottomPadPct: 2.8 },
   },
   1: {
     actionSheet4x8: { src: '/images/boss-fight/companions/sheets/c-01-sheet.webp', frameWidth: 176, frameHeight: 176 },
     idleSheet1x8: { src: '/images/boss-fight/companions/sheets/c-01-idle-sheet.webp', frameWidth: 160, frameHeight: 160 },
+    hurtSheet1x8: { src: '/images/boss-fight/companions/sheets/c-01-hurt-sheet.webp', frameWidth: 250, frameHeight: 250, bottomPadPct: 4.0 },
   },
   2: {
     actionSheet4x8: { src: '/images/boss-fight/companions/sheets/c-02-sheet.webp', frameWidth: 176, frameHeight: 176 },
     idleSheet1x8: { src: '/images/boss-fight/companions/sheets/c-02-idle-sheet.webp', frameWidth: 160, frameHeight: 160 },
+    hurtSheet1x8: { src: '/images/boss-fight/companions/sheets/c-02-hurt-sheet.webp', frameWidth: 250, frameHeight: 250, bottomPadPct: 3.2 },
   },
   3: {
     actionSheet4x8: { src: '/images/boss-fight/companions/sheets/c-03-sheet.webp', frameWidth: 176, frameHeight: 176 },
     idleSheet1x8: { src: '/images/boss-fight/companions/sheets/c-03-idle-sheet.webp', frameWidth: 160, frameHeight: 160 },
+    hurtSheet1x8: { src: '/images/boss-fight/companions/sheets/c-03-hurt-sheet.webp', frameWidth: 250, frameHeight: 250, bottomPadPct: 4.0 },
   },
   4: {
     actionSheet4x8: { src: '/images/boss-fight/companions/sheets/c-04-sheet.webp', frameWidth: 176, frameHeight: 176 },
     idleSheet1x8: { src: '/images/boss-fight/companions/sheets/c-04-idle-sheet.webp', frameWidth: 160, frameHeight: 160 },
+    hurtSheet1x8: { src: '/images/boss-fight/companions/sheets/c-04-hurt-sheet.webp', frameWidth: 250, frameHeight: 250, bottomPadPct: 4.0 },
   },
 
-  // ── DREAD TIER (Retargeted 5x8 Sheets c-05..c-09 — 5/5 Complete) ──
-  5: { combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-05-5x8.webp', frameWidth: 160, frameHeight: 160 } },
-  6: { combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-06-5x8.webp', frameWidth: 160, frameHeight: 160 } },
-  7: { combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-07-5x8.webp', frameWidth: 160, frameHeight: 160 } },
-  8: { combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-08-5x8.webp', frameWidth: 160, frameHeight: 160 } },
-  9: { combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-09-5x8.webp', frameWidth: 160, frameHeight: 160 } },
+  // ── DREAD TIER (Retargeted 5x8 Sheets + 1x8 Hurt Cycles c-05..c-09 — 5/5 Complete) ──
+  5: {
+    combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-05-5x8.webp', frameWidth: 160, frameHeight: 160 },
+    hurtSheet1x8: { src: '/images/boss-fight/companions/sheets/c-05-hurt-sheet.webp', frameWidth: 250, frameHeight: 250, bottomPadPct: 2.0 },
+  },
+  6: {
+    combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-06-5x8.webp', frameWidth: 160, frameHeight: 160 },
+    hurtSheet1x8: { src: '/images/boss-fight/companions/sheets/c-06-hurt-sheet.webp', frameWidth: 250, frameHeight: 250, bottomPadPct: 2.4 },
+  },
+  7: {
+    combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-07-5x8.webp', frameWidth: 160, frameHeight: 160 },
+    hurtSheet1x8: { src: '/images/boss-fight/companions/sheets/c-07-hurt-sheet.webp', frameWidth: 250, frameHeight: 250, bottomPadPct: 2.8 },
+  },
+  8: {
+    combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-08-5x8.webp', frameWidth: 160, frameHeight: 160 },
+    hurtSheet1x8: { src: '/images/boss-fight/companions/sheets/c-08-hurt-sheet.webp', frameWidth: 250, frameHeight: 250, bottomPadPct: 2.0 },
+  },
+  9: {
+    combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-09-5x8.webp', frameWidth: 160, frameHeight: 160 },
+    hurtSheet1x8: { src: '/images/boss-fight/companions/sheets/c-09-hurt-sheet.webp', frameWidth: 250, frameHeight: 250, bottomPadPct: 2.0 },
+  },
 
-  // ── BLIGHT TIER (Retargeted 5x8 Sheets c-10..c-14 — 5/5 Complete) ──
-  10: { combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-10-5x8.webp', frameWidth: 160, frameHeight: 160 } },
-  11: { combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-11-5x8.webp', frameWidth: 160, frameHeight: 160 } },
-  12: { combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-12-5x8.webp', frameWidth: 160, frameHeight: 160 } },
-  13: { combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-13-5x8.webp', frameWidth: 160, frameHeight: 160 } },
-  14: { combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-14-5x8.webp', frameWidth: 160, frameHeight: 160 } },
+  // ── BLIGHT TIER (Retargeted 5x8 Sheets + 1x8 Hurt Cycles c-10..c-14 — 5/5 Complete) ──
+  10: {
+    combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-10-5x8.webp', frameWidth: 160, frameHeight: 160 },
+    hurtSheet1x8: { src: '/images/boss-fight/companions/sheets/c-10-hurt-sheet.webp', frameWidth: 250, frameHeight: 250, bottomPadPct: 2.8 },
+  },
+  11: {
+    combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-11-5x8.webp', frameWidth: 160, frameHeight: 160 },
+    hurtSheet1x8: { src: '/images/boss-fight/companions/sheets/c-11-hurt-sheet.webp', frameWidth: 250, frameHeight: 250, bottomPadPct: 2.0 },
+  },
+  12: {
+    combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-12-5x8.webp', frameWidth: 160, frameHeight: 160 },
+    hurtSheet1x8: { src: '/images/boss-fight/companions/sheets/c-12-hurt-sheet.webp', frameWidth: 250, frameHeight: 250, bottomPadPct: 2.4 },
+  },
+  13: {
+    combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-13-5x8.webp', frameWidth: 160, frameHeight: 160 },
+    hurtSheet1x8: { src: '/images/boss-fight/companions/sheets/c-13-hurt-sheet.webp', frameWidth: 250, frameHeight: 250, bottomPadPct: 2.4 },
+  },
+  14: {
+    combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-14-5x8.webp', frameWidth: 160, frameHeight: 160 },
+    hurtSheet1x8: { src: '/images/boss-fight/companions/sheets/c-14-hurt-sheet.webp', frameWidth: 250, frameHeight: 250, bottomPadPct: 2.8 },
+  },
 
-  // ── EDEN TIER (Retargeted 5x8 Sheets c-15..c-19 — 5/5 Complete) ──
-  15: { combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-15-5x8.webp', frameWidth: 160, frameHeight: 160 } },
-  16: { combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-16-5x8.webp', frameWidth: 160, frameHeight: 160 } },
-  17: { combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-17-5x8.webp', frameWidth: 160, frameHeight: 160 } },
-  18: { combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-18-5x8.webp', frameWidth: 160, frameHeight: 160 } },
-  19: { combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-19-5x8.webp', frameWidth: 160, frameHeight: 160 } },
+  // ── EDEN TIER (Retargeted 5x8 Sheets + 1x8 Hurt Cycles c-15..c-19 — 5/5 Complete) ──
+  15: {
+    combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-15-5x8.webp', frameWidth: 160, frameHeight: 160 },
+    hurtSheet1x8: { src: '/images/boss-fight/companions/sheets/c-15-hurt-sheet.webp', frameWidth: 250, frameHeight: 250, bottomPadPct: 0.8 },
+  },
+  16: {
+    combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-16-5x8.webp', frameWidth: 160, frameHeight: 160 },
+    hurtSheet1x8: { src: '/images/boss-fight/companions/sheets/c-16-hurt-sheet.webp', frameWidth: 250, frameHeight: 250, bottomPadPct: 2.8 },
+  },
+  17: {
+    combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-17-5x8.webp', frameWidth: 160, frameHeight: 160 },
+    hurtSheet1x8: { src: '/images/boss-fight/companions/sheets/c-17-hurt-sheet.webp', frameWidth: 250, frameHeight: 250, bottomPadPct: 2.8 },
+  },
+  18: {
+    combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-18-5x8.webp', frameWidth: 160, frameHeight: 160 },
+    hurtSheet1x8: { src: '/images/boss-fight/companions/sheets/c-18-hurt-sheet.webp', frameWidth: 250, frameHeight: 250, bottomPadPct: 2.4 },
+  },
+  19: {
+    combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-19-5x8.webp', frameWidth: 160, frameHeight: 160 },
+    hurtSheet1x8: { src: '/images/boss-fight/companions/sheets/c-19-hurt-sheet.webp', frameWidth: 250, frameHeight: 250, bottomPadPct: 2.4 },
+  },
 };
 
 function buildTracksFromAssetSpec(
@@ -533,51 +597,74 @@ function buildTracksFromAssetSpec(
     tracks.jump = { ...base, row: 2, frames: profile.jumpFrames, durationsMs: profile.jumpDurationsMs, loop: false };
     tracks.attack = { ...base, row: 3, frames: profile.attackFrames, durationsMs: profile.attackDurationsMs, loop: false };
     tracks.wielding_idle = { ...base, row: 4, frames: profile.wieldingIdleFrames, durationsMs: profile.wieldingIdleDurationsMs, loop: true };
-    return tracks;
+  } else {
+    if (spec.actionSheet4x8) {
+      const {
+        src,
+        frameWidth = 176,
+        frameHeight = 176,
+        visibleHeightRatio = ACTION_SHEET_VISIBLE_HEIGHT_RATIO,
+        bottomPadPct = ACTION_SHEET_BOTTOM_PAD_PCT,
+      } = spec.actionSheet4x8;
+      const base = {
+        src,
+        cols: 8,
+        totalRows: 4,
+        frameWidth,
+        frameHeight,
+        visibleHeightRatio,
+        bottomPadPct,
+        weaponEmbedded: true,
+      };
+      tracks.walk = { ...base, row: 0, frames: profile.walkFrames, durationsMs: profile.walkDurationsMs, loop: true };
+      tracks.run = { ...base, row: 1, frames: profile.runFrames, durationsMs: profile.runDurationsMs, loop: true };
+      tracks.jump = { ...base, row: 2, frames: profile.jumpFrames, durationsMs: profile.jumpDurationsMs, loop: false };
+      tracks.attack = { ...base, row: 3, frames: profile.attackFrames, durationsMs: profile.attackDurationsMs, loop: false };
+    }
+
+    if (spec.idleSheet1x8) {
+      const {
+        src,
+        frameWidth = 160,
+        frameHeight = 160,
+        visibleHeightRatio = IDLE_SHEET_VISIBLE_HEIGHT_RATIO,
+        bottomPadPct = IDLE_SHEET_BOTTOM_PAD_PCT,
+      } = spec.idleSheet1x8;
+      tracks.wielding_idle = {
+        src,
+        row: 0,
+        cols: 8,
+        totalRows: 1,
+        frameWidth,
+        frameHeight,
+        frames: profile.wieldingIdleFrames,
+        durationsMs: profile.wieldingIdleDurationsMs,
+        loop: true,
+        visibleHeightRatio,
+        bottomPadPct,
+        weaponEmbedded: true,
+      };
+    }
   }
 
-  if (spec.actionSheet4x8) {
+  if (spec.hurtSheet1x8) {
     const {
       src,
-      frameWidth = 176,
-      frameHeight = 176,
-      visibleHeightRatio = ACTION_SHEET_VISIBLE_HEIGHT_RATIO,
-      bottomPadPct = ACTION_SHEET_BOTTOM_PAD_PCT,
-    } = spec.actionSheet4x8;
-    const base = {
-      src,
-      cols: 8,
-      totalRows: 4,
-      frameWidth,
-      frameHeight,
-      visibleHeightRatio,
-      bottomPadPct,
-      weaponEmbedded: true,
-    };
-    tracks.walk = { ...base, row: 0, frames: profile.walkFrames, durationsMs: profile.walkDurationsMs, loop: true };
-    tracks.run = { ...base, row: 1, frames: profile.runFrames, durationsMs: profile.runDurationsMs, loop: true };
-    tracks.jump = { ...base, row: 2, frames: profile.jumpFrames, durationsMs: profile.jumpDurationsMs, loop: false };
-    tracks.attack = { ...base, row: 3, frames: profile.attackFrames, durationsMs: profile.attackDurationsMs, loop: false };
-  }
-
-  if (spec.idleSheet1x8) {
-    const {
-      src,
-      frameWidth = 160,
-      frameHeight = 160,
-      visibleHeightRatio = IDLE_SHEET_VISIBLE_HEIGHT_RATIO,
-      bottomPadPct = IDLE_SHEET_BOTTOM_PAD_PCT,
-    } = spec.idleSheet1x8;
-    tracks.wielding_idle = {
+      frameWidth = 250,
+      frameHeight = 250,
+      visibleHeightRatio = HURT_SHEET_VISIBLE_HEIGHT_RATIO,
+      bottomPadPct = HURT_SHEET_BOTTOM_PAD_PCT,
+    } = spec.hurtSheet1x8;
+    tracks.hurt = {
       src,
       row: 0,
       cols: 8,
       totalRows: 1,
       frameWidth,
       frameHeight,
-      frames: profile.wieldingIdleFrames,
-      durationsMs: profile.wieldingIdleDurationsMs,
-      loop: true,
+      frames: HURT_SHEET_FRAMES,
+      durationsMs: HURT_SHEET_DURATIONS_MS,
+      loop: false,
       visibleHeightRatio,
       bottomPadPct,
       weaponEmbedded: true,
