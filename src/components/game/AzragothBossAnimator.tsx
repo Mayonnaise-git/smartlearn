@@ -242,27 +242,37 @@ export const AZRAGOTH_HURT_CONFIG = {
   heightPct: '106.5%',
 };
 
+const PHASE_HD_IDLE_CONFIGS: Record<
+  2 | 3,
+  {
+    src: string;
+    heightPct: string;
+    translateXPct: string;
+    translateYPct: string;
+  }
+> = {
+  2: {
+    src: '/images/boss-fight/azragoth/azragoth-p2-idle-hd.webp',
+    heightPct: '108%',
+    translateXPct: '5%',
+    translateYPct: '1%',
+  },
+  3: {
+    src: '/images/boss-fight/azragoth/azragoth-p3-idle-hd.webp',
+    heightPct: '112%',
+    translateXPct: '4%',
+    translateYPct: '5%',
+  },
+};
+
 const PHASE_BODY_CYCLES: Record<
   2 | 3,
   {
-    idle: SpriteCycleConfig;
     hurt: SpriteCycleConfig;
     cast: SpriteCycleConfig;
   }
 > = {
   2: {
-    idle: {
-      sheetSrc: '/images/boss-fight/azragoth/azragoth-p2-idle-4x2.webp',
-      cols: 4,
-      rows: 2,
-      totalFrames: 8,
-      frameDurationsMs: [155, 145, 145, 150, 155, 155, 145, 150],
-      // Upscaled HD 840x756 per cell (420/378 unsquished); fills full vertical frame cleanly clear of the party
-      cellAspectRatio: '420 / 378',
-      heightPct: '192%',
-      translateXPct: '17%',
-      translateYPct: '24%',
-    },
     hurt: {
       sheetSrc: '/images/boss-fight/azragoth/azragoth-p2-hurt-4x2.webp',
       cols: 4,
@@ -271,9 +281,9 @@ const PHASE_BODY_CYCLES: Record<
       // 0: flank spark | 1-2: heavy knockback & bile burst | 3-4: tremor & stagger | 5-7: furious recovery back to idle
       frameDurationsMs: [75, 95, 105, 100, 95, 90, 90, 90],
       cellAspectRatio: '420 / 378',
-      heightPct: '192%',
-      translateXPct: '17%',
-      translateYPct: '24%',
+      heightPct: '170%',
+      translateXPct: '14%',
+      translateYPct: '19%',
     },
     cast: {
       sheetSrc: '/images/boss-fight/azragoth/azragoth-p2-cast-4x2.webp',
@@ -282,24 +292,12 @@ const PHASE_BODY_CYCLES: Record<
       totalFrames: 8,
       frameDurationsMs: [110, 130, 165, 195, 220, 180, 145, 135],
       cellAspectRatio: '420 / 378',
-      heightPct: '192%',
-      translateXPct: '17%',
-      translateYPct: '24%',
+      heightPct: '170%',
+      translateXPct: '14%',
+      translateYPct: '19%',
     },
   },
   3: {
-    idle: {
-      sheetSrc: '/images/boss-fight/azragoth/azragoth-p3-idle-3x2.webp',
-      cols: 3,
-      rows: 2,
-      totalFrames: 6,
-      frameDurationsMs: [175, 165, 170, 175, 165, 170],
-      // Upscaled HD 896x756 per cell; fills right-half vertical frame cleanly without overlapping Leader or companions
-      cellAspectRatio: '448 / 378',
-      heightPct: '165%',
-      translateXPct: '13%',
-      translateYPct: '22%',
-    },
     hurt: {
       sheetSrc: '/images/boss-fight/azragoth/azragoth-p3-hurt-3x2.webp',
       cols: 3,
@@ -308,9 +306,9 @@ const PHASE_BODY_CYCLES: Record<
       // 0: void impact flash | 1-2: heavy cosmic recoil | 3-5: re-condense & menacing recovery back to idle
       frameDurationsMs: [85, 115, 125, 115, 105, 100],
       cellAspectRatio: '448 / 378',
-      heightPct: '165%',
-      translateXPct: '13%',
-      translateYPct: '22%',
+      heightPct: '150%',
+      translateXPct: '10%',
+      translateYPct: '16%',
     },
     cast: {
       sheetSrc: '/images/boss-fight/azragoth/azragoth-p3-cast-3x2.webp',
@@ -319,9 +317,9 @@ const PHASE_BODY_CYCLES: Record<
       totalFrames: 6,
       frameDurationsMs: [145, 210, 260, 260, 210, 195],
       cellAspectRatio: '448 / 378',
-      heightPct: '165%',
-      translateXPct: '13%',
-      translateYPct: '22%',
+      heightPct: '150%',
+      translateXPct: '10%',
+      translateYPct: '16%',
     },
   },
 };
@@ -335,9 +333,9 @@ const PHASE_TRANSITION_CONFIGS: Record<AzragothTransitionType, SpriteCycleConfig
     // Cinematic ~2.45s evolution with dramatic beats on horn eruption (f3) and awakened pose (f7)
     frameDurationsMs: [240, 260, 300, 380, 340, 290, 260, 380],
     cellAspectRatio: '420 / 378',
-    heightPct: '190%',
-    translateXPct: '17%',
-    translateYPct: '24%',
+    heightPct: '168%',
+    translateXPct: '14%',
+    translateYPct: '19%',
   },
   p2_to_p3: {
     sheetSrc: '/images/boss-fight/azragoth/azragoth-p2-to-p3-4x2.webp',
@@ -347,9 +345,9 @@ const PHASE_TRANSITION_CONFIGS: Record<AzragothTransitionType, SpriteCycleConfig
     // Cinematic ~2.61s evolution with dramatic beats on void rift (f2-f3) and towering final form (f7)
     frameDurationsMs: [250, 280, 340, 400, 340, 320, 280, 400],
     cellAspectRatio: '420 / 378',
-    heightPct: '165%',
-    translateXPct: '13%',
-    translateYPct: '22%',
+    heightPct: '150%',
+    translateXPct: '10%',
+    translateYPct: '16%',
   },
 };
 
@@ -447,13 +445,13 @@ function usePreloadAzragothSheets() {
     if (typeof window === 'undefined') return;
     const urls = new Set<string>([
       '/images/boss-fight/azragoth-idle.webp',
+      PHASE_HD_IDLE_CONFIGS[2].src,
+      PHASE_HD_IDLE_CONFIGS[3].src,
       AZRAGOTH_HURT_CONFIG.sheetSrc,
       PHASE_TRANSITION_CONFIGS.p1_to_p2.sheetSrc,
       PHASE_TRANSITION_CONFIGS.p2_to_p3.sheetSrc,
-      PHASE_BODY_CYCLES[2].idle.sheetSrc,
       PHASE_BODY_CYCLES[2].hurt.sheetSrc,
       PHASE_BODY_CYCLES[2].cast.sheetSrc,
-      PHASE_BODY_CYCLES[3].idle.sheetSrc,
       PHASE_BODY_CYCLES[3].hurt.sheetSrc,
       PHASE_BODY_CYCLES[3].cast.sheetSrc,
       ...Object.values(AZRAGOTH_ATTACK_CONFIGS).map((cfg) => cfg.sheetSrc),
@@ -491,7 +489,6 @@ export function AzragothBossAnimator({
   const [isPlayingHurt, setIsPlayingHurt] = useState<boolean>(false);
   const [hurtPhase, setHurtPhase] = useState<1 | 2 | 3>(1);
   const [hurtFrame, setHurtFrame] = useState<number>(0);
-  const [idleFrame, setIdleFrame] = useState<number>(0);
   const [transitionFrame, setTransitionFrame] = useState<number>(0);
   const lastHurtKeyRef = useRef<number>(0);
   const bossPhaseNumRef = useRef<1 | 2 | 3>(bossPhaseNum);
@@ -626,47 +623,7 @@ export function AzragothBossAnimator({
     };
   }, [activeTransition, transitionTriggerKey]);
 
-  // ── 3) PHASE II (4x2) & PHASE III (3x2) CONTINUOUS IDLE LOOP ──
-  useEffect(() => {
-    if (bossPhaseNum === 1 || activeTransition || activeAttackId !== null || isPlayingHurt || bossState === 'defeat') {
-      return;
-    }
-
-    const cfg = PHASE_BODY_CYCLES[bossPhaseNum].idle;
-    const totalDuration = cfg.frameDurationsMs.reduce((sum, d) => sum + d, 0);
-    let rafId = 0;
-    let startTime = 0;
-    let lastFrame = -1;
-
-    const tickIdle = (now: number) => {
-      if (!startTime) startTime = now;
-      const elapsed = (now - startTime) % totalDuration;
-
-      let acc = 0;
-      let frameIdx = 0;
-      for (let i = 0; i < cfg.totalFrames; i++) {
-        acc += cfg.frameDurationsMs[i];
-        if (elapsed < acc) {
-          frameIdx = i;
-          break;
-        }
-      }
-
-      if (frameIdx !== lastFrame) {
-        lastFrame = frameIdx;
-        setIdleFrame(frameIdx);
-      }
-
-      rafId = window.requestAnimationFrame(tickIdle);
-    };
-
-    rafId = window.requestAnimationFrame(tickIdle);
-    return () => {
-      window.cancelAnimationFrame(rafId);
-    };
-  }, [bossPhaseNum, activeTransition, activeAttackId, isPlayingHurt, bossState]);
-
-  // ── 4) HURT + RECOVERY CYCLE PLAYBACK (PHASE I 4x2, PHASE II 4x2, PHASE III 3x2) ──
+  // ── 3) HURT + RECOVERY CYCLE PLAYBACK (PHASE I 4x2, PHASE II 4x2, PHASE III 3x2) ──
   // Abort hurt only if an actual boss attack, evolution transition, or defeat interrupts it.
   useEffect(() => {
     if (activeAttackId !== null || activeTransition !== null || bossState === 'defeat') {
@@ -871,7 +828,7 @@ export function AzragothBossAnimator({
           zIndex: groundZIndex,
         }}
       >
-        {/* Phase Evolution Transition Overlay (p1_to_p2 or p2_to_p3) + pre-warmed target phase Idle for 0ms handoff */}
+        {/* Phase Evolution Transition Overlay (p1_to_p2 or p2_to_p3) + pre-warmed target phase HD Idle for 0ms handoff */}
         {activeTransition && (
           <>
             {renderPhaseBodyCycle(
@@ -883,13 +840,17 @@ export function AzragothBossAnimator({
               true,
               'absolute bottom-0 right-0 z-30'
             )}
-            {renderPhaseBodyCycle(
-              PHASE_BODY_CYCLES[activeTransition === 'p1_to_p2' ? 2 : 3].idle,
-              0,
-              'Azragoth — Target Phase Preload',
-              false,
-              'absolute bottom-0 right-0 z-0'
-            )}
+            <img
+              src={PHASE_HD_IDLE_CONFIGS[activeTransition === 'p1_to_p2' ? 2 : 3].src}
+              alt="Azragoth — Target Phase HD Preload"
+              className="pixel-crisp absolute bottom-0 right-0 block opacity-0"
+              style={{
+                height: PHASE_HD_IDLE_CONFIGS[activeTransition === 'p1_to_p2' ? 2 : 3].heightPct,
+                width: 'auto',
+                maxWidth: 'none',
+              }}
+              draggable={false}
+            />
           </>
         )}
 
@@ -960,16 +921,35 @@ export function AzragothBossAnimator({
           </>
         )}
 
-        {/* Phase II & Phase III Persistent Layers (Idle + Hurt + Cast kept hot in GPU memory — zero invisible blink) */}
+        {/* Phase II & Phase III Persistent Layers (Native Ultra-HD Idle + Hurt + Cast kept hot in GPU memory — zero invisible blink) */}
         {(displayPhase === 2 || displayPhase === 3) && (
           <>
-            {renderPhaseBodyCycle(
-              PHASE_BODY_CYCLES[displayPhase].idle,
-              idleFrame,
-              `Azragoth Phase ${displayPhase} — Idle`,
-              activeBodyMode === 'idle',
-              'absolute bottom-0 right-0'
-            )}
+            <div
+              className="absolute bottom-0 right-0 shrink-0"
+              style={{
+                height: PHASE_HD_IDLE_CONFIGS[displayPhase].heightPct,
+                transform: `translate(${PHASE_HD_IDLE_CONFIGS[displayPhase].translateXPct}, ${PHASE_HD_IDLE_CONFIGS[displayPhase].translateYPct})`,
+                opacity: activeBodyMode === 'idle' ? (bossState === 'defeat' ? 0.2 : 1) : 0,
+              }}
+            >
+              <img
+                src={PHASE_HD_IDLE_CONFIGS[displayPhase].src}
+                alt={`Azragoth Phase ${displayPhase} — Idle`}
+                style={{
+                  height: '100%',
+                  width: 'auto',
+                  maxWidth: 'none',
+                  transformOrigin: 'bottom center',
+                  filter: bossFilter,
+                }}
+                className={`pixel-crisp block ${
+                  bossState === 'defeat'
+                    ? 'grayscale translate-y-6 scale-90 transition-all duration-700'
+                    : 'azragoth-breathe'
+                }`}
+                draggable={false}
+              />
+            </div>
             {renderPhaseBodyCycle(
               PHASE_BODY_CYCLES[displayPhase].hurt,
               hurtFrame,
