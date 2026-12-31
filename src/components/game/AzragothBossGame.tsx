@@ -411,22 +411,24 @@ export function AzragothBossGame({
   // ── Interactive Stage & Class Animation State
   const [hoveredSlot, setHoveredSlot] = useState<number | null>(null);
   const [hoveredRecruitId, setHoveredRecruitId] = useState<number | null>(null);
-  const [attackAnimKey, setAttackAnimKey] = useState(0);
+  const [slotAttackKeys, setSlotAttackKeys] = useState<[number, number, number, number]>([0, 0, 0, 0]);
   const [animLock, setAnimLock] = useState(false);
-  const [attackingSlot, setAttackingSlot] = useState<number | null>(null);
-  const [activeWeaponVfx, setActiveWeaponVfx] = useState<{
-    src: string;
-    weaponClass: BossWeaponClass;
-    patternIdx: number;
-    fromSlot: number;
-    accentHex: string;
-    isRanged: boolean;
-    originXPct: number;
-    originYPct: number;
-    targetXPct: number;
-    targetYPct: number;
-    key: number;
-  } | null>(null);
+  const [attackingSlots, setAttackingSlots] = useState<number[]>([]);
+  const [activeWeaponVfxs, setActiveWeaponVfxs] = useState<
+    Array<{
+      src: string;
+      weaponClass: BossWeaponClass;
+      patternIdx: number;
+      fromSlot: number;
+      accentHex: string;
+      isRanged: boolean;
+      originXPct: number;
+      originYPct: number;
+      targetXPct: number;
+      targetYPct: number;
+      key: number;
+    }>
+  >([]);
   const [activeBossAttack, setActiveBossAttack] = useState<{
     id: AzragothAttackId;
     key: number;
@@ -437,10 +439,10 @@ export function AzragothBossGame({
   const [stageShake, setStageShake] = useState<'none' | 'light' | 'heavy'>('none');
   const [activeChoreos, setActiveChoreos] = useState<Partial<Record<number, WorldChoreoStep[]>>>({});
   const slotButtonRefs = useRef<(HTMLButtonElement | null)[]>([null, null, null, null]);
-  const pendingImpactRef = useRef<(() => void) | null>(null);
+  const pendingImpactsRef = useRef<Partial<Record<number, () => void>>>({});
   const pendingBossImpactRef = useRef<(() => void) | null>(null);
   const pendingBossCompleteRef = useRef<(() => void) | null>(null);
-  const impactFiredKeyRef = useRef<number>(-1);
+  const impactFiredKeysRef = useRef<Set<number>>(new Set());
   const [damageFloat, setDamageFloat] = useState<{
     text: string;
     side: 'boss' | 'party';
@@ -536,6 +538,10 @@ export function AzragothBossGame({
     });
     setBossState('idle');
     setActiveBossAttack(null);
+    setAttackingSlots([]);
+    setActiveWeaponVfxs([]);
+    setActiveChoreos({});
+    pendingImpactsRef.current = {};
     pendingBossImpactRef.current = null;
     pendingBossCompleteRef.current = null;
     setPartyHurt(false);
@@ -586,111 +592,149 @@ export function AzragothBossGame({
         const prevPhaseNum = getBossPhaseInfo(bossHp).phaseNum;
         const nextPhaseInfo = getBossPhaseInfo(nextBossHp);
 
-        // 1) Build dynamic world-space choreography for the attacking companion (or all 4 on Overdrive!)
-        const isRanged = companion.weaponClass === 'bow' || companion.weaponClass === 'staff';
-        const useJumpAttack = !isRanged && (questionIndex % 2 === 1 || slotIdx === 0 || slotIdx === 3);
-        const nextChoreos: Partial<Record<number, WorldChoreoStep[]>> = {};
-        let primaryTotalMs = 1080;
+        // 1) Build individual world-space choreography for each attacking companion
+        // On Sovereign Overdrive (5x streak), all 4 companions attack individually in a staggered 4-strike chain!
+        const slotsToRun = triggeredOverdrive
+          ? [slotIdx, ...[0, 1, 2, 3].filter((idx) => idx !== slotIdx)]
+          : [slotIdx];
+        const staggerStepMs = triggeredOverdrive ? 260 : 0;
 
-        const slotsToRun = triggeredOverdrive ? [0, 1, 2, 3] : [slotIdx];
-        for (const sIdx of slotsToRun) {
+        pendingImpactsRef.current = {};
+        impactFiredKeysRef.current = new Set();
+        setActiveWeaponVfxs([]);
+        setActiveChoreos({});
+        setAttackingSlots([]);
+
+        let bossDamageApplied = false;
+        let maxEndMs = triggeredOverdrive ? 1850 : 1280;
+
+        slotsToRun.forEach((sIdx, orderIdx) => {
           const c = recruitedParty[sIdx];
           const startSlot = COMPANION_FORMATION_SLOTS[sIdx];
-          const lane = MELEE_CONTACT_LANES[sIdx];
-          if (!c || !startSlot || !lane) continue;
+          const contactLane = MELEE_CONTACT_LANES[sIdx];
+          if (!c || !startSlot || !contactLane) return;
+
+          const cIsRanged = c.weaponClass === 'bow' || c.weaponClass === 'staff';
+          const cUseJump = !cIsRanged && (orderIdx % 2 === 1 || sIdx === 0 || sIdx === 3);
           const built = buildDynamicBattleChoreography({
             weaponClass: c.weaponClass,
             startX: startSlot.leftPct,
             startY: startSlot.topPct,
-            targetX: lane.xPct,
-            targetY: lane.yPct,
-            useJumpAttack: sIdx === slotIdx ? useJumpAttack : sIdx === 0 || sIdx === 3,
-          });
-          nextChoreos[sIdx] = built.steps;
-          if (sIdx === slotIdx) {
-            primaryTotalMs = built.totalMs;
-          }
-        }
-
-        const startSlot = COMPANION_FORMATION_SLOTS[slotIdx];
-        const contactLane = MELEE_CONTACT_LANES[slotIdx];
-        const vfxOriginX = isRanged ? startSlot.leftPct + 9.5 : contactLane.xPct + 4.5;
-        const vfxOriginY = isRanged ? startSlot.topPct - 14 : contactLane.yPct - 14;
-        const vfxTargetX = 69;
-        const vfxTargetY = Math.min(72, Math.max(46, contactLane.yPct - 16));
-
-        const applyBossImpact = () => {
-          playBossSfx(triggeredOverdrive ? 'victory' : 'hit', muted);
-          setBossHitFlash(true);
-          setBossState('hurt');
-          setBossHp(nextBossHp);
-          setStageShake(
-            triggeredOverdrive || patternIdx === 2 || companion.weaponClass === 'axe'
-              ? 'heavy'
-              : 'light'
-          );
-          setDamageFloat({
-            text: triggeredOverdrive
-              ? `OVERDRIVE! -1 HP · +1 PARTY HP`
-              : nextStreak >= 3
-                ? `CRIT -1! (${nextStreak}x)`
-                : `-1 HP!`,
-            side: 'boss',
-            color: triggeredOverdrive ? '#fde047' : companion.accentHex,
-            key: vfxKey,
+            targetX: contactLane.xPct,
+            targetY: contactLane.yPct,
+            useJumpAttack: cUseJump,
           });
 
-          const tFlashOff = window.setTimeout(() => setBossHitFlash(false), 95);
-          timersRef.current.push(tFlashOff);
+          const launchDelayMs = orderIdx * staggerStepMs;
+          const strikeVfxKey = ++vfxCounterRef.current;
+          const isFinalStrike = orderIdx === slotsToRun.length - 1;
+          maxEndMs = Math.max(maxEndMs, launchDelayMs + built.totalMs + 160);
 
-          if (nextPhaseInfo.phaseNum !== prevPhaseNum && nextBossHp > 0) {
-            const tPhase = window.setTimeout(() => {
-              setPhaseBanner(nextPhaseInfo.name);
-              const tPhaseClear = window.setTimeout(() => setPhaseBanner(null), 1900);
-              timersRef.current.push(tPhaseClear);
-            }, 420);
-            timersRef.current.push(tPhase);
-          }
-        };
+          const vfxOriginX = cIsRanged ? startSlot.leftPct + 9.5 : contactLane.xPct + 4.5;
+          const vfxOriginY = cIsRanged ? startSlot.topPct - 14 : contactLane.yPct - 14;
+          const vfxTargetX = 69;
+          const vfxTargetY = Math.min(72, Math.max(46, contactLane.yPct - 16));
 
-        // Synchronized animation-frame impact handler (guaranteed to fire AT MOST ONCE per attack!)
-        impactFiredKeyRef.current = -1;
-        pendingImpactRef.current = () => {
-          if (impactFiredKeyRef.current === vfxKey) return;
-          impactFiredKeyRef.current = vfxKey;
+          const applyStrikeImpact = () => {
+            playBossSfx(triggeredOverdrive && isFinalStrike ? 'victory' : 'hit', muted);
+            setBossHitFlash(true);
+            setBossState('hurt');
+            setStageShake(
+              (triggeredOverdrive && isFinalStrike) || patternIdx === 2 || c.weaponClass === 'axe'
+                ? 'heavy'
+                : 'light'
+            );
 
-          // Spawn weapon-originated VFX right from the weapon tip / melee contact point
-          setActiveWeaponVfx({
-            src: companion.vfxPatterns[triggeredOverdrive ? 2 : patternIdx],
-            weaponClass: companion.weaponClass,
-            patternIdx: triggeredOverdrive ? 2 : patternIdx,
-            fromSlot: slotIdx,
-            accentHex: triggeredOverdrive ? '#fbbf24' : companion.accentHex,
-            isRanged,
-            originXPct: vfxOriginX,
-            originYPct: vfxOriginY,
-            targetXPct: vfxTargetX,
-            targetYPct: vfxTargetY,
-            key: vfxKey,
-          });
+            if (!bossDamageApplied) {
+              bossDamageApplied = true;
+              setBossHp(nextBossHp);
+              setDamageFloat({
+                text: triggeredOverdrive
+                  ? `OVERDRIVE! -1 HP`
+                  : nextStreak >= 3
+                    ? `CRIT -1! (${nextStreak}x)`
+                    : `-1 HP!`,
+                side: 'boss',
+                color: triggeredOverdrive ? '#fde047' : companion.accentHex,
+                key: strikeVfxKey,
+              });
 
-          if (isRanged) {
-            // Ranged arrow/spell travels from bowstring/staff tip to Azragoth, landing at 220ms
-            const tProjHit = window.setTimeout(applyBossImpact, 220);
-            timersRef.current.push(tProjHit);
+              if (nextPhaseInfo.phaseNum !== prevPhaseNum && nextBossHp > 0) {
+                const tPhase = window.setTimeout(() => {
+                  setPhaseBanner(nextPhaseInfo.name);
+                  const tPhaseClear = window.setTimeout(() => setPhaseBanner(null), 1900);
+                  timersRef.current.push(tPhaseClear);
+                }, 420);
+                timersRef.current.push(tPhase);
+              }
+            }
+
+            const tFlashOff = window.setTimeout(() => setBossHitFlash(false), 95);
+            timersRef.current.push(tFlashOff);
+          };
+
+          const launchSlotAttack = () => {
+            pendingImpactsRef.current[sIdx] = () => {
+              if (impactFiredKeysRef.current.has(strikeVfxKey)) return;
+              impactFiredKeysRef.current.add(strikeVfxKey);
+
+              setActiveWeaponVfxs((prev) => [
+                ...prev,
+                {
+                  src: c.vfxPatterns[triggeredOverdrive ? 2 : patternIdx],
+                  weaponClass: c.weaponClass,
+                  patternIdx: triggeredOverdrive ? 2 : patternIdx,
+                  fromSlot: sIdx,
+                  accentHex: c.accentHex,
+                  isRanged: cIsRanged,
+                  originXPct: vfxOriginX,
+                  originYPct: vfxOriginY,
+                  targetXPct: vfxTargetX,
+                  targetYPct: vfxTargetY,
+                  key: strikeVfxKey,
+                },
+              ]);
+
+              if (cIsRanged) {
+                const tProjHit = window.setTimeout(applyStrikeImpact, 220);
+                timersRef.current.push(tProjHit);
+              } else {
+                applyStrikeImpact();
+              }
+            };
+
+            setActiveChoreos((prev) => ({ ...prev, [sIdx]: built.steps }));
+            setAttackingSlots((prev) => (prev.includes(sIdx) ? prev : [...prev, sIdx]));
+            setSlotAttackKeys((prev) => {
+              const next: [number, number, number, number] = [...prev] as [number, number, number, number];
+              next[sIdx] += 1;
+              return next;
+            });
+
+            // Clean up individual slot attack state once its own choreography finishes
+            const tSlotDone = window.setTimeout(() => {
+              setAttackingSlots((prev) => prev.filter((id) => id !== sIdx));
+              setActiveChoreos((prev) => {
+                if (!(sIdx in prev)) return prev;
+                const copy = { ...prev };
+                delete copy[sIdx];
+                return copy;
+              });
+            }, built.totalMs + 60);
+            timersRef.current.push(tSlotDone);
+          };
+
+          if (launchDelayMs === 0) {
+            launchSlotAttack();
           } else {
-            // Melee weapon visibly connects on this exact impact frame!
-            applyBossImpact();
+            const tLaunch = window.setTimeout(launchSlotAttack, launchDelayMs);
+            timersRef.current.push(tLaunch);
           }
-        };
+        });
 
-        setActiveChoreos(nextChoreos);
-        setAttackAnimKey((k) => k + 1);
-        setAttackingSlot(slotIdx);
         if (triggeredOverdrive) {
           setOverdriveActive(true);
           setOverdriveCharge(0);
-          setPartyHp((hp) => Math.min(MAX_PARTY_HP, hp + 1));
         } else {
           setOverdriveCharge(nextCharge);
         }
@@ -701,23 +745,21 @@ export function AzragothBossGame({
 
         setLastFeedback({
           isCorrect: true,
-          companionName: triggeredOverdrive ? `${studentName} & ${companion.name}` : companion.name,
+          companionName: triggeredOverdrive ? `${studentName} & Full Party` : companion.name,
           attackStyle: triggeredOverdrive
-            ? 'SOVEREIGN OVERDRIVE (+1 PARTY HP!)'
+            ? 'SOVEREIGN OVERDRIVE · 4× CHAIN ASSAULT!'
             : companion.attackStyleLabel,
           correctAnswer: currentQuestion.choices[currentQuestion.correctIndex],
           explanation: currentQuestion.explanation,
         });
 
-        const finishDelayMs = Math.max(primaryTotalMs + 140, triggeredOverdrive ? 1580 : 1280);
-
-        // 3) Advance to next question or Victory after full choreography & recovery finish
+        // 3) Advance to next question or Victory after all individual choreographies finish
         const t2 = window.setTimeout(() => {
-          pendingImpactRef.current = null;
+          pendingImpactsRef.current = {};
           setActiveChoreos({});
-          setAttackingSlot(null);
+          setAttackingSlots([]);
           setOverdriveActive(false);
-          setActiveWeaponVfx(null);
+          setActiveWeaponVfxs([]);
           setStageShake('none');
           setDamageFloat(null);
 
@@ -739,14 +781,16 @@ export function AzragothBossGame({
             setQuestionIndex((prev) => prev + 1);
             setAnimLock(false);
           }
-        }, finishDelayMs);
+        }, maxEndMs);
 
         timersRef.current.push(t2);
       } else {
         // Wrong answer: 16-frame animated Azragoth attack sequence driven by exact animation-frame events
         const bossAttack = AZRAGOTH_ATTACK_VFX[questionIndex % AZRAGOTH_ATTACK_VFX.length];
-        pendingImpactRef.current = null;
+        pendingImpactsRef.current = {};
         setActiveChoreos({});
+        setAttackingSlots([]);
+        setActiveWeaponVfxs([]);
         setBossState('attack');
         setStreak(0);
         setOverdriveCharge(0);
@@ -1377,7 +1421,7 @@ export function AzragothBossGame({
                     }`}
                   >
                     <div className="text-[9px] font-black uppercase tracking-[0.28em] text-amber-300">
-                      {overdriveActive ? '5-STREAK CHAIN ATTACK · +1 PARTY HP' : 'AZRAGOTH, THE PRIMORDIAL DECAY'}
+                      {overdriveActive ? '5-STREAK CHAIN ATTACK · ALL-OUT ASSAULT' : 'AZRAGOTH, THE PRIMORDIAL DECAY'}
                     </div>
                     <div
                       className={`text-sm sm:text-base font-black uppercase tracking-[0.2em] ${
@@ -1535,7 +1579,7 @@ export function AzragothBossGame({
                         pose={
                           partyHurt
                             ? 'hurt'
-                            : overdriveActive || attackingSlot !== null
+                            : overdriveActive || attackingSlots.length > 0
                               ? 'cheer'
                               : 'idle'
                         }
@@ -1572,7 +1616,7 @@ export function AzragothBossGame({
                   ? charHeightPct / visibleRatio
                   : charHeightPct;
                 const isHovered = hoveredSlot === slotIdx && !animLock && !wrongStudyPause && phase === 'battle';
-                const isAttacking = attackingSlot === slotIdx || overdriveActive;
+                const isAttacking = attackingSlots.includes(slotIdx);
                 const choiceText = currentQuestion?.choices[slotIdx] ?? '';
 
                 const attackAnimName =
@@ -1705,14 +1749,14 @@ export function AzragothBossGame({
                             btn.style.zIndex = String(getGroundDepthZIndex(yPct));
                           }}
                           onImpact={
-                            slotIdx === attackingSlot
+                            isAttacking
                               ? () => {
-                                  pendingImpactRef.current?.();
+                                  pendingImpactsRef.current[slotIdx]?.();
                                 }
                               : undefined
                           }
                           combatReady={isHovered}
-                          actionTriggerKey={attackAnimKey}
+                          actionTriggerKey={slotAttackKeys[slotIdx]}
                           hurtTriggerKey={hurtAnimKey}
                           widthMult={build.widthMult}
                           showGroundShadow
@@ -1741,31 +1785,31 @@ export function AzragothBossGame({
                 onComplete={() => pendingBossCompleteRef.current?.()}
               />
 
-              {/* ── WEAPON-ORIGINATED ATTACK VFX OVERLAY (MELEE CONTACT & RANGED PROJECTILES) ── */}
-              {activeWeaponVfx && (
+              {/* ── WEAPON-ORIGINATED ATTACK VFX OVERLAYS (INDIVIDUAL PER-COMPANION MELEE & RANGED VFX) ── */}
+              {activeWeaponVfxs.map((vfx) => (
                 <img
-                  key={activeWeaponVfx.key}
-                  src={activeWeaponVfx.src}
+                  key={vfx.key}
+                  src={vfx.src}
                   alt="Weapon Attack VFX"
                   className="pixel-crisp pointer-events-none absolute w-[26%] max-w-[340px] object-contain"
                   style={
                     {
-                      zIndex: 960,
-                      left: `${activeWeaponVfx.originXPct}%`,
-                      top: `${activeWeaponVfx.originYPct}%`,
-                      '--vfx-start-x': `${activeWeaponVfx.originXPct}%`,
-                      '--vfx-start-y': `${activeWeaponVfx.originYPct}%`,
-                      '--vfx-end-x': `${activeWeaponVfx.targetXPct}%`,
-                      '--vfx-end-y': `${activeWeaponVfx.targetYPct}%`,
-                      filter: `drop-shadow(0 0 16px ${activeWeaponVfx.accentHex})`,
-                      animation: activeWeaponVfx.isRanged
+                      zIndex: 960 + vfx.fromSlot,
+                      left: `${vfx.originXPct}%`,
+                      top: `${vfx.originYPct}%`,
+                      '--vfx-start-x': `${vfx.originXPct}%`,
+                      '--vfx-start-y': `${vfx.originYPct}%`,
+                      '--vfx-end-x': `${vfx.targetXPct}%`,
+                      '--vfx-end-y': `${vfx.targetYPct}%`,
+                      filter: `drop-shadow(0 0 16px ${vfx.accentHex})`,
+                      animation: vfx.isRanged
                         ? 'vfxProjectileTravel 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards'
                         : 'vfxMeleeSlash 0.56s cubic-bezier(0.34, 1.56, 0.64, 1) forwards',
                     } as React.CSSProperties
                   }
                   draggable={false}
                 />
-              )}
+              ))}
 
               {/* ── FLOATING DAMAGE NUMBERS (DEDICATED LANE ABOVE HIGHEST COMPANION CARD) ── */}
               {damageFloat && (
