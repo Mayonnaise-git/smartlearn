@@ -257,11 +257,11 @@ const PHASE_BODY_CYCLES: Record<
       rows: 2,
       totalFrames: 8,
       frameDurationsMs: [155, 145, 145, 150, 155, 155, 145, 150],
-      // 420/378 (+25% horizontal) unsquishes the 4x2 cell; 215% + translate(16%, 29%) fills the full vertical frame with eye centered at ~41% (matching Phase I)
+      // Upscaled HD 840x756 per cell (420/378 unsquished); fills full vertical frame cleanly clear of the party
       cellAspectRatio: '420 / 378',
-      heightPct: '215%',
-      translateXPct: '16%',
-      translateYPct: '29%',
+      heightPct: '192%',
+      translateXPct: '17%',
+      translateYPct: '24%',
     },
     hurt: {
       sheetSrc: '/images/boss-fight/azragoth/azragoth-p2-hurt-4x2.webp',
@@ -271,9 +271,9 @@ const PHASE_BODY_CYCLES: Record<
       // 0: flank spark | 1-2: heavy knockback & bile burst | 3-4: tremor & stagger | 5-7: furious recovery back to idle
       frameDurationsMs: [75, 95, 105, 100, 95, 90, 90, 90],
       cellAspectRatio: '420 / 378',
-      heightPct: '215%',
-      translateXPct: '16%',
-      translateYPct: '29%',
+      heightPct: '192%',
+      translateXPct: '17%',
+      translateYPct: '24%',
     },
     cast: {
       sheetSrc: '/images/boss-fight/azragoth/azragoth-p2-cast-4x2.webp',
@@ -282,9 +282,9 @@ const PHASE_BODY_CYCLES: Record<
       totalFrames: 8,
       frameDurationsMs: [110, 130, 165, 195, 220, 180, 145, 135],
       cellAspectRatio: '420 / 378',
-      heightPct: '215%',
-      translateXPct: '16%',
-      translateYPct: '29%',
+      heightPct: '192%',
+      translateXPct: '17%',
+      translateYPct: '24%',
     },
   },
   3: {
@@ -294,11 +294,11 @@ const PHASE_BODY_CYCLES: Record<
       rows: 2,
       totalFrames: 6,
       frameDurationsMs: [175, 165, 170, 175, 165, 170],
-      // 235% + translate(14%, 35%) fills the full vertical frame — larger than Phase I & II with violet eye centered at ~40% & claws prominent
+      // Upscaled HD 896x756 per cell; fills right-half vertical frame cleanly without overlapping Leader or companions
       cellAspectRatio: '448 / 378',
-      heightPct: '235%',
-      translateXPct: '14%',
-      translateYPct: '35%',
+      heightPct: '165%',
+      translateXPct: '13%',
+      translateYPct: '22%',
     },
     hurt: {
       sheetSrc: '/images/boss-fight/azragoth/azragoth-p3-hurt-3x2.webp',
@@ -308,9 +308,9 @@ const PHASE_BODY_CYCLES: Record<
       // 0: void impact flash | 1-2: heavy cosmic recoil | 3-5: re-condense & menacing recovery back to idle
       frameDurationsMs: [85, 115, 125, 115, 105, 100],
       cellAspectRatio: '448 / 378',
-      heightPct: '235%',
-      translateXPct: '14%',
-      translateYPct: '35%',
+      heightPct: '165%',
+      translateXPct: '13%',
+      translateYPct: '22%',
     },
     cast: {
       sheetSrc: '/images/boss-fight/azragoth/azragoth-p3-cast-3x2.webp',
@@ -319,9 +319,9 @@ const PHASE_BODY_CYCLES: Record<
       totalFrames: 6,
       frameDurationsMs: [145, 210, 260, 260, 210, 195],
       cellAspectRatio: '448 / 378',
-      heightPct: '235%',
-      translateXPct: '14%',
-      translateYPct: '35%',
+      heightPct: '165%',
+      translateXPct: '13%',
+      translateYPct: '22%',
     },
   },
 };
@@ -335,9 +335,9 @@ const PHASE_TRANSITION_CONFIGS: Record<AzragothTransitionType, SpriteCycleConfig
     // Cinematic ~2.45s evolution with dramatic beats on horn eruption (f3) and awakened pose (f7)
     frameDurationsMs: [240, 260, 300, 380, 340, 290, 260, 380],
     cellAspectRatio: '420 / 378',
-    heightPct: '212%',
-    translateXPct: '16%',
-    translateYPct: '28%',
+    heightPct: '190%',
+    translateXPct: '17%',
+    translateYPct: '24%',
   },
   p2_to_p3: {
     sheetSrc: '/images/boss-fight/azragoth/azragoth-p2-to-p3-4x2.webp',
@@ -347,9 +347,9 @@ const PHASE_TRANSITION_CONFIGS: Record<AzragothTransitionType, SpriteCycleConfig
     // Cinematic ~2.61s evolution with dramatic beats on void rift (f2-f3) and towering final form (f7)
     frameDurationsMs: [250, 280, 340, 400, 340, 320, 280, 400],
     cellAspectRatio: '420 / 378',
-    heightPct: '228%',
-    translateXPct: '14%',
-    translateYPct: '33%',
+    heightPct: '165%',
+    translateXPct: '13%',
+    translateYPct: '22%',
   },
 };
 
@@ -395,6 +395,7 @@ function SpriteSheetFrame({
   filter,
   clipPath,
   maskImage,
+  smooth = false,
 }: {
   src: string;
   alt: string;
@@ -404,6 +405,7 @@ function SpriteSheetFrame({
   filter?: string;
   clipPath?: string;
   maskImage?: string;
+  smooth?: boolean;
 }) {
   const clamped = Math.max(0, Math.min(cols * rows - 1, frameIndex));
   const col = clamped % cols;
@@ -425,7 +427,7 @@ function SpriteSheetFrame({
         src={src}
         alt={alt}
         draggable={false}
-        className="pixel-crisp block max-w-none select-none"
+        className={`${smooth ? '' : 'pixel-crisp '}block max-w-none select-none`}
         style={{
           width: `${cols * 100}%`,
           height: `${rows * 100}%`,
@@ -840,6 +842,7 @@ export function AzragothBossAnimator({
         cols={cfg.cols}
         rows={cfg.rows}
         filter={bossFilter}
+        smooth
       />
     </div>
   );
