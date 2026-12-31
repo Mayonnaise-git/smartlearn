@@ -301,13 +301,44 @@ function getWeaponHoldStyle(
   }
 }
 
-/** Synthesize crisp retro WebAudio SFX without external audio files */
-function playBossSfx(type: 'select' | 'hit' | 'bossHit' | 'victory' | 'defeat', muted: boolean) {
+/** Shared singleton WebAudio context (prevents browser AudioContext pool exhaustion & autoplay-policy silence) */
+let sharedBossAudioCtx: AudioContext | null = null;
+
+function getSharedBossAudioCtx(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!sharedBossAudioCtx || sharedBossAudioCtx.state === 'closed') {
+      sharedBossAudioCtx = new AudioCtx();
+    }
+    if (sharedBossAudioCtx.state === 'suspended') {
+      void sharedBossAudioCtx.resume().catch(() => {});
+    }
+    return sharedBossAudioCtx;
+  } catch {
+    return null;
+  }
+}
+
+/** Unlock/resume shared WebAudio synchronously inside a direct user click/keypress gesture */
+function unlockBossAudio(muted: boolean) {
+  if (muted) return;
+  getSharedBossAudioCtx();
+}
+
+/** Synthesize crisp retro WebAudio SFX using the shared AudioContext (never leaks or goes silent) */
+function playBossSfx(
+  type: 'select' | 'hit' | 'bossHit' | 'victory' | 'defeat',
+  muted: boolean,
+  weaponClass?: BossWeaponClass
+) {
   if (muted || typeof window === 'undefined') return;
   try {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
+    const ctx = getSharedBossAudioCtx();
+    if (!ctx) return;
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
@@ -323,14 +354,51 @@ function playBossSfx(type: 'select' | 'hit' | 'bossHit' | 'victory' | 'defeat', 
       osc.start(now);
       osc.stop(now + 0.1);
     } else if (type === 'hit') {
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(220, now);
-      osc.frequency.exponentialRampToValueAtTime(640, now + 0.12);
-      osc.frequency.exponentialRampToValueAtTime(140, now + 0.28);
-      gain.gain.setValueAtTime(0.14, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
-      osc.start(now);
-      osc.stop(now + 0.31);
+      if (weaponClass === 'sword') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(360, now);
+        osc.frequency.exponentialRampToValueAtTime(920, now + 0.08);
+        osc.frequency.exponentialRampToValueAtTime(170, now + 0.24);
+        gain.gain.setValueAtTime(0.15, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+        osc.start(now);
+        osc.stop(now + 0.27);
+      } else if (weaponClass === 'staff') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(1180, now + 0.14);
+        osc.frequency.exponentialRampToValueAtTime(320, now + 0.32);
+        gain.gain.setValueAtTime(0.15, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+        osc.start(now);
+        osc.stop(now + 0.35);
+      } else if (weaponClass === 'bow') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(880, now);
+        osc.frequency.exponentialRampToValueAtTime(280, now + 0.18);
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.21);
+        osc.start(now);
+        osc.stop(now + 0.22);
+      } else if (weaponClass === 'axe') {
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(190, now);
+        osc.frequency.exponentialRampToValueAtTime(68, now + 0.32);
+        gain.gain.setValueAtTime(0.17, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+        osc.start(now);
+        osc.stop(now + 0.36);
+      } else {
+        // Dagger or default quick slash
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(260, now);
+        osc.frequency.exponentialRampToValueAtTime(760, now + 0.1);
+        osc.frequency.exponentialRampToValueAtTime(150, now + 0.24);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+        osc.start(now);
+        osc.stop(now + 0.27);
+      }
     } else if (type === 'bossHit') {
       osc.type = 'square';
       osc.frequency.setValueAtTime(140, now);
@@ -565,6 +633,7 @@ export function AzragothBossGame({
       const companion = recruitedParty[slotIdx];
       if (!companion) return;
 
+      unlockBossAudio(muted);
       setAnimLock(true);
       setHoveredSlot(null);
       const isCorrect = slotIdx === currentQuestion.correctIndex;
@@ -636,7 +705,7 @@ export function AzragothBossGame({
           const vfxTargetY = Math.min(72, Math.max(46, contactLane.yPct - 16));
 
           const applyStrikeImpact = () => {
-            playBossSfx(triggeredOverdrive && isFinalStrike ? 'victory' : 'hit', muted);
+            playBossSfx(triggeredOverdrive && isFinalStrike ? 'victory' : 'hit', muted, c.weaponClass);
             setBossHitFlash(true);
             setBossState('hurt');
             setStageShake(

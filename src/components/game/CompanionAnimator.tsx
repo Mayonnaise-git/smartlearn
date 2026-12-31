@@ -283,6 +283,7 @@ export function CompanionAnimator({
     ) {
       const steps = worldChoreoRef.current;
       const totalMs = steps.reduce((acc, s) => acc + s.durationMs, 0);
+      const impactStepIdx = steps.findIndex((s) => s.isImpactFrame);
       const startTime = performance.now();
       let impactFired = false;
 
@@ -290,6 +291,10 @@ export function CompanionAnimator({
         if (cancelled) return;
         const elapsed = now - startTime;
         if (elapsed >= totalMs) {
+          if (!impactFired && impactStepIdx >= 0) {
+            impactFired = true;
+            onImpactRef.current?.();
+          }
           const last = steps[steps.length - 1];
           onWorldPositionChangeRef.current?.(last.xPct, last.yPct);
           setPlayback({ category: 'wielding_idle', frameCol: 0, dx: 0, dy: 0 });
@@ -322,8 +327,8 @@ export function CompanionAnimator({
         const yPct = prevStep.yPct + (step.yPct - prevStep.yPct) * localT;
         const jumpDyPx = prevStep.jumpDyPx + (step.jumpDyPx - prevStep.jumpDyPx) * localT;
 
-        // Fire synchronized onImpact ONCE at the exact impact animation frame
-        if (!impactFired && step.isImpactFrame) {
+        // Fire synchronized onImpact ONCE as soon as we reach (or pass) the impact frame — never skipped on lag spikes
+        if (!impactFired && impactStepIdx >= 0 && stepIdx >= impactStepIdx) {
           impactFired = true;
           onImpactRef.current?.();
         }
