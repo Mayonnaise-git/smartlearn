@@ -470,13 +470,19 @@ const COMPANION_SHEET_MANIFEST: Record<number, CompanionSheetAssetSpec> = {
   8: { combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-08-5x8.webp', frameWidth: 160, frameHeight: 160 } },
   9: { combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-09-5x8.webp', frameWidth: 160, frameHeight: 160 } },
 
-  // ── BLIGHT TIER (Retargeted 5x8 Sheets c-10..c-12) ──
+  // ── BLIGHT TIER (Retargeted 5x8 Sheets c-10..c-14 — 5/5 Complete) ──
   10: { combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-10-5x8.webp', frameWidth: 160, frameHeight: 160 } },
   11: { combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-11-5x8.webp', frameWidth: 160, frameHeight: 160 } },
   12: { combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-12-5x8.webp', frameWidth: 160, frameHeight: 160 } },
+  13: { combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-13-5x8.webp', frameWidth: 160, frameHeight: 160 } },
+  14: { combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-14-5x8.webp', frameWidth: 160, frameHeight: 160 } },
 
-  // ── EDEN TIER (Retargeted 5x8 Sheet c-17) ──
+  // ── EDEN TIER (Retargeted 5x8 Sheets c-15..c-19 — 5/5 Complete) ──
+  15: { combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-15-5x8.webp', frameWidth: 160, frameHeight: 160 } },
+  16: { combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-16-5x8.webp', frameWidth: 160, frameHeight: 160 } },
   17: { combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-17-5x8.webp', frameWidth: 160, frameHeight: 160 } },
+  18: { combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-18-5x8.webp', frameWidth: 160, frameHeight: 160 } },
+  19: { combinedSheet5x8: { src: '/images/boss-fight/companions/sheets/c-19-5x8.webp', frameWidth: 160, frameHeight: 160 } },
 };
 
 function buildTracksFromAssetSpec(

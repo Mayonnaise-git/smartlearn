@@ -25,8 +25,8 @@ export interface BossCompanion {
 }
 
 /** Companion IDs that have full 5-category animated sprite sheets under public/images/boss-fight/companions/sheets/ */
-const ANIMATED_COMPANION_SHEET_IDS = new Set<number>([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 17]);
-const COMBINED_5X8_SHEET_IDS = new Set<number>([5, 6, 7, 8, 9, 10, 11, 12, 17]);
+const ANIMATED_COMPANION_SHEET_IDS = new Set<number>([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]);
+const COMBINED_5X8_SHEET_IDS = new Set<number>([5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]);
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
 

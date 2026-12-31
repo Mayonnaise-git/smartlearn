@@ -360,7 +360,12 @@ export function AzragothBossGame({
   const [phaseBanner, setPhaseBanner] = useState<string | null>(null);
   const [bossHitFlash, setBossHitFlash] = useState(false);
   const [wrongStudyPause, setWrongStudyPause] = useState(false);
+  const [showHintAnswer, setShowHintAnswer] = useState(false);
   const [muted, setMuted] = useState(false);
+
+  useEffect(() => {
+    setShowHintAnswer(false);
+  }, [questionIndex, phase]);
 
   // Per-archive breakdown for end-of-exam review diagnostics
   const [archiveStats, setArchiveStats] = useState<
@@ -1798,6 +1803,18 @@ export function AzragothBossGame({
                     <span className="border border-amber-500/70 bg-amber-950/70 px-2 py-0.5 text-[9px] font-black uppercase text-amber-200">
                       {currentQuestion.cloCode} · {currentQuestion.archiveName}
                     </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowHintAnswer((prev) => !prev)}
+                      className="border border-cyan-400/80 bg-cyan-950/85 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-cyan-200 transition hover:bg-cyan-900/90"
+                    >
+                      {showHintAnswer ? 'HIDE HINT' : 'HINT'}
+                    </button>
+                    {showHintAnswer && (
+                      <span className="border border-emerald-400/90 bg-emerald-950/90 px-2 py-0.5 font-mono text-[10px] font-black text-emerald-200">
+                        ANSWER: [{currentQuestion.correctIndex + 1}] {recruitedParty[currentQuestion.correctIndex]?.name ?? ''} — {currentQuestion.choices[currentQuestion.correctIndex]}
+                      </span>
+                    )}
                     <span className="text-[10px] font-bold text-emerald-300/90">
                       Click the companion on screen holding the right answer to attack!
                     </span>
