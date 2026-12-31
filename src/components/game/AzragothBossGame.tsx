@@ -502,6 +502,7 @@ export function AzragothBossGame({
     key: number;
   } | null>(null);
   const [bossState, setBossState] = useState<'idle' | 'windup' | 'attack' | 'hurt' | 'defeat'>('idle');
+  const [bossHurtKey, setBossHurtKey] = useState(0);
   const [partyHurt, setPartyHurt] = useState(false);
   const [hurtAnimKey, setHurtAnimKey] = useState(0);
   const [stageShake, setStageShake] = useState<'none' | 'light' | 'heavy'>('none');
@@ -605,6 +606,7 @@ export function AzragothBossGame({
       cp1_arrays: { correct: 0, total: 0 },
     });
     setBossState('idle');
+    setBossHurtKey(0);
     setActiveBossAttack(null);
     setAttackingSlots([]);
     setActiveWeaponVfxs([]);
@@ -708,6 +710,7 @@ export function AzragothBossGame({
             playBossSfx(triggeredOverdrive && isFinalStrike ? 'victory' : 'hit', muted, c.weaponClass);
             setBossHitFlash(true);
             setBossState('hurt');
+            setBossHurtKey((k) => k + 1);
             setStageShake(
               (triggeredOverdrive && isFinalStrike) || patternIdx === 2 || c.weaponClass === 'axe'
                 ? 'heavy'
@@ -1842,10 +1845,11 @@ export function AzragothBossGame({
                 );
               })}
 
-              {/* ── AZRAGOTH, THE PRIMORDIAL DECAY (16-FRAME ANIMATED BOSS ATTACK SYSTEM) ── */}
+              {/* ── AZRAGOTH, THE PRIMORDIAL DECAY (16-FRAME ATTACKS + 8-FRAME HURT CYCLE) ── */}
               <AzragothBossAnimator
                 activeAttackId={activeBossAttack?.id ?? null}
                 attackTriggerKey={activeBossAttack?.key ?? 0}
+                hurtTriggerKey={bossHurtKey}
                 bossState={bossState}
                 bossPhaseNum={bossPhaseInfo.phaseNum}
                 bossHitFlash={bossHitFlash}

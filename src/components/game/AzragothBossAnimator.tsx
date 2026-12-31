@@ -76,11 +76,22 @@ export const AZRAGOTH_ATTACK_CONFIGS: Record<AzragothAttackId, AzragothAttackDef
   },
 };
 
+export const AZRAGOTH_HURT_CONFIG = {
+  sheetSrc: '/images/boss-fight/azragoth/azragoth-hurt-4x2.webp',
+  cols: 4,
+  rows: 2,
+  totalFrames: 8,
+  // 0: eye impact flash | 1-2: heavy squint recoil & ichor burst | 3-4: tremor & glare | 5-7: settle back to idle
+  frameDurationsMs: [70, 85, 95, 95, 85, 75, 75, 75] as readonly number[],
+};
+
 export interface AzragothBossAnimatorProps {
   /** Active attack ID (0-3) when Azragoth is attacking, or null when idle/hurt/defeat */
   activeAttackId: AzragothAttackId | null;
   /** Unique trigger counter incremented for each new attack */
   attackTriggerKey: number;
+  /** Unique trigger counter incremented on every companion hit so the 8-frame hurt cycle plays cleanly */
+  hurtTriggerKey?: number;
   /** Boss visual state for idle/hurt/defeat styling */
   bossState: AzragothBossVisualState;
   /** Boss combat phase (1-3) for subtle phase aura */
@@ -164,12 +175,15 @@ function usePreloadAzragothSheets() {
       const img = new window.Image();
       img.src = cfg.sheetSrc;
     });
+    const hurtImg = new window.Image();
+    hurtImg.src = AZRAGOTH_HURT_CONFIG.sheetSrc;
   }, []);
 }
 
 export function AzragothBossAnimator({
   activeAttackId,
   attackTriggerKey,
+  hurtTriggerKey = 0,
   bossState,
   bossPhaseNum,
   bossHitFlash,
@@ -182,6 +196,9 @@ export function AzragothBossAnimator({
 
   const [currentFrame, setCurrentFrame] = useState<number>(0);
   const [normalizedProgress, setNormalizedProgress] = useState<number>(0);
+  const [isPlayingHurt, setIsPlayingHurt] = useState<boolean>(false);
+  const [hurtFrame, setHurtFrame] = useState<number>(0);
+  const lastHurtKeyRef = useRef<number>(0);
 
   const onImpactRef = useRef(onImpact);
   const onCompleteRef = useRef(onComplete);
@@ -257,6 +274,60 @@ export function AzragothBossAnimator({
     };
   }, [activeAttackId, attackTriggerKey]);
 
+  // ── 8-FRAME HURT CYCLE PLAYBACK (plays cleanly on every companion hit & restarts on chained Overdrive hits) ──
+  useEffect(() => {
+    if (activeAttackId !== null || bossState === 'defeat') {
+      setIsPlayingHurt(false);
+      setHurtFrame(0);
+      return;
+    }
+    if (hurtTriggerKey <= 0 || hurtTriggerKey === lastHurtKeyRef.current) {
+      return;
+    }
+    lastHurtKeyRef.current = hurtTriggerKey;
+
+    const totalHurtMs = AZRAGOTH_HURT_CONFIG.frameDurationsMs.reduce((sum, d) => sum + d, 0);
+    let rafId = 0;
+    let startTime = 0;
+    let lastFrame = -1;
+
+    setIsPlayingHurt(true);
+    setHurtFrame(0);
+
+    const tickHurt = (now: number) => {
+      if (!startTime) startTime = now;
+      const elapsed = now - startTime;
+
+      if (elapsed >= totalHurtMs) {
+        setIsPlayingHurt(false);
+        setHurtFrame(0);
+        return;
+      }
+
+      let acc = 0;
+      let frameIdx = AZRAGOTH_HURT_CONFIG.totalFrames - 1;
+      for (let i = 0; i < AZRAGOTH_HURT_CONFIG.totalFrames; i++) {
+        acc += AZRAGOTH_HURT_CONFIG.frameDurationsMs[i];
+        if (elapsed < acc) {
+          frameIdx = i;
+          break;
+        }
+      }
+
+      if (frameIdx !== lastFrame) {
+        lastFrame = frameIdx;
+        setHurtFrame(frameIdx);
+      }
+
+      rafId = window.requestAnimationFrame(tickHurt);
+    };
+
+    rafId = window.requestAnimationFrame(tickHurt);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [hurtTriggerKey, activeAttackId, bossState]);
+
   const activeCfg = activeAttackId !== null ? AZRAGOTH_ATTACK_CONFIGS[activeAttackId] : null;
   const isBeamAttack = activeCfg?.key === 'beam';
   const isWaveAttack = activeCfg?.key === 'wave';
@@ -267,9 +338,12 @@ export function AzragothBossAnimator({
   const showBossSheetOnBody = Boolean(
     activeCfg?.includesBossBody && !(isDetonationAttack && currentFrame >= 4 && currentFrame <= 14)
   );
+  const showHurtSheetOnBody = !showBossSheetOnBody && isPlayingHurt && bossState !== 'defeat';
 
   const bossFilter = bossHitFlash
-    ? 'brightness(4) saturate(0) drop-shadow(0 0 28px #ffffff)'
+    ? showHurtSheetOnBody
+      ? 'brightness(1.45) contrast(1.08) drop-shadow(0 0 22px rgba(254,240,138,0.85))'
+      : 'brightness(4) saturate(0) drop-shadow(0 0 28px #ffffff)'
     : bossPhaseNum === 3
       ? 'drop-shadow(0 12px 28px rgba(0,0,0,0.95)) drop-shadow(0 0 24px rgba(244,63,94,0.65)) saturate(1.18)'
       : bossPhaseNum === 2
@@ -323,6 +397,23 @@ export function AzragothBossAnimator({
             clipPath={bossBodyClipPath}
             maskImage={bossBodyMask}
           />
+        ) : showHurtSheetOnBody ? (
+          <div
+            className="relative shrink-0"
+            style={{
+              height: '106.5%',
+              aspectRatio: '336 / 268',
+            }}
+          >
+            <SpriteSheetFrame
+              src={AZRAGOTH_HURT_CONFIG.sheetSrc}
+              alt="Azragoth — Hurt"
+              frameIndex={hurtFrame}
+              cols={AZRAGOTH_HURT_CONFIG.cols}
+              rows={AZRAGOTH_HURT_CONFIG.rows}
+              filter={bossFilter}
+            />
+          </div>
         ) : (
           <img
             src="/images/boss-fight/azragoth-idle.webp"
