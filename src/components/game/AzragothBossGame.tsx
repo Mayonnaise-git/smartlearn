@@ -133,7 +133,7 @@ function getBodyBuildScale(weaponClass: BossWeaponClass): { heightMult: number; 
  */
 const COMPANION_FORMATION_SLOTS = [
   {
-    leftPct: 16,
+    leftPct: 15,
     topPct: 67,
     depthScale: getPerspectiveDepthScale(67),
     zIndex: 20,
@@ -142,31 +142,31 @@ const COMPANION_FORMATION_SLOTS = [
     plaquePos: 'above' as const,
   },
   {
-    leftPct: 26,
-    topPct: 73,
-    depthScale: getPerspectiveDepthScale(73),
+    leftPct: 27.5,
+    topPct: 71.5,
+    depthScale: getPerspectiveDepthScale(71.5),
     zIndex: 22,
     slotLabel: 'UPPER FLANK',
     keyHint: '2',
-    plaquePos: 'right-up' as const,
+    plaquePos: 'above' as const,
   },
   {
-    leftPct: 21,
-    topPct: 89,
-    depthScale: getPerspectiveDepthScale(89),
+    leftPct: 21.5,
+    topPct: 90,
+    depthScale: getPerspectiveDepthScale(90),
     zIndex: 26,
     slotLabel: 'LOWER FLANK',
     keyHint: '3',
-    plaquePos: 'right-down' as const,
+    plaquePos: 'above' as const,
   },
   {
-    leftPct: 9.5,
+    leftPct: 8.5,
     topPct: 95.5,
     depthScale: getPerspectiveDepthScale(95.5),
     zIndex: 28,
     slotLabel: 'BOTTOM WING',
     keyHint: '4',
-    plaquePos: 'above-left' as const,
+    plaquePos: 'above' as const,
   },
 ] as const;
 
@@ -1584,15 +1584,10 @@ export function AzragothBossGame({
                         ? 'companionDashSlash 0.85s cubic-bezier(0.34, 1.56, 0.64, 1)'
                         : 'companionCastRanged 0.78s cubic-bezier(0.34, 1.56, 0.64, 1)';
 
-                // Non-overlapping per-slot answer plaque anchor classes
-                const plaqueAnchorClass =
-                  pos.plaquePos === 'above'
-                    ? 'bottom-[calc(100%+6px)] left-[-12px] w-[170px] sm:w-[195px]'
-                    : pos.plaquePos === 'above-left'
-                      ? 'bottom-[calc(100%+6px)] left-[-18px] w-[150px] sm:w-[168px]'
-                      : pos.plaquePos === 'right-up'
-                        ? 'bottom-[calc(100%+4px)] left-[25%] w-[180px] sm:w-[210px]'
-                        : 'left-[calc(100%+14px)] bottom-[10%] w-[185px] sm:w-[215px]';
+                // Fixed-size answer box strictly centered above each companion's visible head
+                const plaqueBottomStyle = hasAnimatedSheet
+                  ? `calc(${(visibleRatio * 100).toFixed(1)}% + 4px)`
+                  : 'calc(100% + 4px)';
 
                 return (
                   <button
@@ -1626,15 +1621,17 @@ export function AzragothBossGame({
                               : undefined,
                       }}
                     >
-                      {/* Non-Overlapping Touchable Answer Plaque Anchored Per Slot */}
+                      {/* Fixed-Size Answer Box Strictly Above Each Companion's Head */}
                       {phase === 'battle' && currentQuestion && (
                         <div
-                          className={`absolute z-30 ${plaqueAnchorClass} border-2 px-2 py-1 text-left transition-all duration-150 ${
+                          title={`[${pos.keyHint}] ${comp.name}: ${choiceText}`}
+                          className={`absolute left-1/2 z-30 flex h-[36px] sm:h-[40px] w-[88px] sm:w-[94px] lg:w-[104px] xl:w-[112px] -translate-x-1/2 flex-col justify-center overflow-hidden border-2 px-1.5 py-0.5 text-left transition-all duration-150 ${
                             isHovered || isAttacking
                               ? 'scale-[1.03] bg-[#120b1b] text-white'
                               : 'border-stone-600/90 bg-[#0b0912]/94 text-stone-100 hover:border-amber-400'
                           }`}
                           style={{
+                            bottom: plaqueBottomStyle,
                             borderColor: isHovered || isAttacking ? comp.accentHex : undefined,
                             boxShadow:
                               isHovered || isAttacking
@@ -1642,17 +1639,15 @@ export function AzragothBossGame({
                                 : '0 3px 0 #000',
                           }}
                         >
-                          <div className="flex items-center justify-between gap-1.5 text-[8px] font-black uppercase tracking-wider">
+                          <div className="flex items-center justify-between gap-1 text-[7px] sm:text-[7.5px] font-black uppercase leading-none tracking-wider">
                             <span className="truncate" style={{ color: comp.accentHex }}>
                               [{pos.keyHint}] {comp.name}
                             </span>
                             {isHovered && (
-                              <span className="inline-flex shrink-0 items-center gap-0.5 text-amber-300">
-                                <Swords size={8} /> STRIKE
-                              </span>
+                              <Swords size={8} className="shrink-0 text-amber-300" />
                             )}
                           </div>
-                          <div className="mt-0.5 font-mono text-[9.5px] sm:text-[10.5px] font-bold leading-tight text-white">
+                          <div className="mt-0.5 line-clamp-2 break-words font-mono text-[8px] sm:text-[9px] font-bold leading-[1.15] text-white">
                             {choiceText}
                           </div>
                         </div>
