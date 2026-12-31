@@ -23,8 +23,11 @@ import {
 } from 'lucide-react';
 import { BattlePixelHero } from '@/components/game/BattlePixelHero';
 import {
+  AZRAGOTH_ATTACK_CONFIGS,
   AzragothBossAnimator,
+  PHASE_ATTACK_POOLS,
   type AzragothAttackId,
+  type AzragothTransitionType,
 } from '@/components/game/AzragothBossAnimator';
 import { CompanionAnimator } from '@/components/game/CompanionAnimator';
 import {
@@ -40,7 +43,6 @@ import {
   RealmTopHudBar,
 } from '@/components/game/RealmUiStandard';
 import {
-  AZRAGOTH_ATTACK_VFX,
   BOSS_COMPANIONS,
   buildShuffledFinalExamDeck,
   type ArchiveTopicKey,
@@ -431,6 +433,166 @@ function playBossSfx(
   }
 }
 
+/** Dramatic Web Audio evolution roar when Azragoth mutates into Phase II or Phase III */
+function playPhaseTransitionSfx(targetPhase: 2 | 3, muted: boolean) {
+  if (muted || typeof window === 'undefined') return;
+  try {
+    const ctx = getSharedBossAudioCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    const osc1 = ctx.createOscillator();
+    const osc2 = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc1.connect(gain);
+    osc2.connect(gain);
+    gain.connect(ctx.destination);
+
+    if (targetPhase === 2) {
+      // Molten Volcanic Awakening roar
+      osc1.type = 'sawtooth';
+      osc2.type = 'triangle';
+      osc1.frequency.setValueAtTime(95, now);
+      osc1.frequency.exponentialRampToValueAtTime(220, now + 0.35);
+      osc1.frequency.exponentialRampToValueAtTime(62, now + 1.05);
+      osc2.frequency.setValueAtTime(142, now);
+      osc2.frequency.exponentialRampToValueAtTime(340, now + 0.4);
+      osc2.frequency.exponentialRampToValueAtTime(84, now + 1.05);
+      gain.gain.setValueAtTime(0.02, now);
+      gain.gain.linearRampToValueAtTime(0.16, now + 0.25);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 1.1);
+    } else {
+      // Cosmic Void Cataclysm reality tear
+      osc1.type = 'sine';
+      osc2.type = 'sawtooth';
+      osc1.frequency.setValueAtTime(58, now);
+      osc1.frequency.exponentialRampToValueAtTime(36, now + 1.15);
+      osc2.frequency.setValueAtTime(520, now);
+      osc2.frequency.exponentialRampToValueAtTime(140, now + 0.55);
+      osc2.frequency.exponentialRampToValueAtTime(680, now + 0.9);
+      osc2.frequency.exponentialRampToValueAtTime(110, now + 1.15);
+      gain.gain.setValueAtTime(0.02, now);
+      gain.gain.linearRampToValueAtTime(0.15, now + 0.3);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 1.2);
+    }
+
+    osc1.start(now);
+    osc2.start(now);
+    osc1.stop(now + 1.22);
+    osc2.stop(now + 1.22);
+  } catch {
+    // Ignore audio context errors
+  }
+}
+
+/** Unique per-skill Web Audio SFX for Phase II (4-7) & Phase III (8-11), keeping Phase I (0-3) untouched */
+function playBossAttackSfx(attackId: AzragothAttackId, stage: 'cast' | 'impact', muted: boolean) {
+  if (muted || typeof window === 'undefined') return;
+  if (attackId <= 3) {
+    if (stage === 'impact') playBossSfx('bossHit', muted);
+    return;
+  }
+  try {
+    const ctx = getSharedBossAudioCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    const makeTone = (
+      type: OscillatorType,
+      fStart: number,
+      fMid: number,
+      fEnd: number,
+      dur: number,
+      vol: number,
+      delay = 0
+    ) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(fStart, now + delay);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, fMid), now + delay + dur * 0.45);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, fEnd), now + delay + dur);
+      gain.gain.setValueAtTime(vol, now + delay);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + delay + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + delay);
+      osc.stop(now + delay + dur + 0.02);
+    };
+
+    if (attackId === 4) {
+      // Molten Horn Rain
+      if (stage === 'cast') {
+        makeTone('sawtooth', 720, 340, 180, 0.28, 0.08, 0);
+        makeTone('sawtooth', 640, 290, 150, 0.26, 0.07, 0.14);
+      } else {
+        makeTone('square', 170, 82, 42, 0.34, 0.14, 0);
+        makeTone('sawtooth', 260, 110, 52, 0.28, 0.1, 0.08);
+      }
+    } else if (attackId === 5) {
+      // Bile Maw Eruption
+      if (stage === 'cast') {
+        makeTone('sawtooth', 220, 480, 310, 0.32, 0.09, 0);
+      } else {
+        makeTone('triangle', 380, 160, 74, 0.38, 0.14, 0);
+        makeTone('sine', 540, 280, 120, 0.26, 0.09, 0.07);
+      }
+    } else if (attackId === 6) {
+      // Crimson Spine Impale
+      if (stage === 'cast') {
+        makeTone('triangle', 92, 68, 48, 0.32, 0.12, 0);
+      } else {
+        makeTone('sawtooth', 120, 520, 90, 0.32, 0.15, 0);
+        makeTone('square', 280, 95, 45, 0.28, 0.11, 0.05);
+      }
+    } else if (attackId === 7) {
+      // Solar Crown Nova
+      if (stage === 'cast') {
+        makeTone('sine', 310, 620, 440, 0.34, 0.09, 0);
+      } else {
+        makeTone('sawtooth', 420, 180, 58, 0.42, 0.14, 0);
+        makeTone('triangle', 680, 260, 95, 0.36, 0.1, 0.04);
+      }
+    } else if (attackId === 8) {
+      // Abyssal Claw Rend
+      if (stage === 'cast') {
+        makeTone('sawtooth', 920, 410, 190, 0.22, 0.09, 0);
+        makeTone('sawtooth', 1080, 460, 210, 0.22, 0.09, 0.14);
+      } else {
+        makeTone('square', 640, 140, 48, 0.38, 0.14, 0);
+        makeTone('sawtooth', 1240, 320, 110, 0.28, 0.09, 0.04);
+      }
+    } else if (attackId === 9) {
+      // Singularity Gravity Well
+      if (stage === 'cast') {
+        makeTone('sine', 85, 190, 420, 0.42, 0.11, 0);
+      } else {
+        makeTone('sine', 160, 48, 28, 0.48, 0.17, 0);
+        makeTone('sawtooth', 340, 110, 44, 0.36, 0.11, 0.04);
+      }
+    } else if (attackId === 10) {
+      // Gaze of a Thousand Eyes
+      if (stage === 'cast') {
+        makeTone('sine', 540, 720, 880, 0.32, 0.08, 0);
+        makeTone('triangle', 660, 840, 990, 0.32, 0.06, 0.05);
+      } else {
+        makeTone('sawtooth', 880, 340, 120, 0.38, 0.13, 0);
+        makeTone('square', 520, 180, 68, 0.36, 0.1, 0.05);
+      }
+    } else {
+      // Eclipse Cataclysm (11)
+      if (stage === 'cast') {
+        makeTone('sine', 440, 220, 110, 0.36, 0.1, 0);
+      } else {
+        makeTone('sawtooth', 130, 52, 30, 0.5, 0.17, 0);
+        makeTone('square', 260, 88, 42, 0.42, 0.12, 0.04);
+      }
+    }
+  } catch {
+    // Ignore audio context errors
+  }
+}
+
 export function AzragothBossGame({
   characterConfig,
   characterReady,
@@ -501,8 +663,13 @@ export function AzragothBossGame({
     id: AzragothAttackId;
     key: number;
   } | null>(null);
+  const [activeBossTransition, setActiveBossTransition] = useState<{
+    type: AzragothTransitionType;
+    key: number;
+  } | null>(null);
   const [bossState, setBossState] = useState<'idle' | 'windup' | 'attack' | 'hurt' | 'defeat'>('idle');
   const [bossHurtKey, setBossHurtKey] = useState(0);
+  const phaseAttackCounterRef = useRef<Record<1 | 2 | 3, number>>({ 1: 0, 2: 0, 3: 0 });
   const [partyHurt, setPartyHurt] = useState(false);
   const [hurtAnimKey, setHurtAnimKey] = useState(0);
   const [stageShake, setStageShake] = useState<'none' | 'light' | 'heavy'>('none');
@@ -608,6 +775,8 @@ export function AzragothBossGame({
     setBossState('idle');
     setBossHurtKey(0);
     setActiveBossAttack(null);
+    setActiveBossTransition(null);
+    phaseAttackCounterRef.current = { 1: 0, 2: 0, 3: 0 };
     setAttackingSlots([]);
     setActiveWeaponVfxs([]);
     setActiveChoreos({});
@@ -732,11 +901,19 @@ export function AzragothBossGame({
               });
 
               if (nextPhaseInfo.phaseNum !== prevPhaseNum && nextBossHp > 0) {
+                const transitionType: AzragothTransitionType =
+                  nextPhaseInfo.phaseNum === 2 ? 'p1_to_p2' : 'p2_to_p3';
                 const tPhase = window.setTimeout(() => {
+                  playPhaseTransitionSfx(nextPhaseInfo.phaseNum as 2 | 3, muted);
+                  setActiveBossTransition({
+                    type: transitionType,
+                    key: ++vfxCounterRef.current,
+                  });
+                  setStageShake('heavy');
                   setPhaseBanner(nextPhaseInfo.name);
-                  const tPhaseClear = window.setTimeout(() => setPhaseBanner(null), 1900);
+                  const tPhaseClear = window.setTimeout(() => setPhaseBanner(null), 2100);
                   timersRef.current.push(tPhaseClear);
-                }, 420);
+                }, 380);
                 timersRef.current.push(tPhase);
               }
             }
@@ -825,6 +1002,12 @@ export function AzragothBossGame({
           explanation: currentQuestion.explanation,
         });
 
+        // Extend lock briefly if an evolution transition (I->II or II->III) is playing so the player sees the full mutation
+        const finalAdvanceDelayMs =
+          nextPhaseInfo.phaseNum !== prevPhaseNum && nextBossHp > 0
+            ? Math.max(maxEndMs, 1750)
+            : maxEndMs;
+
         // 3) Advance to next question or Victory after all individual choreographies finish
         const t2 = window.setTimeout(() => {
           pendingImpactsRef.current = {};
@@ -832,6 +1015,7 @@ export function AzragothBossGame({
           setAttackingSlots([]);
           setOverdriveActive(false);
           setActiveWeaponVfxs([]);
+          setActiveBossTransition(null);
           setStageShake('none');
           setDamageFloat(null);
 
@@ -853,26 +1037,35 @@ export function AzragothBossGame({
             setQuestionIndex((prev) => prev + 1);
             setAnimLock(false);
           }
-        }, maxEndMs);
+        }, finalAdvanceDelayMs);
 
         timersRef.current.push(t2);
       } else {
-        // Wrong answer: 16-frame animated Azragoth attack sequence driven by exact animation-frame events
-        const bossAttack = AZRAGOTH_ATTACK_VFX[questionIndex % AZRAGOTH_ATTACK_VFX.length];
+        // Wrong answer: Phase-specific 16-frame animated Azragoth attack sequence (Phase I, II, or III)
+        const currentPhaseNum = getBossPhaseInfo(bossHp).phaseNum;
+        const pool = PHASE_ATTACK_POOLS[currentPhaseNum];
+        const poolIdx = phaseAttackCounterRef.current[currentPhaseNum] % pool.length;
+        phaseAttackCounterRef.current[currentPhaseNum] += 1;
+        const chosenAttackId = pool[poolIdx];
+        const bossAttackCfg = AZRAGOTH_ATTACK_CONFIGS[chosenAttackId];
+
         pendingImpactsRef.current = {};
         setActiveChoreos({});
         setAttackingSlots([]);
         setActiveWeaponVfxs([]);
+        setActiveBossTransition(null);
         setBossState('attack');
         setStreak(0);
         setOverdriveCharge(0);
+
+        playBossAttackSfx(chosenAttackId, 'cast', muted);
 
         const nextPartyHp = Math.max(0, partyHp - 1);
 
         setLastFeedback({
           isCorrect: false,
           companionName: companion.name,
-          attackStyle: bossAttack.name,
+          attackStyle: bossAttackCfg.name,
           correctAnswer: currentQuestion.choices[currentQuestion.correctIndex],
           explanation: currentQuestion.explanation,
         });
@@ -882,7 +1075,7 @@ export function AzragothBossGame({
         pendingBossImpactRef.current = () => {
           if (bossImpactTriggered) return;
           bossImpactTriggered = true;
-          playBossSfx('bossHit', muted);
+          playBossAttackSfx(chosenAttackId, 'impact', muted);
           setPartyHurt(true);
           setHurtAnimKey((k) => k + 1);
           setPartyHp(nextPartyHp);
@@ -890,12 +1083,12 @@ export function AzragothBossGame({
           setDamageFloat({
             text: `-${1} PARTY HP`,
             side: 'party',
-            color: '#fb7185',
+            color: currentPhaseNum === 3 ? '#e879f9' : currentPhaseNum === 2 ? '#fb923c' : '#fb7185',
             key: vfxKey,
           });
         };
 
-        // Guarded exact-completion recovery event fired by AzragothBossAnimator after Frame 15
+        // Guarded exact-completion recovery event fired by AzragothBossAnimator after final frame
         let bossCompleteTriggered = false;
         pendingBossCompleteRef.current = () => {
           if (bossCompleteTriggered) return;
@@ -939,9 +1132,9 @@ export function AzragothBossGame({
           }
         };
 
-        // Launch the 16-frame animated Azragoth attack sequence immediately (prep -> buildup -> strike -> impact -> recovery)
+        // Launch the phase-specific 16-frame animated Azragoth attack sequence immediately
         setActiveBossAttack({
-          id: bossAttack.id as AzragothAttackId,
+          id: chosenAttackId,
           key: vfxKey,
         });
       }
@@ -1845,17 +2038,23 @@ export function AzragothBossGame({
                 );
               })}
 
-              {/* ── AZRAGOTH, THE PRIMORDIAL DECAY (16-FRAME ATTACKS + 8-FRAME HURT CYCLE) ── */}
+              {/* ── AZRAGOTH, THE PRIMORDIAL DECAY (PHASE I / II / III ATTACKS, HURT & EVOLUTION TRANSITIONS) ── */}
               <AzragothBossAnimator
                 activeAttackId={activeBossAttack?.id ?? null}
                 attackTriggerKey={activeBossAttack?.key ?? 0}
                 hurtTriggerKey={bossHurtKey}
+                activeTransition={activeBossTransition?.type ?? null}
+                transitionTriggerKey={activeBossTransition?.key ?? 0}
                 bossState={bossState}
                 bossPhaseNum={bossPhaseInfo.phaseNum}
                 bossHitFlash={bossHitFlash}
                 groundZIndex={getGroundDepthZIndex(AZRAGOTH_GROUND_Y_PCT)}
                 onImpact={() => pendingBossImpactRef.current?.()}
                 onComplete={() => pendingBossCompleteRef.current?.()}
+                onTransitionComplete={() => {
+                  setActiveBossTransition(null);
+                  setStageShake('none');
+                }}
               />
 
               {/* ── WEAPON-ORIGINATED ATTACK VFX OVERLAYS (INDIVIDUAL PER-COMPANION MELEE & RANGED VFX) ── */}

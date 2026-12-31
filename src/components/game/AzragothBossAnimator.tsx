@@ -2,12 +2,28 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 
-export type AzragothAttackId = 0 | 1 | 2 | 3;
+export type AzragothAttackId = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
 export type AzragothBossVisualState = 'idle' | 'windup' | 'attack' | 'hurt' | 'defeat';
+export type AzragothTransitionType = 'p1_to_p2' | 'p2_to_p3';
+
+export type AzragothAttackKey =
+  | 'beam'
+  | 'wave'
+  | 'tendril'
+  | 'detonation'
+  | 'horn_rain'
+  | 'bile_maw'
+  | 'crimson_spine'
+  | 'solar_crown'
+  | 'claw_rend'
+  | 'gravity_well'
+  | 'thousand_eyes'
+  | 'eclipse_cataclysm';
 
 export interface AzragothAttackDefinition {
   id: AzragothAttackId;
-  key: 'beam' | 'wave' | 'tendril' | 'detonation';
+  phase: 1 | 2 | 3;
+  key: AzragothAttackKey;
   name: string;
   sheetSrc: string;
   cols: number;
@@ -15,15 +31,17 @@ export interface AzragothAttackDefinition {
   totalFrames: number;
   /** Whether Azragoth himself is drawn inside every cell of this 4x4 sprite sheet */
   includesBossBody: boolean;
-  /** Per-frame durations in ms (length 16) */
+  /** Per-frame durations in ms */
   frameDurationsMs: readonly number[];
   /** Exact 0-indexed frame where party hit reaction & damage trigger */
   impactFrame: number;
 }
 
 export const AZRAGOTH_ATTACK_CONFIGS: Record<AzragothAttackId, AzragothAttackDefinition> = {
+  // ── PHASE I (UNTOUCHED ESTABLISHED REFERENCE) ──
   0: {
     id: 0,
+    phase: 1,
     key: 'beam',
     name: 'Corrupted Energy Beam',
     sheetSrc: '/images/boss-fight/azragoth/azragoth-attack-beam-4x4.webp',
@@ -37,6 +55,7 @@ export const AZRAGOTH_ATTACK_CONFIGS: Record<AzragothAttackId, AzragothAttackDef
   },
   1: {
     id: 1,
+    phase: 1,
     key: 'wave',
     name: 'Flesh Devouring Wave',
     sheetSrc: '/images/boss-fight/azragoth/azragoth-attack-wave-4x4.webp',
@@ -50,6 +69,7 @@ export const AZRAGOTH_ATTACK_CONFIGS: Record<AzragothAttackId, AzragothAttackDef
   },
   2: {
     id: 2,
+    phase: 1,
     key: 'tendril',
     name: 'Aberrant Tendril Barrage',
     sheetSrc: '/images/boss-fight/azragoth/azragoth-attack-tendril-vfx-4x4.webp',
@@ -63,6 +83,7 @@ export const AZRAGOTH_ATTACK_CONFIGS: Record<AzragothAttackId, AzragothAttackDef
   },
   3: {
     id: 3,
+    phase: 1,
     key: 'detonation',
     name: 'Corrupted Energy Detonation',
     sheetSrc: '/images/boss-fight/azragoth/azragoth-attack-detonation-4x4.webp',
@@ -74,7 +95,139 @@ export const AZRAGOTH_ATTACK_CONFIGS: Record<AzragothAttackId, AzragothAttackDef
     frameDurationsMs: [95, 95, 95, 95, 80, 78, 78, 78, 90, 92, 95, 92, 90, 90, 90, 90],
     impactFrame: 8,
   },
+
+  // ── PHASE II — MOLTEN / ACIDIC / FERAL (100% SUPPLIED 4x4 VFX SHEETS) ──
+  4: {
+    id: 4,
+    phase: 2,
+    key: 'horn_rain',
+    name: 'Molten Horn Rain',
+    sheetSrc: '/images/boss-fight/azragoth/azragoth-p2-vfx-horn-rain-4x4.webp',
+    cols: 4,
+    rows: 4,
+    totalFrames: 15, // Frame 15 is blank fade-out
+    includesBossBody: false,
+    // 0-3: flaming horns descend diagonally | 4-7: violent multi-point ground impacts | 8-14: magma flames & smoke settle
+    frameDurationsMs: [80, 78, 75, 75, 75, 78, 88, 92, 90, 88, 85, 85, 82, 80, 75],
+    impactFrame: 6,
+  },
+  5: {
+    id: 5,
+    phase: 2,
+    key: 'bile_maw',
+    name: 'Bile Maw Eruption',
+    sheetSrc: '/images/boss-fight/azragoth/azragoth-p2-vfx-bile-maw-4x4.webp',
+    cols: 4,
+    rows: 4,
+    totalFrames: 16,
+    includesBossBody: false,
+    // 0-3: pressurized acid jet fires from right | 4-7: towering toxic geyser erupts | 8-15: bubbling acid pools & fumes dissolve
+    frameDurationsMs: [78, 75, 75, 78, 82, 85, 92, 92, 90, 88, 85, 82, 80, 78, 75, 65],
+    impactFrame: 6,
+  },
+  6: {
+    id: 6,
+    phase: 2,
+    key: 'crimson_spine',
+    name: 'Crimson Spine Impale',
+    sheetSrc: '/images/boss-fight/azragoth/azragoth-p2-vfx-crimson-spine-4x4.webp',
+    cols: 4,
+    rows: 4,
+    totalFrames: 15, // Frame 15 is blank fade-out
+    includesBossBody: false,
+    // 0-2: glowing crimson fissure opens | 3-7: colossal jagged bone spires impale upward | 8-14: bone shatters & crater smokes
+    frameDurationsMs: [90, 90, 82, 76, 75, 92, 92, 88, 85, 82, 82, 80, 78, 75, 70],
+    impactFrame: 5,
+  },
+  7: {
+    id: 7,
+    phase: 2,
+    key: 'solar_crown',
+    name: 'Solar Crown Nova',
+    sheetSrc: '/images/boss-fight/azragoth/azragoth-p2-vfx-solar-crown-4x4.webp',
+    cols: 4,
+    rows: 4,
+    totalFrames: 16,
+    includesBossBody: false,
+    // 0-3: spinning molten ring builds | 4-8: scorching cyclone flame-blades expand & detonate | 9-15: embers & heat haze fade
+    frameDurationsMs: [80, 80, 78, 78, 80, 84, 92, 94, 88, 85, 82, 80, 78, 75, 72, 65],
+    impactFrame: 6,
+  },
+
+  // ── PHASE III — COSMIC VOID HORROR (100% SUPPLIED 4x4 VFX SHEETS) ──
+  8: {
+    id: 8,
+    phase: 3,
+    key: 'claw_rend',
+    name: 'Abyssal Claw Rend',
+    sheetSrc: '/images/boss-fight/azragoth/azragoth-p3-vfx-claw-rend-4x4.webp',
+    cols: 4,
+    rows: 4,
+    totalFrames: 15, // Frame 15 is blank fade-out
+    includesBossBody: false,
+    // 0-3: first diagonal reality tear | 4-6: cross X-slash locks & blinding impact flash | 7-14: obsidian shard shatter & void static
+    frameDurationsMs: [78, 76, 78, 76, 76, 82, 96, 92, 88, 85, 82, 80, 78, 75, 70],
+    impactFrame: 6,
+  },
+  9: {
+    id: 9,
+    phase: 3,
+    key: 'gravity_well',
+    name: 'Singularity Gravity Well',
+    sheetSrc: '/images/boss-fight/azragoth/azragoth-p3-vfx-gravity-well-4x4.webp',
+    cols: 4,
+    rows: 4,
+    totalFrames: 16,
+    includesBossBody: false,
+    // 0-4: singularity vortex forms & pulls violet lightning inward | 5-8: core implosion & supernova shockwave | 9-15: ring & stardust dissipate
+    frameDurationsMs: [82, 82, 84, 88, 92, 82, 96, 94, 88, 84, 82, 80, 76, 72, 68, 60],
+    impactFrame: 6,
+  },
+  10: {
+    id: 10,
+    phase: 3,
+    key: 'thousand_eyes',
+    name: 'Gaze of a Thousand Eyes',
+    sheetSrc: '/images/boss-fight/azragoth/azragoth-p3-vfx-thousand-eyes-4x4.webp',
+    cols: 4,
+    rows: 4,
+    totalFrames: 16,
+    includesBossBody: false,
+    // 0-3: 6 disembodied eyes blink open & lock on | 4-7: crisscrossing crimson laser cage scorches party | 8-15: beams fade & eyes dissolve into smoke
+    frameDurationsMs: [88, 88, 86, 86, 82, 86, 96, 94, 86, 84, 82, 80, 76, 74, 70, 62],
+    impactFrame: 6,
+  },
+  11: {
+    id: 11,
+    phase: 3,
+    key: 'eclipse_cataclysm',
+    name: 'Eclipse Cataclysm',
+    sheetSrc: '/images/boss-fight/azragoth/azragoth-p3-vfx-eclipse-cataclysm-4x4.webp',
+    cols: 4,
+    rows: 4,
+    totalFrames: 16,
+    includesBossBody: false,
+    // 0-3: sky void portal tears open & target beam locks | 4-8: colossal vertical void pillar slams floor | 9-15: void lightning & dark nebula clear
+    frameDurationsMs: [84, 84, 82, 82, 80, 94, 96, 94, 88, 84, 82, 80, 78, 74, 70, 62],
+    impactFrame: 5,
+  },
 };
+
+export const PHASE_ATTACK_POOLS: Record<1 | 2 | 3, readonly AzragothAttackId[]> = {
+  1: [0, 1, 2, 3],
+  2: [4, 5, 6, 7],
+  3: [8, 9, 10, 11],
+};
+
+interface SpriteCycleConfig {
+  sheetSrc: string;
+  cols: number;
+  rows: number;
+  totalFrames: number;
+  frameDurationsMs: readonly number[];
+  cellAspectRatio: string;
+  heightPct: string;
+}
 
 export const AZRAGOTH_HURT_CONFIG = {
   sheetSrc: '/images/boss-fight/azragoth/azragoth-hurt-4x2.webp',
@@ -83,18 +236,113 @@ export const AZRAGOTH_HURT_CONFIG = {
   totalFrames: 8,
   // 0: eye impact flash | 1-2: heavy squint recoil & ichor burst | 3-4: tremor & glare | 5-7: settle back to idle
   frameDurationsMs: [70, 85, 95, 95, 85, 75, 75, 75] as readonly number[],
+  cellAspectRatio: '336 / 268',
+  heightPct: '106.5%',
+};
+
+const PHASE_BODY_CYCLES: Record<
+  2 | 3,
+  {
+    idle: SpriteCycleConfig;
+    hurt: SpriteCycleConfig;
+    cast: SpriteCycleConfig;
+  }
+> = {
+  2: {
+    idle: {
+      sheetSrc: '/images/boss-fight/azragoth/azragoth-p2-idle-4x2.webp',
+      cols: 4,
+      rows: 2,
+      totalFrames: 8,
+      frameDurationsMs: [155, 145, 145, 150, 155, 155, 145, 150],
+      cellAspectRatio: '336 / 378',
+      heightPct: '128%',
+    },
+    hurt: {
+      sheetSrc: '/images/boss-fight/azragoth/azragoth-p2-hurt-4x2.webp',
+      cols: 4,
+      rows: 2,
+      totalFrames: 8,
+      frameDurationsMs: [70, 88, 96, 92, 85, 78, 76, 75],
+      cellAspectRatio: '336 / 378',
+      heightPct: '128%',
+    },
+    cast: {
+      sheetSrc: '/images/boss-fight/azragoth/azragoth-p2-cast-4x2.webp',
+      cols: 4,
+      rows: 2,
+      totalFrames: 8,
+      frameDurationsMs: [110, 130, 165, 195, 220, 180, 145, 135],
+      cellAspectRatio: '336 / 378',
+      heightPct: '128%',
+    },
+  },
+  3: {
+    idle: {
+      sheetSrc: '/images/boss-fight/azragoth/azragoth-p3-idle-3x2.webp',
+      cols: 3,
+      rows: 2,
+      totalFrames: 6,
+      frameDurationsMs: [175, 165, 170, 175, 165, 170],
+      cellAspectRatio: '448 / 378',
+      heightPct: '108%',
+    },
+    hurt: {
+      sheetSrc: '/images/boss-fight/azragoth/azragoth-p3-hurt-3x2.webp',
+      cols: 3,
+      rows: 2,
+      totalFrames: 6,
+      frameDurationsMs: [80, 105, 115, 105, 95, 85],
+      cellAspectRatio: '448 / 378',
+      heightPct: '108%',
+    },
+    cast: {
+      sheetSrc: '/images/boss-fight/azragoth/azragoth-p3-cast-3x2.webp',
+      cols: 3,
+      rows: 2,
+      totalFrames: 6,
+      frameDurationsMs: [145, 210, 260, 260, 210, 195],
+      cellAspectRatio: '448 / 378',
+      heightPct: '108%',
+    },
+  },
+};
+
+const PHASE_TRANSITION_CONFIGS: Record<AzragothTransitionType, SpriteCycleConfig> = {
+  p1_to_p2: {
+    sheetSrc: '/images/boss-fight/azragoth/azragoth-p1-to-p2-4x2.webp',
+    cols: 4,
+    rows: 2,
+    totalFrames: 8,
+    frameDurationsMs: [130, 140, 150, 175, 160, 145, 135, 135],
+    cellAspectRatio: '336 / 378',
+    heightPct: '124%',
+  },
+  p2_to_p3: {
+    sheetSrc: '/images/boss-fight/azragoth/azragoth-p2-to-p3-4x2.webp',
+    cols: 4,
+    rows: 2,
+    totalFrames: 8,
+    frameDurationsMs: [130, 145, 165, 180, 160, 155, 140, 135],
+    cellAspectRatio: '336 / 378',
+    heightPct: '124%',
+  },
 };
 
 export interface AzragothBossAnimatorProps {
-  /** Active attack ID (0-3) when Azragoth is attacking, or null when idle/hurt/defeat */
+  /** Active attack ID (0-11) when Azragoth is attacking, or null when idle/hurt/defeat */
   activeAttackId: AzragothAttackId | null;
   /** Unique trigger counter incremented for each new attack */
   attackTriggerKey: number;
-  /** Unique trigger counter incremented on every companion hit so the 8-frame hurt cycle plays cleanly */
+  /** Unique trigger counter incremented on every companion hit so the hurt cycle plays cleanly */
   hurtTriggerKey?: number;
+  /** Optional phase evolution transition currently playing (p1_to_p2 or p2_to_p3) */
+  activeTransition?: AzragothTransitionType | null;
+  /** Unique trigger counter for phase evolution transition */
+  transitionTriggerKey?: number;
   /** Boss visual state for idle/hurt/defeat styling */
   bossState: AzragothBossVisualState;
-  /** Boss combat phase (1-3) for subtle phase aura */
+  /** Boss combat phase (1-3) — selects Phase I, II, or III body cycles & aura */
   bossPhaseNum: 1 | 2 | 3;
   /** White hit-stop flash when struck by a companion */
   bossHitFlash: boolean;
@@ -102,17 +350,17 @@ export interface AzragothBossAnimatorProps {
   groundZIndex: number;
   /** Fired ONCE on the exact impact frame of the active attack */
   onImpact?: () => void;
-  /** Fired ONCE after frame 15 completes recovery */
+  /** Fired ONCE after the active attack finishes its final frame */
   onComplete?: () => void;
+  /** Fired ONCE after a phase evolution transition finishes its final frame */
+  onTransitionComplete?: () => void;
   /** Optional diagnostic callback for isolated per-attack testing */
   onFrameChange?: (frameIndex: number, attackId: AzragothAttackId) => void;
 }
 
 /**
- * Exact integer-grid sprite-sheet frame renderer (4x4 = 16 cells of 336x189)
- * with optional clipPath & feathered CSS mask so sub-regions of the supplied
- * sprite sheet (beam continuation, tendril extension, traveling orb & party explosion)
- * render seamlessly at identical pixel scale with zero procedural substitution.
+ * Exact integer-grid sprite-sheet frame renderer with optional clipPath & feathered CSS mask
+ * so every supplied frame renders at its exact native aspect ratio and pixel-art crispness.
  */
 function SpriteSheetFrame({
   src,
@@ -166,17 +414,28 @@ function SpriteSheetFrame({
 }
 
 /**
- * Preload all 4 supplied Azragoth 4x4 attack sprite sheets on mount so Frame 0 never flickers.
+ * Preload all Phase I, II, and III Azragoth sprite sheets on mount so Frame 0 never flickers.
  */
 function usePreloadAzragothSheets() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    Object.values(AZRAGOTH_ATTACK_CONFIGS).forEach((cfg) => {
+    const urls = new Set<string>([
+      '/images/boss-fight/azragoth-idle.webp',
+      AZRAGOTH_HURT_CONFIG.sheetSrc,
+      PHASE_TRANSITION_CONFIGS.p1_to_p2.sheetSrc,
+      PHASE_TRANSITION_CONFIGS.p2_to_p3.sheetSrc,
+      PHASE_BODY_CYCLES[2].idle.sheetSrc,
+      PHASE_BODY_CYCLES[2].hurt.sheetSrc,
+      PHASE_BODY_CYCLES[2].cast.sheetSrc,
+      PHASE_BODY_CYCLES[3].idle.sheetSrc,
+      PHASE_BODY_CYCLES[3].hurt.sheetSrc,
+      PHASE_BODY_CYCLES[3].cast.sheetSrc,
+      ...Object.values(AZRAGOTH_ATTACK_CONFIGS).map((cfg) => cfg.sheetSrc),
+    ]);
+    urls.forEach((src) => {
       const img = new window.Image();
-      img.src = cfg.sheetSrc;
+      img.src = src;
     });
-    const hurtImg = new window.Image();
-    hurtImg.src = AZRAGOTH_HURT_CONFIG.sheetSrc;
   }, []);
 }
 
@@ -184,12 +443,15 @@ export function AzragothBossAnimator({
   activeAttackId,
   attackTriggerKey,
   hurtTriggerKey = 0,
+  activeTransition = null,
+  transitionTriggerKey = 0,
   bossState,
   bossPhaseNum,
   bossHitFlash,
   groundZIndex,
   onImpact,
   onComplete,
+  onTransitionComplete,
   onFrameChange,
 }: AzragothBossAnimatorProps) {
   usePreloadAzragothSheets();
@@ -198,15 +460,20 @@ export function AzragothBossAnimator({
   const [normalizedProgress, setNormalizedProgress] = useState<number>(0);
   const [isPlayingHurt, setIsPlayingHurt] = useState<boolean>(false);
   const [hurtFrame, setHurtFrame] = useState<number>(0);
+  const [idleFrame, setIdleFrame] = useState<number>(0);
+  const [transitionFrame, setTransitionFrame] = useState<number>(0);
   const lastHurtKeyRef = useRef<number>(0);
 
   const onImpactRef = useRef(onImpact);
   const onCompleteRef = useRef(onComplete);
+  const onTransitionCompleteRef = useRef(onTransitionComplete);
   const onFrameChangeRef = useRef(onFrameChange);
   onImpactRef.current = onImpact;
   onCompleteRef.current = onComplete;
+  onTransitionCompleteRef.current = onTransitionComplete;
   onFrameChangeRef.current = onFrameChange;
 
+  // ── 1) ACTIVE ATTACK PLAYBACK (PHASE I, II, AND III — EXACT FRAME TIMING & CLEANUP) ──
   useEffect(() => {
     if (activeAttackId === null) {
       setCurrentFrame(0);
@@ -274,9 +541,101 @@ export function AzragothBossAnimator({
     };
   }, [activeAttackId, attackTriggerKey]);
 
-  // ── 8-FRAME HURT CYCLE PLAYBACK (plays cleanly on every companion hit & restarts on chained Overdrive hits) ──
+  // ── 2) PHASE EVOLUTION TRANSITION PLAYBACK (I -> II, II -> III) ──
   useEffect(() => {
-    if (activeAttackId !== null || bossState === 'defeat') {
+    if (!activeTransition) {
+      setTransitionFrame(0);
+      return;
+    }
+
+    const cfg = PHASE_TRANSITION_CONFIGS[activeTransition];
+    const totalDuration = cfg.frameDurationsMs.reduce((sum, d) => sum + d, 0);
+    let rafId = 0;
+    let startTime = 0;
+    let lastFrame = -1;
+    let completed = false;
+
+    setTransitionFrame(0);
+
+    const tickTransition = (now: number) => {
+      if (!startTime) startTime = now;
+      const elapsed = now - startTime;
+
+      let acc = 0;
+      let frameIdx = cfg.totalFrames - 1;
+      for (let i = 0; i < cfg.totalFrames; i++) {
+        acc += cfg.frameDurationsMs[i];
+        if (elapsed < acc) {
+          frameIdx = i;
+          break;
+        }
+      }
+
+      if (frameIdx !== lastFrame) {
+        lastFrame = frameIdx;
+        setTransitionFrame(frameIdx);
+      }
+
+      if (elapsed >= totalDuration) {
+        if (!completed) {
+          completed = true;
+          onTransitionCompleteRef.current?.();
+        }
+        return;
+      }
+
+      rafId = window.requestAnimationFrame(tickTransition);
+    };
+
+    rafId = window.requestAnimationFrame(tickTransition);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [activeTransition, transitionTriggerKey]);
+
+  // ── 3) PHASE II (4x2) & PHASE III (3x2) CONTINUOUS IDLE LOOP ──
+  useEffect(() => {
+    if (bossPhaseNum === 1 || activeTransition || activeAttackId !== null || isPlayingHurt || bossState === 'defeat') {
+      return;
+    }
+
+    const cfg = PHASE_BODY_CYCLES[bossPhaseNum].idle;
+    const totalDuration = cfg.frameDurationsMs.reduce((sum, d) => sum + d, 0);
+    let rafId = 0;
+    let startTime = 0;
+    let lastFrame = -1;
+
+    const tickIdle = (now: number) => {
+      if (!startTime) startTime = now;
+      const elapsed = (now - startTime) % totalDuration;
+
+      let acc = 0;
+      let frameIdx = 0;
+      for (let i = 0; i < cfg.totalFrames; i++) {
+        acc += cfg.frameDurationsMs[i];
+        if (elapsed < acc) {
+          frameIdx = i;
+          break;
+        }
+      }
+
+      if (frameIdx !== lastFrame) {
+        lastFrame = frameIdx;
+        setIdleFrame(frameIdx);
+      }
+
+      rafId = window.requestAnimationFrame(tickIdle);
+    };
+
+    rafId = window.requestAnimationFrame(tickIdle);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [bossPhaseNum, activeTransition, activeAttackId, isPlayingHurt, bossState]);
+
+  // ── 4) HURT CYCLE PLAYBACK (PHASE I 4x2, PHASE II 4x2, PHASE III 3x2) ──
+  useEffect(() => {
+    if (activeAttackId !== null || activeTransition || bossState === 'defeat') {
       setIsPlayingHurt(false);
       setHurtFrame(0);
       return;
@@ -286,7 +645,8 @@ export function AzragothBossAnimator({
     }
     lastHurtKeyRef.current = hurtTriggerKey;
 
-    const totalHurtMs = AZRAGOTH_HURT_CONFIG.frameDurationsMs.reduce((sum, d) => sum + d, 0);
+    const hurtCfg = bossPhaseNum === 1 ? AZRAGOTH_HURT_CONFIG : PHASE_BODY_CYCLES[bossPhaseNum].hurt;
+    const totalHurtMs = hurtCfg.frameDurationsMs.reduce((sum, d) => sum + d, 0);
     let rafId = 0;
     let startTime = 0;
     let lastFrame = -1;
@@ -305,9 +665,9 @@ export function AzragothBossAnimator({
       }
 
       let acc = 0;
-      let frameIdx = AZRAGOTH_HURT_CONFIG.totalFrames - 1;
-      for (let i = 0; i < AZRAGOTH_HURT_CONFIG.totalFrames; i++) {
-        acc += AZRAGOTH_HURT_CONFIG.frameDurationsMs[i];
+      let frameIdx = hurtCfg.totalFrames - 1;
+      for (let i = 0; i < hurtCfg.totalFrames; i++) {
+        acc += hurtCfg.frameDurationsMs[i];
         if (elapsed < acc) {
           frameIdx = i;
           break;
@@ -326,31 +686,70 @@ export function AzragothBossAnimator({
     return () => {
       window.cancelAnimationFrame(rafId);
     };
-  }, [hurtTriggerKey, activeAttackId, bossState]);
+  }, [hurtTriggerKey, activeAttackId, activeTransition, bossState, bossPhaseNum]);
 
   const activeCfg = activeAttackId !== null ? AZRAGOTH_ATTACK_CONFIGS[activeAttackId] : null;
-  const isBeamAttack = activeCfg?.key === 'beam';
-  const isWaveAttack = activeCfg?.key === 'wave';
-  const isTendrilAttack = activeCfg?.key === 'tendril';
-  const isDetonationAttack = activeCfg?.key === 'detonation';
+  const activeKey = activeCfg?.key ?? null;
 
-  // For Detonation frames 4..14, Azragoth's body stays clean on idle while the supplied orb travels & detonates on the party
-  const showBossSheetOnBody = Boolean(
-    activeCfg?.includesBossBody && !(isDetonationAttack && currentFrame >= 4 && currentFrame <= 14)
+  // Phase I flags
+  const isBeamAttack = activeKey === 'beam';
+  const isWaveAttack = activeKey === 'wave';
+  const isTendrilAttack = activeKey === 'tendril';
+  const isDetonationAttack = activeKey === 'detonation';
+
+  // Phase II flags
+  const isHornRainAttack = activeKey === 'horn_rain';
+  const isBileMawAttack = activeKey === 'bile_maw';
+  const isCrimsonSpineAttack = activeKey === 'crimson_spine';
+  const isSolarCrownAttack = activeKey === 'solar_crown';
+
+  // Phase III flags
+  const isClawRendAttack = activeKey === 'claw_rend';
+  const isGravityWellAttack = activeKey === 'gravity_well';
+  const isThousandEyesAttack = activeKey === 'thousand_eyes';
+  const isEclipseCataclysmAttack = activeKey === 'eclipse_cataclysm';
+
+  // Determine which body sheet is rendered on Azragoth himself
+  const effectiveBodyPhase: 1 | 2 | 3 = activeCfg ? activeCfg.phase : bossPhaseNum;
+  const showPhase1BossSheetOnBody = Boolean(
+    !activeTransition &&
+      activeCfg?.includesBossBody &&
+      !(isDetonationAttack && currentFrame >= 4 && currentFrame <= 14)
   );
-  const showHurtSheetOnBody = !showBossSheetOnBody && isPlayingHurt && bossState !== 'defeat';
+  const showPhase2Or3CastOnBody = Boolean(
+    !activeTransition && activeCfg && activeCfg.phase >= 2
+  );
+  const showHurtSheetOnBody =
+    !activeTransition &&
+    !showPhase1BossSheetOnBody &&
+    !showPhase2Or3CastOnBody &&
+    isPlayingHurt &&
+    bossState !== 'defeat';
+
+  // Map attack progress (0..1) directly onto the Phase II (8-frame) or Phase III (6-frame) Cast Cycle
+  const activeCastCycle =
+    showPhase2Or3CastOnBody && activeCfg
+      ? activeCfg.phase === 2
+        ? PHASE_BODY_CYCLES[2].cast
+        : activeCfg.phase === 3
+          ? PHASE_BODY_CYCLES[3].cast
+          : null
+      : null;
+  const castFrameIdx = activeCastCycle
+    ? Math.min(activeCastCycle.totalFrames - 1, Math.floor(normalizedProgress * activeCastCycle.totalFrames))
+    : 0;
 
   const bossFilter = bossHitFlash
     ? showHurtSheetOnBody
       ? 'brightness(1.45) contrast(1.08) drop-shadow(0 0 22px rgba(254,240,138,0.85))'
       : 'brightness(4) saturate(0) drop-shadow(0 0 28px #ffffff)'
-    : bossPhaseNum === 3
-      ? 'drop-shadow(0 12px 28px rgba(0,0,0,0.95)) drop-shadow(0 0 24px rgba(244,63,94,0.65)) saturate(1.18)'
-      : bossPhaseNum === 2
-        ? 'drop-shadow(0 12px 26px rgba(0,0,0,0.94)) drop-shadow(0 0 14px rgba(244,63,94,0.42))'
+    : effectiveBodyPhase === 3
+      ? 'drop-shadow(0 12px 28px rgba(0,0,0,0.95)) drop-shadow(0 0 24px rgba(192,38,211,0.62)) saturate(1.12)'
+      : effectiveBodyPhase === 2
+        ? 'drop-shadow(0 12px 26px rgba(0,0,0,0.94)) drop-shadow(0 0 16px rgba(249,115,22,0.45))'
         : 'drop-shadow(0 12px 24px rgba(0,0,0,0.92))';
 
-  // Boss-body clip/mask during impact frames so mid-arena impact bursts are cleanly shifted onto the party
+  // Phase I Beam boss-body clip/mask during impact frames (untouched)
   const bossBodyClipPath =
     isBeamAttack && currentFrame >= 12 && currentFrame <= 14
       ? 'inset(0% 0% 0% 36%)'
@@ -360,25 +759,44 @@ export function AzragothBossAnimator({
       ? 'linear-gradient(to right, transparent 36%, black 46%, black 100%)'
       : undefined;
 
-  // ── ATTACK 02 (FLESH DEVOURING WAVE): Continuous floor travel across entire party ──
+  // Phase I Wave & Detonation kinematics (untouched)
   const waveEase = 1 - Math.pow(1 - Math.min(1, normalizedProgress / 0.82), 2.1);
-  const waveRightPct = 22 + waveEase * 32; // emerges from Azragoth (22%) -> crashes over party (54%)
-
-  // ── ATTACK 04 (CORRUPTED ENERGY DETONATION): Smooth 60fps flight of supplied orb -> detonation on party ──
-  // Frames 4..7 correspond to normalizedProgress ~0.25..0.52; arrives at party exactly on Frame 8!
+  const waveRightPct = 22 + waveEase * 32;
   const detTravelT = Math.min(1, Math.max(0, (normalizedProgress - 0.22) / 0.28));
-  const detShiftRightPct = -2 + detTravelT * 34; // travels from right: -2% (Azragoth) -> right: 32% (party center)
-  const detShiftBottomPct = -3 - detTravelT * 7; // descends slightly from eye level into party torso level
+  const detShiftRightPct = -2 + detTravelT * 34;
+  const detShiftBottomPct = -3 - detTravelT * 7;
 
-  // Pure stage-percentage boss-frame dimensions (exact 336:189 ratio) so every slice aligns pixel-for-pixel at any viewport width
+  // Pure stage-percentage boss-frame dimensions (exact 336:189 ratio)
   const bossBoxBaseStyle: React.CSSProperties = {
     width: '58.6%',
     aspectRatio: '336 / 189',
   };
 
+  // Helper to render any Phase II/III body cycle or transition with its exact native cell aspect ratio
+  const renderPhaseBodyCycle = (cfg: SpriteCycleConfig, frameIdx: number, alt: string) => (
+    <div
+      className={`relative shrink-0 ${
+        bossState === 'defeat' ? 'opacity-20 grayscale translate-y-6 scale-90 transition-all duration-700' : ''
+      }`}
+      style={{
+        height: cfg.heightPct,
+        aspectRatio: cfg.cellAspectRatio,
+      }}
+    >
+      <SpriteSheetFrame
+        src={cfg.sheetSrc}
+        alt={alt}
+        frameIndex={frameIdx}
+        cols={cfg.cols}
+        rows={cfg.rows}
+        filter={bossFilter}
+      />
+    </div>
+  );
+
   return (
     <>
-      {/* ── AZRAGOTH BOSS BODY (IDLE ↔ SUPPLIED 16-FRAME 4x4 ATTACK SPRITE SHEETS) ── */}
+      {/* ── AZRAGOTH BOSS BODY (PHASE I / II / III IDLE, HURT, CAST & EVOLUTION TRANSITIONS) ── */}
       <div
         className="pointer-events-none absolute bottom-[-3%] right-[-2%] flex items-end justify-end"
         style={{
@@ -386,7 +804,15 @@ export function AzragothBossAnimator({
           zIndex: groundZIndex,
         }}
       >
-        {showBossSheetOnBody && activeCfg ? (
+        {activeTransition ? (
+          renderPhaseBodyCycle(
+            PHASE_TRANSITION_CONFIGS[activeTransition],
+            transitionFrame,
+            activeTransition === 'p1_to_p2'
+              ? 'Azragoth — Phase II Awakening'
+              : 'Azragoth — Phase III Cataclysm'
+          )
+        ) : showPhase1BossSheetOnBody && activeCfg ? (
           <SpriteSheetFrame
             src={activeCfg.sheetSrc}
             alt={`Azragoth — ${activeCfg.name}`}
@@ -397,24 +823,34 @@ export function AzragothBossAnimator({
             clipPath={bossBodyClipPath}
             maskImage={bossBodyMask}
           />
+        ) : showPhase2Or3CastOnBody && activeCastCycle && activeCfg ? (
+          renderPhaseBodyCycle(activeCastCycle, castFrameIdx, `Azragoth — Casting ${activeCfg.name}`)
         ) : showHurtSheetOnBody ? (
-          <div
-            className="relative shrink-0"
-            style={{
-              height: '106.5%',
-              aspectRatio: '336 / 268',
-            }}
-          >
-            <SpriteSheetFrame
-              src={AZRAGOTH_HURT_CONFIG.sheetSrc}
-              alt="Azragoth — Hurt"
-              frameIndex={hurtFrame}
-              cols={AZRAGOTH_HURT_CONFIG.cols}
-              rows={AZRAGOTH_HURT_CONFIG.rows}
-              filter={bossFilter}
-            />
-          </div>
-        ) : (
+          effectiveBodyPhase === 1 ? (
+            <div
+              className="relative shrink-0"
+              style={{
+                height: AZRAGOTH_HURT_CONFIG.heightPct,
+                aspectRatio: AZRAGOTH_HURT_CONFIG.cellAspectRatio,
+              }}
+            >
+              <SpriteSheetFrame
+                src={AZRAGOTH_HURT_CONFIG.sheetSrc}
+                alt="Azragoth — Hurt"
+                frameIndex={hurtFrame}
+                cols={AZRAGOTH_HURT_CONFIG.cols}
+                rows={AZRAGOTH_HURT_CONFIG.rows}
+                filter={bossFilter}
+              />
+            </div>
+          ) : (
+            renderPhaseBodyCycle(
+              effectiveBodyPhase === 2 ? PHASE_BODY_CYCLES[2].hurt : PHASE_BODY_CYCLES[3].hurt,
+              hurtFrame,
+              `Azragoth Phase ${effectiveBodyPhase} — Hurt`
+            )
+          )
+        ) : effectiveBodyPhase === 1 ? (
           <img
             src="/images/boss-fight/azragoth-idle.webp"
             alt="Azragoth, the Primordial Decay"
@@ -444,10 +880,20 @@ export function AzragothBossAnimator({
             }`}
             draggable={false}
           />
+        ) : (
+          renderPhaseBodyCycle(
+            effectiveBodyPhase === 2 ? PHASE_BODY_CYCLES[2].idle : PHASE_BODY_CYCLES[3].idle,
+            idleFrame,
+            `Azragoth Phase ${effectiveBodyPhase} — Idle`
+          )
         )}
       </div>
 
-      {/* ── ATTACK 01 (CORRUPTED ENERGY BEAM): FULL-LANE SUPPLIED BEAM CONTINUATION + PARTY IMPACT ── */}
+      {/* ===================================================================== */}
+      {/* PHASE I ATTACK VFX OVERLAYS (UNTOUCHED ESTABLISHED REFERENCE)         */}
+      {/* ===================================================================== */}
+
+      {/* ── ATTACK 00 (CORRUPTED ENERGY BEAM) ── */}
       {isBeamAttack && activeCfg && currentFrame >= 4 && currentFrame <= 11 && (
         <>
           {[15, 32, 43].map((rightPct) => (
@@ -495,7 +941,7 @@ export function AzragothBossAnimator({
         </div>
       )}
 
-      {/* ── ATTACK 02 (FLESH DEVOURING WAVE): SUPPLIED 16-FRAME WAVE TRAVELING ACROSS PARTY ── */}
+      {/* ── ATTACK 01 (FLESH DEVOURING WAVE) ── */}
       {isWaveAttack && activeCfg && (
         <div
           className="pointer-events-none absolute"
@@ -518,7 +964,7 @@ export function AzragothBossAnimator({
         </div>
       )}
 
-      {/* ── ATTACK 03 (ABERRANT TENDRIL BARRAGE): STANDALONE 16-FRAME TENDRIL VFX EMERGING FROM BEHIND AZRAGOTH ── */}
+      {/* ── ATTACK 02 (ABERRANT TENDRIL BARRAGE) ── */}
       {isTendrilAttack && activeCfg && (
         <div
           className="pointer-events-none absolute"
@@ -541,7 +987,7 @@ export function AzragothBossAnimator({
         </div>
       )}
 
-      {/* ── ATTACK 04 (CORRUPTED ENERGY DETONATION): SUPPLIED ORB TRAVEL -> DETONATION ON PARTY ── */}
+      {/* ── ATTACK 03 (CORRUPTED ENERGY DETONATION) ── */}
       {isDetonationAttack && activeCfg && currentFrame >= 4 && currentFrame <= 14 && (
         <div
           className="pointer-events-none absolute"
@@ -560,6 +1006,274 @@ export function AzragothBossAnimator({
             rows={activeCfg.rows}
             clipPath="inset(0% 56% 25% 0%)"
             maskImage="radial-gradient(ellipse 22% 37% at 21% 37%, black 64%, transparent 100%)"
+          />
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* PHASE II ATTACK VFX OVERLAYS — FULL-PARTY COVERAGE (SUPPLIED 4x4)     */}
+      {/* ===================================================================== */}
+
+      {/* ── ATTACK 04 (MOLTEN HORN RAIN): Staggered diagonal meteor barrage across full party ── */}
+      {isHornRainAttack && activeCfg && (
+        <>
+          {/* Upper/Rear Party Impact Zone (Top Wing, Upper Flank & Leader) */}
+          <div
+            className="pointer-events-none absolute"
+            style={{
+              zIndex: 760,
+              left: '13%',
+              bottom: '18%',
+              width: '45%',
+              aspectRatio: '336 / 189',
+            }}
+          >
+            <SpriteSheetFrame
+              src={activeCfg.sheetSrc}
+              alt="Molten Horn Rain — Upper Formation"
+              frameIndex={currentFrame}
+              cols={activeCfg.cols}
+              rows={activeCfg.rows}
+              filter="drop-shadow(0 6px 14px rgba(234,88,12,0.55))"
+            />
+          </div>
+          {/* Lower/Front Party Impact Zone (Lower Flank & Bottom Wing — staggered 2 frames for wide barrage feel) */}
+          {currentFrame >= 2 && (
+            <div
+              className="pointer-events-none absolute"
+              style={{
+                zIndex: 962,
+                left: '-2%',
+                bottom: '1%',
+                width: '49%',
+                aspectRatio: '336 / 189',
+              }}
+            >
+              <SpriteSheetFrame
+                src={activeCfg.sheetSrc}
+                alt="Molten Horn Rain — Lower Formation"
+                frameIndex={Math.max(0, currentFrame - 2)}
+                cols={activeCfg.cols}
+                rows={activeCfg.rows}
+                filter="drop-shadow(0 8px 18px rgba(234,88,12,0.65))"
+              />
+            </div>
+          )}
+        </>
+      )}
+
+      {/* ── ATTACK 05 (BILE MAW ERUPTION): Seamless pressurized acid spray from Azragoth's maw across entire party floor ── */}
+      {isBileMawAttack && activeCfg && (
+        <div
+          className="pointer-events-none absolute"
+          style={{
+            zIndex: 960,
+            right: '24%',
+            bottom: '2%',
+            width: '72%',
+            aspectRatio: '336 / 189',
+          }}
+        >
+          <SpriteSheetFrame
+            src={activeCfg.sheetSrc}
+            alt="Bile Maw Eruption"
+            frameIndex={currentFrame}
+            cols={activeCfg.cols}
+            rows={activeCfg.rows}
+            maskImage="linear-gradient(to right, black 0%, black 92%, transparent 100%)"
+            filter="drop-shadow(0 6px 16px rgba(132,204,22,0.52))"
+          />
+        </div>
+      )}
+
+      {/* ── ATTACK 06 (CRIMSON SPINE IMPALE): Dual floor fissures & vertically erupting bone spires across full party ── */}
+      {isCrimsonSpineAttack && activeCfg && (
+        <>
+          {/* Rear Formation Floor Fissure (Top Wing, Upper Flank & Leader) */}
+          <div
+            className="pointer-events-none absolute"
+            style={{
+              zIndex: 750,
+              left: '12%',
+              bottom: '18%',
+              width: '43%',
+              aspectRatio: '336 / 189',
+            }}
+          >
+            <SpriteSheetFrame
+              src={activeCfg.sheetSrc}
+              alt="Crimson Spine Impale — Rear Formation"
+              frameIndex={currentFrame}
+              cols={activeCfg.cols}
+              rows={activeCfg.rows}
+              filter="drop-shadow(0 8px 16px rgba(225,29,72,0.5))"
+            />
+          </div>
+          {/* Front Formation Floor Fissure (Lower Flank & Bottom Wing — staggered 1 frame) */}
+          {currentFrame >= 1 && (
+            <div
+              className="pointer-events-none absolute"
+              style={{
+                zIndex: 962,
+                left: '-2%',
+                bottom: '1%',
+                width: '49%',
+                aspectRatio: '336 / 189',
+              }}
+            >
+              <SpriteSheetFrame
+                src={activeCfg.sheetSrc}
+                alt="Crimson Spine Impale — Front Formation"
+                frameIndex={Math.max(0, currentFrame - 1)}
+                cols={activeCfg.cols}
+                rows={activeCfg.rows}
+                filter="drop-shadow(0 10px 18px rgba(225,29,72,0.62))"
+              />
+            </div>
+          )}
+        </>
+      )}
+
+      {/* ── ATTACK 07 (SOLAR CROWN NOVA): Spinning fiery blade ring & scorching cyclone engulfing entire party ── */}
+      {isSolarCrownAttack && activeCfg && (
+        <div
+          className="pointer-events-none absolute"
+          style={{
+            zIndex: 960,
+            left: '-3%',
+            bottom: '3%',
+            width: '58%',
+            aspectRatio: '336 / 189',
+          }}
+        >
+          <SpriteSheetFrame
+            src={activeCfg.sheetSrc}
+            alt="Solar Crown Nova"
+            frameIndex={currentFrame}
+            cols={activeCfg.cols}
+            rows={activeCfg.rows}
+            filter="drop-shadow(0 0 18px rgba(249,115,22,0.55))"
+          />
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* PHASE III ATTACK VFX OVERLAYS — FULL-PARTY COVERAGE (SUPPLIED 4x4)    */}
+      {/* ===================================================================== */}
+
+      {/* ── ATTACK 08 (ABYSSAL CLAW REND): Dimensional X-slash rifts tearing across the entire party formation ── */}
+      {isClawRendAttack && activeCfg && (
+        <>
+          {/* Secondary Back-Flank Rift (Top Wing & Upper Flank) */}
+          {currentFrame >= 2 && (
+            <div
+              className="pointer-events-none absolute"
+              style={{
+                zIndex: 770,
+                left: '14%',
+                bottom: '19%',
+                width: '39%',
+                aspectRatio: '336 / 189',
+              }}
+            >
+              <SpriteSheetFrame
+                src={activeCfg.sheetSrc}
+                alt="Abyssal Claw Rend — Upper Dimensional Rift"
+                frameIndex={Math.max(0, currentFrame - 2)}
+                cols={activeCfg.cols}
+                rows={activeCfg.rows}
+                filter="drop-shadow(0 0 16px rgba(192,38,211,0.65))"
+              />
+            </div>
+          )}
+          {/* Primary Full-Party Dimensional X-Rift */}
+          <div
+            className="pointer-events-none absolute"
+            style={{
+              zIndex: 962,
+              left: '-2%',
+              bottom: '4%',
+              width: '56%',
+              aspectRatio: '336 / 189',
+            }}
+          >
+            <SpriteSheetFrame
+              src={activeCfg.sheetSrc}
+              alt="Abyssal Claw Rend"
+              frameIndex={currentFrame}
+              cols={activeCfg.cols}
+              rows={activeCfg.rows}
+              filter="drop-shadow(0 0 22px rgba(192,38,211,0.75))"
+            />
+          </div>
+        </>
+      )}
+
+      {/* ── ATTACK 09 (SINGULARITY GRAVITY WELL): Centered cosmic black hole & supernova implosion over full party ── */}
+      {isGravityWellAttack && activeCfg && (
+        <div
+          className="pointer-events-none absolute"
+          style={{
+            zIndex: 962,
+            left: '-3%',
+            bottom: '4%',
+            width: '59%',
+            aspectRatio: '336 / 189',
+          }}
+        >
+          <SpriteSheetFrame
+            src={activeCfg.sheetSrc}
+            alt="Singularity Gravity Well"
+            frameIndex={currentFrame}
+            cols={activeCfg.cols}
+            rows={activeCfg.rows}
+            filter="drop-shadow(0 0 22px rgba(168,85,247,0.72))"
+          />
+        </div>
+      )}
+
+      {/* ── ATTACK 10 (GAZE OF A THOUSAND EYES): 6 floating crimson eyes & crisscrossing laser cage framing entire party ── */}
+      {isThousandEyesAttack && activeCfg && (
+        <div
+          className="pointer-events-none absolute"
+          style={{
+            zIndex: 962,
+            left: '-2%',
+            bottom: '4%',
+            width: '58%',
+            aspectRatio: '336 / 189',
+          }}
+        >
+          <SpriteSheetFrame
+            src={activeCfg.sheetSrc}
+            alt="Gaze of a Thousand Eyes"
+            frameIndex={currentFrame}
+            cols={activeCfg.cols}
+            rows={activeCfg.rows}
+            filter="drop-shadow(0 0 18px rgba(244,63,94,0.68))"
+          />
+        </div>
+      )}
+
+      {/* ── ATTACK 11 (ECLIPSE CATACLYSM): Top-down sky void portal & colossal vertical energy pillar over full party ── */}
+      {isEclipseCataclysmAttack && activeCfg && (
+        <div
+          className="pointer-events-none absolute"
+          style={{
+            zIndex: 962,
+            left: '-4%',
+            bottom: '2%',
+            width: '61%',
+            aspectRatio: '336 / 189',
+          }}
+        >
+          <SpriteSheetFrame
+            src={activeCfg.sheetSrc}
+            alt="Eclipse Cataclysm"
+            frameIndex={currentFrame}
+            cols={activeCfg.cols}
+            rows={activeCfg.rows}
+            filter="drop-shadow(0 0 24px rgba(192,38,211,0.75))"
           />
         </div>
       )}
