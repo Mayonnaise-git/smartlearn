@@ -69,6 +69,24 @@ export interface ChoreoStep {
   dy: number;
 }
 
+/**
+ * World-space stage-percentage choreography step for realistic battlefield engagement
+ * and continuous Y-axis ground-plane depth sorting.
+ */
+export interface WorldChoreoStep {
+  category: CompanionAnimCategory;
+  frameCol: number;
+  durationMs: number;
+  /** Target ground-plane X coordinate in % of stage width */
+  xPct: number;
+  /** Target ground-plane Y coordinate in % of stage height (drives depth sorting & perspective scale) */
+  yPct: number;
+  /** Airborne vertical lift in px (negative = upward jump arc; does NOT alter ground depth sorting) */
+  jumpDyPx: number;
+  /** Marks the exact animation frame where weapon contact / projectile release occurs */
+  isImpactFrame?: boolean;
+}
+
 export interface WeaponClassBehaviorProfile {
   weaponClass: BossWeaponClass;
   columnIndex: 1 | 2 | 3 | 4 | 5;
@@ -716,4 +734,170 @@ export function validateCompanionAnimationConfig(
 
 export function validateAllCompanionAnimations(): CompanionValidationResult[] {
   return getAllCompanionAnimationConfigs().map(validateCompanionAnimationConfig);
+}
+
+/**
+ * Build a realistic, stage-percentage world-space battle choreography for any companion:
+ * - Melee classes (sword, dagger, axe) physically run/walk (or perform running jump attacks)
+ *   from their formation anchor directly to their assigned collision-free melee lane in front of Azragoth,
+ *   connect at true weapon reach, and return cleanly to formation.
+ * - Ranged classes (staff, bow) remain at appropriate ranged distance, launch spells/arrows from their
+ *   weapon origin, and return cleanly.
+ */
+export function buildDynamicBattleChoreography(params: {
+  weaponClass: BossWeaponClass;
+  startX: number;
+  startY: number;
+  targetX: number;
+  targetY: number;
+  useJumpAttack?: boolean;
+}): { steps: WorldChoreoStep[]; totalMs: number; impactMs: number } {
+  const { weaponClass, startX, startY, targetX, targetY, useJumpAttack = false } = params;
+  const steps: WorldChoreoStep[] = [];
+
+  const pushLerp = (
+    category: CompanionAnimCategory,
+    frames: number[],
+    durations: number[],
+    fromX: number,
+    fromY: number,
+    toX: number,
+    toY: number,
+    arcPeakPx = 0
+  ) => {
+    const n = frames.length;
+    for (let i = 0; i < n; i++) {
+      const t = n <= 1 ? 1 : (i + 1) / n;
+      const arcT = n <= 1 ? 0 : Math.sin(Math.PI * ((i + 0.5) / n));
+      steps.push({
+        category,
+        frameCol: frames[i],
+        durationMs: durations[i] ?? durations[durations.length - 1],
+        xPct: fromX + (toX - fromX) * t,
+        yPct: fromY + (toY - fromY) * t,
+        jumpDyPx: arcPeakPx !== 0 ? Math.round(arcPeakPx * arcT) : 0,
+      });
+    }
+  };
+
+  if (weaponClass === 'staff') {
+    // RANGED EXCEPTION: Graceful step forward, deliberate staff crystal channel, arcane cast, smooth return
+    const castX = startX + 3.8;
+    const castY = startY;
+    pushLerp('walk', [0, 1, 2, 3], [72, 68, 70, 68], startX, startY, castX, castY);
+    const atkDur = [68, 92, 130, 95, 88, 82, 76, 70];
+    for (let i = 0; i < 8; i++) {
+      steps.push({
+        category: 'attack',
+        frameCol: i,
+        durationMs: atkDur[i],
+        xPct: castX + (i === 3 || i === 4 ? 0.9 : 0),
+        yPct: castY,
+        jumpDyPx: 0,
+        isImpactFrame: i === 3,
+      });
+    }
+    pushLerp('walk', [4, 5, 6, 7], [74, 72, 72, 74], castX, castY, startX, startY);
+  } else if (weaponClass === 'bow') {
+    // RANGED EXCEPTION: Agile tactical hop into firing poise, draw -> tension -> arrow release, quick retreat
+    const fireX = startX + 4.8;
+    const fireY = startY;
+    pushLerp('jump', [0, 1, 2, 6, 7], [48, 46, 46, 48, 46], startX, startY, fireX, fireY, -16);
+    const atkDur = [52, 74, 62, 74, 96, 115, 80, 68];
+    for (let i = 0; i < 8; i++) {
+      steps.push({
+        category: 'attack',
+        frameCol: i,
+        durationMs: atkDur[i],
+        xPct: fireX - (i === 6 ? 0.8 : 0),
+        yPct: fireY,
+        jumpDyPx: 0,
+        isImpactFrame: i === 5,
+      });
+    }
+    pushLerp('run', [0, 1, 2, 3], [54, 52, 52, 54], fireX, fireY, startX, startY);
+  } else if (weaponClass === 'sword') {
+    // MELEE: Physical run (or running jump slash!) right up to Azragoth's front perimeter
+    const dist = Math.hypot(targetX - startX, targetY - startY);
+    if (useJumpAttack && dist > 26) {
+      const midX = startX + (targetX - startX) * 0.56;
+      const midY = startY + (targetY - startY) * 0.56;
+      pushLerp('run', [0, 1, 2, 3, 4], [52, 48, 50, 50, 48], startX, startY, midX, midY);
+      pushLerp('jump', [0, 1, 2, 3, 5, 6], [56, 54, 54, 56, 52, 50], midX, midY, targetX, targetY, -38);
+    } else if (dist < 22) {
+      pushLerp('walk', [0, 1, 2, 3, 4], [64, 60, 62, 60, 64], startX, startY, targetX, targetY);
+    } else {
+      pushLerp('run', [0, 1, 2, 3, 4, 5, 6], [54, 50, 52, 52, 50, 52, 50], startX, startY, targetX, targetY);
+    }
+    const atkDur = [58, 95, 52, 88, 72, 74, 82, 68];
+    const lungeOffsets = [0, -0.6, 1.0, 2.2, 2.4, 1.6, 0.6, 0];
+    for (let i = 0; i < 8; i++) {
+      steps.push({
+        category: 'attack',
+        frameCol: i,
+        durationMs: atkDur[i],
+        xPct: targetX + lungeOffsets[i],
+        yPct: targetY,
+        jumpDyPx: useJumpAttack && i === 1 ? -10 : 0,
+        isImpactFrame: i === 3,
+      });
+    }
+    pushLerp('walk', [0, 1, 2, 3, 4, 5], [64, 60, 62, 60, 62, 64], targetX, targetY, startX, startY);
+  } else if (weaponClass === 'dagger') {
+    // MELEE: High-speed dual-dagger blitz right into Azragoth's flank + acrobatic back-vault jump return
+    const closeX = targetX + 1.8;
+    pushLerp('run', [0, 1, 2, 3, 4, 5, 6, 7], [42, 40, 40, 42, 40, 40, 42, 40], startX, startY, closeX, targetY);
+    const atkDur = [40, 54, 46, 46, 78, 62, 52, 46];
+    const lungeOffsets = [0, -0.5, 0.8, 1.4, 2.0, 1.6, 0.6, 0];
+    for (let i = 0; i < 8; i++) {
+      steps.push({
+        category: 'attack',
+        frameCol: i,
+        durationMs: atkDur[i],
+        xPct: closeX + lungeOffsets[i],
+        yPct: targetY,
+        jumpDyPx: 0,
+        isImpactFrame: i === 4,
+      });
+    }
+    pushLerp('jump', [1, 2, 3, 4, 5, 6, 7], [50, 48, 48, 50, 48, 52, 48], closeX, targetY, startX, startY, -34);
+  } else {
+    // WARAXE ('axe'): Heavy momentum run (or running leap-smash!), seismic overhead cleave, deliberate march back
+    // Always skip run col 2 so waraxe stays firmly gripped in all visible run frames
+    const axeX = targetX - 0.8;
+    const dist = Math.hypot(axeX - startX, targetY - startY);
+    if (useJumpAttack && dist > 26) {
+      const midX = startX + (axeX - startX) * 0.54;
+      const midY = startY + (targetY - startY) * 0.54;
+      pushLerp('run', [0, 1, 3, 4], [74, 70, 72, 70], startX, startY, midX, midY);
+      pushLerp('jump', [0, 1, 2, 3, 4, 6, 7], [82, 66, 62, 64, 64, 76, 68], midX, midY, axeX, targetY, -34);
+    } else {
+      pushLerp('run', [0, 1, 3, 4, 5, 6, 7], [72, 68, 70, 68, 70, 68, 72], startX, startY, axeX, targetY);
+    }
+    const atkDur = [72, 110, 145, 62, 115, 108, 96, 80];
+    const lungeOffsets = [0, -0.6, -0.8, 1.2, 2.4, 2.5, 1.4, 0.4];
+    for (let i = 0; i < 8; i++) {
+      steps.push({
+        category: 'attack',
+        frameCol: i,
+        durationMs: atkDur[i],
+        xPct: axeX + lungeOffsets[i],
+        yPct: targetY,
+        jumpDyPx: 0,
+        isImpactFrame: i === 4,
+      });
+    }
+    pushLerp('walk', [0, 1, 2, 3, 4, 5], [82, 78, 80, 78, 80, 82], axeX, targetY, startX, startY);
+  }
+
+  let impactMs = 0;
+  let totalMs = 0;
+  for (const st of steps) {
+    if (st.isImpactFrame && impactMs === 0) {
+      impactMs = totalMs;
+    }
+    totalMs += st.durationMs;
+  }
+
+  return { steps, totalMs, impactMs };
 }

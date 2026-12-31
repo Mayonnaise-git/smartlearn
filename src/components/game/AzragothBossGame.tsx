@@ -25,8 +25,10 @@ import { BattlePixelHero } from '@/components/game/BattlePixelHero';
 import { CompanionAnimator } from '@/components/game/CompanionAnimator';
 import {
   ACTION_SHEET_VISIBLE_HEIGHT_RATIO,
+  buildDynamicBattleChoreography,
   getCompanionAnimationConfig,
   getWeaponClassProfile,
+  type WorldChoreoStep,
 } from '@/lib/game-engine/companion-animation-registry';
 import {
   REALM_UI_TOKENS,
@@ -80,6 +82,30 @@ const LEADER_BOTTOM_PAD_PCT = (6 / 160) * 100;
 function getPerspectiveDepthScale(groundYPct: number): number {
   return (groundYPct - GROUND_HORIZON_PCT) / (REF_GROUND_PCT - GROUND_HORIZON_PCT);
 }
+
+/**
+ * Global Ground-Plane Y-Axis Depth Sorting:
+ * Every battlefield character (companions, Adventurer Leader, Azragoth) derives its
+ * rendering z-index strictly from its ground-contact feet Y coordinate (never head height
+ * or temporary attack/hover overrides). Farther back (smaller Y) = renders behind.
+ */
+function getGroundDepthZIndex(groundYPct: number): number {
+  return Math.round(groundYPct * 10);
+}
+
+const AZRAGOTH_GROUND_Y_PCT = 82;
+
+/**
+ * Four distinct, collision-free melee contact lanes along Azragoth's front perimeter
+ * so melee companions physically engage at true weapon reach without stacking or
+ * clipping into Azragoth's torso (even during 4-companion Sovereign Overdrive).
+ */
+const MELEE_CONTACT_LANES = [
+  { xPct: 55.5, yPct: 69 },   // Slot 0 (Top Wing)
+  { xPct: 59.5, yPct: 75 },   // Slot 1 (Upper Flank)
+  { xPct: 58.5, yPct: 86 },   // Slot 2 (Lower Flank)
+  { xPct: 53.5, yPct: 92 },   // Slot 3 (Bottom Wing)
+] as const;
 
 /**
  * Special body-type exception:
@@ -390,16 +416,26 @@ export function AzragothBossGame({
     patternIdx: number;
     fromSlot: number;
     accentHex: string;
+    isRanged: boolean;
+    originXPct: number;
+    originYPct: number;
+    targetXPct: number;
+    targetYPct: number;
     key: number;
   } | null>(null);
   const [activeBossVfx, setActiveBossVfx] = useState<{
+    id: number;
     src: string;
     name: string;
     key: number;
   } | null>(null);
-  const [bossState, setBossState] = useState<'idle' | 'hurt' | 'attack' | 'defeat'>('idle');
+  const [bossState, setBossState] = useState<'idle' | 'windup' | 'attack' | 'hurt' | 'defeat'>('idle');
   const [partyHurt, setPartyHurt] = useState(false);
   const [stageShake, setStageShake] = useState<'none' | 'light' | 'heavy'>('none');
+  const [activeChoreos, setActiveChoreos] = useState<Partial<Record<number, WorldChoreoStep[]>>>({});
+  const slotButtonRefs = useRef<(HTMLButtonElement | null)[]>([null, null, null, null]);
+  const pendingImpactRef = useRef<(() => void) | null>(null);
+  const impactFiredKeyRef = useRef<number>(-1);
   const [damageFloat, setDamageFloat] = useState<{
     text: string;
     side: 'boss' | 'party';
@@ -542,62 +578,41 @@ export function AzragothBossGame({
         const prevPhaseNum = getBossPhaseInfo(bossHp).phaseNum;
         const nextPhaseInfo = getBossPhaseInfo(nextBossHp);
 
-        // 1) Companion launches data-driven class choreography + weapon VFX (or 5-Hero Sovereign Overdrive!)
-        const animConfig = getCompanionAnimationConfig(companion.id);
-        const animProfile = animConfig?.classProfile ?? getWeaponClassProfile(companion.weaponClass);
-        const usesSheet = Boolean(animConfig?.animations.attack);
-        const impactDelayMs = usesSheet ? animProfile.impactMs : 240;
-        const finishDelayMs = usesSheet
-          ? Math.max(animProfile.totalChoreoMs + 90, triggeredOverdrive ? 1320 : 1080)
-          : triggeredOverdrive
-            ? 1320
-            : 1080;
+        // 1) Build dynamic world-space choreography for the attacking companion (or all 4 on Overdrive!)
+        const isRanged = companion.weaponClass === 'bow' || companion.weaponClass === 'staff';
+        const useJumpAttack = !isRanged && (questionIndex % 2 === 1 || slotIdx === 0 || slotIdx === 3);
+        const nextChoreos: Partial<Record<number, WorldChoreoStep[]>> = {};
+        let primaryTotalMs = 1080;
 
-        setAttackAnimKey((k) => k + 1);
-        setAttackingSlot(slotIdx);
-        if (triggeredOverdrive) {
-          setOverdriveActive(true);
-          setOverdriveCharge(0);
-          setPartyHp((hp) => Math.min(MAX_PARTY_HP, hp + 1));
-        } else {
-          setOverdriveCharge(nextCharge);
-        }
-
-        const launchVfx = () => {
-          playBossSfx(triggeredOverdrive ? 'victory' : 'hit', muted);
-          setActiveWeaponVfx({
-            src: companion.vfxPatterns[triggeredOverdrive ? 2 : patternIdx],
-            weaponClass: companion.weaponClass,
-            patternIdx: triggeredOverdrive ? 2 : patternIdx,
-            fromSlot: slotIdx,
-            accentHex: triggeredOverdrive ? '#fbbf24' : companion.accentHex,
-            key: vfxKey,
+        const slotsToRun = triggeredOverdrive ? [0, 1, 2, 3] : [slotIdx];
+        for (const sIdx of slotsToRun) {
+          const c = recruitedParty[sIdx];
+          const startSlot = COMPANION_FORMATION_SLOTS[sIdx];
+          const lane = MELEE_CONTACT_LANES[sIdx];
+          if (!c || !startSlot || !lane) continue;
+          const built = buildDynamicBattleChoreography({
+            weaponClass: c.weaponClass,
+            startX: startSlot.leftPct,
+            startY: startSlot.topPct,
+            targetX: lane.xPct,
+            targetY: lane.yPct,
+            useJumpAttack: sIdx === slotIdx ? useJumpAttack : sIdx === 0 || sIdx === 3,
           });
-        };
-
-        if (usesSheet) {
-          const tVfx = window.setTimeout(launchVfx, Math.max(0, impactDelayMs - 90));
-          timersRef.current.push(tVfx);
-        } else {
-          launchVfx();
+          nextChoreos[sIdx] = built.steps;
+          if (sIdx === slotIdx) {
+            primaryTotalMs = built.totalMs;
+          }
         }
 
-        setCorrectCount(nextCorrect);
-        setStreak(nextStreak);
-        setBestStreak(nextBestStreak);
+        const startSlot = COMPANION_FORMATION_SLOTS[slotIdx];
+        const contactLane = MELEE_CONTACT_LANES[slotIdx];
+        const vfxOriginX = isRanged ? startSlot.leftPct + 9.5 : contactLane.xPct + 4.5;
+        const vfxOriginY = isRanged ? startSlot.topPct - 14 : contactLane.yPct - 14;
+        const vfxTargetX = 69;
+        const vfxTargetY = Math.min(72, Math.max(46, contactLane.yPct - 16));
 
-        setLastFeedback({
-          isCorrect: true,
-          companionName: triggeredOverdrive ? `${studentName} & ${companion.name}` : companion.name,
-          attackStyle: triggeredOverdrive
-            ? 'SOVEREIGN OVERDRIVE (+1 PARTY HP!)'
-            : companion.attackStyleLabel,
-          correctAnswer: currentQuestion.choices[currentQuestion.correctIndex],
-          explanation: currentQuestion.explanation,
-        });
-
-        // 2) Boss hit-stop white flash + jelly recoil + screen shake + damage pop (synced to weapon impact frame!)
-        const tFlashOn = window.setTimeout(() => {
+        const applyBossImpact = () => {
+          playBossSfx(triggeredOverdrive ? 'victory' : 'hit', muted);
           setBossHitFlash(true);
           setBossState('hurt');
           setBossHp(nextBossHp);
@@ -616,24 +631,82 @@ export function AzragothBossGame({
             color: triggeredOverdrive ? '#fde047' : companion.accentHex,
             key: vfxKey,
           });
-        }, impactDelayMs);
 
-        const tFlashOff = window.setTimeout(() => {
-          setBossHitFlash(false);
-        }, impactDelayMs + 95);
+          const tFlashOff = window.setTimeout(() => setBossHitFlash(false), 95);
+          timersRef.current.push(tFlashOff);
 
-        // Phase transition banner when Azragoth crosses 34 HP or 17 HP!
-        if (nextPhaseInfo.phaseNum !== prevPhaseNum && nextBossHp > 0) {
-          const tPhase = window.setTimeout(() => {
-            setPhaseBanner(nextPhaseInfo.name);
-            const tPhaseClear = window.setTimeout(() => setPhaseBanner(null), 1900);
-            timersRef.current.push(tPhaseClear);
-          }, impactDelayMs + 420);
-          timersRef.current.push(tPhase);
+          if (nextPhaseInfo.phaseNum !== prevPhaseNum && nextBossHp > 0) {
+            const tPhase = window.setTimeout(() => {
+              setPhaseBanner(nextPhaseInfo.name);
+              const tPhaseClear = window.setTimeout(() => setPhaseBanner(null), 1900);
+              timersRef.current.push(tPhaseClear);
+            }, 420);
+            timersRef.current.push(tPhase);
+          }
+        };
+
+        // Synchronized animation-frame impact handler (guaranteed to fire AT MOST ONCE per attack!)
+        impactFiredKeyRef.current = -1;
+        pendingImpactRef.current = () => {
+          if (impactFiredKeyRef.current === vfxKey) return;
+          impactFiredKeyRef.current = vfxKey;
+
+          // Spawn weapon-originated VFX right from the weapon tip / melee contact point
+          setActiveWeaponVfx({
+            src: companion.vfxPatterns[triggeredOverdrive ? 2 : patternIdx],
+            weaponClass: companion.weaponClass,
+            patternIdx: triggeredOverdrive ? 2 : patternIdx,
+            fromSlot: slotIdx,
+            accentHex: triggeredOverdrive ? '#fbbf24' : companion.accentHex,
+            isRanged,
+            originXPct: vfxOriginX,
+            originYPct: vfxOriginY,
+            targetXPct: vfxTargetX,
+            targetYPct: vfxTargetY,
+            key: vfxKey,
+          });
+
+          if (isRanged) {
+            // Ranged arrow/spell travels from bowstring/staff tip to Azragoth, landing at 220ms
+            const tProjHit = window.setTimeout(applyBossImpact, 220);
+            timersRef.current.push(tProjHit);
+          } else {
+            // Melee weapon visibly connects on this exact impact frame!
+            applyBossImpact();
+          }
+        };
+
+        setActiveChoreos(nextChoreos);
+        setAttackAnimKey((k) => k + 1);
+        setAttackingSlot(slotIdx);
+        if (triggeredOverdrive) {
+          setOverdriveActive(true);
+          setOverdriveCharge(0);
+          setPartyHp((hp) => Math.min(MAX_PARTY_HP, hp + 1));
+        } else {
+          setOverdriveCharge(nextCharge);
         }
 
-        // 3) Advance to next question or Victory
+        setCorrectCount(nextCorrect);
+        setStreak(nextStreak);
+        setBestStreak(nextBestStreak);
+
+        setLastFeedback({
+          isCorrect: true,
+          companionName: triggeredOverdrive ? `${studentName} & ${companion.name}` : companion.name,
+          attackStyle: triggeredOverdrive
+            ? 'SOVEREIGN OVERDRIVE (+1 PARTY HP!)'
+            : companion.attackStyleLabel,
+          correctAnswer: currentQuestion.choices[currentQuestion.correctIndex],
+          explanation: currentQuestion.explanation,
+        });
+
+        const finishDelayMs = Math.max(primaryTotalMs + 140, triggeredOverdrive ? 1580 : 1280);
+
+        // 3) Advance to next question or Victory after full choreography & recovery finish
         const t2 = window.setTimeout(() => {
+          pendingImpactRef.current = null;
+          setActiveChoreos({});
           setAttackingSlot(null);
           setOverdriveActive(false);
           setActiveWeaponVfx(null);
@@ -660,13 +733,13 @@ export function AzragothBossGame({
           }
         }, finishDelayMs);
 
-        timersRef.current.push(tFlashOn, tFlashOff, t2);
+        timersRef.current.push(t2);
       } else {
-        // Wrong answer: companion attempts lunge, Azragoth counters with one of its 4 eldritch VFX!
+        // Wrong answer: 4-phase telegraphed Azragoth retaliation (Windup -> Origin Launch -> Synced Impact -> Recovery)
         const bossAttack = AZRAGOTH_ATTACK_VFX[questionIndex % AZRAGOTH_ATTACK_VFX.length];
-        setAttackingSlot(slotIdx);
-        setBossState('attack');
-        playBossSfx('bossHit', muted);
+        pendingImpactRef.current = null;
+        setActiveChoreos({});
+        setBossState('windup');
         setStreak(0);
         setOverdriveCharge(0);
 
@@ -680,13 +753,20 @@ export function AzragothBossGame({
           explanation: currentQuestion.explanation,
         });
 
-        const t1 = window.setTimeout(() => {
-          setAttackingSlot(null);
+        // Phase 2 (260ms): Azragoth lunges & unleashes anatomically-anchored VFX from eye/core/tentacles/floor
+        const tLaunch = window.setTimeout(() => {
+          setBossState('attack');
           setActiveBossVfx({
+            id: bossAttack.id,
             src: bossAttack.src,
             name: bossAttack.name,
             key: vfxKey,
           });
+        }, 260);
+
+        // Phase 3 (480ms): Exact visual contact with party -> synced hit reaction, shake, SFX, HP drop & float!
+        const tImpact = window.setTimeout(() => {
+          playBossSfx('bossHit', muted);
           setPartyHurt(true);
           setPartyHp(nextPartyHp);
           setStageShake('heavy');
@@ -696,8 +776,9 @@ export function AzragothBossGame({
             color: '#fb7185',
             key: vfxKey,
           });
-        }, 220);
+        }, 480);
 
+        // Phase 4 (1240ms): Clean recovery & study pause
         const t2 = window.setTimeout(() => {
           setActiveBossVfx(null);
           setPartyHurt(false);
@@ -734,9 +815,9 @@ export function AzragothBossGame({
             // Pause briefly on mistakes so the student can read the C++ explanation before continuing!
             setWrongStudyPause(true);
           }
-        }, 1150);
+        }, 1240);
 
-        timersRef.current.push(t1, t2);
+        timersRef.current.push(tLaunch, tImpact, t2);
       }
     },
     [
@@ -837,23 +918,33 @@ export function AzragothBossGame({
           55% { transform: translate(24px, -6px) scaleX(1.14) scaleY(0.9); }
           100% { transform: translate(0, 0) scale(1); }
         }
-        @keyframes vfxShootRight {
-          0% { transform: translate(-50%, -50%) translateX(-160px) scale(0.55); opacity: 0; }
-          22% { transform: translate(-50%, -50%) translateX(-40px) scale(1.12); opacity: 1; }
-          72% { transform: translate(-50%, -50%) translateX(80px) scale(1.04); opacity: 1; }
-          100% { transform: translate(-50%, -50%) translateX(130px) scale(0.85); opacity: 0; }
+        @keyframes azragothWindup {
+          0% { transform: scale(1) translateX(0px); filter: brightness(1); }
+          100% { transform: scaleX(0.92) scaleY(1.08) translateX(14px); filter: brightness(1.45) drop-shadow(0 0 26px rgba(244,63,94,0.95)); }
         }
-        @keyframes vfxImpactPop {
-          0% { transform: translate(-50%, -50%) scale(0.35) rotate(-8deg); opacity: 0; }
-          28% { transform: translate(-50%, -50%) scale(1.22) rotate(3deg); opacity: 1; }
-          72% { transform: translate(-50%, -50%) scale(1.05) rotate(0deg); opacity: 1; }
-          100% { transform: translate(-50%, -50%) scale(1.32); opacity: 0; }
+        @keyframes vfxProjectileTravel {
+          0% { left: var(--vfx-start-x); top: var(--vfx-start-y); transform: translate(-50%, -50%) scale(0.65); opacity: 0.95; }
+          68% { left: var(--vfx-end-x); top: var(--vfx-end-y); transform: translate(-50%, -50%) scale(1.1); opacity: 1; }
+          100% { left: var(--vfx-end-x); top: var(--vfx-end-y); transform: translate(-50%, -50%) scale(1.25); opacity: 0; }
         }
-        @keyframes bossVfxSweepLeft {
-          0% { transform: translate(-50%, -50%) translateX(180px) scale(0.65); opacity: 0; }
-          20% { transform: translate(-50%, -50%) translateX(40px) scale(1.15); opacity: 1; }
-          75% { transform: translate(-50%, -50%) translateX(-95px) scale(1.05); opacity: 1; }
-          100% { transform: translate(-50%, -50%) translateX(-150px) scale(0.9); opacity: 0; }
+        @keyframes vfxMeleeSlash {
+          0% { transform: translate(-50%, -50%) scale(0.45) rotate(-10deg); opacity: 0; }
+          22% { transform: translate(-50%, -50%) scale(1.15) rotate(2deg); opacity: 1; }
+          75% { transform: translate(-50%, -50%) scale(1.04) rotate(0deg); opacity: 1; }
+          100% { transform: translate(-50%, -50%) scale(1.22); opacity: 0; }
+        }
+        @keyframes bossBeamExtend {
+          0% { transform: scaleX(0.12) scaleY(0.75); opacity: 0; }
+          18% { transform: scaleX(0.65) scaleY(1.04); opacity: 1; }
+          45% { transform: scaleX(1.06) scaleY(1.08); opacity: 1; }
+          82% { transform: scaleX(1.02) scaleY(0.96); opacity: 0.92; }
+          100% { transform: scaleX(0.95) scaleY(0.6); opacity: 0; }
+        }
+        @keyframes bossFloorSurge {
+          0% { transform: translateX(18%) scale(0.65); opacity: 0; }
+          24% { transform: translateX(-8%) scale(1.04); opacity: 1; }
+          75% { transform: translateX(-42%) scale(1.08); opacity: 1; }
+          100% { transform: translateX(-56%) scale(0.95); opacity: 0; }
         }
         @keyframes partyHurtRecoil {
           0%, 100% { transform: translateX(0); filter: brightness(1); }
@@ -892,6 +983,10 @@ export function AzragothBossGame({
         }
         .azragoth-breathe {
           animation: azragothJellyBreathe 3.1s ease-in-out infinite;
+          transform-origin: bottom center;
+        }
+        .azragoth-windup {
+          animation: azragothWindup 0.26s ease-out forwards;
           transform-origin: bottom center;
         }
         .azragoth-attack {
@@ -1252,7 +1347,7 @@ export function AzragothBossGame({
 
               {/* Mid-Battle Boss Phase Transition Banner & Sovereign Overdrive Flash Banner */}
               {(phaseBanner || overdriveActive) && phase === 'battle' && (
-                <div className="pointer-events-none absolute inset-x-0 top-[18%] z-45 flex justify-center">
+                <div className="pointer-events-none absolute inset-x-0 top-[18%] z-[990] flex justify-center">
                   <div
                     className={`border-y-2 bg-black/88 px-8 py-2 text-center ${
                       overdriveActive
@@ -1276,7 +1371,7 @@ export function AzragothBossGame({
 
               {/* Wrong-Answer Study Pause Floating Continue Banner inside Stage */}
               {wrongStudyPause && phase === 'battle' && (
-                <div className="absolute inset-x-0 bottom-3 z-45 flex justify-center px-3">
+                <div className="absolute inset-x-0 bottom-3 z-[990] flex justify-center px-3">
                   <button
                     type="button"
                     onClick={continueAfterWrongPause}
@@ -1290,7 +1385,7 @@ export function AzragothBossGame({
               )}
 
               {/* Top-Left Party HP + Overdrive Gauge | Center Archive Pill | Top-Right Azragoth Boss HP + Phase */}
-              <div className="pointer-events-none absolute left-3 right-3 top-2.5 z-40 flex items-start justify-between gap-4">
+              <div className="pointer-events-none absolute left-3 right-3 top-2.5 z-[980] flex items-start justify-between gap-4">
                 {/* Party HP & Sovereign Overdrive Gauge */}
                 <div className="w-56 sm:w-64 border-2 border-emerald-500/80 bg-[#071510]/90 px-2.5 py-1.5 shadow-[0_3px_0_#000]">
                   <div className="flex items-center justify-between text-[9.5px] font-black uppercase text-emerald-200">
@@ -1371,14 +1466,14 @@ export function AzragothBossGame({
                 </div>
               </div>
 
-              {/* ── ADVENTURER LEADER (CENTER TIP OF ">" FORMATION, GROUNDED ON FLOOR) ── */}
+              {/* ── ADVENTURER LEADER (CENTER TIP OF ">" FORMATION, GROUND-PLANE DEPTH SORTED) ── */}
               <div
                 className="pointer-events-none absolute -translate-x-1/2 -translate-y-full"
                 style={{
                   left: `${LEADER_FORMATION_POS.leftPct}%`,
                   top: `${LEADER_FORMATION_POS.topPct}%`,
                   height: `${((STANDARD_HUMANOID_HEIGHT_PCT * LEADER_FORMATION_POS.depthScale) / LEADER_VISIBLE_HEIGHT_RATIO).toFixed(2)}%`,
-                  zIndex: overdriveActive ? 38 : LEADER_FORMATION_POS.zIndex,
+                  zIndex: getGroundDepthZIndex(LEADER_FORMATION_POS.topPct),
                   animation: overdriveActive
                     ? 'companionDashSlash 0.9s cubic-bezier(0.34, 1.56, 0.64, 1)'
                     : partyHurt
@@ -1476,6 +1571,9 @@ export function AzragothBossGame({
                 return (
                   <button
                     key={`${comp.id}-${slotIdx}`}
+                    ref={(el) => {
+                      slotButtonRefs.current[slotIdx] = el;
+                    }}
                     type="button"
                     disabled={animLock || wrongStudyPause || phase !== 'battle'}
                     onMouseEnter={() => !animLock && !wrongStudyPause && setHoveredSlot(slotIdx)}
@@ -1488,7 +1586,7 @@ export function AzragothBossGame({
                       left: `${pos.leftPct}%`,
                       top: `${pos.topPct}%`,
                       height: `${containerHeightPct.toFixed(2)}%`,
-                      zIndex: isAttacking ? 44 : isHovered ? 42 : pos.zIndex,
+                      zIndex: getGroundDepthZIndex(pos.topPct),
                     }}
                   >
                     <div
@@ -1573,6 +1671,25 @@ export function AzragothBossGame({
                           characterId={comp.id}
                           requestedState={isAttacking ? 'ATTACKING' : 'WIELDING_IDLE'}
                           useBattleChoreography
+                          worldChoreography={activeChoreos[slotIdx]}
+                          onWorldPositionChange={(xPct, yPct) => {
+                            const btn = slotButtonRefs.current[slotIdx];
+                            if (!btn) return;
+                            const liveScale = getPerspectiveDepthScale(yPct);
+                            const liveCharH = STANDARD_HUMANOID_HEIGHT_PCT * liveScale * build.heightMult;
+                            const liveContH = hasAnimatedSheet ? liveCharH / visibleRatio : liveCharH;
+                            btn.style.left = `${xPct.toFixed(2)}%`;
+                            btn.style.top = `${yPct.toFixed(2)}%`;
+                            btn.style.height = `${liveContH.toFixed(2)}%`;
+                            btn.style.zIndex = String(getGroundDepthZIndex(yPct));
+                          }}
+                          onImpact={
+                            slotIdx === attackingSlot
+                              ? () => {
+                                  pendingImpactRef.current?.();
+                                }
+                              : undefined
+                          }
                           combatReady={isHovered}
                           actionTriggerKey={attackAnimKey}
                           widthMult={build.widthMult}
@@ -1590,10 +1707,14 @@ export function AzragothBossGame({
                 );
               })}
 
-              {/* ── AZRAGOTH, THE PRIMORDIAL DECAY (MASSIVE TOWERING BOSS ON RIGHT SIDE) ── */}
+              {/* ── AZRAGOTH, THE PRIMORDIAL DECAY (GROUND-PLANE DEPTH SORTED AT y=82%) ── */}
               <div
-                className="pointer-events-none absolute bottom-[-3%] right-[-2%] z-19 flex flex-col items-end"
-                style={{ width: '54%', maxWidth: '720px' }}
+                className="pointer-events-none absolute bottom-[-3%] right-[-2%] flex flex-col items-end"
+                style={{
+                  width: '54%',
+                  maxWidth: '720px',
+                  zIndex: getGroundDepthZIndex(AZRAGOTH_GROUND_Y_PCT),
+                }}
               >
                 <img
                   src="/images/boss-fight/azragoth-idle.webp"
@@ -1609,60 +1730,78 @@ export function AzragothBossGame({
                           : 'drop-shadow(0 12px 24px rgba(0,0,0,0.92))',
                   }}
                   className={`pixel-crisp w-full object-contain transition-opacity duration-700 ${
-                    bossState === 'attack'
-                      ? 'azragoth-attack'
-                      : bossState === 'hurt'
-                        ? 'azragoth-hurt'
-                        : bossState === 'defeat'
-                          ? 'opacity-20 grayscale translate-y-6 scale-90 transition-all duration-700'
-                          : 'azragoth-breathe'
+                    bossState === 'windup'
+                      ? 'azragoth-windup'
+                      : bossState === 'attack'
+                        ? 'azragoth-attack'
+                        : bossState === 'hurt'
+                          ? 'azragoth-hurt'
+                          : bossState === 'defeat'
+                            ? 'opacity-20 grayscale translate-y-6 scale-90 transition-all duration-700'
+                            : 'azragoth-breathe'
                   }`}
                   draggable={false}
                 />
               </div>
 
-              {/* ── COMPANION WEAPON ATTACK VFX OVERLAY (ALL 3 PATTERNS × 20 WEAPONS) ── */}
+              {/* ── WEAPON-ORIGINATED ATTACK VFX OVERLAY (MELEE CONTACT & RANGED PROJECTILES) ── */}
               {activeWeaponVfx && (
                 <img
                   key={activeWeaponVfx.key}
                   src={activeWeaponVfx.src}
                   alt="Weapon Attack VFX"
-                  className="pixel-crisp pointer-events-none absolute z-35 w-[34%] max-w-[440px] object-contain"
-                  style={{
-                    left:
-                      activeWeaponVfx.weaponClass === 'bow' ||
-                      activeWeaponVfx.weaponClass === 'staff'
-                        ? '58%'
-                        : '67%',
-                    top:
-                      activeWeaponVfx.weaponClass === 'axe' && activeWeaponVfx.patternIdx === 0
-                        ? '62%'
-                        : '52%',
-                    filter: `drop-shadow(0 0 18px ${activeWeaponVfx.accentHex})`,
-                    animation:
-                      activeWeaponVfx.weaponClass === 'bow' ||
-                      (activeWeaponVfx.weaponClass === 'staff' && activeWeaponVfx.patternIdx === 0) ||
-                      (activeWeaponVfx.weaponClass === 'sword' && activeWeaponVfx.patternIdx === 1)
-                        ? 'vfxShootRight 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards'
-                        : 'vfxImpactPop 0.74s cubic-bezier(0.34, 1.56, 0.64, 1) forwards',
-                  }}
+                  className="pixel-crisp pointer-events-none absolute w-[26%] max-w-[340px] object-contain"
+                  style={
+                    {
+                      zIndex: 960,
+                      left: `${activeWeaponVfx.originXPct}%`,
+                      top: `${activeWeaponVfx.originYPct}%`,
+                      '--vfx-start-x': `${activeWeaponVfx.originXPct}%`,
+                      '--vfx-start-y': `${activeWeaponVfx.originYPct}%`,
+                      '--vfx-end-x': `${activeWeaponVfx.targetXPct}%`,
+                      '--vfx-end-y': `${activeWeaponVfx.targetYPct}%`,
+                      filter: `drop-shadow(0 0 16px ${activeWeaponVfx.accentHex})`,
+                      animation: activeWeaponVfx.isRanged
+                        ? 'vfxProjectileTravel 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards'
+                        : 'vfxMeleeSlash 0.56s cubic-bezier(0.34, 1.56, 0.64, 1) forwards',
+                    } as React.CSSProperties
+                  }
                   draggable={false}
                 />
               )}
 
-              {/* ── AZRAGOTH BOSS RETALIATION VFX OVERLAY (4 ELDRITCH ATTACKS) ── */}
+              {/* ── AZRAGOTH ANATOMICALLY-ANCHORED BOSS RETALIATION VFX (4 COMPLETE ATTACKS) ── */}
               {activeBossVfx && (
                 <img
                   key={activeBossVfx.key}
                   src={activeBossVfx.src}
                   alt={activeBossVfx.name}
-                  className="pixel-crisp pointer-events-none absolute z-35 w-[42%] max-w-[520px] object-contain"
-                  style={{
-                    left: '40%',
-                    top: '55%',
-                    filter: 'drop-shadow(0 0 22px rgba(244, 63, 94, 0.9))',
-                    animation: 'bossVfxSweepLeft 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards',
-                  }}
+                  className="pixel-crisp pointer-events-none absolute object-contain"
+                  style={
+                    activeBossVfx.id === 1
+                      ? {
+                          // Acidic Bile Surge: erupts along the cathedral stone floor toward party
+                          zIndex: 960,
+                          right: '22%',
+                          bottom: '6%',
+                          width: '44%',
+                          maxWidth: '520px',
+                          transformOrigin: 'right bottom',
+                          filter: 'drop-shadow(0 0 18px rgba(190, 242, 100, 0.75))',
+                          animation: 'bossFloorSurge 0.88s cubic-bezier(0.22, 1, 0.36, 1) forwards',
+                        }
+                      : {
+                          // Eye Beam (0), Tendril Whip (2), Decay Miasma Burst (3): anchored cleanly to Azragoth's right origin and extending left!
+                          zIndex: 960,
+                          right: activeBossVfx.id === 0 ? '25%' : activeBossVfx.id === 2 ? '24%' : '23%',
+                          top: activeBossVfx.id === 0 ? '30%' : activeBossVfx.id === 2 ? '42%' : '34%',
+                          width: '52%',
+                          maxWidth: '640px',
+                          transformOrigin: 'right center',
+                          filter: 'drop-shadow(0 0 22px rgba(244, 63, 94, 0.9))',
+                          animation: 'bossBeamExtend 0.88s cubic-bezier(0.22, 1, 0.36, 1) forwards',
+                        }
+                  }
                   draggable={false}
                 />
               )}
@@ -1671,8 +1810,9 @@ export function AzragothBossGame({
               {damageFloat && (
                 <div
                   key={damageFloat.key}
-                  className="pointer-events-none absolute z-45 text-xl sm:text-2xl font-black uppercase tracking-wider drop-shadow-[0_3px_0_#000]"
+                  className="pointer-events-none absolute text-xl sm:text-2xl font-black uppercase tracking-wider drop-shadow-[0_3px_0_#000]"
                   style={{
+                    zIndex: 970,
                     left: damageFloat.side === 'boss' ? '74%' : '22%',
                     top: damageFloat.side === 'boss' ? '34%' : '42%',
                     color: damageFloat.color,
@@ -1685,7 +1825,7 @@ export function AzragothBossGame({
 
               {/* ── VICTORY / DEFEAT OVERLAY INSIDE STAGE ── */}
               {(phase === 'victory' || phase === 'defeat') && (
-                <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/78 p-4 backdrop-blur-[2px]">
+                <div className="absolute inset-0 z-[1000] flex items-center justify-center bg-black/78 p-4 backdrop-blur-[2px]">
                   <div
                     className={`w-full max-w-xl border-2 p-5 text-center shadow-2xl ${
                       phase === 'victory'

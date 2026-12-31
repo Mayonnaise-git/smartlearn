@@ -6,6 +6,7 @@ import {
   type CompanionAnimCategory,
   type CompanionAnimState,
   type SpriteSheetTrack,
+  type WorldChoreoStep,
 } from '@/lib/game-engine/companion-animation-registry';
 import type { BossWeaponClass } from '@/lib/game-engine/boss-fight-data';
 
@@ -83,6 +84,15 @@ export interface CompanionAnimatorProps {
    * When false, plays the standalone 8-frame attack animation in place.
    */
   useBattleChoreography?: boolean;
+  /**
+   * Optional world-space stage-percentage choreography (takes precedence over local px choreography).
+   * Continuously drives onWorldPositionChange(xPct, yPct) for real melee approach & dynamic Y-axis depth sorting!
+   */
+  worldChoreography?: WorldChoreoStep[];
+  /** Called at 60fps whenever ground-plane (xPct, yPct) changes during world choreography */
+  onWorldPositionChange?: (xPct: number, yPct: number) => void;
+  /** Fired ONCE on the exact weapon-impact / projectile-release animation frame */
+  onImpact?: () => void;
   /** Optional combat-ready stance highlight (e.g. hover in battle) */
   combatReady?: boolean;
   /** Incrementing trigger ID so a new attack/jump can start cleanly after the previous completes */
@@ -137,6 +147,9 @@ export function CompanionAnimator({
   characterId,
   requestedState,
   useBattleChoreography = false,
+  worldChoreography,
+  onWorldPositionChange,
+  onImpact,
   combatReady = false,
   actionTriggerKey = 0,
   widthMult,
@@ -164,7 +177,13 @@ export function CompanionAnimator({
   const lastTriggerKeyRef = useRef<number>(actionTriggerKey);
   const rafRef = useRef<number | null>(null);
   const onActionCompleteRef = useRef(onActionComplete);
+  const onWorldPositionChangeRef = useRef(onWorldPositionChange);
+  const onImpactRef = useRef(onImpact);
+  const worldChoreoRef = useRef(worldChoreography);
   onActionCompleteRef.current = onActionComplete;
+  onWorldPositionChangeRef.current = onWorldPositionChange;
+  onImpactRef.current = onImpact;
+  worldChoreoRef.current = worldChoreography;
 
   requestedStateRef.current = requestedState;
 
@@ -231,7 +250,87 @@ export function CompanionAnimator({
       return;
     }
 
-    // Multi-phase class battle choreography with continuous 60fps dx/dy interpolation
+    // Multi-phase world-space battle choreography (real melee approach, jump attacks, dynamic Y-depth, synced onImpact)
+    if (
+      activeState === 'ATTACKING' &&
+      useBattleChoreography &&
+      worldChoreoRef.current &&
+      worldChoreoRef.current.length > 0 &&
+      config.animations.attack
+    ) {
+      const steps = worldChoreoRef.current;
+      const totalMs = steps.reduce((acc, s) => acc + s.durationMs, 0);
+      const startTime = performance.now();
+      let impactFired = false;
+
+      const tickWorldChoreo = (now: number) => {
+        if (cancelled) return;
+        const elapsed = now - startTime;
+        if (elapsed >= totalMs) {
+          const last = steps[steps.length - 1];
+          onWorldPositionChangeRef.current?.(last.xPct, last.yPct);
+          setPlayback({ category: 'wielding_idle', frameCol: 0, dx: 0, dy: 0 });
+          lockedActionRef.current = null;
+          const nextState =
+            requestedStateRef.current === 'ATTACKING'
+              ? 'WIELDING_IDLE'
+              : requestedStateRef.current;
+          activeStateRef.current = nextState;
+          setActiveState(nextState);
+          onActionCompleteRef.current?.('ATTACKING');
+          return;
+        }
+
+        let accum = 0;
+        let stepIdx = 0;
+        for (let i = 0; i < steps.length; i++) {
+          if (elapsed < accum + steps[i].durationMs) {
+            stepIdx = i;
+            break;
+          }
+          accum += steps[i].durationMs;
+        }
+
+        const step = steps[stepIdx];
+        const prevStep = stepIdx > 0 ? steps[stepIdx - 1] : step;
+        const localT = Math.min(1, Math.max(0, (elapsed - accum) / Math.max(1, step.durationMs)));
+
+        const xPct = prevStep.xPct + (step.xPct - prevStep.xPct) * localT;
+        const yPct = prevStep.yPct + (step.yPct - prevStep.yPct) * localT;
+        const jumpDyPx = prevStep.jumpDyPx + (step.jumpDyPx - prevStep.jumpDyPx) * localT;
+
+        // Fire synchronized onImpact ONCE at the exact impact animation frame
+        if (!impactFired && step.isImpactFrame) {
+          impactFired = true;
+          onImpactRef.current?.();
+        }
+
+        // Continuously update battlefield ground position & Y-axis depth sorting
+        onWorldPositionChangeRef.current?.(xPct, yPct);
+
+        // Local dx stays 0 (stage wrapper moves cleanly in % coordinates); dy applies airborne jump arc only!
+        setPlayback((prev) =>
+          prev.category === step.category &&
+          prev.frameCol === step.frameCol &&
+          prev.dx === 0 &&
+          Math.abs(prev.dy - jumpDyPx) < 0.25
+            ? prev
+            : { category: step.category, frameCol: step.frameCol, dx: 0, dy: jumpDyPx }
+        );
+        rafRef.current = window.requestAnimationFrame(tickWorldChoreo);
+      };
+
+      rafRef.current = window.requestAnimationFrame(tickWorldChoreo);
+      return () => {
+        cancelled = true;
+        if (rafRef.current !== null) {
+          window.cancelAnimationFrame(rafRef.current);
+          rafRef.current = null;
+        }
+      };
+    }
+
+    // Multi-phase class battle choreography with continuous 60fps dx/dy interpolation (local fallback)
     if (
       activeState === 'ATTACKING' &&
       useBattleChoreography &&
