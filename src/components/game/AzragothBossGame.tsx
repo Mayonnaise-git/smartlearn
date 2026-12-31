@@ -962,14 +962,13 @@ export function AzragothBossGame({
         }
         @keyframes partyHurtRecoil {
           0%, 100% { transform: translateX(0); filter: brightness(1); }
-          25% { transform: translateX(-10px) scaleX(0.92) scaleY(1.08); filter: brightness(1.85) sepia(1) hue-rotate(-50deg) saturate(4.2); }
-          65% { transform: translateX(-4px); filter: brightness(1.25); }
+          25% { transform: translateX(-8px) scaleX(0.95) scaleY(1.05); filter: brightness(1.14) drop-shadow(0 0 8px rgba(244,63,94,0.85)); }
+          65% { transform: translateX(-3px); filter: brightness(1.06) drop-shadow(0 0 4px rgba(244,63,94,0.5)); }
         }
         @keyframes leaderHurtInPlace {
           0%, 100% { transform: translate(0, 0) scale(1); filter: brightness(1); }
-          20% { transform: translate(0, 0) scaleX(0.93) scaleY(1.07); filter: brightness(1.9) sepia(1) hue-rotate(-50deg) saturate(4.2); }
-          45% { transform: translate(0, 0) scaleX(1.05) scaleY(0.96); filter: brightness(1.45) sepia(0.6) hue-rotate(-40deg) saturate(2.5); }
-          75% { transform: translate(0, 0) scale(1); filter: brightness(1.15); }
+          22% { transform: translate(0, 0) scaleX(0.95) scaleY(1.05); filter: brightness(1.12) drop-shadow(0 0 8px rgba(244,63,94,0.85)); }
+          55% { transform: translate(0, 0) scaleX(1.03) scaleY(0.97); filter: brightness(1.05) drop-shadow(0 0 4px rgba(244,63,94,0.5)); }
         }
         @keyframes bossStageShakeLight {
           0%, 100% { transform: translate(0, 0); }
@@ -1522,9 +1521,9 @@ export function AzragothBossGame({
                       transform: `translateY(${LEADER_BOTTOM_PAD_PCT.toFixed(2)}%)`,
                       transformOrigin: 'bottom center',
                       filter: overdriveActive
-                        ? 'drop-shadow(0 0 18px rgba(251,191,36,0.95)) brightness(1.25)'
+                        ? 'drop-shadow(0 0 10px rgba(251,191,36,0.75))'
                         : overdriveCharge === 4
-                          ? 'drop-shadow(0 0 10px rgba(251,191,36,0.65))'
+                          ? 'drop-shadow(0 0 8px rgba(251,191,36,0.55))'
                           : 'drop-shadow(0 3px 4px rgba(0,0,0,0.85))',
                     }}
                   >
@@ -1722,7 +1721,7 @@ export function AzragothBossGame({
                           shadowGlowRgba={isHovered || isAttacking ? comp.glowRgba : undefined}
                           filter={
                             isHovered || isAttacking
-                              ? `drop-shadow(0 0 10px ${comp.glowRgba}) drop-shadow(0 0 2px #ffffff) brightness(1.12) contrast(1.06)`
+                              ? `drop-shadow(0 0 8px ${comp.glowRgba}) contrast(1.04)`
                               : 'drop-shadow(0 1px 2px rgba(0,0,0,0.65)) contrast(1.04)'
                           }
                         />
@@ -1770,15 +1769,15 @@ export function AzragothBossGame({
                 />
               )}
 
-              {/* ── FLOATING DAMAGE NUMBERS ── */}
+              {/* ── FLOATING DAMAGE NUMBERS (DEDICATED LANE ABOVE HIGHEST COMPANION CARD) ── */}
               {damageFloat && (
                 <div
                   key={damageFloat.key}
-                  className="pointer-events-none absolute text-xl sm:text-2xl font-black uppercase tracking-wider drop-shadow-[0_3px_0_#000]"
+                  className="pointer-events-none absolute whitespace-nowrap rounded border border-black/70 bg-black/65 px-2.5 py-0.5 text-lg sm:text-xl font-black uppercase tracking-wider drop-shadow-[0_3px_0_#000]"
                   style={{
                     zIndex: 970,
-                    left: damageFloat.side === 'boss' ? '74%' : '22%',
-                    top: damageFloat.side === 'boss' ? '34%' : '42%',
+                    left: damageFloat.side === 'boss' ? '74%' : '23%',
+                    top: damageFloat.side === 'boss' ? '34%' : '18%',
                     color: damageFloat.color,
                     animation: 'floatDamagePop 0.85s ease-out forwards',
                   }}
