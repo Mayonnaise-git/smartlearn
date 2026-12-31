@@ -449,37 +449,37 @@ function playPhaseTransitionSfx(targetPhase: 2 | 3, muted: boolean) {
     gain.connect(ctx.destination);
 
     if (targetPhase === 2) {
-      // Molten Volcanic Awakening roar
+      // Molten Volcanic Awakening roar (extended to match dramatic evolution pause)
       osc1.type = 'sawtooth';
       osc2.type = 'triangle';
       osc1.frequency.setValueAtTime(95, now);
-      osc1.frequency.exponentialRampToValueAtTime(220, now + 0.35);
-      osc1.frequency.exponentialRampToValueAtTime(62, now + 1.05);
+      osc1.frequency.exponentialRampToValueAtTime(220, now + 0.55);
+      osc1.frequency.exponentialRampToValueAtTime(58, now + 1.85);
       osc2.frequency.setValueAtTime(142, now);
-      osc2.frequency.exponentialRampToValueAtTime(340, now + 0.4);
-      osc2.frequency.exponentialRampToValueAtTime(84, now + 1.05);
+      osc2.frequency.exponentialRampToValueAtTime(340, now + 0.65);
+      osc2.frequency.exponentialRampToValueAtTime(80, now + 1.85);
       gain.gain.setValueAtTime(0.02, now);
-      gain.gain.linearRampToValueAtTime(0.16, now + 0.25);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 1.1);
+      gain.gain.linearRampToValueAtTime(0.16, now + 0.35);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 1.95);
     } else {
-      // Cosmic Void Cataclysm reality tear
+      // Cosmic Void Cataclysm reality tear (extended to match dramatic evolution pause)
       osc1.type = 'sine';
       osc2.type = 'sawtooth';
       osc1.frequency.setValueAtTime(58, now);
-      osc1.frequency.exponentialRampToValueAtTime(36, now + 1.15);
+      osc1.frequency.exponentialRampToValueAtTime(34, now + 2.05);
       osc2.frequency.setValueAtTime(520, now);
-      osc2.frequency.exponentialRampToValueAtTime(140, now + 0.55);
-      osc2.frequency.exponentialRampToValueAtTime(680, now + 0.9);
-      osc2.frequency.exponentialRampToValueAtTime(110, now + 1.15);
+      osc2.frequency.exponentialRampToValueAtTime(140, now + 0.8);
+      osc2.frequency.exponentialRampToValueAtTime(680, now + 1.35);
+      osc2.frequency.exponentialRampToValueAtTime(96, now + 2.05);
       gain.gain.setValueAtTime(0.02, now);
-      gain.gain.linearRampToValueAtTime(0.15, now + 0.3);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 1.2);
+      gain.gain.linearRampToValueAtTime(0.15, now + 0.4);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 2.1);
     }
 
     osc1.start(now);
     osc2.start(now);
-    osc1.stop(now + 1.22);
-    osc2.stop(now + 1.22);
+    osc1.stop(now + 2.15);
+    osc2.stop(now + 2.15);
   } catch {
     // Ignore audio context errors
   }
@@ -665,8 +665,11 @@ export function AzragothBossGame({
   } | null>(null);
   const [activeBossTransition, setActiveBossTransition] = useState<{
     type: AzragothTransitionType;
+    targetPhase: 2 | 3;
     key: number;
   } | null>(null);
+  const [visualBossPhase, setVisualBossPhase] = useState<1 | 2 | 3>(1);
+  const pendingTransitionCompleteRef = useRef<(() => void) | null>(null);
   const [bossState, setBossState] = useState<'idle' | 'windup' | 'attack' | 'hurt' | 'defeat'>('idle');
   const [bossHurtKey, setBossHurtKey] = useState(0);
   const phaseAttackCounterRef = useRef<Record<1 | 2 | 3, number>>({ 1: 0, 2: 0, 3: 0 });
@@ -776,6 +779,8 @@ export function AzragothBossGame({
     setBossHurtKey(0);
     setActiveBossAttack(null);
     setActiveBossTransition(null);
+    setVisualBossPhase(1);
+    pendingTransitionCompleteRef.current = null;
     phaseAttackCounterRef.current = { 1: 0, 2: 0, 3: 0 };
     setAttackingSlots([]);
     setActiveWeaponVfxs([]);
@@ -845,8 +850,40 @@ export function AzragothBossGame({
         setActiveChoreos({});
         setAttackingSlots([]);
 
+        const isPhaseEvolution = nextPhaseInfo.phaseNum !== prevPhaseNum && nextBossHp > 0;
         let bossDamageApplied = false;
         let maxEndMs = triggeredOverdrive ? 1850 : 1280;
+
+        const finishTurnAdvance = () => {
+          pendingImpactsRef.current = {};
+          pendingTransitionCompleteRef.current = null;
+          setActiveChoreos({});
+          setAttackingSlots([]);
+          setOverdriveActive(false);
+          setActiveWeaponVfxs([]);
+          setActiveBossTransition(null);
+          setStageShake('none');
+          setDamageFloat(null);
+
+          if (questionIndex + 1 >= deck.length) {
+            setBossState('defeat');
+            playBossSfx('victory', muted);
+            setPhase('victory');
+            setAnimLock(false);
+            onComplete?.({
+              score: Math.round((nextCorrect / deck.length) * 100),
+              correctCount: nextCorrect,
+              totalQuestions: deck.length,
+              bestStreak: nextBestStreak,
+              defeatedBoss: true,
+              accuracy: Math.round((nextCorrect / deck.length) * 100),
+            });
+          } else {
+            setBossState('idle');
+            setQuestionIndex((prev) => prev + 1);
+            setAnimLock(false);
+          }
+        };
 
         slotsToRun.forEach((sIdx, orderIdx) => {
           const c = recruitedParty[sIdx];
@@ -899,23 +936,6 @@ export function AzragothBossGame({
                 color: triggeredOverdrive ? '#fde047' : companion.accentHex,
                 key: strikeVfxKey,
               });
-
-              if (nextPhaseInfo.phaseNum !== prevPhaseNum && nextBossHp > 0) {
-                const transitionType: AzragothTransitionType =
-                  nextPhaseInfo.phaseNum === 2 ? 'p1_to_p2' : 'p2_to_p3';
-                const tPhase = window.setTimeout(() => {
-                  playPhaseTransitionSfx(nextPhaseInfo.phaseNum as 2 | 3, muted);
-                  setActiveBossTransition({
-                    type: transitionType,
-                    key: ++vfxCounterRef.current,
-                  });
-                  setStageShake('heavy');
-                  setPhaseBanner(nextPhaseInfo.name);
-                  const tPhaseClear = window.setTimeout(() => setPhaseBanner(null), 2100);
-                  timersRef.current.push(tPhaseClear);
-                }, 380);
-                timersRef.current.push(tPhase);
-              }
             }
 
             const tFlashOff = window.setTimeout(() => setBossHitFlash(false), 95);
@@ -1002,42 +1022,49 @@ export function AzragothBossGame({
           explanation: currentQuestion.explanation,
         });
 
-        // Extend lock briefly if an evolution transition (I->II or II->III) is playing so the player sees the full mutation
-        const finalAdvanceDelayMs =
-          nextPhaseInfo.phaseNum !== prevPhaseNum && nextBossHp > 0
-            ? Math.max(maxEndMs, 1750)
-            : maxEndMs;
-
-        // 3) Advance to next question or Victory after all individual choreographies finish
+        // 3) Advance to next question or Victory — or pause for the full Phase II / III Evolution Cut-in!
         const t2 = window.setTimeout(() => {
-          pendingImpactsRef.current = {};
-          setActiveChoreos({});
-          setAttackingSlots([]);
-          setOverdriveActive(false);
-          setActiveWeaponVfxs([]);
-          setActiveBossTransition(null);
-          setStageShake('none');
-          setDamageFloat(null);
+          if (isPhaseEvolution) {
+            // Clear companion strike visuals cleanly, then showcase the FULL slow Phase Evolution with a dramatic hold
+            pendingImpactsRef.current = {};
+            setActiveChoreos({});
+            setAttackingSlots([]);
+            setOverdriveActive(false);
+            setActiveWeaponVfxs([]);
+            setDamageFloat(null);
 
-          if (questionIndex + 1 >= deck.length) {
-            setBossState('defeat');
-            playBossSfx('victory', muted);
-            setPhase('victory');
-            setAnimLock(false);
-            onComplete?.({
-              score: Math.round((nextCorrect / deck.length) * 100),
-              correctCount: nextCorrect,
-              totalQuestions: deck.length,
-              bestStreak: nextBestStreak,
-              defeatedBoss: true,
-              accuracy: Math.round((nextCorrect / deck.length) * 100),
+            const targetPhase = nextPhaseInfo.phaseNum as 2 | 3;
+            const transitionType: AzragothTransitionType =
+              targetPhase === 2 ? 'p1_to_p2' : 'p2_to_p3';
+
+            playPhaseTransitionSfx(targetPhase, muted);
+            setStageShake('heavy');
+            setPhaseBanner(nextPhaseInfo.name);
+            setActiveBossTransition({
+              type: transitionType,
+              targetPhase,
+              key: ++vfxCounterRef.current,
             });
+
+            let evolutionDone = false;
+            pendingTransitionCompleteRef.current = () => {
+              if (evolutionDone) return;
+              evolutionDone = true;
+              setVisualBossPhase(targetPhase);
+              setActiveBossTransition(null);
+              setStageShake('none');
+
+              // Dramatic hold on the newly awakened Phase II / Phase III form so the player clearly sees it
+              const tHold = window.setTimeout(() => {
+                setPhaseBanner(null);
+                finishTurnAdvance();
+              }, 850);
+              timersRef.current.push(tHold);
+            };
           } else {
-            setBossState('idle');
-            setQuestionIndex((prev) => prev + 1);
-            setAnimLock(false);
+            finishTurnAdvance();
           }
-        }, finalAdvanceDelayMs);
+        }, maxEndMs);
 
         timersRef.current.push(t2);
       } else {
@@ -1675,6 +1702,19 @@ export function AzragothBossGame({
                 }}
               />
 
+              {/* Dramatic Phase Evolution Spotlight Vignette */}
+              {activeBossTransition && phase === 'battle' && (
+                <div
+                  className="pointer-events-none absolute inset-0 z-[790] transition-opacity duration-500"
+                  style={{
+                    background:
+                      activeBossTransition.targetPhase === 3
+                        ? 'radial-gradient(ellipse at 76% 52%, rgba(192,38,211,0.12) 0%, rgba(18,4,28,0.68) 54%, rgba(4,1,8,0.88) 100%)'
+                        : 'radial-gradient(ellipse at 76% 52%, rgba(249,115,22,0.12) 0%, rgba(28,8,10,0.62) 54%, rgba(6,2,6,0.84) 100%)',
+                  }}
+                />
+              )}
+
               {/* Mid-Battle Boss Phase Transition Banner & Sovereign Overdrive Flash Banner */}
               {(phaseBanner || overdriveActive) && phase === 'battle' && (
                 <div className="pointer-events-none absolute inset-x-0 top-[18%] z-[990] flex justify-center">
@@ -1682,15 +1722,27 @@ export function AzragothBossGame({
                     className={`border-y-2 bg-black/88 px-8 py-2 text-center ${
                       overdriveActive
                         ? 'border-amber-300 shadow-[0_0_36px_rgba(251,191,36,0.8)]'
-                        : 'border-rose-400/90 shadow-[0_0_32px_rgba(244,63,94,0.65)]'
+                        : activeBossTransition?.targetPhase === 3
+                          ? 'border-fuchsia-400 shadow-[0_0_40px_rgba(217,70,239,0.8)]'
+                          : 'border-rose-400/90 shadow-[0_0_32px_rgba(244,63,94,0.65)]'
                     }`}
                   >
                     <div className="text-[9px] font-black uppercase tracking-[0.28em] text-amber-300">
-                      {overdriveActive ? '5-STREAK CHAIN ATTACK · ALL-OUT ASSAULT' : 'AZRAGOTH, THE PRIMORDIAL DECAY'}
+                      {overdriveActive
+                        ? '5-STREAK CHAIN ATTACK · ALL-OUT ASSAULT'
+                        : activeBossTransition
+                          ? activeBossTransition.targetPhase === 3
+                            ? 'FINAL FORM AWAKENS · PHASE TRANSITION'
+                            : 'AZRAGOTH EVOLVES · PHASE TRANSITION'
+                          : 'AZRAGOTH, THE PRIMORDIAL DECAY'}
                     </div>
                     <div
                       className={`text-sm sm:text-base font-black uppercase tracking-[0.2em] ${
-                        overdriveActive ? 'text-amber-100' : 'text-rose-100'
+                        overdriveActive
+                          ? 'text-amber-100'
+                          : activeBossTransition?.targetPhase === 3
+                            ? 'text-fuchsia-200'
+                            : 'text-rose-100'
                       }`}
                     >
                       {overdriveActive ? '⚡ SOVEREIGN OVERDRIVE! ⚡' : phaseBanner}
@@ -2046,14 +2098,18 @@ export function AzragothBossGame({
                 activeTransition={activeBossTransition?.type ?? null}
                 transitionTriggerKey={activeBossTransition?.key ?? 0}
                 bossState={bossState}
-                bossPhaseNum={bossPhaseInfo.phaseNum}
+                bossPhaseNum={visualBossPhase}
                 bossHitFlash={bossHitFlash}
                 groundZIndex={getGroundDepthZIndex(AZRAGOTH_GROUND_Y_PCT)}
                 onImpact={() => pendingBossImpactRef.current?.()}
                 onComplete={() => pendingBossCompleteRef.current?.()}
                 onTransitionComplete={() => {
-                  setActiveBossTransition(null);
-                  setStageShake('none');
+                  if (pendingTransitionCompleteRef.current) {
+                    pendingTransitionCompleteRef.current();
+                  } else {
+                    setActiveBossTransition(null);
+                    setStageShake('none');
+                  }
                 }}
               />
 
