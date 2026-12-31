@@ -91,6 +91,10 @@ export interface CompanionAnimatorProps {
   widthMult?: number;
   /** Optional CSS filter (drop-shadow / hover glow) */
   filter?: string;
+  /** Embed a tight ground contact shadow directly beneath the companion's boots that tracks movement & jumps */
+  showGroundShadow?: boolean;
+  /** Optional glow color for the embedded ground shadow when hovered/attacking */
+  shadowGlowRgba?: string;
   /** Called when a non-looping ATTACKING or JUMPING animation finishes */
   onActionComplete?: (completedState: 'ATTACKING' | 'JUMPING') => void;
   className?: string;
@@ -137,6 +141,8 @@ export function CompanionAnimator({
   actionTriggerKey = 0,
   widthMult,
   filter,
+  showGroundShadow = false,
+  shadowGlowRgba,
   onActionComplete,
   className = '',
 }: CompanionAnimatorProps) {
@@ -156,7 +162,7 @@ export function CompanionAnimator({
   const requestedStateRef = useRef<CompanionAnimState>(requestedState);
   const lockedActionRef = useRef<'ATTACKING' | 'JUMPING' | null>(null);
   const lastTriggerKeyRef = useRef<number>(actionTriggerKey);
-  const timerRef = useRef<number | null>(null);
+  const rafRef = useRef<number | null>(null);
   const onActionCompleteRef = useRef(onActionComplete);
   onActionCompleteRef.current = onActionComplete;
 
@@ -206,11 +212,11 @@ export function CompanionAnimator({
     }
   }, [requestedState, actionTriggerKey]);
 
-  // Frame-playback engine for the active state
+  // 60fps requestAnimationFrame playback engine with smooth sub-frame choreography interpolation
   useEffect(() => {
-    if (timerRef.current !== null) {
-      window.clearTimeout(timerRef.current);
-      timerRef.current = null;
+    if (rafRef.current !== null) {
+      window.cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
     }
 
     if (!config) return;
@@ -219,26 +225,27 @@ export function CompanionAnimator({
     const category = stateToCategory(activeState);
     const track = config.animations[category];
 
-    // If combat-ready hover stance is active while in WIELDING_IDLE and attack track exists,
-    // hold grounded combat-ready frame (attack col 0) cleanly without bouncing
+    // Grounded combat-ready stance on hover (attack col 0)
     if (activeState === 'WIELDING_IDLE' && combatReady && config.animations.attack) {
       setPlayback({ category: 'attack', frameCol: 0, dx: 0, dy: 0 });
       return;
     }
 
-    // Multi-phase class battle choreography when ATTACKING in battle
+    // Multi-phase class battle choreography with continuous 60fps dx/dy interpolation
     if (
       activeState === 'ATTACKING' &&
       useBattleChoreography &&
       config.animations.attack
     ) {
       const steps = config.classProfile.choreography;
-      let idx = 0;
+      const totalMs = steps.reduce((acc, s) => acc + s.durationMs, 0);
+      const startTime = performance.now();
 
-      const tickChoreo = () => {
+      const tickChoreo = (now: number) => {
         if (cancelled) return;
-        const step = steps[idx];
-        if (!step) {
+        const elapsed = now - startTime;
+        if (elapsed >= totalMs) {
+          setPlayback({ category: 'wielding_idle', frameCol: 0, dx: 0, dy: 0 });
           lockedActionRef.current = null;
           const nextState =
             requestedStateRef.current === 'ATTACKING'
@@ -249,91 +256,130 @@ export function CompanionAnimator({
           onActionCompleteRef.current?.('ATTACKING');
           return;
         }
-        setPlayback({
-          category: step.category,
-          frameCol: step.frameCol,
-          dx: step.dx,
-          dy: step.dy,
-        });
-        idx += 1;
-        timerRef.current = window.setTimeout(tickChoreo, step.durationMs);
+
+        let accum = 0;
+        let stepIdx = 0;
+        for (let i = 0; i < steps.length; i++) {
+          if (elapsed < accum + steps[i].durationMs) {
+            stepIdx = i;
+            break;
+          }
+          accum += steps[i].durationMs;
+        }
+
+        const step = steps[stepIdx];
+        const prevDx = stepIdx > 0 ? steps[stepIdx - 1].dx : 0;
+        const prevDy = stepIdx > 0 ? steps[stepIdx - 1].dy : 0;
+        const localT = Math.min(1, Math.max(0, (elapsed - accum) / Math.max(1, step.durationMs)));
+        const dx = prevDx + (step.dx - prevDx) * localT;
+        const dy = prevDy + (step.dy - prevDy) * localT;
+
+        setPlayback((prev) =>
+          prev.category === step.category &&
+          prev.frameCol === step.frameCol &&
+          Math.abs(prev.dx - dx) < 0.25 &&
+          Math.abs(prev.dy - dy) < 0.25
+            ? prev
+            : { category: step.category, frameCol: step.frameCol, dx, dy }
+        );
+        rafRef.current = window.requestAnimationFrame(tickChoreo);
       };
 
-      tickChoreo();
+      rafRef.current = window.requestAnimationFrame(tickChoreo);
       return () => {
         cancelled = true;
-        if (timerRef.current !== null) {
-          window.clearTimeout(timerRef.current);
-          timerRef.current = null;
+        if (rafRef.current !== null) {
+          window.cancelAnimationFrame(rafRef.current);
+          rafRef.current = null;
         }
       };
     }
 
     // Standard track playback (WIELDING_IDLE, WALKING, RUNNING, JUMPING, or in-place ATTACKING)
     if (!track || failedSrcs[track.src]) {
-      // No animated sheet for this category — static fallback; release lock cleanly if action state
       setPlayback({ category, frameCol: 0, dx: 0, dy: 0 });
       if (activeState === 'ATTACKING' || activeState === 'JUMPING') {
         const doneState = activeState;
         const fallbackMs = activeState === 'ATTACKING' ? 760 : 560;
-        timerRef.current = window.setTimeout(() => {
+        const startTime = performance.now();
+        const tickFallback = (now: number) => {
           if (cancelled) return;
-          lockedActionRef.current = null;
-          const nextState =
-            requestedStateRef.current === doneState
-              ? 'WIELDING_IDLE'
-              : requestedStateRef.current;
-          activeStateRef.current = nextState;
-          setActiveState(nextState);
-          onActionCompleteRef.current?.(doneState);
-        }, fallbackMs);
+          if (now - startTime >= fallbackMs) {
+            lockedActionRef.current = null;
+            const nextState =
+              requestedStateRef.current === doneState
+                ? 'WIELDING_IDLE'
+                : requestedStateRef.current;
+            activeStateRef.current = nextState;
+            setActiveState(nextState);
+            onActionCompleteRef.current?.(doneState);
+            return;
+          }
+          rafRef.current = window.requestAnimationFrame(tickFallback);
+        };
+        rafRef.current = window.requestAnimationFrame(tickFallback);
       }
       return () => {
         cancelled = true;
-        if (timerRef.current !== null) {
-          window.clearTimeout(timerRef.current);
-          timerRef.current = null;
+        if (rafRef.current !== null) {
+          window.cancelAnimationFrame(rafRef.current);
+          rafRef.current = null;
         }
       };
     }
 
-    let idx = 0;
-    const tickTrack = () => {
+    const totalTrackMs = track.frames.reduce(
+      (sum, _, i) => sum + (track.durationsMs[i] ?? track.durationsMs[track.durationsMs.length - 1] ?? 100),
+      0
+    );
+    const startTime = performance.now();
+
+    const tickTrack = (now: number) => {
       if (cancelled) return;
-      const frameCol = track.frames[idx] ?? 0;
-      const durationMs = track.durationsMs[idx] ?? track.durationsMs[track.durationsMs.length - 1] ?? 100;
+      let elapsed = now - startTime;
 
-      setPlayback({ category, frameCol, dx: 0, dy: 0 });
-      idx += 1;
-
-      if (idx < track.frames.length) {
-        timerRef.current = window.setTimeout(tickTrack, durationMs);
-      } else if (track.loop) {
-        idx = 0;
-        timerRef.current = window.setTimeout(tickTrack, durationMs);
-      } else {
-        // Non-looping action (ATTACKING or JUMPING) completed full sequence including recovery frames
-        timerRef.current = window.setTimeout(() => {
-          if (cancelled) return;
-          const doneState = activeState === 'ATTACKING' ? 'ATTACKING' : 'JUMPING';
-          lockedActionRef.current = null;
-          const nextState =
-            requestedStateRef.current === doneState
-              ? 'WIELDING_IDLE'
-              : requestedStateRef.current;
-          activeStateRef.current = nextState;
-          setActiveState(nextState);
-          onActionCompleteRef.current?.(doneState);
-        }, durationMs);
+      if (!track.loop && elapsed >= totalTrackMs) {
+        const doneState = activeState === 'ATTACKING' ? 'ATTACKING' : 'JUMPING';
+        lockedActionRef.current = null;
+        const nextState =
+          requestedStateRef.current === doneState
+            ? 'WIELDING_IDLE'
+            : requestedStateRef.current;
+        activeStateRef.current = nextState;
+        setActiveState(nextState);
+        onActionCompleteRef.current?.(doneState);
+        return;
       }
+
+      if (track.loop && totalTrackMs > 0) {
+        elapsed = elapsed % totalTrackMs;
+      }
+
+      let accum = 0;
+      let frameCol = track.frames[0] ?? 0;
+      for (let i = 0; i < track.frames.length; i++) {
+        const d = track.durationsMs[i] ?? track.durationsMs[track.durationsMs.length - 1] ?? 100;
+        if (elapsed < accum + d || i === track.frames.length - 1) {
+          frameCol = track.frames[i] ?? 0;
+          break;
+        }
+        accum += d;
+      }
+
+      setPlayback((prev) =>
+        prev.category === category && prev.frameCol === frameCol && prev.dx === 0 && prev.dy === 0
+          ? prev
+          : { category, frameCol, dx: 0, dy: 0 }
+      );
+      rafRef.current = window.requestAnimationFrame(tickTrack);
     };
 
-    tickTrack();
+    rafRef.current = window.requestAnimationFrame(tickTrack);
     return () => {
       cancelled = true;
-      if (timerRef.current !== null) {
-        window.clearTimeout(timerRef.current);
-        timerRef.current = null;
+      if (rafRef.current !== null) {
+        window.cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
       }
     };
   }, [config, activeState, combatReady, useBattleChoreography, failedSrcs]);
@@ -344,40 +390,58 @@ export function CompanionAnimator({
   const activeTrack: SpriteSheetTrack | undefined = config.animations[playback.category];
   const canRenderSheet = Boolean(activeTrack && !failedSrcs[activeTrack.src]);
 
-  // ── ANIMATED SPRITE SHEET RENDERER (Zero Weapon Duplication) ──
+  // ── ANIMATED SPRITE SHEET RENDERER (Embedded Ground Shadow + Zero Weapon Duplication) ──
   if (canRenderSheet && activeTrack) {
     const { row, cols, totalRows, bottomPadPct } = activeTrack;
+    const jumpShadowScale = Math.max(0.55, 1 + playback.dy / 85);
     return (
-      <div
-        className={`relative aspect-square h-full overflow-hidden ${className}`}
-        style={{
-          transform: `translate(${playback.dx}px, ${playback.dy}px) translateY(${bottomPadPct.toFixed(2)}%)${
-            effectiveWidthMult !== 1 ? ` scaleX(${effectiveWidthMult})` : ''
-          }`,
-          transformOrigin: 'bottom center',
-          transition:
-            activeState === 'ATTACKING' && useBattleChoreography
-              ? 'transform 65ms linear, filter 120ms ease-out'
-              : 'filter 150ms ease-out',
-          filter,
-        }}
-      >
-        <img
-          src={activeTrack.src}
-          alt={config.name}
-          draggable={false}
-          onError={() =>
-            setFailedSrcs((prev) =>
-              prev[activeTrack.src] ? prev : { ...prev, [activeTrack.src]: true }
-            )
-          }
-          className="pixel-crisp pointer-events-none block max-w-none select-none"
+      <div className={`relative aspect-square h-full ${className}`}>
+        {/* Embedded Contact Shadow locked tightly under both boots, tracking dx & shrinking on jump dy */}
+        {showGroundShadow && (
+          <div
+            className="pointer-events-none absolute bottom-[-2px] left-1/2 z-0 rounded-full"
+            style={{
+              width: `${Math.round(54 * effectiveWidthMult)}%`,
+              height: '9.5%',
+              transform: `translate3d(calc(-50% + ${playback.dx.toFixed(1)}px), 0, 0) scale(${jumpShadowScale.toFixed(3)})`,
+              background: shadowGlowRgba
+                ? `radial-gradient(ellipse at center, ${shadowGlowRgba} 0%, rgba(0,0,0,0.45) 55%, transparent 78%)`
+                : 'radial-gradient(ellipse at center, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.38) 52%, transparent 78%)',
+              filter: shadowGlowRgba ? 'blur(1px)' : 'blur(1.5px)',
+              willChange: 'transform',
+            }}
+          />
+        )}
+
+        <div
+          className="relative z-10 h-full w-full overflow-hidden"
           style={{
-            width: `${cols * 100}%`,
-            height: `${totalRows * 100}%`,
-            transform: `translate(-${(playback.frameCol * 100) / cols}%, -${(row * 100) / totalRows}%)`,
+            transform: `translate3d(${playback.dx.toFixed(1)}px, ${playback.dy.toFixed(1)}px, 0) translateY(${bottomPadPct.toFixed(2)}%)${
+              effectiveWidthMult !== 1 ? ` scaleX(${effectiveWidthMult})` : ''
+            }`,
+            transformOrigin: 'bottom center',
+            filter,
+            willChange: 'transform',
           }}
-        />
+        >
+          <img
+            src={activeTrack.src}
+            alt={config.name}
+            draggable={false}
+            onError={() =>
+              setFailedSrcs((prev) =>
+                prev[activeTrack.src] ? prev : { ...prev, [activeTrack.src]: true }
+              )
+            }
+            className="pixel-crisp pointer-events-none block max-w-none select-none"
+            style={{
+              width: `${cols * 100}%`,
+              height: `${totalRows * 100}%`,
+              transform: `translate3d(-${(playback.frameCol * 100) / cols}%, -${(row * 100) / totalRows}%, 0)`,
+              willChange: 'transform',
+            }}
+          />
+        </div>
       </div>
     );
   }

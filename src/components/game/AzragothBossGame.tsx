@@ -1567,23 +1567,7 @@ export function AzragothBossGame({
                         </>
                       )}
 
-                      {/* Ground Contact Shadow Anchored Directly Beneath Both Feet (Zero Vertical Shift) */}
-                      <div
-                        className="pointer-events-none absolute bottom-[-3px] left-1/2 z-0 -translate-x-1/2 rounded-full transition-all duration-150"
-                        style={{
-                          width: `${Math.round(92 * build.widthMult)}%`,
-                          height: '11%',
-                          background:
-                            isHovered || isAttacking
-                              ? `radial-gradient(ellipse, ${comp.glowRgba} 0%, transparent 72%)`
-                              : 'rgba(0,0,0,0.74)',
-                          boxShadow:
-                            isHovered || isAttacking ? `0 0 14px ${comp.glowRgba}` : undefined,
-                          filter: isHovered || isAttacking ? undefined : 'blur(2px)',
-                        }}
-                      />
-
-                      {/* Centralized Data-Driven Companion Animator (Zero Weapon Duplication & Clean Static Fallback) */}
+                      {/* Centralized Data-Driven Companion Animator (Embedded Ground Contact Shadow + Zero Weapon Duplication) */}
                       <div className="relative z-10 flex h-full items-end justify-center">
                         <CompanionAnimator
                           characterId={comp.id}
@@ -1592,10 +1576,12 @@ export function AzragothBossGame({
                           combatReady={isHovered}
                           actionTriggerKey={attackAnimKey}
                           widthMult={build.widthMult}
+                          showGroundShadow
+                          shadowGlowRgba={isHovered || isAttacking ? comp.glowRgba : undefined}
                           filter={
                             isHovered || isAttacking
-                              ? `drop-shadow(0 0 12px ${comp.glowRgba}) drop-shadow(0 0 3px #ffffff) brightness(1.14)`
-                              : 'drop-shadow(0 3px 4px rgba(0,0,0,0.88))'
+                              ? `drop-shadow(0 0 10px ${comp.glowRgba}) drop-shadow(0 0 2px #ffffff) brightness(1.12) contrast(1.06)`
+                              : 'drop-shadow(0 1px 2px rgba(0,0,0,0.65)) contrast(1.04)'
                           }
                         />
                       </div>
