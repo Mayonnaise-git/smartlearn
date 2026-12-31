@@ -934,22 +934,34 @@ export function AzragothBossGame({
           100% { transform: translate(-50%, -50%) scale(1.22); opacity: 0; }
         }
         @keyframes bossBeamExtend {
-          0% { transform: scaleX(0.12) scaleY(0.75); opacity: 0; }
-          18% { transform: scaleX(0.65) scaleY(1.04); opacity: 1; }
-          45% { transform: scaleX(1.06) scaleY(1.08); opacity: 1; }
-          82% { transform: scaleX(1.02) scaleY(0.96); opacity: 0.92; }
-          100% { transform: scaleX(0.95) scaleY(0.6); opacity: 0; }
+          0% { transform: scaleX(0.08) scaleY(0.7); opacity: 0; }
+          18% { transform: scaleX(0.62) scaleY(1.04); opacity: 1; }
+          44% { transform: scaleX(1.04) scaleY(1.12); opacity: 1; }
+          82% { transform: scaleX(1.02) scaleY(1.02); opacity: 0.94; }
+          100% { transform: scaleX(0.96) scaleY(0.65); opacity: 0; }
         }
         @keyframes bossFloorSurge {
-          0% { transform: translateX(18%) scale(0.65); opacity: 0; }
-          24% { transform: translateX(-8%) scale(1.04); opacity: 1; }
-          75% { transform: translateX(-42%) scale(1.08); opacity: 1; }
-          100% { transform: translateX(-56%) scale(0.95); opacity: 0; }
+          0% { transform: translateX(22%) scale(0.55); opacity: 0; }
+          22% { transform: translateX(4%) scale(1.02); opacity: 1; }
+          74% { transform: translateX(-16%) scale(1.1); opacity: 1; }
+          100% { transform: translateX(-24%) scale(0.98); opacity: 0; }
+        }
+        @keyframes partyWideImpactFlash {
+          0% { opacity: 0; transform: scale(0.92); }
+          18% { opacity: 0.9; transform: scale(1.02); }
+          55% { opacity: 0.45; transform: scale(1); }
+          100% { opacity: 0; transform: scale(1.04); }
         }
         @keyframes partyHurtRecoil {
           0%, 100% { transform: translateX(0); filter: brightness(1); }
-          25% { transform: translateX(-14px) scaleX(0.9) scaleY(1.1); filter: brightness(1.8) sepia(1) hue-rotate(-50deg) saturate(4); }
-          65% { transform: translateX(-6px); filter: brightness(1.25); }
+          25% { transform: translateX(-10px) scaleX(0.92) scaleY(1.08); filter: brightness(1.85) sepia(1) hue-rotate(-50deg) saturate(4.2); }
+          65% { transform: translateX(-4px); filter: brightness(1.25); }
+        }
+        @keyframes leaderHurtInPlace {
+          0%, 100% { transform: translate(0, 0) scale(1); filter: brightness(1); }
+          20% { transform: translate(0, 0) scaleX(0.93) scaleY(1.07); filter: brightness(1.9) sepia(1) hue-rotate(-50deg) saturate(4.2); }
+          45% { transform: translate(0, 0) scaleX(1.05) scaleY(0.96); filter: brightness(1.45) sepia(0.6) hue-rotate(-40deg) saturate(2.5); }
+          75% { transform: translate(0, 0) scale(1); filter: brightness(1.15); }
         }
         @keyframes bossStageShakeLight {
           0%, 100% { transform: translate(0, 0); }
@@ -1466,7 +1478,7 @@ export function AzragothBossGame({
                 </div>
               </div>
 
-              {/* ── ADVENTURER LEADER (CENTER TIP OF ">" FORMATION, GROUND-PLANE DEPTH SORTED) ── */}
+              {/* ── ADVENTURER LEADER (LOCKED IN CENTER OF ">" FORMATION, NEVER DISPLACED) ── */}
               <div
                 className="pointer-events-none absolute -translate-x-1/2 -translate-y-full"
                 style={{
@@ -1474,14 +1486,19 @@ export function AzragothBossGame({
                   top: `${LEADER_FORMATION_POS.topPct}%`,
                   height: `${((STANDARD_HUMANOID_HEIGHT_PCT * LEADER_FORMATION_POS.depthScale) / LEADER_VISIBLE_HEIGHT_RATIO).toFixed(2)}%`,
                   zIndex: getGroundDepthZIndex(LEADER_FORMATION_POS.topPct),
-                  animation: overdriveActive
-                    ? 'companionDashSlash 0.9s cubic-bezier(0.34, 1.56, 0.64, 1)'
-                    : partyHurt
-                      ? 'partyHurtRecoil 0.55s ease-out'
-                      : undefined,
                 }}
               >
-                <div className="relative flex h-full items-end justify-center">
+                <div
+                  className="relative flex h-full items-end justify-center"
+                  style={{
+                    transformOrigin: 'bottom center',
+                    animation: overdriveActive
+                      ? 'companionDashSlash 0.9s cubic-bezier(0.34, 1.56, 0.64, 1)'
+                      : partyHurt
+                        ? 'leaderHurtInPlace 0.55s ease-out'
+                        : undefined,
+                  }}
+                >
                   {/* Ground Contact Shadow Anchored Directly Beneath Both Feet (Zero Vertical Shift) */}
                   <div
                     className="pointer-events-none absolute bottom-[-3px] left-1/2 z-0 h-[10%] w-[58%] -translate-x-1/2 rounded-full bg-black/70 blur-[2px]"
@@ -1770,40 +1787,60 @@ export function AzragothBossGame({
                 />
               )}
 
-              {/* ── AZRAGOTH ANATOMICALLY-ANCHORED BOSS RETALIATION VFX (4 COMPLETE ATTACKS) ── */}
+              {/* ── AZRAGOTH FULL-PARTY CATACLYSM RETALIATION VFX (SPANS ENTIRE PARTY FORMATION) ── */}
               {activeBossVfx && (
-                <img
-                  key={activeBossVfx.key}
-                  src={activeBossVfx.src}
-                  alt={activeBossVfx.name}
-                  className="pixel-crisp pointer-events-none absolute object-contain"
-                  style={
-                    activeBossVfx.id === 1
-                      ? {
-                          // Acidic Bile Surge: erupts along the cathedral stone floor toward party
-                          zIndex: 960,
-                          right: '22%',
-                          bottom: '6%',
-                          width: '44%',
-                          maxWidth: '520px',
-                          transformOrigin: 'right bottom',
-                          filter: 'drop-shadow(0 0 18px rgba(190, 242, 100, 0.75))',
-                          animation: 'bossFloorSurge 0.88s cubic-bezier(0.22, 1, 0.36, 1) forwards',
-                        }
-                      : {
-                          // Eye Beam (0), Tendril Whip (2), Decay Miasma Burst (3): anchored cleanly to Azragoth's right origin and extending left!
-                          zIndex: 960,
-                          right: activeBossVfx.id === 0 ? '25%' : activeBossVfx.id === 2 ? '24%' : '23%',
-                          top: activeBossVfx.id === 0 ? '30%' : activeBossVfx.id === 2 ? '42%' : '34%',
-                          width: '52%',
-                          maxWidth: '640px',
-                          transformOrigin: 'right center',
-                          filter: 'drop-shadow(0 0 22px rgba(244, 63, 94, 0.9))',
-                          animation: 'bossBeamExtend 0.88s cubic-bezier(0.22, 1, 0.36, 1) forwards',
-                        }
-                  }
-                  draggable={false}
-                />
+                <>
+                  <img
+                    key={activeBossVfx.key}
+                    src={activeBossVfx.src}
+                    alt={activeBossVfx.name}
+                    className="pixel-crisp pointer-events-none absolute object-fill"
+                    style={
+                      activeBossVfx.id === 1
+                        ? {
+                            // Acidic Bile Surge: massive towering corrosive tide flooding the entire party floor
+                            zIndex: 960,
+                            right: '14%',
+                            bottom: '-4%',
+                            width: '86%',
+                            height: '82%',
+                            transformOrigin: 'right bottom',
+                            filter: 'drop-shadow(0 0 24px rgba(190, 242, 100, 0.85))',
+                            animation: 'bossFloorSurge 0.92s cubic-bezier(0.22, 1, 0.36, 1) forwards',
+                          }
+                        : {
+                            // Eye Beam (0), Tendril Whip (2), Decay Miasma Burst (3): giant party-wide sweep from Azragoth across all 5 party members!
+                            zIndex: 960,
+                            right: activeBossVfx.id === 0 ? '18%' : activeBossVfx.id === 2 ? '16%' : '14%',
+                            top: activeBossVfx.id === 0 ? '14%' : activeBossVfx.id === 2 ? '14%' : '10%',
+                            width: activeBossVfx.id === 0 ? '82%' : activeBossVfx.id === 2 ? '84%' : '86%',
+                            height: activeBossVfx.id === 0 ? '76%' : activeBossVfx.id === 2 ? '80%' : '84%',
+                            transformOrigin: 'right center',
+                            filter:
+                              activeBossVfx.id === 3
+                                ? 'drop-shadow(0 0 28px rgba(217, 70, 239, 0.9))'
+                                : 'drop-shadow(0 0 26px rgba(244, 63, 94, 0.95))',
+                            animation: 'bossBeamExtend 0.92s cubic-bezier(0.22, 1, 0.36, 1) forwards',
+                          }
+                    }
+                    draggable={false}
+                  />
+
+                  {/* Synchronized Whole-Party Impact Wash & Shockwave Across All 4 Companions + Leader */}
+                  {partyHurt && (
+                    <div
+                      className="pointer-events-none absolute inset-y-0 left-0 w-[56%]"
+                      style={{
+                        zIndex: 955,
+                        background:
+                          activeBossVfx.id === 1
+                            ? 'radial-gradient(ellipse 90% 70% at 42% 76%, rgba(190,242,100,0.42) 0%, rgba(132,204,22,0.18) 52%, transparent 80%)'
+                            : 'radial-gradient(ellipse 90% 75% at 42% 72%, rgba(244,63,94,0.45) 0%, rgba(190,18,60,0.2) 55%, transparent 82%)',
+                        animation: 'partyWideImpactFlash 0.58s ease-out forwards',
+                      }}
+                    />
+                  )}
+                </>
               )}
 
               {/* ── FLOATING DAMAGE NUMBERS ── */}
@@ -2000,7 +2037,7 @@ export function AzragothBossGame({
                         <strong className="uppercase">
                           {lastFeedback.isCorrect
                             ? `${lastFeedback.companionName} landed ${lastFeedback.attackStyle}!`
-                            : `Azragoth countered with ${lastFeedback.attackStyle}! Correct: "${lastFeedback.correctAnswer}"`}
+                            : `Azragoth struck the whole party with ${lastFeedback.attackStyle}! Correct: "${lastFeedback.correctAnswer}"`}
                         </strong>{' '}
                         &mdash; <span className="text-stone-300">{lastFeedback.explanation}</span>
                       </span>
