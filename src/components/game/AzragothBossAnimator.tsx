@@ -12,13 +12,9 @@ export interface AzragothAttackDefinition {
   sheetSrc: string;
   cols: number;
   rows: number;
-  cellWidth: number;
-  cellHeight: number;
   totalFrames: number;
   /** Whether Azragoth himself is drawn inside every cell of this 4x4 sprite sheet */
   includesBossBody: boolean;
-  /** Trim 1px ghost-bleed along interior cell seams (col > 0 left edge, row < rows-1 bottom edge) */
-  trimInteriorSeams: boolean;
   /** Per-frame durations in ms (length 16) */
   frameDurationsMs: readonly number[];
   /** Exact 0-indexed frame where party hit reaction & damage trigger */
@@ -33,12 +29,9 @@ export const AZRAGOTH_ATTACK_CONFIGS: Record<AzragothAttackId, AzragothAttackDef
     sheetSrc: '/images/boss-fight/azragoth/azragoth-attack-beam-4x4.webp',
     cols: 4,
     rows: 4,
-    cellWidth: 336,
-    cellHeight: 189,
     totalFrames: 16,
     includesBossBody: true,
-    trimInteriorSeams: true,
-    // 0-3: eye buildup & lightning | 4-11: full beam firing & shockwave rings | 12-15: impact blast & recovery
+    // 0-3: eye buildup & lightning | 4-11: full-lane beam firing & rings | 12-15: party impact blast & recovery
     frameDurationsMs: [95, 95, 95, 90, 75, 75, 75, 75, 85, 85, 85, 85, 90, 95, 95, 95],
     impactFrame: 8,
   },
@@ -49,11 +42,8 @@ export const AZRAGOTH_ATTACK_CONFIGS: Record<AzragothAttackId, AzragothAttackDef
     sheetSrc: '/images/boss-fight/azragoth/azragoth-attack-wave-4x4.webp',
     cols: 4,
     rows: 4,
-    cellWidth: 336,
-    cellHeight: 189,
     totalFrames: 16,
     includesBossBody: false,
-    trimInteriorSeams: false,
     // 0-3: wave rises | 4-8: surges across floor | 9-12: crashes across party | 13-15: dissipates
     frameDurationsMs: [85, 85, 85, 85, 80, 80, 80, 80, 80, 85, 85, 85, 90, 90, 90, 90],
     impactFrame: 9,
@@ -65,12 +55,9 @@ export const AZRAGOTH_ATTACK_CONFIGS: Record<AzragothAttackId, AzragothAttackDef
     sheetSrc: '/images/boss-fight/azragoth/azragoth-attack-tendril-4x4.webp',
     cols: 4,
     rows: 4,
-    cellWidth: 336,
-    cellHeight: 189,
     totalFrames: 16,
     includesBossBody: true,
-    trimInteriorSeams: true,
-    // 0-3: eye squints & tendrils coil | 4-7: rapid barbed lash | 8-11: impact burst | 12-15: retraction
+    // 0-3: eye squints & tendrils coil | 4-7: rapid barbed lash across arena | 8-11: party contact & impact burst | 12-15: retraction
     frameDurationsMs: [90, 90, 105, 100, 75, 72, 72, 72, 85, 90, 90, 85, 88, 90, 92, 92],
     impactFrame: 8,
   },
@@ -81,12 +68,9 @@ export const AZRAGOTH_ATTACK_CONFIGS: Record<AzragothAttackId, AzragothAttackDef
     sheetSrc: '/images/boss-fight/azragoth/azragoth-attack-detonation-4x4.webp',
     cols: 4,
     rows: 4,
-    cellWidth: 336,
-    cellHeight: 189,
     totalFrames: 16,
     includesBossBody: true,
-    trimInteriorSeams: true,
-    // 0-3: orb condenses | 4-7: orb launches forward | 8-11: full detonation | 12-15: smoke recovery
+    // 0-3: orb condenses in front of Azragoth | 4-7: supplied orb travels to party | 8-11: detonation on party | 12-15: smoke recovery
     frameDurationsMs: [95, 95, 95, 95, 80, 78, 78, 78, 90, 92, 95, 92, 90, 90, 90, 90],
     impactFrame: 8,
   },
@@ -113,24 +97,11 @@ export interface AzragothBossAnimatorProps {
   onFrameChange?: (frameIndex: number, attackId: AzragothAttackId) => void;
 }
 
-const sheetImageCache = new Map<string, HTMLImageElement>();
-
-function getOrLoadSheetImage(src: string): HTMLImageElement | null {
-  if (typeof window === 'undefined') return null;
-  let img = sheetImageCache.get(src);
-  if (!img) {
-    img = new window.Image();
-    img.decoding = 'async';
-    img.src = src;
-    sheetImageCache.set(src, img);
-  }
-  return img;
-}
-
 /**
- * Exact integer-pixel canvas sprite-sheet frame renderer (4x4 = 16 cells of 336x189).
- * Avoids sub-pixel CSS transform bleeding across cell boundaries at any viewport scale
- * and trims 1px interior seam ghost-bleed without cropping or shifting the sprite.
+ * Exact integer-grid sprite-sheet frame renderer (4x4 = 16 cells of 336x189)
+ * with optional clipPath & feathered CSS mask so sub-regions of the supplied
+ * sprite sheet (beam continuation, tendril extension, traveling orb & party explosion)
+ * render seamlessly at identical pixel scale with zero procedural substitution.
  */
 function SpriteSheetFrame({
   src,
@@ -138,72 +109,48 @@ function SpriteSheetFrame({
   frameIndex,
   cols,
   rows,
-  cellWidth,
-  cellHeight,
-  trimInteriorSeams,
   filter,
+  clipPath,
+  maskImage,
 }: {
   src: string;
   alt: string;
   frameIndex: number;
   cols: number;
   rows: number;
-  cellWidth: number;
-  cellHeight: number;
-  trimInteriorSeams: boolean;
   filter?: string;
+  clipPath?: string;
+  maskImage?: string;
 }) {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const img = getOrLoadSheetImage(src);
-    if (!img) return;
-
-    const drawFrame = () => {
-      const clamped = Math.max(0, Math.min(cols * rows - 1, frameIndex));
-      const col = clamped % cols;
-      const row = Math.floor(clamped / cols);
-
-      const trimLeft = trimInteriorSeams && col > 0 ? 1 : 0;
-      const trimBottom = trimInteriorSeams && row < rows - 1 ? 1 : 0;
-
-      const sx = col * cellWidth + trimLeft;
-      const sy = row * cellHeight;
-      const sw = cellWidth - trimLeft;
-      const sh = cellHeight - trimBottom;
-
-      ctx.imageSmoothingEnabled = false;
-      ctx.clearRect(0, 0, cellWidth, cellHeight);
-      ctx.drawImage(img, sx, sy, sw, sh, trimLeft, 0, sw, sh);
-    };
-
-    if (img.complete && img.naturalWidth > 0) {
-      drawFrame();
-      return;
-    }
-
-    const handleLoad = () => drawFrame();
-    img.addEventListener('load', handleLoad);
-    return () => {
-      img.removeEventListener('load', handleLoad);
-    };
-  }, [src, frameIndex, cols, rows, cellWidth, cellHeight, trimInteriorSeams]);
+  const clamped = Math.max(0, Math.min(cols * rows - 1, frameIndex));
+  const col = clamped % cols;
+  const row = Math.floor(clamped / cols);
+  const shiftXPct = -(col * (100 / cols));
+  const shiftYPct = -(row * (100 / rows));
 
   return (
-    <canvas
-      ref={canvasRef}
-      width={cellWidth}
-      height={cellHeight}
-      aria-label={alt}
-      role="img"
-      className="pixel-crisp block h-full w-full select-none"
-      style={{ filter }}
-    />
+    <div
+      className="relative h-full w-full overflow-hidden"
+      style={{
+        filter,
+        clipPath,
+        WebkitMaskImage: maskImage,
+        maskImage,
+      }}
+    >
+      <img
+        src={src}
+        alt={alt}
+        draggable={false}
+        className="pixel-crisp block max-w-none select-none"
+        style={{
+          width: `${cols * 100}%`,
+          height: `${rows * 100}%`,
+          transform: `translate3d(${shiftXPct}%, ${shiftYPct}%, 0)`,
+          willChange: 'transform',
+        }}
+      />
+    </div>
   );
 }
 
@@ -214,7 +161,8 @@ function usePreloadAzragothSheets() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     Object.values(AZRAGOTH_ATTACK_CONFIGS).forEach((cfg) => {
-      getOrLoadSheetImage(cfg.sheetSrc);
+      const img = new window.Image();
+      img.src = cfg.sheetSrc;
     });
   }, []);
 }
@@ -310,10 +258,15 @@ export function AzragothBossAnimator({
   }, [activeAttackId, attackTriggerKey]);
 
   const activeCfg = activeAttackId !== null ? AZRAGOTH_ATTACK_CONFIGS[activeAttackId] : null;
+  const isBeamAttack = activeCfg?.key === 'beam';
   const isWaveAttack = activeCfg?.key === 'wave';
+  const isTendrilAttack = activeCfg?.key === 'tendril';
+  const isDetonationAttack = activeCfg?.key === 'detonation';
 
-  // Render the full, uncropped 16-frame sprite sheet on Azragoth's body for all body-inclusive attacks (beam, tendril, detonation)
-  const showBossSheetOnBody = Boolean(activeCfg?.includesBossBody);
+  // For Detonation frames 4..14, Azragoth's body stays clean on idle while the supplied orb travels & detonates on the party
+  const showBossSheetOnBody = Boolean(
+    activeCfg?.includesBossBody && !(isDetonationAttack && currentFrame >= 4 && currentFrame <= 14)
+  );
 
   const bossFilter = bossHitFlash
     ? 'brightness(4) saturate(0) drop-shadow(0 0 28px #ffffff)'
@@ -323,11 +276,41 @@ export function AzragothBossAnimator({
         ? 'drop-shadow(0 12px 26px rgba(0,0,0,0.94)) drop-shadow(0 0 14px rgba(244,63,94,0.42))'
         : 'drop-shadow(0 12px 24px rgba(0,0,0,0.92))';
 
+  // Boss-body clip/mask during impact frames so mid-arena impact bursts are cleanly shifted onto the party
+  const bossBodyClipPath =
+    isBeamAttack && currentFrame >= 12 && currentFrame <= 14
+      ? 'inset(0% 0% 0% 36%)'
+      : isTendrilAttack && currentFrame >= 8 && currentFrame <= 10
+        ? 'inset(0% 0% 0% 16%)'
+        : undefined;
+  const bossBodyMask =
+    isBeamAttack && currentFrame >= 12 && currentFrame <= 14
+      ? 'linear-gradient(to right, transparent 36%, black 46%, black 100%)'
+      : isTendrilAttack && currentFrame >= 8 && currentFrame <= 10
+        ? 'linear-gradient(to right, transparent 16%, black 26%, black 100%)'
+        : undefined;
+
   // ── ATTACK 02 (FLESH DEVOURING WAVE): Continuous floor travel across entire party ──
   const waveEase = 1 - Math.pow(1 - Math.min(1, normalizedProgress / 0.82), 2.1);
   const waveRightPct = 22 + waveEase * 32; // emerges from Azragoth (22%) -> crashes over party (54%)
 
-  // Pure stage-percentage boss-frame dimensions (exact 336:189 ratio) matching azragoth-idle.webp alignment
+  // ── ATTACK 03 (ABERRANT TENDRIL BARRAGE): Continuous connected tendril extension & retraction ──
+  const tendrilExtT =
+    currentFrame <= 4
+      ? 0
+      : currentFrame <= 8
+        ? (currentFrame - 4) / 4
+        : currentFrame <= 10
+          ? 1
+          : Math.max(0, 1 - (currentFrame - 10) / 3.5);
+
+  // ── ATTACK 04 (CORRUPTED ENERGY DETONATION): Smooth 60fps flight of supplied orb -> detonation on party ──
+  // Frames 4..7 correspond to normalizedProgress ~0.25..0.52; arrives at party exactly on Frame 8!
+  const detTravelT = Math.min(1, Math.max(0, (normalizedProgress - 0.22) / 0.28));
+  const detShiftRightPct = -2 + detTravelT * 34; // travels from right: -2% (Azragoth) -> right: 32% (party center)
+  const detShiftBottomPct = -3 - detTravelT * 7; // descends slightly from eye level into party torso level
+
+  // Pure stage-percentage boss-frame dimensions (exact 336:189 ratio) so every slice aligns pixel-for-pixel at any viewport width
   const bossBoxBaseStyle: React.CSSProperties = {
     width: '58.6%',
     aspectRatio: '336 / 189',
@@ -350,10 +333,9 @@ export function AzragothBossAnimator({
             frameIndex={currentFrame}
             cols={activeCfg.cols}
             rows={activeCfg.rows}
-            cellWidth={activeCfg.cellWidth}
-            cellHeight={activeCfg.cellHeight}
-            trimInteriorSeams={activeCfg.trimInteriorSeams}
             filter={bossFilter}
+            clipPath={bossBodyClipPath}
+            maskImage={bossBodyMask}
           />
         ) : (
           <img
@@ -388,6 +370,54 @@ export function AzragothBossAnimator({
         )}
       </div>
 
+      {/* ── ATTACK 01 (CORRUPTED ENERGY BEAM): FULL-LANE SUPPLIED BEAM CONTINUATION + PARTY IMPACT ── */}
+      {isBeamAttack && activeCfg && currentFrame >= 4 && currentFrame <= 11 && (
+        <>
+          {[15, 32, 43].map((rightPct) => (
+            <div
+              key={rightPct}
+              className="pointer-events-none absolute bottom-[-3%]"
+              style={{
+                ...bossBoxBaseStyle,
+                right: `${rightPct}%`,
+                zIndex: 960,
+              }}
+            >
+              <SpriteSheetFrame
+                src={activeCfg.sheetSrc}
+                alt="Corrupted Energy Beam Continuation"
+                frameIndex={currentFrame}
+                cols={activeCfg.cols}
+                rows={activeCfg.rows}
+                clipPath="inset(14% 64% 32% 0%)"
+                maskImage="linear-gradient(to right, black 0%, black 27%, transparent 36%)"
+              />
+            </div>
+          ))}
+        </>
+      )}
+
+      {isBeamAttack && activeCfg && [7, 11, 12, 13, 14].includes(currentFrame) && (
+        <div
+          className="pointer-events-none absolute bottom-[-3%]"
+          style={{
+            ...bossBoxBaseStyle,
+            right: '30%',
+            zIndex: 962,
+          }}
+        >
+          <SpriteSheetFrame
+            src={activeCfg.sheetSrc}
+            alt="Corrupted Energy Beam Party Impact"
+            frameIndex={currentFrame}
+            cols={activeCfg.cols}
+            rows={activeCfg.rows}
+            clipPath="inset(0% 58% 16% 0%)"
+            maskImage="radial-gradient(ellipse 21% 42% at 20% 42%, black 60%, transparent 100%)"
+          />
+        </div>
+      )}
+
       {/* ── ATTACK 02 (FLESH DEVOURING WAVE): SUPPLIED 16-FRAME WAVE TRAVELING ACROSS PARTY ── */}
       {isWaveAttack && activeCfg && (
         <div
@@ -406,10 +436,75 @@ export function AzragothBossAnimator({
             frameIndex={currentFrame}
             cols={activeCfg.cols}
             rows={activeCfg.rows}
-            cellWidth={activeCfg.cellWidth}
-            cellHeight={activeCfg.cellHeight}
-            trimInteriorSeams={activeCfg.trimInteriorSeams}
             filter="drop-shadow(0 8px 18px rgba(0,0,0,0.65))"
+          />
+        </div>
+      )}
+
+      {/* ── ATTACK 03 (ABERRANT TENDRIL BARRAGE): CONNECTED TENDRIL BRIDGE + PARTY IMPACT SPLATTER ── */}
+      {isTendrilAttack && activeCfg && currentFrame >= 5 && currentFrame <= 13 && (
+        <>
+          {/* Bridge segment keeps tendrils physically connected to Azragoth's body */}
+          <div
+            className="pointer-events-none absolute bottom-[-3%]"
+            style={{
+              ...bossBoxBaseStyle,
+              right: `${(6 + tendrilExtT * 9).toFixed(2)}%`,
+              zIndex: 958,
+            }}
+          >
+            <SpriteSheetFrame
+              src={activeCfg.sheetSrc}
+              alt="Aberrant Tendril Bridge"
+              frameIndex={currentFrame}
+              cols={activeCfg.cols}
+              rows={activeCfg.rows}
+              clipPath="inset(14% 52% 22% 6%)"
+              maskImage="linear-gradient(to right, black 6%, black 36%, transparent 48%)"
+            />
+          </div>
+
+          {/* Front lash & impact burst segment lands directly on the companion party */}
+          <div
+            className="pointer-events-none absolute bottom-[-3%]"
+            style={{
+              ...bossBoxBaseStyle,
+              right: `${(8 + tendrilExtT * 19).toFixed(2)}%`,
+              zIndex: 961,
+            }}
+          >
+            <SpriteSheetFrame
+              src={activeCfg.sheetSrc}
+              alt="Aberrant Tendril Barrage Impact"
+              frameIndex={currentFrame}
+              cols={activeCfg.cols}
+              rows={activeCfg.rows}
+              clipPath="inset(6% 56% 16% 0%)"
+              maskImage="linear-gradient(to right, black 0%, black 33%, transparent 44%)"
+            />
+          </div>
+        </>
+      )}
+
+      {/* ── ATTACK 04 (CORRUPTED ENERGY DETONATION): SUPPLIED ORB TRAVEL -> DETONATION ON PARTY ── */}
+      {isDetonationAttack && activeCfg && currentFrame >= 4 && currentFrame <= 14 && (
+        <div
+          className="pointer-events-none absolute"
+          style={{
+            ...bossBoxBaseStyle,
+            right: `${detShiftRightPct.toFixed(2)}%`,
+            bottom: `${detShiftBottomPct.toFixed(2)}%`,
+            zIndex: 962,
+          }}
+        >
+          <SpriteSheetFrame
+            src={activeCfg.sheetSrc}
+            alt="Corrupted Energy Detonation Projectile and Blast"
+            frameIndex={currentFrame}
+            cols={activeCfg.cols}
+            rows={activeCfg.rows}
+            clipPath="inset(0% 56% 25% 0%)"
+            maskImage="radial-gradient(ellipse 22% 37% at 21% 37%, black 64%, transparent 100%)"
           />
         </div>
       )}
