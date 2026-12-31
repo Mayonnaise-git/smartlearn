@@ -164,27 +164,27 @@ export interface AzragothAttackVfx {
 export const AZRAGOTH_ATTACK_VFX: AzragothAttackVfx[] = [
   {
     id: 0,
-    name: 'Primordial Eye Beam',
-    src: '/images/boss-fight/vfx/azragoth/boss-vfx-00.webp',
-    flavor: 'Azragoth widens its crimson eye and fires a searing decay laser!',
+    name: 'Corrupted Energy Beam',
+    src: '/images/boss-fight/azragoth/azragoth-attack-beam-4x4.webp',
+    flavor: 'Azragoth charges its eye and unleashes a searing Corrupted Energy Beam across your party!',
   },
   {
     id: 1,
-    name: 'Acidic Bile Surge',
-    src: '/images/boss-fight/vfx/azragoth/boss-vfx-01.webp',
-    flavor: 'A corrosive tide of primordial bile crashes across your party!',
+    name: 'Flesh Devouring Wave',
+    src: '/images/boss-fight/azragoth/azragoth-attack-wave-4x4.webp',
+    flavor: 'A massive Flesh Devouring Wave of corrupted flesh and toxic energy crashes across your party!',
   },
   {
     id: 2,
-    name: 'Tendril Whip Lash',
-    src: '/images/boss-fight/vfx/azragoth/boss-vfx-02.webp',
-    flavor: 'Coiled crimson tentacles lash violently across the obsidian floor!',
+    name: 'Aberrant Tendril Barrage',
+    src: '/images/boss-fight/azragoth/azragoth-attack-tendril-4x4.webp',
+    flavor: 'Azragoth narrows its eye and unleashes an Aberrant Tendril Barrage across the battlefield!',
   },
   {
     id: 3,
-    name: 'Decay Miasma Burst',
-    src: '/images/boss-fight/vfx/azragoth/boss-vfx-03.webp',
-    flavor: 'Azragoth detonates a shockwave of eldritch spores and decay!',
+    name: 'Corrupted Energy Detonation',
+    src: '/images/boss-fight/azragoth/azragoth-attack-detonation-4x4.webp',
+    flavor: 'Azragoth condenses a glowing orb and triggers a violent Corrupted Energy Detonation!',
   },
 ];
 

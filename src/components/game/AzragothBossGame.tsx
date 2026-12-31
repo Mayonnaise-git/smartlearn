@@ -22,6 +22,10 @@ import {
   Zap,
 } from 'lucide-react';
 import { BattlePixelHero } from '@/components/game/BattlePixelHero';
+import {
+  AzragothBossAnimator,
+  type AzragothAttackId,
+} from '@/components/game/AzragothBossAnimator';
 import { CompanionAnimator } from '@/components/game/CompanionAnimator';
 import {
   ACTION_SHEET_VISIBLE_HEIGHT_RATIO,
@@ -423,10 +427,8 @@ export function AzragothBossGame({
     targetYPct: number;
     key: number;
   } | null>(null);
-  const [activeBossVfx, setActiveBossVfx] = useState<{
-    id: number;
-    src: string;
-    name: string;
+  const [activeBossAttack, setActiveBossAttack] = useState<{
+    id: AzragothAttackId;
     key: number;
   } | null>(null);
   const [bossState, setBossState] = useState<'idle' | 'windup' | 'attack' | 'hurt' | 'defeat'>('idle');
@@ -435,6 +437,8 @@ export function AzragothBossGame({
   const [activeChoreos, setActiveChoreos] = useState<Partial<Record<number, WorldChoreoStep[]>>>({});
   const slotButtonRefs = useRef<(HTMLButtonElement | null)[]>([null, null, null, null]);
   const pendingImpactRef = useRef<(() => void) | null>(null);
+  const pendingBossImpactRef = useRef<(() => void) | null>(null);
+  const pendingBossCompleteRef = useRef<(() => void) | null>(null);
   const impactFiredKeyRef = useRef<number>(-1);
   const [damageFloat, setDamageFloat] = useState<{
     text: string;
@@ -530,6 +534,9 @@ export function AzragothBossGame({
       cp1_arrays: { correct: 0, total: 0 },
     });
     setBossState('idle');
+    setActiveBossAttack(null);
+    pendingBossImpactRef.current = null;
+    pendingBossCompleteRef.current = null;
     setPartyHurt(false);
     setLastFeedback(null);
     setAnimLock(false);
@@ -735,11 +742,11 @@ export function AzragothBossGame({
 
         timersRef.current.push(t2);
       } else {
-        // Wrong answer: 4-phase telegraphed Azragoth retaliation (Windup -> Origin Launch -> Synced Impact -> Recovery)
+        // Wrong answer: 16-frame animated Azragoth attack sequence driven by exact animation-frame events
         const bossAttack = AZRAGOTH_ATTACK_VFX[questionIndex % AZRAGOTH_ATTACK_VFX.length];
         pendingImpactRef.current = null;
         setActiveChoreos({});
-        setBossState('windup');
+        setBossState('attack');
         setStreak(0);
         setOverdriveCharge(0);
 
@@ -753,19 +760,11 @@ export function AzragothBossGame({
           explanation: currentQuestion.explanation,
         });
 
-        // Phase 2 (260ms): Azragoth lunges & unleashes anatomically-anchored VFX from eye/core/tentacles/floor
-        const tLaunch = window.setTimeout(() => {
-          setBossState('attack');
-          setActiveBossVfx({
-            id: bossAttack.id,
-            src: bossAttack.src,
-            name: bossAttack.name,
-            key: vfxKey,
-          });
-        }, 260);
-
-        // Phase 3 (480ms): Exact visual contact with party -> synced hit reaction, shake, SFX, HP drop & float!
-        const tImpact = window.setTimeout(() => {
+        // Guarded exact-frame impact event fired by AzragothBossAnimator on the true contact frame
+        let bossImpactTriggered = false;
+        pendingBossImpactRef.current = () => {
+          if (bossImpactTriggered) return;
+          bossImpactTriggered = true;
           playBossSfx('bossHit', muted);
           setPartyHurt(true);
           setPartyHp(nextPartyHp);
@@ -776,11 +775,16 @@ export function AzragothBossGame({
             color: '#fb7185',
             key: vfxKey,
           });
-        }, 480);
+        };
 
-        // Phase 4 (1240ms): Clean recovery & study pause
-        const t2 = window.setTimeout(() => {
-          setActiveBossVfx(null);
+        // Guarded exact-completion recovery event fired by AzragothBossAnimator after Frame 15
+        let bossCompleteTriggered = false;
+        pendingBossCompleteRef.current = () => {
+          if (bossCompleteTriggered) return;
+          bossCompleteTriggered = true;
+          pendingBossImpactRef.current = null;
+          pendingBossCompleteRef.current = null;
+          setActiveBossAttack(null);
           setPartyHurt(false);
           setBossState('idle');
           setStageShake('none');
@@ -815,9 +819,13 @@ export function AzragothBossGame({
             // Pause briefly on mistakes so the student can read the C++ explanation before continuing!
             setWrongStudyPause(true);
           }
-        }, 1240);
+        };
 
-        timersRef.current.push(tLaunch, tImpact, t2);
+        // Launch the 16-frame animated Azragoth attack sequence immediately (prep -> buildup -> strike -> impact -> recovery)
+        setActiveBossAttack({
+          id: bossAttack.id as AzragothAttackId,
+          key: vfxKey,
+        });
       }
     },
     [
@@ -1724,42 +1732,17 @@ export function AzragothBossGame({
                 );
               })}
 
-              {/* ── AZRAGOTH, THE PRIMORDIAL DECAY (GROUND-PLANE DEPTH SORTED AT y=82%) ── */}
-              <div
-                className="pointer-events-none absolute bottom-[-3%] right-[-2%] flex flex-col items-end"
-                style={{
-                  width: '54%',
-                  maxWidth: '720px',
-                  zIndex: getGroundDepthZIndex(AZRAGOTH_GROUND_Y_PCT),
-                }}
-              >
-                <img
-                  src="/images/boss-fight/azragoth-idle.webp"
-                  alt="Azragoth, the Primordial Decay"
-                  style={{
-                    transformOrigin: 'bottom center',
-                    filter: bossHitFlash
-                      ? 'brightness(4) saturate(0) drop-shadow(0 0 28px #ffffff)'
-                      : bossPhaseInfo.phaseNum === 3
-                        ? 'drop-shadow(0 12px 28px rgba(0,0,0,0.95)) drop-shadow(0 0 24px rgba(244,63,94,0.65)) saturate(1.18)'
-                        : bossPhaseInfo.phaseNum === 2
-                          ? 'drop-shadow(0 12px 26px rgba(0,0,0,0.94)) drop-shadow(0 0 14px rgba(244,63,94,0.42))'
-                          : 'drop-shadow(0 12px 24px rgba(0,0,0,0.92))',
-                  }}
-                  className={`pixel-crisp w-full object-contain transition-opacity duration-700 ${
-                    bossState === 'windup'
-                      ? 'azragoth-windup'
-                      : bossState === 'attack'
-                        ? 'azragoth-attack'
-                        : bossState === 'hurt'
-                          ? 'azragoth-hurt'
-                          : bossState === 'defeat'
-                            ? 'opacity-20 grayscale translate-y-6 scale-90 transition-all duration-700'
-                            : 'azragoth-breathe'
-                  }`}
-                  draggable={false}
-                />
-              </div>
+              {/* ── AZRAGOTH, THE PRIMORDIAL DECAY (16-FRAME ANIMATED BOSS ATTACK SYSTEM) ── */}
+              <AzragothBossAnimator
+                activeAttackId={activeBossAttack?.id ?? null}
+                attackTriggerKey={activeBossAttack?.key ?? 0}
+                bossState={bossState}
+                bossPhaseNum={bossPhaseInfo.phaseNum}
+                bossHitFlash={bossHitFlash}
+                groundZIndex={getGroundDepthZIndex(AZRAGOTH_GROUND_Y_PCT)}
+                onImpact={() => pendingBossImpactRef.current?.()}
+                onComplete={() => pendingBossCompleteRef.current?.()}
+              />
 
               {/* ── WEAPON-ORIGINATED ATTACK VFX OVERLAY (MELEE CONTACT & RANGED PROJECTILES) ── */}
               {activeWeaponVfx && (
@@ -1785,62 +1768,6 @@ export function AzragothBossGame({
                   }
                   draggable={false}
                 />
-              )}
-
-              {/* ── AZRAGOTH FULL-PARTY CATACLYSM RETALIATION VFX (SPANS ENTIRE PARTY FORMATION) ── */}
-              {activeBossVfx && (
-                <>
-                  <img
-                    key={activeBossVfx.key}
-                    src={activeBossVfx.src}
-                    alt={activeBossVfx.name}
-                    className="pixel-crisp pointer-events-none absolute object-fill"
-                    style={
-                      activeBossVfx.id === 1
-                        ? {
-                            // Acidic Bile Surge: massive towering corrosive tide flooding the entire party floor
-                            zIndex: 960,
-                            right: '14%',
-                            bottom: '-4%',
-                            width: '86%',
-                            height: '82%',
-                            transformOrigin: 'right bottom',
-                            filter: 'drop-shadow(0 0 24px rgba(190, 242, 100, 0.85))',
-                            animation: 'bossFloorSurge 0.92s cubic-bezier(0.22, 1, 0.36, 1) forwards',
-                          }
-                        : {
-                            // Eye Beam (0), Tendril Whip (2), Decay Miasma Burst (3): giant party-wide sweep from Azragoth across all 5 party members!
-                            zIndex: 960,
-                            right: activeBossVfx.id === 0 ? '18%' : activeBossVfx.id === 2 ? '16%' : '14%',
-                            top: activeBossVfx.id === 0 ? '14%' : activeBossVfx.id === 2 ? '14%' : '10%',
-                            width: activeBossVfx.id === 0 ? '82%' : activeBossVfx.id === 2 ? '84%' : '86%',
-                            height: activeBossVfx.id === 0 ? '76%' : activeBossVfx.id === 2 ? '80%' : '84%',
-                            transformOrigin: 'right center',
-                            filter:
-                              activeBossVfx.id === 3
-                                ? 'drop-shadow(0 0 28px rgba(217, 70, 239, 0.9))'
-                                : 'drop-shadow(0 0 26px rgba(244, 63, 94, 0.95))',
-                            animation: 'bossBeamExtend 0.92s cubic-bezier(0.22, 1, 0.36, 1) forwards',
-                          }
-                    }
-                    draggable={false}
-                  />
-
-                  {/* Synchronized Whole-Party Impact Wash & Shockwave Across All 4 Companions + Leader */}
-                  {partyHurt && (
-                    <div
-                      className="pointer-events-none absolute inset-y-0 left-0 w-[56%]"
-                      style={{
-                        zIndex: 955,
-                        background:
-                          activeBossVfx.id === 1
-                            ? 'radial-gradient(ellipse 90% 70% at 42% 76%, rgba(190,242,100,0.42) 0%, rgba(132,204,22,0.18) 52%, transparent 80%)'
-                            : 'radial-gradient(ellipse 90% 75% at 42% 72%, rgba(244,63,94,0.45) 0%, rgba(190,18,60,0.2) 55%, transparent 82%)',
-                        animation: 'partyWideImpactFlash 0.58s ease-out forwards',
-                      }}
-                    />
-                  )}
-                </>
               )}
 
               {/* ── FLOATING DAMAGE NUMBERS ── */}
